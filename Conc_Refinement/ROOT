@@ -1,0 +1,11 @@
+session Conc_Refinement = ConCSimpl +
+  options [timeout=600]
+  
+  theories
+    Sim_Rules (* "Case-Study/ArincImp" "Case-Study/ArincSpec" *)
+  document_files
+    "mathpartir.sty"
+    "root.bib"
+    "root.tex"
+	
+	

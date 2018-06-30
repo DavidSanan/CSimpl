@@ -1,0 +1,9 @@
+session ConCSimpl = HOL +
+  options [timeout=600]
+  
+  theories
+    LocalRG_HoareDef
+  document_files
+    "mathpartir.sty"
+    "root.bib"
+    "root.tex"
