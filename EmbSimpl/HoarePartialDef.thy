@@ -288,8 +288,8 @@ where
 
 
 | ExFalso: "\<lbrakk>\<forall>n. \<Gamma>,\<Theta>\<Turnstile>n:\<^bsub>/F\<^esub> P c Q,A; \<not> \<Gamma>\<Turnstile>\<^bsub>/F\<^esub> P c Q,A\<rbrakk> \<Longrightarrow> \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> P c Q,A"
-  -- {* This is a hack rule that enables us to derive completeness for
-        an arbitrary context @{text "\<Theta>"}, from completeness for an empty context.*}  
+ \<comment>  \<open> This is a hack rule that enables us to derive completeness for
+        an arbitrary context @{text "\<Theta>"}, from completeness for an empty context.\<close>  
 
 
 

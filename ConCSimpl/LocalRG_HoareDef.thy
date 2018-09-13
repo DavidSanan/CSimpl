@@ -5078,7 +5078,7 @@ proof -
               using i_map by force
             have f2: "(c2, s2) = lc2 ! 0"
               using li lc2_l lc2_not_empty by fastforce
-            have "op - i = op - (length lc1)"
+            have "(-) i = (-) (length lc1)"
               using i_map by blast
             then show ?thesis
               using f2 a1 by (simp add: last_conv_nth lc1_not_empty)
@@ -6533,7 +6533,7 @@ proof -
               using i_map by force
             have f2: "(c2, s2) = lc2 ! 0"
               using li lc2_l lc2_not_empty by fastforce
-            have "op - i = op - (length lc1)"
+            have "(-) i = (-) (length lc1)"
               using i_map by blast
             then show ?thesis
               using f2 a1 by (simp add: last_conv_nth lc1_not_empty)

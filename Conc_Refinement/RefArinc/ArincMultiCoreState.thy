@@ -94,13 +94,13 @@ type_synonym mutex = nat
 text {* Channel record: *}
  
 
-text {* Channel data: the data a channel contains can be 
+(* text {* Channel data: the data a channel contains can be 
 Sampling, which contains the message if any, and the time the message was inserted;
 Queuing, which contains a multiset with the messages in the queue.
  Additinally queuing contains two additional multiset representing the set of messages being
 added or removed in the queue. These variables are auxiliary variables keeping the log. we 
 use them to check that inserted/remove elements is consistent with the queue. That is the queue
-preserves the equation q = a - r /\ $r\<subseteq>a$*}
+preserves the equation q = a - r /\ $r\<subseteq>a$*} *)
 
   
 datatype Channel_data =

@@ -12,7 +12,7 @@ definition list_multupd:: "'a list \<Rightarrow> nat list \<Rightarrow> 'a list 
 nonterminal lmupdbinds and lmupdbind
 
 syntax
-  -- {* multiple list update *}
+  \<comment> \<open>@ multiple list update \<close>
   "_lmupdbind":: "['a, 'a] => lmupdbind"    ("(2_ [:=]/ _)")
   "" :: "lmupdbind => lmupdbinds"    ("_")
   "_lmupdbinds" :: "[lmupdbind, lmupdbinds] => lmupdbinds"    ("_,/ _")
@@ -119,7 +119,7 @@ translations
 
  "p\<rightarrow>f"        =>  "f p"
  "g\<rightarrow>(_antiquoteCur f)" <= "_antiquoteCur f g" 
- "{|s. P|}"                   == "{|_antiquoteCur(op = s) \<and> P |}"
+ "{|s. P|}"                   == "{|_antiquoteCur( (=) s) \<and> P |}"
  "{|b|}"                   => "CONST Collect (_quote b)" 
 
 

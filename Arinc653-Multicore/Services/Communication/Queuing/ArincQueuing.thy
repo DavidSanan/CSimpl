@@ -21,9 +21,9 @@ where
 lemma union_fold: 
   "fold (\<lambda>m ms. ms + m)  ((l::'a multiset)#ls) s = (l::'a multiset) + (fold (\<lambda>m ms. ms + m)  ls s)"
 proof -
-  have "\<forall>ms m ma. foldl op + ((ma::'a multiset) + m) ms = foldl op + ma ms + m"
+  have "\<forall>ms m ma. foldl (+) ((ma::'a multiset) + m) ms = foldl (+) ma ms + m"
     by (simp add: foldl_assoc union_commute)
-  then have "foldl op + s (l # ls) = foldl op + s ls + l"
+  then have "foldl (+) s (l # ls) = foldl (+) s ls + l"
     by simp
   then show ?thesis
     by (simp add: foldl_conv_fold union_commute)

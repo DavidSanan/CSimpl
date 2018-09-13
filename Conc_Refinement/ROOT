@@ -6,6 +6,5 @@ session Conc_Refinement = ConCSimpl +
   document_files
     "mathpartir.sty"
     "root.bib"
-    "root.tex"
-	
-	
+    "root.tex"	
+	"splncs03.bst"

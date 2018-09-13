@@ -60,6 +60,38 @@ lemma "(\<forall>ch_id.
       (\<exists>j. j<length (locals_' x1) \<and> ch_id = port_channel conf (communication_' x1) (pt (locals_' x1 !j))) 
       )" by auto
 
+lemma "({ch. chans (communication_' x) ch = None} = {ch. chans (communication_' y) ch = None}) \<Longrightarrow>
+    ({ch. \<exists>ch1. chans (communication_' x) ch = Some ch1} =
+      {ch. \<exists>ch1. chans (communication_' y) ch = Some ch1})"
+proof
+   assume a0: "{ch. chans (communication_' x) ch = None} = {ch. chans (communication_' y) ch = None}"
+    {fix ch
+      assume a00:"ch \<in>{ch. \<exists>ch1. chans (communication_' x) ch = Some ch1}"
+      then have " ch \<in> {ch. \<exists>ch1. chans (communication_' y) ch = Some ch1}" 
+      proof-
+        {assume " ch \<notin> {ch. \<exists>ch1. chans (communication_' y) ch = Some ch1}"
+        then have "chans (communication_' y) ch = None" by auto
+        then have "chans (communication_' x) ch = None" using a0 by auto
+        then have ?thesis using a00 by auto } thus ?thesis by auto
+      qed
+    } then show "{ch. \<exists>ch1. chans (communication_' x) ch = Some ch1} \<subseteq> 
+        {ch. \<exists>ch1. chans (communication_' y) ch = Some ch1}" by auto
+  
+next
+   assume a0: "{ch. chans (communication_' x) ch = None} = {ch. chans (communication_' y) ch = None}"
+    {fix ch
+      assume a00:"ch \<in>{ch. \<exists>ch1. chans (communication_' y) ch = Some ch1}"
+      have " ch \<in> {ch. \<exists>ch1. chans (communication_' x) ch = Some ch1}" 
+      proof-
+        {assume " ch \<notin> {ch. \<exists>ch1. chans (communication_' x) ch = Some ch1}"
+        then have "chans (communication_' x) ch = None" by auto
+        then have "chans (communication_' y) ch = None" using a0 by auto
+        then have ?thesis using a00 by auto } thus ?thesis by auto
+      qed
+    } then show "{ch. \<exists>ch1. chans (communication_' y) ch = Some ch1} \<subseteq> 
+        {ch. \<exists>ch1. chans (communication_' x) ch = Some ch1}" by auto       
+qed
+
 definition Guarantee_Send_Receive'
 where
 "Guarantee_Send_Receive' i   \<equiv> 
@@ -110,8 +142,7 @@ let ch = (port_channel conf  (communication_' x) (pt (locals_' x !i))) in
      p_queuing conf  (communication_' x) (pt (locals_' x !i)) \<longrightarrow>      
      (\<exists>j<procs conf. 
         port_open (communication_' x) (pt (locals_' x !j)) \<and>
-       ch =  (port_channel conf (communication_' x) (pt (locals_' x !j))) \<and>
-        port_open (communication_' x) (pt (locals_' x !j)) \<and>             
+       ch =  (port_channel conf (communication_' x) (pt (locals_' x !j))) \<and>                  
         (evnt (locals_' x !j) = Receive_Message_Q \<longrightarrow>
            (\<exists>m. m\<subseteq># channel_get_messages (the (chans (communication_' x) ch)) \<and>
                 channel_get_messages (the (chans (communication_' y) ch)) = 

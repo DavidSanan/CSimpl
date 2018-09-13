@@ -21,9 +21,9 @@ where
 lemma union_fold: 
   "fold (\<lambda>m ms. ms + m)  ((l::'a multiset)#ls) s = (l::'a multiset) + (fold (\<lambda>m ms. ms + m)  ls s)"
 proof -
-  have "\<forall>ms m ma. foldl op + ((ma::'a multiset) + m) ms = foldl op + ma ms + m"
+  have "\<forall>ms m ma. foldl (+) ((ma::'a multiset) + m) ms = foldl (+) ma ms + m"
     by (simp add: foldl_assoc union_commute)
-  then have "foldl op + s (l # ls) = foldl op + s ls + l"
+  then have "foldl (+) s (l # ls) = foldl (+) s ls + l"
     by simp
   then show ?thesis
     by (simp add: foldl_conv_fold union_commute)
@@ -389,8 +389,8 @@ subsection {*definitions and lemmas on constrainings over local and comm fields
 text{* preserves\_locals\_constr establishes local variables to the component and the enviroment
        that cannot modified for correctness of the specification 
        locals: evnt (event being executed); pt (port where the operation is carried out);
-               and aux_msg (auxiliary variable to verify the queue. This does not have necessary 
-               to be for all i'. i\<noteq>i') as reflected by preserves_locals_constr'*}
+               and aux\_msg (auxiliary variable to verify the queue. This does not have necessary 
+               to be for all i'. i!=i') as reflected by preserves\_locals\_constr'*}
 definition preserves_locals_constr
 where
 "preserves_locals_constr  \<equiv> 
@@ -703,7 +703,7 @@ assume a0:  " (x,x',i) \<in> preserves_locals_constr" and
   thus ?thesis using same_message_channel[OF len, of i aux_msg ch] other_aux_msg_eq a2 by auto
 qed 
 
-text{* Lemmas on the preservation of ch_spec and channel_spec when modifying abstract states 
+text{* Lemmas on the preservation of ch\_spec and channel\_spec when modifying abstract states 
        it is assumed that locals constrains are not changed*}
 
 text{*not modifying the queue communication nor the auxiliary variable preserves
@@ -824,7 +824,7 @@ assume
  qed *)
    
  subsection {* Properties on channel spec*}   
-   text {* modifying the mutex preserves ch_spec*}
+   text {* modifying the mutex preserves ch\_spec*}
 lemma local_constr_eq_que_ch_spec:
   "ch_spec B adds rems ch_id x \<Longrightarrow> 
    (x,x',i) \<in> preserves_locals_constr \<Longrightarrow>
@@ -856,10 +856,10 @@ qed
 
 text {* modifying comm of ch=port\_quechannel (pt ((locals\_' x)!i)) 
        preserving locals const and comm constrains               
-        preserves channel_spec of any channel different from  ch
+        preserves channel\_spec of any channel different from  ch
       this helps to preserve the invariant when adding an element to the queue
-     in ch and modifying the aux_msg proving that the event does not
-      modify any ch'~= ch*}
+     in ch and modifying the aux\_msg proving that the event does not
+      modify any ch' != ch*}
 (*lemma preserve_locals_comm_ch_spec_not_ch:
   "x\<in> channel_spec B adds rems ch_id \<Longrightarrow> 
    (x,x',i) \<in> preserves_locals_constr \<Longrightarrow> 
@@ -903,11 +903,11 @@ qed
   *)
 
 text {*setting the mutex with a value different than zero 
-       preserves channel_spec*}
+       preserves channel\_spec*}
 
 
 
-text {* modifying the mutex to any value and preserving comm_constr for the enviroment
+text {* modifying the mutex to any value and preserving comm\_constr for the enviroment
         (channel different than ch is not modified) satisfies  channel\_spec if ch\_spec*}
 lemma local_constr_ch_spec_channel_spec:
   "
@@ -2303,7 +2303,7 @@ proof-
       
 qed
   
-subsection {* lemmas on reflexivity of Rely_Send*}
+subsection {* lemmas on reflexivity of Rely\_Send*}
   
 lemma reflexive_Guarantee_Send:
   "( s,  s) \<in> Guarantee_Send_Receive i"
@@ -2453,7 +2453,7 @@ assume
    using y f1 f2 f3 by fastforce
 qed
 subsection {*Guarantee is in Rely*}
-text{* we prove that Guarantee j is in Rely i for $j\<noteq>i$ *}
+text{* we prove that Guarantee j is in Rely i for j!=i *}
 
 lemma Guar_in_Rely_i1:
 "i < n \<Longrightarrow>
@@ -2916,7 +2916,7 @@ definition Inv_QueCom_mut
 where
 "Inv_QueCom_mut B adds rems  \<equiv> {s. state_conf s}   \<inter> {s. \<forall>ch_id. channel_spec_mut B adds rems ch_id s}" 
 
-subsection {* lemmas on stability and reflexivity of Rely_Send*}
+subsection {* lemmas on stability and reflexivity of Rely\_Send*}
 
 lemma eq_locals:
  "length (locals_' x) = length (locals_' y) \<Longrightarrow>

@@ -150,8 +150,9 @@ where
         \<Gamma>,\<Theta>\<turnstile>\<^sub>t\<^bsub>/F\<^esub> P (Call p) Q,A"
 
 | ExFalso: "\<lbrakk>\<Gamma>,\<Theta>\<Turnstile>\<^sub>t\<^bsub>/F\<^esub> P c Q,A; \<not> \<Gamma>\<Turnstile>\<^sub>t\<^bsub>/F\<^esub> P c Q,A\<rbrakk> \<Longrightarrow> \<Gamma>,\<Theta>\<turnstile>\<^sub>t\<^bsub>/F\<^esub> P c Q,A"
-  -- {* This is a hack rule that enables us to derive completeness for
-        an arbitrary context @{text "\<Theta>"}, from completeness for an empty context.*}
+ \<comment>  \<open> This is a hack rule that enables us to derive completeness for
+        an arbitrary context @{text "\<Theta>"}, from completeness for an empty context.\<close>
+
 
   
 text {* Does not work, because of rule ExFalso, the context @{text \<Theta>} is to blame.

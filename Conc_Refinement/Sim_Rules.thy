@@ -1,5 +1,5 @@
 theory Sim_Rules
-imports CRef "SmallStepCon"
+imports CRef "../ConCSimpl/SmallStepCon"
 begin
 section \<open>Operational rules for CSimpRGSim\<close>
 
@@ -24,12 +24,11 @@ lemma same_set:
    \<xi> \<subseteq> (b\<^sub>c \<rightleftharpoons>  b\<^sub>s) \<Longrightarrow> 
    (\<sigma> \<in> b\<^sub>c) = (\<Sigma> \<in> b\<^sub>s)" 
   unfolding eq_rel_def ToNorm_def by auto
-
-  
+ 
 definition Sta\<^sub>s :: "('s,'s1) invs \<Rightarrow> 
                    ((('s,'f) xstate\<times>('s,'f) xstate)\<times>(('s1,'f) xstate\<times>('s1,'f) xstate)) set \<Rightarrow> bool" where
   "Sta\<^sub>s f R \<equiv>  (\<forall>x x1 y y1. (x,y) \<in> f \<and>  ((Normal x, x1),Normal y, y1)\<in> R \<longrightarrow> 
-                           (\<forall>xn. x1=Normal xn \<longrightarrow> (\<exists>yn. y1 = Normal yn \<and>  (xn,yn)\<in> f) \<and> (x1,y1)\<in>\<alpha>\<^sub>x))"
+                           (\<forall>xn. x1=Normal xn \<longrightarrow> (\<exists>yn. y1 = Normal yn \<and>  (xn,yn)\<in> f)) \<and> (x1,y1)\<in>\<alpha>\<^sub>x)"
 
 
 lemma skip_sim_fault:assumes 
@@ -1807,7 +1806,37 @@ lemma next_step_normal:"R\<^sub>c \<subseteq> \<alpha>\<^sub>x \<Longrightarrow>
     "
   unfolding related_transitions_def apply auto
   by (meson Normal_alpha subsetCE | meson Normal_alpha alpha_x_tran_clos set_rev_mp)+
- 
+
+lemma while_env2:
+  assumes a0:"\<xi> \<subseteq> \<alpha> " and
+          a1: "R\<^sub>c \<subseteq> 1\<alpha>\<^sub>x" and
+          a2:"\<forall>sn. (sn, sn) \<in> G\<^sub>c" and
+          a3:"Sta\<^sub>s \<xi> (R\<^sub>c, R\<^sub>s\<^sup>*)\<^sub>\<alpha> " and
+          a4:"Sta\<^sub>s \<gamma>\<^sub>a (R\<^sub>c, R\<^sub>s\<^sup>*)\<^sub>\<alpha>" and
+          a5:"Sta\<^sub>s (\<xi> \<inter> (- b\<^sub>c) \<odot>  (- b\<^sub>s)) (R\<^sub>c, R\<^sub>s\<^sup>*)\<^sub>\<alpha>" and
+          a7:"\<xi>\<^sub>1 = \<xi> \<inter> (- b\<^sub>c) \<odot>  (- b\<^sub>s)" and
+          a8:" \<xi> \<subseteq> b\<^sub>c \<rightleftharpoons>  b\<^sub>s" and
+          a9:"((Normal \<sigma>n, \<sigma>''), Normal \<Sigma>n, \<Sigma>'') \<in> (R\<^sub>c, R\<^sub>s\<^sup>*)\<^sub>\<alpha>" and
+          a10:"(\<sigma>'', \<Sigma>'') \<in> \<alpha>\<^sub>x" and
+          a11:" \<not> (\<Gamma>\<^sub>c,(LanguageCon.com.Skip, \<sigma>''),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>1\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>)
+             (\<Gamma>\<^sub>s,(LanguageCon.com.Skip, \<Sigma>''),R\<^sub>s,G\<^sub>s)" and
+          a12:"a = LanguageCon.com.Skip" and
+          a13:"b = Normal \<sigma>n" and
+          a14:"aa = LanguageCon.com.Skip" and
+          a15:"ba = Normal \<Sigma>n " and
+          a16:"(\<sigma>n, \<Sigma>n) \<in> \<xi>" and
+          a17:"\<sigma>n \<notin> b\<^sub>c" and
+          a18:"\<sigma>' = Normal \<sigma>n" and
+          a19:"\<Sigma>' = Normal \<Sigma>n" 
+        shows" \<exists>\<sigma> \<Sigma>. (\<exists>\<sigma>n. \<sigma>'' = Normal \<sigma>n \<and>
+                          (\<exists>\<Sigma>n. \<Sigma>'' = Normal \<Sigma>n \<and> (\<sigma>n, \<Sigma>n) \<in> \<xi> \<and> \<sigma>n \<notin> b\<^sub>c \<and> \<sigma> = Normal \<sigma>n \<and> \<Sigma> = Normal \<Sigma>n)) \<or>
+                    \<sigma>'' = \<sigma> \<and> \<Sigma>'' = \<Sigma> \<and> (\<sigma>, \<Sigma>) \<in> \<alpha>\<^sub>x \<and> (\<forall>\<sigma>n. \<sigma> \<noteq> Normal \<sigma>n) \<and> (\<forall>\<Sigma>n. \<Sigma> \<noteq> Normal \<Sigma>n)"
+  using env[OF a16 a3 a2 a1  conjI[OF a9 a10]]  while_seq_env1[OF a0 a16 a17 _ a8 a5 a1] a9 a11
+  by fastforce
+  
+  
+
+
 lemma while_seq_env:"
        \<xi> \<subseteq> \<alpha> \<Longrightarrow> R\<^sub>c \<subseteq> 1\<alpha>\<^sub>x \<Longrightarrow> \<forall>sn. (sn, sn) \<in> G\<^sub>c \<Longrightarrow>
        Sta\<^sub>s \<xi> (R\<^sub>c, R\<^sub>s\<^sup>*)\<^sub>\<alpha> \<Longrightarrow>
@@ -1860,7 +1889,8 @@ lemma while_seq_env:"
   apply auto
       apply (metis dest_sim_env_step) 
      apply (auto dest:sim_env[of _ _ \<xi> R\<^sub>c R\<^sub>s \<alpha> G\<^sub>c \<sigma>'' \<Sigma>'' \<Gamma>\<^sub>c "LanguageCon.com.While b\<^sub>c c1\<^sub>c" \<xi>1 \<gamma>\<^sub>a \<Gamma>\<^sub>s "LanguageCon.com.While b\<^sub>s c1\<^sub>s" G\<^sub>s])        
-  apply (smt env ComplD while_seq_env1[of \<xi> \<alpha> _ _ b\<^sub>c])
+
+  apply (rule while_env2[of \<xi> \<alpha> R\<^sub>c G\<^sub>c R\<^sub>s \<gamma>\<^sub>a b\<^sub>c b\<^sub>s _ _ \<sigma>'' _ \<Sigma>'' \<Gamma>\<^sub>c  \<Gamma>\<^sub>s G\<^sub>s a b aa ba], simp+)   
   apply (meson env)
   by (metis Normal_alpha2 simulation_env_not_normal)
 
@@ -5798,7 +5828,7 @@ qed
    
 
 
-lemma Impl_Skip_sim: assumes a0:"\<xi> \<subseteq> \<alpha>" and 
+lemma Impl_Seq_Skip_sim: assumes a0:"\<xi> \<subseteq> \<alpha>" and 
  a3:"Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>)" and
  a6:"\<forall>sn. ( sn,  sn)\<in>G\<^sub>c" and
  a7:"R\<^sub>c\<subseteq>1\<alpha>\<^sub>x" and a8: "(\<Gamma>\<^sub>c,C,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,S,R\<^sub>s,G\<^sub>s)" 
@@ -5810,12 +5840,316 @@ proof-
    apply (coinduction arbitrary: \<sigma> \<Sigma>)
    apply simp
    apply (rule conjId)+
-        apply (rule, rule, rule, rule) 
+        apply (rule, rule, rule, rule)       
         apply (frule Impl_Skip_sim1, fast+)
        apply (blast dest: sim_env[OF _ a3 a6 a7])
       apply (meson stepc_elim_cases1(1) stepc_elim_cases_Seq_skip_ev(1))
      apply (rule, rule, rule)
      apply (frule Impl_Skip_sim2[OF a6  a8], fast+)
+   using a0 apply auto[1] 
+   unfolding alpha_xstate_def by auto
+} thus ?thesis unfolding RGSim_pre_def by auto
+qed
+
+lemma Impl_Skip_sim1':
+  assumes a0:"\<xi> \<subseteq> \<alpha>" and 
+ a1:"Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>)" and
+ a2:"\<forall>sn. ( sn,  sn)\<in>G\<^sub>c" and
+ a3:"R\<^sub>c\<subseteq>1\<alpha>\<^sub>x" and a4: "(\<Gamma>\<^sub>c,(C, Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(S, Normal \<Sigma>),R\<^sub>s,G\<^sub>s)" and
+       a5:"\<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>e (LanguageCon.com.Seq C Skip, Normal \<sigma>) \<rightarrow> (c\<^sub>c', \<sigma>')" and
+       a6:"(\<forall>\<sigma>n. \<sigma>' \<noteq> Normal \<sigma>n)" 
+   shows
+         "\<exists>\<Sigma>'. (\<sigma>', \<Sigma>') \<in> \<alpha>\<^sub>x \<and>
+             (\<exists>c\<^sub>s'. (\<Gamma>\<^sub>s\<turnstile>\<^sub>c (S, Normal \<Sigma>) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', \<Sigma>') \<or>
+                      (\<exists>v. e = Some v \<and>
+                           (\<exists>a b. \<Gamma>\<^sub>s\<turnstile>\<^sub>c (S, Normal \<Sigma>) \<rightarrow>\<^sub>\<tau>\<^sup>* (a, b) \<and>
+                                  (\<exists>aa ba. \<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>Some v (a, b) \<rightarrow> (aa, ba) \<and> \<Gamma>\<^sub>s\<turnstile>\<^sub>c (aa, ba) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', \<Sigma>'))))) \<and>
+                     (Normal \<sigma>, \<sigma>') \<in> G\<^sub>c \<and> (\<Gamma>\<^sub>c,(c\<^sub>c', \<sigma>'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s', \<Sigma>'),R\<^sub>s,G\<^sub>s))"
+proof-    
+  {assume a00:"C = Skip"
+    then have "c\<^sub>c' = Skip \<and> \<sigma>' = Normal \<sigma>" using a5
+      by (metis SmallStepCon.stepc_elim_cases(1) a6 snd_conv stepc_Normal_elim_cases(5) stepce_stepc)
+    then have ?thesis  using a4 a0 a00 
+      using a6 by blast
+  } 
+  moreover {assume a00:"C=Throw" 
+    then have ?thesis using stepc_elim_seq_skip(2)[OF a5[simplified a00]] a6  
+      apply auto
+      by (metis (no_types) throw1)  
+  }
+  moreover { assume "C\<noteq>Skip \<and> C\<noteq>Throw"  
+    then obtain C' where "\<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>e (C, Normal \<sigma>) \<rightarrow> (C', \<sigma>')"
+      using stepc_elim_cases1(5)[OF a5] by fastforce
+    moreover obtain \<Sigma>' c\<^sub>s' where "(\<sigma>',\<Sigma>')\<in>\<alpha>\<^sub>x \<and> (\<Gamma>\<^sub>s\<turnstile>\<^sub>c (S,Normal \<Sigma>) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', \<Sigma>')  \<or> 
+                                           (\<exists>v. e = Some v \<and>  \<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>v (S, Normal \<Sigma>) \<rightarrow>\<^sup>+ (c\<^sub>s',\<Sigma>') )) \<and>
+                   (Normal \<sigma>, \<sigma>')\<in>G\<^sub>c" using dest_sim_ev_step_not_normal[OF a4] calculation a6 by fastforce        
+    moreover have "\<forall>\<Sigma>n'. \<Sigma>'\<noteq>Normal \<Sigma>n'" using a6 calculation
+      by (meson Normal_alpha2)
+    then  have "(\<Gamma>\<^sub>c,(c\<^sub>c', \<sigma>'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s', \<Sigma>'),R\<^sub>s,G\<^sub>s)" using sim_not_normal[OF _ a6 a3 a2] calculation 
+      by auto
+    ultimately have ?thesis by fastforce
+  } ultimately show ?thesis by auto
+qed
+
+lemma Impl_Skip_sim2':
+  assumes a0:"\<xi> \<subseteq> \<alpha>" and 
+    a1:"Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>)" and
+    a2:"\<forall>sn. ( sn,  sn)\<in>G\<^sub>c" and
+    a3:"R\<^sub>c\<subseteq>1\<alpha>\<^sub>x" and a4: "(\<Gamma>\<^sub>c,(C, Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(S, Normal \<Sigma>),R\<^sub>s,G\<^sub>s)" and          
+          a6:"\<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>(Some v) (LanguageCon.com.Seq C LanguageCon.com.Skip, Normal \<sigma>) \<rightarrow> (c\<^sub>c', Normal \<sigma>n')"
+shows  "\<exists>c\<^sub>s' \<Sigma>n'.
+          (\<exists>a b. \<Gamma>\<^sub>s\<turnstile>\<^sub>c (S, Normal \<Sigma>) \<rightarrow>\<^sub>\<tau>\<^sup>* (a, b) \<and>
+                 (\<exists>aa ba. \<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>Some v (a, b) \<rightarrow> (aa, ba) \<and> \<Gamma>\<^sub>s\<turnstile>\<^sub>c (aa, ba) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', Normal \<Sigma>n'))) \<and>
+          (\<sigma>n', \<Sigma>n') \<in> \<alpha> \<and>
+          ((Normal \<sigma>, Normal \<sigma>n'), Normal \<Sigma>, Normal \<Sigma>n') \<in> (G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha> \<and>
+          ((\<exists>C. c\<^sub>c' = LanguageCon.com.Seq C LanguageCon.com.Skip \<and> (\<Gamma>\<^sub>c,(C, Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>)
+                (\<Gamma>\<^sub>s,(c\<^sub>s', Normal \<Sigma>n'),R\<^sub>s,G\<^sub>s)) \<or>
+           (\<Gamma>\<^sub>c,(c\<^sub>c', Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s', Normal \<Sigma>n'),R\<^sub>s,G\<^sub>s))"
+proof-    
+  have in_alpha:"( \<sigma>, \<Sigma>)\<in> \<alpha>" using a4
+    by (meson sim_alpha)
+
+  {assume a00:"C = Skip"    
+    then have ?thesis  using not_seq_skip_throw_ev a6[simplified a00]
+      by metis
+  } 
+  moreover {assume a00:"C=Throw" 
+    then have ?thesis  using not_seq_skip_throw_ev a6[simplified a00]
+      by metis  
+  }
+  moreover { assume "C\<noteq>Skip \<and> C\<noteq>Throw"  
+    then obtain C' where step:"\<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>(Some v) (C, Normal \<sigma>) \<rightarrow> (C', Normal \<sigma>n') \<and> 
+                               c\<^sub>c' = LanguageCon.com.Seq C' LanguageCon.com.Skip" 
+      using stepc_elim_cases1(5)[OF a6] by auto
+    moreover obtain \<Sigma>n' c\<^sub>s' where 
+     " \<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>v (S, Normal \<Sigma>) \<rightarrow>\<^sup>+ (c\<^sub>s', Normal \<Sigma>n') \<and> (\<sigma>n', \<Sigma>n') \<in> \<alpha> \<and>
+        ((Normal \<sigma>, Normal \<sigma>n'), Normal \<Sigma>, Normal \<Sigma>n') \<in> (G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha> \<and> 
+       (\<Gamma>\<^sub>c,(C', Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s', Normal \<Sigma>n'),R\<^sub>s,G\<^sub>s)" 
+      using dest_sim_ev_step[OF a4] step a6 by fastforce      
+    ultimately have ?thesis  by fastforce
+  } ultimately show ?thesis by fastforce
+qed  
+
+lemma Impl_Seq_Skip_sim3':
+  assumes 
+     a0:"\<xi> \<subseteq> \<alpha>" and 
+    a1:"Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>)" and
+    a2:"\<forall>sn. ( sn,  sn)\<in>G\<^sub>c" and
+    a3:"R\<^sub>c\<subseteq>1\<alpha>\<^sub>x" and a4: "(\<Gamma>\<^sub>c,(C, Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(S, Normal \<Sigma>),R\<^sub>s,G\<^sub>s)" and     
+    a5:"\<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>\<tau> (LanguageCon.com.Seq C LanguageCon.com.Skip, Normal \<sigma>) \<rightarrow> (c\<^sub>c', Normal \<sigma>n')" 
+     shows
+       "\<exists>c\<^sub>s' \<Sigma>n'.
+          \<Gamma>\<^sub>s\<turnstile>\<^sub>c (S, Normal \<Sigma>) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', Normal \<Sigma>n') \<and>
+          (\<sigma>n', \<Sigma>n') \<in> \<alpha> \<and>
+          ((Normal \<sigma>, Normal \<sigma>n'), Normal \<Sigma>, Normal \<Sigma>n') \<in> (G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha> \<and>
+          ((\<exists>C. c\<^sub>c' = LanguageCon.com.Seq C LanguageCon.com.Skip \<and> (\<Gamma>\<^sub>c,(C, Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>)
+                (\<Gamma>\<^sub>s,(c\<^sub>s', Normal \<Sigma>n'),R\<^sub>s,G\<^sub>s)) \<or>
+           (\<Gamma>\<^sub>c,(c\<^sub>c', Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s', Normal \<Sigma>n'),R\<^sub>s,G\<^sub>s))"
+proof-
+  have in_alpha:"( \<sigma>, \<Sigma>)\<in> \<alpha>" using a4
+    by (meson sim_alpha)
+
+  {assume a00:"C = Skip"    
+    then have  eq:"c\<^sub>c' = Skip \<and> \<sigma>n' = \<sigma>"       
+     proof -
+       have "\<forall>f z x c xa. \<not> f\<turnstile>\<^sub>c\<^sub>z (LanguageCon.com.Skip::('a, 'd, 'c, 'e) LanguageCon.com, x) \<rightarrow> (c, xa)"
+         by (metis (no_types) skip1)
+       then have "(c\<^sub>c', Normal \<sigma>n'::('a, 'c) xstate) = (LanguageCon.com.Skip, Normal \<sigma>)"
+         using stepc_elim_cases1(5)[OF a5[simplified a00]] by fastforce
+       then have "c\<^sub>c' = LanguageCon.com.Skip \<and> (Normal \<sigma>n'::('a, 'c) xstate) = Normal \<sigma>"
+         by fastforce
+       then have "(c\<^sub>c' = LanguageCon.com.Skip \<and> (Normal \<sigma>n'::('a, 'c) xstate) = Normal \<sigma>) \<and> \<sigma>n' = \<sigma>"
+         by (meson xstate.inject(1))
+       then show ?thesis
+         by presburger
+     qed 
+     moreover have  "\<Gamma>\<^sub>s\<turnstile>\<^sub>c (S, Normal \<Sigma>) \<rightarrow>\<^sub>\<tau>\<^sup>* (S, Normal \<Sigma>)" by auto
+     moreover have  "((\<exists>C. LanguageCon.com.Skip = LanguageCon.com.Seq C LanguageCon.com.Skip \<and> (\<Gamma>\<^sub>c,(C, Normal \<sigma>),R\<^sub>c,G\<^sub>c)
+             \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(S, Normal \<Sigma>),R\<^sub>s,G\<^sub>s)) \<or>
+        (\<Gamma>\<^sub>c,(LanguageCon.com.Skip, Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(S, Normal \<Sigma>),R\<^sub>s,G\<^sub>s))"
+       using a4 a00 by fastforce 
+     moreover have "((Normal \<sigma>, Normal \<sigma>n'), Normal \<Sigma>, Normal \<Sigma>) \<in> (G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha>"        
+       unfolding related_transitions_def using a2 eq in_alpha by fastforce
+     ultimately have ?thesis using a4 eq in_alpha by auto
+  } 
+  moreover {assume a00:"C=Throw" 
+    then have  eq:"c\<^sub>c' = Throw \<and> \<sigma>n' = \<sigma>"
+       using stepc_elim_cases1(5)[OF a5[simplified a00]] throw1
+     proof -
+       have "\<forall>f z x c xa. \<not> f\<turnstile>\<^sub>c\<^sub>z (Throw::('a, 'd, 'c, 'e) LanguageCon.com, Normal x) \<rightarrow> (c, xa)"
+         using throw1 by auto
+       then have "(c\<^sub>c', Normal \<sigma>n'::('a, 'c) xstate) = (LanguageCon.com.Throw, Normal \<sigma>)"
+         using throw1  stepc_elim_cases1(5)[OF a5[simplified a00]] by fastforce
+       then have "c\<^sub>c' = LanguageCon.com.Throw \<and> (Normal \<sigma>n'::('a, 'c) xstate) = Normal \<sigma>"
+         by fastforce
+       then have "(c\<^sub>c' = Throw \<and> (Normal \<sigma>n'::('a, 'c) xstate) = Normal \<sigma>) \<and> \<sigma>n' = \<sigma>"
+         by (meson xstate.inject(1))
+       then show ?thesis
+         by presburger
+     qed 
+     moreover have  "\<Gamma>\<^sub>s\<turnstile>\<^sub>c (S, Normal \<Sigma>) \<rightarrow>\<^sub>\<tau>\<^sup>* (S, Normal \<Sigma>)" by auto
+     moreover have  "((\<exists>C. LanguageCon.com.Throw = LanguageCon.com.Seq C LanguageCon.com.Throw \<and> (\<Gamma>\<^sub>c,(C, Normal \<sigma>),R\<^sub>c,G\<^sub>c)
+             \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(S, Normal \<Sigma>),R\<^sub>s,G\<^sub>s)) \<or>
+        (\<Gamma>\<^sub>c,(LanguageCon.com.Throw, Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(S, Normal \<Sigma>),R\<^sub>s,G\<^sub>s))"
+       using a4 a00 by fastforce 
+     moreover have "((Normal \<sigma>, Normal \<sigma>n'), Normal \<Sigma>, Normal \<Sigma>) \<in> (G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha>"        
+       unfolding related_transitions_def using a2 eq in_alpha by fastforce
+     ultimately have ?thesis using a4 eq in_alpha by auto
+  }
+  moreover { assume "C\<noteq>Skip \<and> C\<noteq>Throw"  
+    then obtain C' where step:"\<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>\<tau> (C, Normal \<sigma>) \<rightarrow> (C', Normal \<sigma>n') \<and> 
+                               c\<^sub>c' = LanguageCon.com.Seq C' LanguageCon.com.Skip" 
+      using stepc_elim_cases1(5)[OF a5] by auto 
+    moreover obtain \<Sigma>n' c\<^sub>s' where 
+     "\<Gamma>\<^sub>s\<turnstile>\<^sub>c (S, Normal \<Sigma>) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', Normal \<Sigma>n') \<and>
+   (\<sigma>n', \<Sigma>n') \<in> \<alpha> \<and>
+   ((Normal \<sigma>, Normal \<sigma>n'), Normal \<Sigma>, Normal \<Sigma>n') \<in> (G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha> \<and> (\<Gamma>\<^sub>c,(C', Normal \<sigma>n'),R\<^sub>c,G\<^sub>c)
+      \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s', Normal \<Sigma>n'),R\<^sub>s,G\<^sub>s)" 
+      using dest_sim_tau_step[OF a4] step a5 by fastforce      
+    ultimately have ?thesis  by fastforce
+  } ultimately show ?thesis by fastforce
+qed
+
+lemma Impl_Seq_Skip_sim'4:
+  assumes a0:"(\<Gamma>\<^sub>c,(C, Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(S, Normal \<Sigma>),R\<^sub>s,G\<^sub>s)" and
+       a1:"((Normal \<sigma>, \<sigma>'), Normal \<Sigma>, \<Sigma>') \<in> (R\<^sub>c, R\<^sub>s\<^sup>*)\<^sub>\<alpha> \<and> (\<sigma>', \<Sigma>') \<in> \<alpha>\<^sub>x" and
+        a6:"R\<^sub>c\<subseteq>1\<alpha>\<^sub>x" and a7:"\<forall>\<sigma>. (\<sigma>,\<sigma>)\<in>G\<^sub>c" 
+     shows "(\<exists>\<sigma>. \<sigma>' = Normal \<sigma> \<and>
+            (\<exists>\<Sigma>. \<Sigma>' = Normal \<Sigma> \<and> (\<Gamma>\<^sub>c,(C, Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(S, Normal \<Sigma>),R\<^sub>s,G\<^sub>s))) \<or>
+       (\<Gamma>\<^sub>c,(LanguageCon.com.Seq C LanguageCon.com.Skip, \<sigma>'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(S, \<Sigma>'),R\<^sub>s,G\<^sub>s)"
+proof-
+  have  sim:"(\<Gamma>\<^sub>c,(C,\<sigma>'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(S,\<Sigma>'),R\<^sub>s,G\<^sub>s)" using dest_sim_env_step[OF a0 a1] by auto
+  {assume a00:"\<exists>\<sigma>n'. \<sigma>' = Normal \<sigma>n'"
+    then have  "\<exists>\<Sigma>n'. \<Sigma>' = Normal \<Sigma>n'" using a1
+      by (meson Normal_alpha)
+    then have ?thesis using a00 sim by fastforce     
+  }
+  moreover{assume a00:"\<forall>\<sigma>n'. \<sigma>' \<noteq> Normal \<sigma>n'"
+    moreover have  "(\<sigma>',\<Sigma>')\<in>\<alpha>\<^sub>x" using a1
+      by (meson alpha_not_normal)    
+    ultimately have ?thesis using sim_not_normal[OF _ _ a6 a7]   by auto
+  } ultimately show ?thesis by fastforce
+qed
+
+lemma Impl_Seq_Skip_sim': assumes a0:"\<xi> \<subseteq> \<alpha>" and 
+ a3:"Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>)" and
+ a6:"\<forall>sn. ( sn,  sn)\<in>G\<^sub>c" and
+ a7:"R\<^sub>c\<subseteq>1\<alpha>\<^sub>x" and a8: "(\<Gamma>\<^sub>c,C,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,S,R\<^sub>s,G\<^sub>s)" 
+shows "(\<Gamma>\<^sub>c,Seq C Skip,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,S,R\<^sub>s,G\<^sub>s)"
+proof-
+{fix \<sigma> \<Sigma> 
+  assume a11: "(\<sigma>, \<Sigma>) \<in> \<xi>"    
+  then have  "(\<Gamma>\<^sub>c,(C,Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(S,Normal \<Sigma>),R\<^sub>s,G\<^sub>s)" 
+    using a8 unfolding RGSim_pre_def by auto
+ then have "(\<Gamma>\<^sub>c,(Seq C Skip, Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(S, Normal \<Sigma>),R\<^sub>s,G\<^sub>s)"
+   apply (coinduction arbitrary: \<sigma> \<Sigma> C S)
+   apply simp
+   apply (rule conjId)+
+        apply (rule, rule, rule, rule)    
+        apply (rule Impl_Skip_sim1'[OF a0 a3 a6 a7], fast+)
+   apply (rule, rule,rule)
+       apply (blast dest: Impl_Seq_Skip_sim'4[OF _ _ a7 a6])   
+      apply (rule, rule, rule,rule)   
+   apply (rule Impl_Skip_sim2'[OF a0 a3 a6 a7 ], fast+)
+     apply (rule, rule, rule)
+     apply (rule Impl_Seq_Skip_sim3'[OF  a0 a3 a6 a7 ], fast+)
+   apply (meson sim_alpha)   
+   unfolding alpha_xstate_def by auto
+} thus ?thesis unfolding RGSim_pre_def by auto
+qed
+
+lemma Impl_Seq_Skip_sim1: assumes a0:"\<xi> \<subseteq> \<alpha>" and 
+ a3:"Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>)" and
+ a6:"\<forall>sn. ( sn,  sn)\<in>G\<^sub>c" and
+ a7:"R\<^sub>c\<subseteq>1\<alpha>\<^sub>x" and a8: "(\<Gamma>\<^sub>c,Seq C Skip,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,S,R\<^sub>s,G\<^sub>s)" 
+shows "(\<Gamma>\<^sub>c,C,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,S,R\<^sub>s,G\<^sub>s)" sorry
+(*proof-
+{fix \<sigma> \<Sigma> 
+ assume a11: "(\<sigma>, \<Sigma>) \<in> \<xi>"    
+ then have "(\<Gamma>\<^sub>c,(C, Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(S, Normal \<Sigma>),R\<^sub>s,G\<^sub>s)"
+   apply (coinduction arbitrary: \<sigma> \<Sigma>)
+   apply simp
+   apply (rule conjId)+
+        apply (rule, rule, rule, rule)       
+        apply (frule Impl_Skip_sim1, fast+)
+       apply (blast dest: sim_env[OF _ a3 a6 a7])
+      apply (meson stepc_elim_cases1(1) stepc_elim_cases_Seq_skip_ev(1))
+     apply (rule, rule, rule)
+     apply (frule Impl_Skip_sim2[OF a6  a8], fast+)
+   using a0 apply auto[1] 
+   unfolding alpha_xstate_def by auto
+} thus ?thesis unfolding RGSim_pre_def by auto
+qed
+*)
+
+lemma Impl_Seq_Throw_sim1:
+  assumes 
+    a1:"\<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>e (LanguageCon.com.Seq LanguageCon.com.Throw C, Normal \<sigma>) \<rightarrow> (c\<^sub>c', \<sigma>')" and
+    a2:"(\<forall>\<sigma>n. \<sigma>' \<noteq> Normal \<sigma>n)"     
+  shows"\<exists>\<Sigma>'. (\<sigma>', \<Sigma>') \<in> \<alpha>\<^sub>x \<and>
+             (\<exists>c\<^sub>s'. (\<Gamma>\<^sub>s\<turnstile>\<^sub>c (S, Normal \<Sigma>) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', \<Sigma>') \<or>
+                      (\<exists>v. e = Some v \<and>
+                           (\<exists>a b. \<Gamma>\<^sub>s\<turnstile>\<^sub>c (S, Normal \<Sigma>) \<rightarrow>\<^sub>\<tau>\<^sup>* (a, b) \<and>
+                                  (\<exists>aa ba.
+                                      \<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>Some v (a, b) \<rightarrow> (aa, ba) \<and>
+                                      \<Gamma>\<^sub>s\<turnstile>\<^sub>c (aa, ba) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', \<Sigma>'))))) \<and>
+                     (Normal \<sigma>, \<sigma>') \<in> G\<^sub>c \<and> (\<Gamma>\<^sub>c,(c\<^sub>c', \<sigma>'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>)
+                     (\<Gamma>\<^sub>s,(c\<^sub>s', \<Sigma>'),R\<^sub>s,G\<^sub>s))"
+ using a1 a2
+    stepc_elim_seq_skip(2)[OF a1] prod.inject throw1 apply simp
+proof -
+  assume "\<And>P. \<lbrakk>\<And>c\<^sub>1' s'. \<lbrakk>c\<^sub>c' = LanguageCon.com.Seq c\<^sub>1' C \<and> \<sigma>' = s'; \<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>e (LanguageCon.com.Throw, Normal \<sigma>) \<rightarrow> (c\<^sub>1', s')\<rbrakk> \<Longrightarrow> P; \<And>s. \<lbrakk>e = \<tau>; False; \<sigma> = s\<rbrakk> \<Longrightarrow> P\<rbrakk> \<Longrightarrow> P"
+  then show ?thesis
+    by (metis (no_types) throw1)
+qed 
+
+lemma Impl_Seq_Throw_sim2: 
+  assumes  
+ a0:"\<forall>sn. ( sn,  sn)\<in>G\<^sub>c" and
+ a3: "(\<Gamma>\<^sub>c,Throw,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,S,R\<^sub>s,G\<^sub>s)" and
+ a4:"(\<sigma>, \<Sigma>) \<in> \<xi>" and
+ a5:"\<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>\<tau> (LanguageCon.com.Seq Throw C, Normal \<sigma>) \<rightarrow> (c\<^sub>c', Normal \<sigma>n')"
+shows "\<exists>c\<^sub>s' \<Sigma>n'.
+          \<Gamma>\<^sub>s\<turnstile>\<^sub>c (S, Normal \<Sigma>) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', Normal \<Sigma>n') \<and>
+          (\<sigma>n', \<Sigma>n') \<in> \<alpha> \<and>
+          (((Normal \<sigma>, Normal \<sigma>n'), Normal \<Sigma>, Normal \<Sigma>n') \<in> (G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and>
+          (c\<^sub>c' = LanguageCon.com.Seq LanguageCon.com.Throw C \<and> c\<^sub>s' = S \<and> (\<sigma>n', \<Sigma>n') \<in> \<xi> \<or>
+           (\<Gamma>\<^sub>c,(c\<^sub>c', Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s', Normal \<Sigma>n'),R\<^sub>s,G\<^sub>s))"  
+proof -
+  have a00:"c\<^sub>c' = Throw \<and> Normal \<sigma>n' = Normal \<sigma>" 
+    using  stepc_elim_seq_skip(2)[OF a5]  apply simp
+    using throw1  by metis 
+      
+  have rfgs:"(Normal \<Sigma>, Normal \<Sigma>)\<in> G\<^sub>s\<^sup>*" by auto
+  have f1: "\<forall>a c. (a, c) \<notin> \<xi> \<or> (\<Gamma>\<^sub>c,(Throw, Normal a),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(S, Normal c),R\<^sub>s,G\<^sub>s)"
+    by (meson RGSim_pre_def a3)
+  then have f2: "((Normal \<sigma>, Normal \<sigma>), Normal \<Sigma>, Normal \<Sigma>) \<in> (G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha>"
+    using a0 rfgs a4 related_transition_intro sim_alpha
+    by (metis rtrancl_idemp)
+  have "(\<sigma>, \<Sigma>) \<in> \<alpha>"
+    using f1 by (meson a4 sim_alpha)
+  then show ?thesis
+    using f2 f1 a00 a4 by auto
+qed      
+
+lemma Impl_Seq_Throw_sim: assumes a0:"\<xi> \<subseteq> \<alpha>" and 
+ a3:"Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>)" and
+ a6:"\<forall>sn. ( sn,  sn)\<in>G\<^sub>c" and
+ a7:"R\<^sub>c\<subseteq>1\<alpha>\<^sub>x" and a8: "(\<Gamma>\<^sub>c,Throw,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,S,R\<^sub>s,G\<^sub>s)" 
+shows "(\<Gamma>\<^sub>c,Seq Throw C,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,S,R\<^sub>s,G\<^sub>s)"
+proof-
+{fix \<sigma> \<Sigma> 
+ assume a11: "(\<sigma>, \<Sigma>) \<in> \<xi>"    
+ then have "(\<Gamma>\<^sub>c,(Seq Throw C, Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(S, Normal \<Sigma>),R\<^sub>s,G\<^sub>s)"
+   apply (coinduction arbitrary: \<sigma> \<Sigma>)
+   apply simp
+   apply (rule conjId)+
+        apply (rule, rule, rule, rule) 
+        apply (rule Impl_Seq_Throw_sim1, fast+)
+       apply (blast dest: sim_env[OF _ a3 a6 a7])   
+      apply (rule, rule, rule, rule)
+      apply (metis not_seq_skip_throw_ev)   
+     apply (rule, rule, rule, frule Impl_Seq_Throw_sim2[OF a6  a8], fast+)
    using a0 apply auto[1] 
    unfolding alpha_xstate_def by auto
 } thus ?thesis unfolding RGSim_pre_def by auto
@@ -5933,7 +6267,7 @@ proof-
     ultimately show ?thesis  by auto          
 qed 
   moreover have "(\<Gamma>\<^sub>c,(c\<^sub>c', Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(S, Normal \<Sigma>),R\<^sub>s,G\<^sub>s)"
-    using Impl_Skip_sim[OF a0' a1 a6  a7  a8] calculation 
+    using Impl_Seq_Skip_sim[OF a0' a1 a6  a7  a8] calculation 
     unfolding RGSim_pre_def by auto
   ultimately show ?thesis using a0' a0 a2 unfolding related_transitions_def by fast
 qed
@@ -6026,7 +6360,7 @@ proof-
     then have "(Normal \<sigma>, Normal \<sigma>n') \<in> G\<^sub>c \<and> (\<sigma>n', \<Sigma>)\<in> \<xi>\<^sub>1"
       using step_imp_normal_rel_ hoare a2 \<sigma>b by fast
     moreover have "(\<Gamma>\<^sub>c,(c\<^sub>c',Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(S, Normal \<Sigma>),R\<^sub>s,G\<^sub>s)"
-      using Impl_Skip_sim[OF a0' a1 a6  a7  a8] calculation a00 cc' 
+      using Impl_Seq_Skip_sim[OF a0' a1 a6  a7  a8] calculation a00 cc' 
       unfolding RGSim_pre_def by auto
     ultimately have ?thesis using step_s g_s a0' a0 a2
       unfolding related_transitions_def by auto
@@ -6173,7 +6507,7 @@ lemma dest_sim_tau_step1:
   by (erule sim_elim_cases,auto)
 
 
-lemma Spec_Skip_sim: assumes a0:"\<xi> \<subseteq> \<alpha>" and 
+lemma Spec_Seq_Skip_sim: assumes a0:"\<xi> \<subseteq> \<alpha>" and 
  a3:"Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>)" and
  a6:"\<forall>sn. ( sn,  sn)\<in>G\<^sub>c" and  
  a7:"R\<^sub>c\<subseteq>1\<alpha>\<^sub>x" and  a8: "(\<Gamma>\<^sub>c,C,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,S,R\<^sub>s,G\<^sub>s)" 
@@ -6309,6 +6643,129 @@ proof-
 } thus ?thesis unfolding RGSim_pre_def by auto
 qed
 
+  
+lemma Spec_Seq_Throw_sim: assumes a0:"\<xi> \<subseteq> \<alpha>" and 
+ a3:"Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>)" and
+ a6:"\<forall>sn. ( sn,  sn)\<in>G\<^sub>c" and  
+ a7:"R\<^sub>c\<subseteq>1\<alpha>\<^sub>x" 
+shows "(\<Gamma>\<^sub>c,Throw,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<xi>\<^sub>) (\<Gamma>\<^sub>s,Seq Throw S,R\<^sub>s,G\<^sub>s)"
+proof-
+{fix \<sigma>' \<Sigma>' 
+  assume a11: "(\<sigma>', \<Sigma>') \<in> \<xi>"     
+  then have "(\<Gamma>\<^sub>c,(Throw, Normal \<sigma>'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<xi>\<^sub>) (\<Gamma>\<^sub>s,(Seq Throw S, Normal \<Sigma>'),R\<^sub>s,G\<^sub>s)" 
+  proof (coinduction arbitrary: \<sigma>' \<Sigma>',simp)
+    {fix \<sigma>'' \<Sigma>''
+    assume a11:"(\<sigma>'', \<Sigma>'') \<in> \<xi>"
+    have x:"(\<Gamma>\<^sub>c,(Throw,Normal \<sigma>''),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<xi>\<^sub>) (\<Gamma>\<^sub>s,(Throw, Normal \<Sigma>''),R\<^sub>s,G\<^sub>s)"
+      using Throw_sound[OF a0 a3 a6 a7] a11 unfolding RGSim_pre_def by fastforce  
+    have step_s:"\<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>\<tau> (Seq Throw S, Normal \<Sigma>'') \<rightarrow> (Throw, Normal \<Sigma>'')"
+      using SeqThrowc by fastforce
+    have "(Normal \<sigma>'', Normal \<Sigma>'') \<in> \<alpha>\<^sub>x" unfolding alpha_xstate_def by auto
+    moreover have "(\<sigma>'', \<Sigma>'') \<in> \<alpha> " using a11 a0 by auto
+    moreover have "\<forall>c\<^sub>c' \<sigma>n'.
+           \<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>\<tau> (Throw, Normal \<sigma>'') \<rightarrow> (c\<^sub>c', Normal \<sigma>n') \<longrightarrow>
+           (\<exists>c\<^sub>s' \<Sigma>n'.
+               \<Gamma>\<^sub>s\<turnstile>\<^sub>c (Seq Throw S, Normal \<Sigma>'') \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', Normal \<Sigma>n') \<and>
+               (\<sigma>n', \<Sigma>n') \<in> \<alpha> \<and>
+               (((Normal \<sigma>'', Normal \<sigma>n'), Normal \<Sigma>'', Normal \<Sigma>n') \<in> (G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and>
+               (c\<^sub>c' = LanguageCon.com.Throw \<and>
+                c\<^sub>s' = LanguageCon.com.Seq LanguageCon.com.Throw S \<and> (\<sigma>n', \<Sigma>n') \<in> \<xi> \<or>
+                (\<Gamma>\<^sub>c,(c\<^sub>c', Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<xi>\<^sub>)
+                (\<Gamma>\<^sub>s,(c\<^sub>s', Normal \<Sigma>n'),R\<^sub>s,G\<^sub>s)))"  
+      using sim_elim_cases[OF x] step_s by (meson  converse_rtranclp_into_rtranclp) 
+  moreover have "\<forall>v c\<^sub>c' \<sigma>n'.
+           \<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>(Some v) (Throw, Normal \<sigma>'') \<rightarrow> (c\<^sub>c', Normal \<sigma>n') \<longrightarrow>
+           (\<exists>c\<^sub>s' \<Sigma>n'.
+               (\<exists>a b. \<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Seq Throw S, Normal \<Sigma>'') \<rightarrow>\<^sub>\<tau>\<^sup>* (a, b) \<and>
+                      (\<exists>aa ba. \<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>(Some v) (a, b) \<rightarrow> (aa, ba) \<and> \<Gamma>\<^sub>s\<turnstile>\<^sub>c (aa, ba) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', Normal \<Sigma>n'))) \<and>
+               (\<sigma>n', \<Sigma>n') \<in> \<alpha> \<and>
+               ((Normal \<sigma>'', Normal \<sigma>n'), Normal \<Sigma>'', Normal \<Sigma>n') \<in> ((G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and>
+               (c\<^sub>c' = Throw \<and> c\<^sub>s' = LanguageCon.com.Seq LanguageCon.com.Throw S \<and> (\<sigma>n', \<Sigma>n') \<in> \<xi> \<or>
+                (\<Gamma>\<^sub>c,(c\<^sub>c', Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<xi>\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s', Normal \<Sigma>n'),R\<^sub>s,G\<^sub>s)))" 
+    using throw1 by fast
+  moreover {
+    fix \<sigma>' \<Sigma>' 
+    assume a00:"((Normal \<sigma>'', \<sigma>'), Normal \<Sigma>'', \<Sigma>') \<in> (R\<^sub>c, R\<^sub>s\<^sup>*)\<^sub>\<alpha> \<and> (\<sigma>',\<Sigma>')\<in>\<alpha>\<^sub>x"
+    then have "(\<exists>\<sigma>''. \<sigma>' = Normal \<sigma>'' \<and> (\<exists>\<Sigma>''. \<Sigma>' = Normal \<Sigma>'' \<and> (\<sigma>'', \<Sigma>'') \<in> \<xi>)) \<or> (\<Gamma>\<^sub>c,(Throw, \<sigma>'),R\<^sub>c,G\<^sub>c)
+                 \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<xi>\<^sub>) (\<Gamma>\<^sub>s,(Seq Throw S, \<Sigma>'),R\<^sub>s,G\<^sub>s)"
+      using sim_env[OF  a11 a3 a6 a7 a00] by blast
+  }
+  moreover have "(Throw = LanguageCon.com.Skip \<longrightarrow>
+        (\<exists>\<Sigma>n'. ((Normal \<sigma>'', Normal \<sigma>''), Normal \<Sigma>'', Normal \<Sigma>n') \<in> (G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha> \<and>
+                (\<sigma>'', \<Sigma>n') \<in> \<gamma>\<^sub>n \<and>
+                \<gamma>\<^sub>n \<subseteq> \<alpha> \<and>
+                \<Gamma>\<^sub>s\<turnstile>\<^sub>c (Seq Throw S, Normal \<Sigma>'') \<rightarrow>\<^sub>\<tau>\<^sup>*
+                        (LanguageCon.com.Skip, Normal \<Sigma>n')))"
+    by auto
+  moreover have "(Throw = LanguageCon.com.Throw \<longrightarrow>
+        (\<exists>\<Sigma>n'. ((Normal \<sigma>'', Normal \<sigma>''), Normal \<Sigma>'', Normal \<Sigma>n') \<in> (G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha> \<and>
+                (\<sigma>'', \<Sigma>n') \<in> \<xi> \<and>
+                \<xi> \<subseteq> \<alpha> \<and>
+                \<Gamma>\<^sub>s\<turnstile>\<^sub>c (Seq Throw S, Normal \<Sigma>'') \<rightarrow>\<^sub>\<tau>\<^sup>*
+                        (LanguageCon.com.Throw, Normal \<Sigma>n')))"
+    using sim_elim_cases[OF x] step_s converse_rtranclp_into_rtranclp
+    by smt
+  moreover have"\<forall>\<sigma>' c\<^sub>c' e.
+           \<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>e (Throw, Normal \<sigma>'') \<rightarrow> (c\<^sub>c', \<sigma>') \<and> (\<forall>\<sigma>n. \<sigma>' \<noteq> Normal \<sigma>n) \<longrightarrow>
+           (\<exists>\<Sigma>'. (\<sigma>', \<Sigma>') \<in> \<alpha>\<^sub>x \<and>
+                  (\<exists>c\<^sub>s'. (\<Gamma>\<^sub>s\<turnstile>\<^sub>c (Seq Throw S, Normal \<Sigma>'') \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', \<Sigma>') \<or>
+                           (\<exists>v. e = Some v \<and>
+                                (\<exists>a b. \<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Seq Throw S, Normal \<Sigma>'') \<rightarrow>\<^sub>\<tau>\<^sup>*
+                                               (a, b) \<and>
+                                       (\<exists>aa ba. \<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>Some v (a, b) \<rightarrow> (aa, ba) \<and>
+                                                \<Gamma>\<^sub>s\<turnstile>\<^sub>c (aa, ba) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', \<Sigma>'))))) \<and> (Normal \<sigma>'',\<sigma>')\<in>G\<^sub>c \<and>
+                          (\<Gamma>\<^sub>c,(c\<^sub>c', \<sigma>'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<xi>\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s', \<Sigma>'),R\<^sub>s,G\<^sub>s)))" 
+      using throw1 by fast
+   ultimately show 
+      "(Normal \<sigma>'', Normal \<Sigma>'') \<in> \<alpha>\<^sub>x \<and>
+       (\<sigma>'', \<Sigma>'') \<in> \<alpha> \<and>
+       (\<forall>c\<^sub>c' \<sigma>n'.
+           \<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>\<tau> (Throw, Normal \<sigma>'') \<rightarrow> (c\<^sub>c', Normal \<sigma>n') \<longrightarrow>
+           (\<exists>c\<^sub>s' \<Sigma>n'.
+               \<Gamma>\<^sub>s\<turnstile>\<^sub>c (Seq Throw S, Normal \<Sigma>'') \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', Normal \<Sigma>n') \<and>
+               (\<sigma>n', \<Sigma>n') \<in> \<alpha> \<and>
+               (((Normal \<sigma>'', Normal \<sigma>n'), Normal \<Sigma>'', Normal \<Sigma>n') \<in> (G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and>
+               (c\<^sub>c' = LanguageCon.com.Throw \<and>
+                c\<^sub>s' = LanguageCon.com.Seq LanguageCon.com.Throw S \<and> (\<sigma>n', \<Sigma>n') \<in> \<xi> \<or>
+                (\<Gamma>\<^sub>c,(c\<^sub>c', Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<xi>\<^sub>)
+                (\<Gamma>\<^sub>s,(c\<^sub>s', Normal \<Sigma>n'),R\<^sub>s,G\<^sub>s)))) \<and>
+       (\<forall>v c\<^sub>c' \<sigma>n'.
+           \<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>(Some v) (Throw, Normal \<sigma>'') \<rightarrow> (c\<^sub>c', Normal \<sigma>n') \<longrightarrow>
+           (\<exists>c\<^sub>s' \<Sigma>n'.
+               (\<exists>a b. \<Gamma>\<^sub>s\<turnstile>\<^sub>c (Seq Throw S, Normal \<Sigma>'') \<rightarrow>\<^sub>\<tau>\<^sup>* (a, b) \<and>
+                      (\<exists>aa ba.
+                          \<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>(Some v) (a, b) \<rightarrow> (aa, ba) \<and>
+                          \<Gamma>\<^sub>s\<turnstile>\<^sub>c (aa, ba) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', Normal \<Sigma>n'))) \<and>
+               (\<sigma>n', \<Sigma>n') \<in> \<alpha> \<and>
+               (((Normal \<sigma>'', Normal \<sigma>n'), Normal \<Sigma>'', Normal \<Sigma>n') \<in> (G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and>
+               (c\<^sub>c' = LanguageCon.com.Throw \<and>
+                c\<^sub>s' = LanguageCon.com.Seq LanguageCon.com.Throw S \<and> (\<sigma>n', \<Sigma>n') \<in> \<xi> \<or>
+                (\<Gamma>\<^sub>c,(c\<^sub>c', Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<xi>\<^sub>)
+                (\<Gamma>\<^sub>s,(c\<^sub>s', Normal \<Sigma>n'),R\<^sub>s,G\<^sub>s)))) \<and>
+       (\<forall>\<sigma>' \<Sigma>'.
+           (((Normal \<sigma>'', \<sigma>'), Normal \<Sigma>'', \<Sigma>') \<in> (R\<^sub>c, R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and> (\<sigma>', \<Sigma>') \<in> \<alpha>\<^sub>x \<longrightarrow>
+           (\<exists>\<sigma>''. \<sigma>' = Normal \<sigma>'' \<and> (\<exists>\<Sigma>''. \<Sigma>' = Normal \<Sigma>'' \<and> (\<sigma>'', \<Sigma>'') \<in> \<xi>)) \<or>
+           (\<Gamma>\<^sub>c,(LanguageCon.com.Throw, \<sigma>'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<xi>\<^sub>)
+           (\<Gamma>\<^sub>s,(LanguageCon.com.Seq LanguageCon.com.Throw S, \<Sigma>'),R\<^sub>s,G\<^sub>s)) \<and>
+       (\<exists>\<Sigma>n'. (((Normal \<sigma>'', Normal \<sigma>''), Normal \<Sigma>'', Normal \<Sigma>n') \<in> (G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and>
+               (\<sigma>'', \<Sigma>n') \<in> \<xi> \<and> \<xi> \<subseteq> \<alpha> \<and>
+               \<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Seq LanguageCon.com.Throw S, Normal \<Sigma>'') \<rightarrow>\<^sub>\<tau>\<^sup>*
+                       (LanguageCon.com.Throw, Normal \<Sigma>n')) \<and>
+       (\<forall>\<sigma>' c\<^sub>c' e.
+           \<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>e (LanguageCon.com.Throw, Normal \<sigma>'') \<rightarrow> (c\<^sub>c', \<sigma>') \<and>
+           (\<forall>\<sigma>n. \<sigma>' \<noteq> Normal \<sigma>n) \<longrightarrow>
+           (\<exists>\<Sigma>'. (\<sigma>', \<Sigma>') \<in> \<alpha>\<^sub>x \<and>
+                  (\<exists>c\<^sub>s'. (\<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Seq LanguageCon.com.Throw S, Normal \<Sigma>'') \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', \<Sigma>') \<or>
+                         (\<exists>v. e = Some v \<and>
+                            (\<exists>a b. \<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Seq Throw S, Normal \<Sigma>'') \<rightarrow>\<^sub>\<tau>\<^sup>* (a, b) \<and> (\<exists>aa ba. \<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>Some v (a, b) \<rightarrow> (aa, ba) \<and>
+                     \<Gamma>\<^sub>s\<turnstile>\<^sub>c (aa, ba) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', \<Sigma>'))))) \<and>
+                     (Normal \<sigma>'', \<sigma>') \<in> G\<^sub>c \<and> 
+                       (\<Gamma>\<^sub>c,(c\<^sub>c', \<sigma>'),R\<^sub>c,G\<^sub>c)\<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<xi>\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s', \<Sigma>'),R\<^sub>s,G\<^sub>s)))) "
+     by blast
+ } qed
+} thus ?thesis unfolding RGSim_pre_def by auto
+qed
+
 
 
 lemma spec_mod_state_only_atomic_tau_sound1:
@@ -6371,7 +6828,7 @@ proof-
     then have "(Normal \<sigma>, Normal \<sigma>n') \<in> G\<^sub>c \<and> (\<sigma>n', \<Sigma>)\<in> \<xi>\<^sub>1"
       using step_imp_normal_rel_ hoare a2 \<sigma>b by fast
     moreover have "(\<Gamma>\<^sub>c,(c\<^sub>c',Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(S, Normal \<Sigma>),R\<^sub>s,G\<^sub>s)"
-      using Impl_Skip_sim[OF a0' a1 a6  a7 a8] calculation a00 cc' 
+      using Impl_Seq_Skip_sim[OF a0' a1 a6  a7 a8] calculation a00 cc' 
       unfolding RGSim_pre_def by auto
     ultimately have ?thesis using step_s g_s a0' a0 a2
       unfolding related_transitions_def by auto
@@ -6437,7 +6894,7 @@ proof-
   moreover have "\<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>\<tau> (Seq S1 S2, Normal \<Sigma>) \<rightarrow> (Seq Skip S2, Normal \<Sigma>')"
     using Seqc calculation by fastforce
   moreover have x:"(\<Gamma>\<^sub>c,(C,Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(Seq Skip S2, Normal \<Sigma>'),R\<^sub>s,G\<^sub>s)"
-    using  calculation Spec_Skip_sim[OF a1 a1' a2  a4 a10] 
+    using  calculation Spec_Seq_Skip_sim[OF a1 a1' a2  a4 a10] 
     unfolding RGSim_pre_def by auto  
   moreover have "(\<exists>\<Sigma>''. (\<sigma>', \<Sigma>'') \<in> \<alpha>\<^sub>x \<and>
                (\<exists>c\<^sub>s'. (\<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Seq Skip S2, Normal \<Sigma>') \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', \<Sigma>'') \<or>
@@ -6475,7 +6932,7 @@ obtain \<Sigma>' where
   moreover have step:"\<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>\<tau> (Seq S1 S2, Normal \<Sigma>) \<rightarrow> (Seq Skip S2, Normal \<Sigma>')"
     using Seqc calculation by fastforce
   moreover have x:"(\<Gamma>\<^sub>c,(C,Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(Seq Skip S2, Normal \<Sigma>'),R\<^sub>s,G\<^sub>s)"
-    using  calculation Spec_Skip_sim[OF a1 a1' a2  a4  a10] 
+    using  calculation Spec_Seq_Skip_sim[OF a1 a1' a2  a4  a10] 
     unfolding RGSim_pre_def by auto  
   ultimately obtain \<Sigma>n' where sim:"((Normal \<sigma>, Normal \<sigma>), Normal \<Sigma>', Normal \<Sigma>n') \<in> ((G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and>
                  (\<sigma>, \<Sigma>n') \<in> \<gamma>\<^sub>a \<and>
@@ -6511,7 +6968,7 @@ obtain \<Sigma>' where
   moreover have step:"\<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>\<tau> (Seq S1 S2, Normal \<Sigma>) \<rightarrow> (Seq Skip S2, Normal \<Sigma>')"
     using Seqc calculation by fastforce
   moreover have x:"(\<Gamma>\<^sub>c,(C,Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(Seq Skip S2, Normal \<Sigma>'),R\<^sub>s,G\<^sub>s)"
-    using  calculation Spec_Skip_sim[OF a1 a1' a2  a4 a10] 
+    using  calculation Spec_Seq_Skip_sim[OF a1 a1' a2  a4 a10] 
     unfolding RGSim_pre_def by auto  
   ultimately obtain \<Sigma>n' where sim:"((Normal \<sigma>, Normal \<sigma>), Normal \<Sigma>', Normal \<Sigma>n') \<in> ((G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and>
              (\<sigma>, \<Sigma>n') \<in> \<gamma>\<^sub>n \<and> \<gamma>\<^sub>n \<subseteq> \<alpha> \<and> \<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Seq Skip S2, Normal \<Sigma>') \<rightarrow>\<^sub>\<tau>\<^sup>* (LanguageCon.com.Skip, Normal \<Sigma>n')"   
@@ -6548,7 +7005,7 @@ proof-
   moreover have "\<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>\<tau> (Seq S1 S2, Normal \<Sigma>) \<rightarrow> (Seq Skip S2, Normal \<Sigma>')"
     using Seqc calculation by fastforce
   moreover have x:"(\<Gamma>\<^sub>c,(C,Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(Seq Skip S2, Normal \<Sigma>'),R\<^sub>s,G\<^sub>s)"
-    using  calculation Spec_Skip_sim[OF a1 a1' a2  a4  a10] 
+    using  calculation Spec_Seq_Skip_sim[OF a1 a1' a2  a4  a10] 
     unfolding RGSim_pre_def by auto  
   moreover obtain c\<^sub>s' \<Sigma>n' where 
         "(\<exists>a b. \<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Seq LanguageCon.com.Skip S2, Normal \<Sigma>') \<rightarrow>\<^sub>\<tau>\<^sup>* (a, b) \<and>
@@ -6586,7 +7043,7 @@ proof-
   moreover have "\<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>\<tau> (Seq S1 S2, Normal \<Sigma>) \<rightarrow> (Seq Skip S2, Normal \<Sigma>')"
     using Seqc calculation by fastforce
   moreover have x:"(\<Gamma>\<^sub>c,(C,Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(Seq Skip S2, Normal \<Sigma>'),R\<^sub>s,G\<^sub>s)"
-    using  calculation Spec_Skip_sim[OF a1 a1' a2 a4 a10] 
+    using  calculation Spec_Seq_Skip_sim[OF a1 a1' a2 a4 a10] 
     unfolding RGSim_pre_def by auto  
   moreover obtain c\<^sub>s' \<Sigma>n' where 
         "\<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Seq Skip S2, Normal \<Sigma>') \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', Normal \<Sigma>n') \<and>
@@ -6742,7 +7199,7 @@ proof-
     ultimately show ?thesis  by auto          
 qed 
   moreover have "(\<Gamma>\<^sub>c,(c\<^sub>c', Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(S, Normal \<Sigma>),R\<^sub>s,G\<^sub>s)"
-    using Impl_Skip_sim[OF a0' a1 a6  a7  a8] calculation 
+    using Impl_Seq_Skip_sim[OF a0' a1 a6  a7  a8] calculation 
     unfolding RGSim_pre_def by auto
   ultimately show ?thesis using a0' a0 a2 unfolding related_transitions_def by fast
 qed
@@ -6801,7 +7258,7 @@ lemma spec_mod_non_await_sound1: assumes
                (\<exists>c\<^sub>s'. (\<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Seq S1 S2, Normal \<Sigma>) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', \<Sigma>') \<or>
                         (\<exists>v. e = Some v \<and>
                              (\<exists>a b. \<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Seq S1 S2, Normal \<Sigma>) \<rightarrow>\<^sub>\<tau>\<^sup>* (a, b) \<and>
-                                    (\<exists>aa ba. \<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>Some v (a, b) \<rightarrow> (aa, ba) \<and>
+                                    (\<exists>aa ba. \<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>(Some v) (a, b) \<rightarrow> (aa, ba) \<and>
                                              \<Gamma>\<^sub>s\<turnstile>\<^sub>c (aa, ba) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', \<Sigma>'))))) \<and> (Normal \<sigma>,\<sigma>')\<in>G\<^sub>c \<and>
                        (\<Gamma>\<^sub>c,(c\<^sub>c', \<sigma>'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s', \<Sigma>'),R\<^sub>s,G\<^sub>s)))"
 proof-
@@ -6811,7 +7268,7 @@ proof-
   moreover have "\<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>\<tau> (Seq S1 S2, Normal \<Sigma>) \<rightarrow> (Seq Skip S2, Normal \<Sigma>')"
     using Seqc calculation by fastforce
   moreover have x:"(\<Gamma>\<^sub>c,(C,Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(Seq Skip S2, Normal \<Sigma>'),R\<^sub>s,G\<^sub>s)"
-    using  calculation Spec_Skip_sim[OF a1 a1' a2  a4  a8] 
+    using  calculation Spec_Seq_Skip_sim[OF a1 a1' a2  a4  a8] 
     unfolding RGSim_pre_def by auto  
   moreover have "(\<exists>\<Sigma>''. (\<sigma>', \<Sigma>'') \<in> \<alpha>\<^sub>x \<and>
                (\<exists>c\<^sub>s'. (\<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Seq Skip S2, Normal \<Sigma>') \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', \<Sigma>'') \<or>
@@ -6847,7 +7304,7 @@ proof-
   moreover have step:"\<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>\<tau> (Seq S1 S2, Normal \<Sigma>) \<rightarrow> (Seq Skip S2, Normal \<Sigma>')"
     using Seqc calculation by fastforce
   moreover have x:"(\<Gamma>\<^sub>c,(C,Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(Seq Skip S2, Normal \<Sigma>'),R\<^sub>s,G\<^sub>s)"
-    using  calculation Spec_Skip_sim[OF a1 a1' a2  a4 a8] 
+    using  calculation Spec_Seq_Skip_sim[OF a1 a1' a2  a4 a8] 
     unfolding RGSim_pre_def by auto  
   ultimately obtain \<Sigma>n' where sim:"((Normal \<sigma>, Normal \<sigma>), Normal \<Sigma>', Normal \<Sigma>n') \<in> ((G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and>
                  (\<sigma>, \<Sigma>n') \<in> \<gamma>\<^sub>a \<and>
@@ -6881,7 +7338,7 @@ obtain \<Sigma>' where
   moreover have step:"\<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>\<tau> (Seq S1 S2, Normal \<Sigma>) \<rightarrow> (Seq Skip S2, Normal \<Sigma>')"
     using Seqc calculation by fastforce
   moreover have x:"(\<Gamma>\<^sub>c,(C,Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(Seq Skip S2, Normal \<Sigma>'),R\<^sub>s,G\<^sub>s)"
-    using  calculation Spec_Skip_sim[OF a1 a1' a2  a4  a8] 
+    using  calculation Spec_Seq_Skip_sim[OF a1 a1' a2  a4  a8] 
     unfolding RGSim_pre_def by auto  
   ultimately obtain \<Sigma>n' where sim:"((Normal \<sigma>, Normal \<sigma>), Normal \<Sigma>', Normal \<Sigma>n') \<in> ((G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and>
              (\<sigma>, \<Sigma>n') \<in> \<gamma>\<^sub>n \<and> \<gamma>\<^sub>n \<subseteq> \<alpha> \<and> \<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Seq Skip S2, Normal \<Sigma>') \<rightarrow>\<^sub>\<tau>\<^sup>* (LanguageCon.com.Skip, Normal \<Sigma>n')"   
@@ -6916,7 +7373,7 @@ proof-
   moreover have "\<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>\<tau> (Seq S1 S2, Normal \<Sigma>) \<rightarrow> (Seq Skip S2, Normal \<Sigma>')"
     using Seqc calculation by fastforce
   moreover have x:"(\<Gamma>\<^sub>c,(C,Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(Seq Skip S2, Normal \<Sigma>'),R\<^sub>s,G\<^sub>s)"
-    using  calculation Spec_Skip_sim[OF a1 a1' a2  a4 a8] 
+    using  calculation Spec_Seq_Skip_sim[OF a1 a1' a2  a4 a8] 
     unfolding RGSim_pre_def by auto  
   moreover obtain c\<^sub>s' \<Sigma>n' where 
         "(\<exists>a b. \<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Seq LanguageCon.com.Skip S2, Normal \<Sigma>') \<rightarrow>\<^sub>\<tau>\<^sup>* (a, b) \<and>
@@ -6952,7 +7409,7 @@ proof-
   moreover have "\<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>\<tau> (Seq S1 S2, Normal \<Sigma>) \<rightarrow> (Seq Skip S2, Normal \<Sigma>')"
     using Seqc calculation by fastforce
   moreover have x:"(\<Gamma>\<^sub>c,(C,Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(Seq Skip S2, Normal \<Sigma>'),R\<^sub>s,G\<^sub>s)"
-    using  calculation Spec_Skip_sim[OF a1 a1' a2  a4  a8] 
+    using  calculation Spec_Seq_Skip_sim[OF a1 a1' a2  a4  a8] 
     unfolding RGSim_pre_def by auto  
   moreover obtain c\<^sub>s' \<Sigma>n' where 
         "\<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Seq Skip S2, Normal \<Sigma>') \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', Normal \<Sigma>n') \<and>
@@ -7002,14 +7459,14 @@ lemma If_branch_sim:
   a2:"Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>)" and 
   a3:"(\<forall>s. ( s, s)\<in>G\<^sub>c)" and 
   a4:"R\<^sub>c\<subseteq>1\<alpha>\<^sub>x" and
-  a5:"\<xi> \<subseteq> (b\<^sub>c \<rightleftharpoons> b\<^sub>s)" and a6:"\<xi>\<^sub>1 = \<xi> \<inter> (b\<^sub>c \<odot> b\<^sub>s)" and 
-  a7:"\<xi>\<^sub>2 = \<xi> \<inter> ((-b\<^sub>c) \<odot> (-b\<^sub>s) )" and  
-  a8:"(\<sigma>,\<Sigma>)\<in>\<xi>" and
-  a9:"(\<Gamma>\<^sub>c,c1\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>1\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,c1\<^sub>s,R\<^sub>s,G\<^sub>s)" and 
-  a10:"(\<Gamma>\<^sub>c,c2\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>2\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,c2\<^sub>s,R\<^sub>s,G\<^sub>s)"
+  a5:"\<xi>\<^sub>1= \<xi> \<inter> (b\<^sub>c \<odot> {s. True})" and 
+  a6:"\<xi>\<^sub>2= \<xi> \<inter> (-(b\<^sub>c) \<odot> {s. True} )" and  
+  a7:"(\<sigma>,\<Sigma>)\<in>\<xi>" and
+  a9:"(\<Gamma>\<^sub>c,c1\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>1\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,c\<^sub>s,R\<^sub>s,G\<^sub>s)" and 
+  a10:"(\<Gamma>\<^sub>c,c2\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>2\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,c\<^sub>s,R\<^sub>s,G\<^sub>s)"
 shows  
-  "(\<Gamma>\<^sub>c,(Cond b\<^sub>c c1\<^sub>c c2\<^sub>c,Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(Cond b\<^sub>s c1\<^sub>s c2\<^sub>s,Normal \<Sigma>),R\<^sub>s,G\<^sub>s)"
-using  a1 a2 a3 a4  a5 a6 a7  a8 a9 a10
+  "(\<Gamma>\<^sub>c,(Cond b\<^sub>c c1\<^sub>c c2\<^sub>c,Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s,Normal \<Sigma>),R\<^sub>s,G\<^sub>s)"
+using  a1 a2 a3 a4  a5 a6 a7  a9 a10
   proof(coinduction arbitrary: \<sigma> \<Sigma>,clarsimp)    
     fix \<sigma>n \<Sigma>n
     assume 
@@ -7024,28 +7481,27 @@ using  a1 a2 a3 a4  a5 a6 a7  a8 a9 a10
            (((Normal \<sigma>n, \<sigma>'), Normal \<Sigma>n, \<Sigma>') \<in> (R\<^sub>c, R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and> (\<sigma>', \<Sigma>')\<in> \<alpha>\<^sub>x \<longrightarrow>
            (\<exists>\<sigma>n'. \<sigma>' = Normal \<sigma>n' \<and> (\<exists>\<Sigma>n'. \<Sigma>' = Normal \<Sigma>n' \<and> (\<sigma>n', \<Sigma>n') \<in> \<xi>)) \<or>
            (\<Gamma>\<^sub>c,(Cond b\<^sub>c c1\<^sub>c c2\<^sub>c, \<sigma>'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>)
-           (\<Gamma>\<^sub>s,(Cond b\<^sub>s c1\<^sub>s c2\<^sub>s, \<Sigma>'),R\<^sub>s,G\<^sub>s)" 
+           (\<Gamma>\<^sub>s,(c\<^sub>s, \<Sigma>'),R\<^sub>s,G\<^sub>s)" 
       using sim_env[OF a0 a3 a13 a4] by blast
     moreover have "\<forall>v c\<^sub>c' \<sigma>n'.
            \<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>(Some v) (LanguageCon.com.Cond b\<^sub>c c1\<^sub>c c2\<^sub>c, Normal \<sigma>n) \<rightarrow> (c\<^sub>c', Normal \<sigma>n') \<longrightarrow>
            (\<exists>c\<^sub>s' \<Sigma>n'.
-               (\<exists>a b. \<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Cond b\<^sub>s c1\<^sub>s c2\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>\<tau>\<^sup>* (a, b) \<and>
-                      (\<exists>aa ba. \<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>(Some v) (a, b) \<rightarrow> (aa, ba) \<and> \<Gamma>\<^sub>s\<turnstile>\<^sub>c (aa, ba) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', Normal \<Sigma>n'))) \<and>
+               (\<exists>a b. \<Gamma>\<^sub>s\<turnstile>\<^sub>c (c\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>\<tau>\<^sup>* (a, b) \<and>
+                      (\<exists>aa ba. \<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>Some v (a, b) \<rightarrow> (aa, ba) \<and>
+                               \<Gamma>\<^sub>s\<turnstile>\<^sub>c (aa, ba) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', Normal \<Sigma>n'))) \<and>
                (\<sigma>n', \<Sigma>n') \<in> \<alpha> \<and>
-               (((Normal \<sigma>n, Normal \<sigma>n'), Normal \<Sigma>n, Normal \<Sigma>n') \<in> (G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and>
-               (c\<^sub>c' = LanguageCon.com.Cond b\<^sub>c c1\<^sub>c c2\<^sub>c \<and>
-                c\<^sub>s' = LanguageCon.com.Cond b\<^sub>s c1\<^sub>s c2\<^sub>s \<and> (\<sigma>n', \<Sigma>n') \<in> \<xi> \<or>
+               ((Normal \<sigma>n, Normal \<sigma>n'), Normal \<Sigma>n, Normal \<Sigma>n') \<in> (G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha> \<and>
+               (c\<^sub>c' = LanguageCon.com.Cond b\<^sub>c c1\<^sub>c c2\<^sub>c \<and> c\<^sub>s' = c\<^sub>s \<and> (\<sigma>n', \<Sigma>n') \<in> \<xi> \<or>
                 (\<Gamma>\<^sub>c,(c\<^sub>c', Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s', Normal \<Sigma>n'),R\<^sub>s,G\<^sub>s)))"
       by (metis CRef.stepc_elim_cases(10) CRef.stepc_elim_cases(9) 
                option.distinct(1) stepc_Normal_elim_cases(6) stepce_stepc) 
     moreover have "\<forall>c\<^sub>c' \<sigma>n'.
            \<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>\<tau> (LanguageCon.com.Cond b\<^sub>c c1\<^sub>c c2\<^sub>c, Normal \<sigma>n) \<rightarrow> (c\<^sub>c', Normal \<sigma>n') \<longrightarrow>
            (\<exists>c\<^sub>s' \<Sigma>n'.
-               \<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Cond b\<^sub>s c1\<^sub>s c2\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', Normal \<Sigma>n') \<and>
+               \<Gamma>\<^sub>s\<turnstile>\<^sub>c (c\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', Normal \<Sigma>n') \<and>
                (\<sigma>n', \<Sigma>n') \<in> \<alpha> \<and>
-               (((Normal \<sigma>n, Normal \<sigma>n'), Normal \<Sigma>n, Normal \<Sigma>n') \<in> (G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and>
-               (c\<^sub>c' = LanguageCon.com.Cond b\<^sub>c c1\<^sub>c c2\<^sub>c \<and>
-                c\<^sub>s' = LanguageCon.com.Cond b\<^sub>s c1\<^sub>s c2\<^sub>s \<and> (\<sigma>n', \<Sigma>n') \<in> \<xi> \<or>
+               ((Normal \<sigma>n, Normal \<sigma>n'), Normal \<Sigma>n, Normal \<Sigma>n') \<in> (G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha> \<and>
+               (c\<^sub>c' = LanguageCon.com.Cond b\<^sub>c c1\<^sub>c c2\<^sub>c \<and> c\<^sub>s' = c\<^sub>s \<and> (\<sigma>n', \<Sigma>n') \<in> \<xi> \<or>
                 (\<Gamma>\<^sub>c,(c\<^sub>c', Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s', Normal \<Sigma>n'),R\<^sub>s,G\<^sub>s)))"
     proof -
       {fix c\<^sub>c' \<sigma>n'
@@ -7059,11 +7515,10 @@ using  a1 a2 a3 a4  a5 a6 a7  a8 a9 a10
         {
           assume c:"c\<^sub>c' = c1\<^sub>c \<and> \<sigma>n' \<in> b\<^sub>c"
           then have sig1:"(\<sigma>n',  \<Sigma>n) \<in> \<xi>\<^sub>1"
-            using a0 a5 a6 a7 eqs unfolding eq_rel_def ToNorm_def and_rel_def by auto
-          then have sn_inb:"\<Sigma>n\<in>b\<^sub>s" using a6 unfolding and_rel_def by auto
-          then have steps:"\<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Cond b\<^sub>s c1\<^sub>s c2\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>\<tau>\<^sup>* (c1\<^sub>s, Normal \<Sigma>n)"          
-            by (simp add: sn_inb r_into_rtranclp stepce.CondTruec)        
-          have x:"(\<Gamma>\<^sub>c,(c1\<^sub>c, Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c1\<^sub>s, Normal \<Sigma>n),R\<^sub>s,G\<^sub>s)" 
+            using a0 a5 a6 a7 eqs unfolding eq_rel_def ToNorm_def and_rel_def by auto          
+          then have steps:"\<Gamma>\<^sub>s\<turnstile>\<^sub>c (c\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s, Normal \<Sigma>n)"          
+            by (simp add:  r_into_rtranclp )        
+          have x:"(\<Gamma>\<^sub>c,(c1\<^sub>c, Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s, Normal \<Sigma>n),R\<^sub>s,G\<^sub>s)" 
             using a9  sig1
             unfolding RGSim_pre_def by auto
           note l = conjI[OF x steps]
@@ -7072,76 +7527,77 @@ using  a1 a2 a3 a4  a5 a6 a7  a8 a9 a10
           assume c:"c\<^sub>c' = c2\<^sub>c \<and> \<sigma>n' \<in> -b\<^sub>c"
           then have sig1:"(\<sigma>n', \<Sigma>n) \<in> \<xi>\<^sub>2"
             using a0 a5 a6 a7 eqs unfolding eq_rel_def ToNorm_def and_rel_def by auto
-          then have sn_inb:"\<Sigma>n\<in>-b\<^sub>s" using a7 unfolding and_rel_def by auto
-          then have steps:"\<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Cond b\<^sub>s c1\<^sub>s c2\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>\<tau>\<^sup>* (c2\<^sub>s, Normal \<Sigma>n)"          
-            by (simp add: sn_inb r_into_rtranclp stepce.CondFalsec)        
-          have x:"(\<Gamma>\<^sub>c,(c2\<^sub>c, Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c2\<^sub>s, Normal \<Sigma>n),R\<^sub>s,G\<^sub>s)" 
+          then have steps:"\<Gamma>\<^sub>s\<turnstile>\<^sub>c (c\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s, Normal \<Sigma>n)"          
+            by (simp add:  r_into_rtranclp)        
+          have x:"(\<Gamma>\<^sub>c,(c2\<^sub>c, Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s, Normal \<Sigma>n),R\<^sub>s,G\<^sub>s)" 
             using a10  sig1
             unfolding RGSim_pre_def by auto
-          note l = conjI[OF x steps]
+          note l = conjI[OF x steps]          
         } 
-        then have "\<exists>c\<^sub>s' \<Sigma>n'.
-               \<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Cond b\<^sub>s c1\<^sub>s c2\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', Normal \<Sigma>n') \<and>
+        then have "(\<exists>c\<^sub>s' \<Sigma>n'.
+               \<Gamma>\<^sub>s\<turnstile>\<^sub>c (c\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', Normal \<Sigma>n') \<and>
                (\<sigma>n', \<Sigma>n') \<in> \<alpha> \<and>
-               (((Normal \<sigma>n, Normal \<sigma>n'), Normal \<Sigma>n, Normal \<Sigma>n') \<in> (G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and>
-               (c\<^sub>c' = LanguageCon.com.Cond b\<^sub>c c1\<^sub>c c2\<^sub>c \<and>
-                c\<^sub>s' = LanguageCon.com.Cond b\<^sub>s c1\<^sub>s c2\<^sub>s \<and> (\<sigma>n', \<Sigma>n') \<in> \<xi> \<or>
-                (\<Gamma>\<^sub>c,(c\<^sub>c', Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s', Normal \<Sigma>n'),R\<^sub>s,G\<^sub>s))" 
-          using guar l h  eqs calculation(1) by auto  
+               ((Normal \<sigma>n, Normal \<sigma>n'), Normal \<Sigma>n, Normal \<Sigma>n') \<in> (G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha> \<and>
+               (c\<^sub>c' = LanguageCon.com.Cond b\<^sub>c c1\<^sub>c c2\<^sub>c \<and> c\<^sub>s' = c\<^sub>s \<and> (\<sigma>n', \<Sigma>n') \<in> \<xi> \<or>
+                (\<Gamma>\<^sub>c,(c\<^sub>c', Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s', Normal \<Sigma>n'),R\<^sub>s,G\<^sub>s)))" 
+          using guar l h  eqs calculation(1) by fastforce
        } thus ?thesis by auto
      qed
      moreover have"\<forall>\<sigma>'' c\<^sub>c' e.
-           \<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>e (LanguageCon.com.Cond b\<^sub>c c1\<^sub>c c2\<^sub>c, Normal \<sigma>n) \<rightarrow> (c\<^sub>c', \<sigma>'') \<and> (\<forall>\<sigma>n. \<sigma>'' \<noteq> Normal \<sigma>n) \<longrightarrow>
+           \<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>e (LanguageCon.com.Cond b\<^sub>c c1\<^sub>c c2\<^sub>c, Normal \<sigma>n) \<rightarrow> (c\<^sub>c', \<sigma>'') \<and>
+           (\<forall>\<sigma>n. \<sigma>'' \<noteq> Normal \<sigma>n) \<longrightarrow>
            (\<exists>\<Sigma>''. (\<sigma>'', \<Sigma>'') \<in> \<alpha>\<^sub>x \<and>
-                   (\<exists>c\<^sub>s'. (\<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Cond b\<^sub>s c1\<^sub>s c2\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', \<Sigma>'') \<or>
+                   (\<exists>c\<^sub>s'. (\<Gamma>\<^sub>s\<turnstile>\<^sub>c (c\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', \<Sigma>'') \<or>
                             (\<exists>v. e = Some v \<and>
-                                 (\<exists>a b. \<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Cond b\<^sub>s c1\<^sub>s c2\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>\<tau>\<^sup>* (a, b) \<and>
-                                        (\<exists>aa ba. \<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>(Some v) (a, b) \<rightarrow> (aa, ba) \<and>
-                                                 \<Gamma>\<^sub>s\<turnstile>\<^sub>c (aa, ba) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', \<Sigma>'')))))  \<and> (Normal \<sigma>n,\<sigma>'')\<in>G\<^sub>c \<and> 
-                           (\<Gamma>\<^sub>c,(c\<^sub>c', \<sigma>''),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s', \<Sigma>''),R\<^sub>s,G\<^sub>s)))"
+                                 (\<exists>a b. \<Gamma>\<^sub>s\<turnstile>\<^sub>c (c\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>\<tau>\<^sup>* (a, b) \<and>
+                                        (\<exists>aa ba. \<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>Some v (a, b) \<rightarrow> (aa, ba) \<and>
+                                                 \<Gamma>\<^sub>s\<turnstile>\<^sub>c (aa, ba) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', \<Sigma>''))))) \<and>
+                           (Normal \<sigma>n, \<sigma>'') \<in> G\<^sub>c \<and> (\<Gamma>\<^sub>c,(c\<^sub>c', \<sigma>''),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>)
+                           (\<Gamma>\<^sub>s,(c\<^sub>s', \<Sigma>''),R\<^sub>s,G\<^sub>s)))"
       by (meson prod.inject stepc_elim_cases2(1))
     ultimately show "(Normal \<sigma>n, Normal \<Sigma>n) \<in> \<alpha>\<^sub>x \<and>
        (\<sigma>n, \<Sigma>n) \<in> \<alpha> \<and>
        (\<forall>c\<^sub>c' \<sigma>n'.
            \<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>\<tau> (LanguageCon.com.Cond b\<^sub>c c1\<^sub>c c2\<^sub>c, Normal \<sigma>n) \<rightarrow> (c\<^sub>c', Normal \<sigma>n') \<longrightarrow>
            (\<exists>c\<^sub>s' \<Sigma>n'.
-               \<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Cond b\<^sub>s c1\<^sub>s c2\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', Normal \<Sigma>n') \<and>
+               \<Gamma>\<^sub>s\<turnstile>\<^sub>c (c\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', Normal \<Sigma>n') \<and>
                (\<sigma>n', \<Sigma>n') \<in> \<alpha> \<and>
                (((Normal \<sigma>n, Normal \<sigma>n'), Normal \<Sigma>n, Normal \<Sigma>n') \<in> (G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and>
-               (c\<^sub>c' = LanguageCon.com.Cond b\<^sub>c c1\<^sub>c c2\<^sub>c \<and>
-                c\<^sub>s' = LanguageCon.com.Cond b\<^sub>s c1\<^sub>s c2\<^sub>s \<and> (\<sigma>n', \<Sigma>n') \<in> \<xi> \<or>
+               (c\<^sub>c' = LanguageCon.com.Cond b\<^sub>c c1\<^sub>c c2\<^sub>c \<and> c\<^sub>s' = c\<^sub>s \<and> (\<sigma>n', \<Sigma>n') \<in> \<xi> \<or>
                 (\<Gamma>\<^sub>c,(c\<^sub>c', Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s', Normal \<Sigma>n'),R\<^sub>s,G\<^sub>s)))) \<and>
        (\<forall>v c\<^sub>c' \<sigma>n'.
            \<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>(Some v) (LanguageCon.com.Cond b\<^sub>c c1\<^sub>c c2\<^sub>c, Normal \<sigma>n) \<rightarrow> (c\<^sub>c', Normal \<sigma>n') \<longrightarrow>
            (\<exists>c\<^sub>s' \<Sigma>n'.
-               (\<exists>a b. \<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Cond b\<^sub>s c1\<^sub>s c2\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>\<tau>\<^sup>* (a, b) \<and>
-                      (\<exists>aa ba. \<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>(Some v) (a, b) \<rightarrow> (aa, ba) \<and> \<Gamma>\<^sub>s\<turnstile>\<^sub>c (aa, ba) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', Normal \<Sigma>n'))) \<and>
+               (\<exists>a b. \<Gamma>\<^sub>s\<turnstile>\<^sub>c (c\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>\<tau>\<^sup>* (a, b) \<and>
+                      (\<exists>aa ba. \<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>(Some v)(a, b) \<rightarrow> (aa, ba) \<and>
+                               \<Gamma>\<^sub>s\<turnstile>\<^sub>c (aa, ba) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', Normal \<Sigma>n'))) \<and>
                (\<sigma>n', \<Sigma>n') \<in> \<alpha> \<and>
                (((Normal \<sigma>n, Normal \<sigma>n'), Normal \<Sigma>n, Normal \<Sigma>n') \<in> (G\<^sub>c, G\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and>
-               (c\<^sub>c' = LanguageCon.com.Cond b\<^sub>c c1\<^sub>c c2\<^sub>c \<and>
-                c\<^sub>s' = LanguageCon.com.Cond b\<^sub>s c1\<^sub>s c2\<^sub>s \<and> (\<sigma>n', \<Sigma>n') \<in> \<xi> \<or>
+               (c\<^sub>c' = LanguageCon.com.Cond b\<^sub>c c1\<^sub>c c2\<^sub>c \<and> c\<^sub>s' = c\<^sub>s \<and> (\<sigma>n', \<Sigma>n') \<in> \<xi> \<or>
                 (\<Gamma>\<^sub>c,(c\<^sub>c', Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s', Normal \<Sigma>n'),R\<^sub>s,G\<^sub>s)))) \<and>
        (\<forall>\<sigma>'' \<Sigma>''.
-           (((Normal \<sigma>n, \<sigma>''), Normal \<Sigma>n, \<Sigma>'') \<in> (R\<^sub>c, R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and> (\<sigma>'', \<Sigma>'')\<in> \<alpha>\<^sub>x \<longrightarrow>
+           (((Normal \<sigma>n, \<sigma>''), Normal \<Sigma>n, \<Sigma>'') \<in> (R\<^sub>c, R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and> (\<sigma>'', \<Sigma>'') \<in> \<alpha>\<^sub>x \<longrightarrow>
            (\<exists>\<sigma>. \<sigma>'' = Normal \<sigma> \<and> (\<exists>\<Sigma>. \<Sigma>'' = Normal \<Sigma> \<and> (\<sigma>, \<Sigma>) \<in> \<xi>)) \<or>
            (\<Gamma>\<^sub>c,(LanguageCon.com.Cond b\<^sub>c c1\<^sub>c c2\<^sub>c, \<sigma>''),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>)
-           (\<Gamma>\<^sub>s,(LanguageCon.com.Cond b\<^sub>s c1\<^sub>s c2\<^sub>s, \<Sigma>''),R\<^sub>s,G\<^sub>s)) \<and>
+           (\<Gamma>\<^sub>s,(c\<^sub>s, \<Sigma>''),R\<^sub>s,G\<^sub>s)) \<and>
        (\<forall>\<sigma>'' c\<^sub>c' e.
-           \<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>e (LanguageCon.com.Cond b\<^sub>c c1\<^sub>c c2\<^sub>c, Normal \<sigma>n) \<rightarrow> (c\<^sub>c', \<sigma>'') \<and> (\<forall>\<sigma>n. \<sigma>'' \<noteq> Normal \<sigma>n) \<longrightarrow>
+           \<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>e (LanguageCon.com.Cond b\<^sub>c c1\<^sub>c c2\<^sub>c, Normal \<sigma>n) \<rightarrow> (c\<^sub>c', \<sigma>'') \<and>
+           (\<forall>\<sigma>n. \<sigma>'' \<noteq> Normal \<sigma>n) \<longrightarrow>
            (\<exists>\<Sigma>''. (\<sigma>'', \<Sigma>'') \<in> \<alpha>\<^sub>x \<and>
-                   (\<exists>c\<^sub>s'. (\<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Cond b\<^sub>s c1\<^sub>s c2\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', \<Sigma>'') \<or>
+                   (\<exists>c\<^sub>s'. (\<Gamma>\<^sub>s\<turnstile>\<^sub>c (c\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', \<Sigma>'') \<or>
                             (\<exists>v. e = Some v \<and>
-                                 (\<exists>a b. \<Gamma>\<^sub>s\<turnstile>\<^sub>c (LanguageCon.com.Cond b\<^sub>s c1\<^sub>s c2\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>\<tau>\<^sup>* (a, b) \<and>
+                                 (\<exists>a b. \<Gamma>\<^sub>s\<turnstile>\<^sub>c (c\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>\<tau>\<^sup>* (a, b) \<and>
                                         (\<exists>aa ba. \<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>(Some v) (a, b) \<rightarrow> (aa, ba) \<and>
-                                                 \<Gamma>\<^sub>s\<turnstile>\<^sub>c (aa, ba) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', \<Sigma>''))))) \<and> (Normal \<sigma>n,\<sigma>'')\<in>G\<^sub>c \<and> 
-                           (\<Gamma>\<^sub>c,(c\<^sub>c', \<sigma>''),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s', \<Sigma>''),R\<^sub>s,G\<^sub>s))))" 
+                                                 \<Gamma>\<^sub>s\<turnstile>\<^sub>c (aa, ba) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', \<Sigma>''))))) \<and>
+                           (Normal \<sigma>n, \<sigma>'') \<in> G\<^sub>c \<and> (\<Gamma>\<^sub>c,(c\<^sub>c', \<sigma>''),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>)
+                           (\<Gamma>\<^sub>s,(c\<^sub>s', \<Sigma>''),R\<^sub>s,G\<^sub>s))))" 
       by auto
   qed    
 
 
  
 lemma If_branch_imp_sound:
-  "\<xi> \<subseteq> \<alpha> \<and> \<gamma>\<^sub>n\<subseteq>\<alpha> \<Longrightarrow> Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<Longrightarrow> \<forall>s. (Normal s,Normal s)\<in>G\<^sub>c  \<Longrightarrow> R\<^sub>c\<subseteq>1\<alpha>\<^sub>x \<Longrightarrow>
+  "\<xi> \<subseteq> \<alpha> \<and> \<gamma>\<^sub>n\<subseteq>\<alpha> \<Longrightarrow> Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<Longrightarrow> \<forall>s. ( s, s)\<in>G\<^sub>c  \<Longrightarrow> R\<^sub>c\<subseteq>1\<alpha>\<^sub>x \<Longrightarrow>
    \<xi>\<^sub>1= \<xi> \<inter> (b\<^sub>c \<odot> {s. True}) \<Longrightarrow> \<xi>\<^sub>2= \<xi> \<inter> (-(b\<^sub>c) \<odot> {s. True} ) \<Longrightarrow>
   (\<Gamma>\<^sub>c,c1\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>1\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,C\<^sub>s,R\<^sub>s,G\<^sub>s) \<Longrightarrow> 
   (\<Gamma>\<^sub>c,c2\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>2\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,C\<^sub>s,R\<^sub>s,G\<^sub>s) \<Longrightarrow> 
@@ -7150,21 +7606,21 @@ lemma If_branch_imp_sound:
   unfolding RGSim_pre_def by blast+ *) sorry
 
 lemma If_branch1_imp_sound:
-  "\<xi> \<subseteq> \<alpha> \<and> \<gamma>\<^sub>n\<subseteq>\<alpha> \<Longrightarrow> Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<Longrightarrow> \<forall>s. (Normal s,Normal s)\<in>G\<^sub>c  \<Longrightarrow> R\<^sub>c\<subseteq>1\<alpha>\<^sub>x \<Longrightarrow>
+  "\<xi> \<subseteq> \<alpha> \<and> \<gamma>\<^sub>n\<subseteq>\<alpha> \<Longrightarrow> Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<Longrightarrow> \<forall>s. ( s, s)\<in>G\<^sub>c  \<Longrightarrow> R\<^sub>c\<subseteq>1\<alpha>\<^sub>x \<Longrightarrow>
    \<xi> \<subseteq> (b\<^sub>c \<odot> {s. True}) \<Longrightarrow>
   (\<Gamma>\<^sub>c,c1\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,C\<^sub>s,R\<^sub>s,G\<^sub>s) \<Longrightarrow>  
   (\<Gamma>\<^sub>c,Cond b\<^sub>c c1\<^sub>c c2\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,C\<^sub>s,R\<^sub>s,G\<^sub>s)"
   (* unfolding RGSim_pre_def apply (auto,rule If_sim, auto)
   unfolding RGSim_pre_def by blast+ *) sorry
 lemma If_branch2_imp_sound:
-  "\<xi> \<subseteq> \<alpha> \<and> \<gamma>\<^sub>n\<subseteq>\<alpha> \<Longrightarrow> Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<Longrightarrow> \<forall>s. (Normal s,Normal s)\<in>G\<^sub>c  \<Longrightarrow> R\<^sub>c\<subseteq>1\<alpha>\<^sub>x \<Longrightarrow> 
+  "\<xi> \<subseteq> \<alpha> \<and> \<gamma>\<^sub>n\<subseteq>\<alpha> \<Longrightarrow> Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<Longrightarrow> \<forall>s. ( s, s)\<in>G\<^sub>c  \<Longrightarrow> R\<^sub>c\<subseteq>1\<alpha>\<^sub>x \<Longrightarrow> 
    \<xi> = \<xi> \<inter> (-(b\<^sub>c) \<odot> {s. True} ) \<Longrightarrow> 
   (\<Gamma>\<^sub>c,c2\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,C\<^sub>s,R\<^sub>s,G\<^sub>s) \<Longrightarrow> 
   (\<Gamma>\<^sub>c,Cond b\<^sub>c c1\<^sub>c c2\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,C\<^sub>s,R\<^sub>s,G\<^sub>s)"
 (* unfolding RGSim_pre_def apply (auto,rule If_sim, auto)
   unfolding RGSim_pre_def by blast+ *) sorry
 lemma If_branch_spec_sound:
-  "\<xi> \<subseteq> \<alpha> \<and> \<gamma>\<^sub>n\<subseteq>\<alpha> \<Longrightarrow> Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<Longrightarrow> \<forall>s. (Normal s,Normal s)\<in>G\<^sub>c  \<Longrightarrow> R\<^sub>c\<subseteq>1\<alpha>\<^sub>x \<Longrightarrow> 
+  "\<xi> \<subseteq> \<alpha> \<and> \<gamma>\<^sub>n\<subseteq>\<alpha> \<Longrightarrow> Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<Longrightarrow> \<forall>s. ( s, s)\<in>G\<^sub>c  \<Longrightarrow> R\<^sub>c\<subseteq>1\<alpha>\<^sub>x \<Longrightarrow> 
    \<xi>\<^sub>1= \<xi> \<inter> ({s. True} \<odot> b\<^sub>s) \<Longrightarrow> \<xi>\<^sub>2= \<xi> \<inter> ({s. True} \<odot> (-b\<^sub>s) ) \<Longrightarrow>
   (\<Gamma>\<^sub>c,C\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>1\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,c1\<^sub>s,R\<^sub>s,G\<^sub>s) \<Longrightarrow> 
   (\<Gamma>\<^sub>c,C\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>2\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,c2\<^sub>s,R\<^sub>s,G\<^sub>s) \<Longrightarrow> 

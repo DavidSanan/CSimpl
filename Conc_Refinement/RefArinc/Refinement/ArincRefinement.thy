@@ -2733,7 +2733,7 @@ proof-
   have a11':"state_conf
             \<lparr>communication_' = c, locals_' = l, timer_' = t\<rparr>"
     using a1 a11
-    using ArincRefinement1.a2 by auto  
+    using ArincRefinement.a2 by auto  
   then have a0la : "i<length la" and a0l: "i<length l" 
     using a0 a11 unfolding state_conf_def by auto 
   then have a14:"\<Sigma> = \<lparr>communication_' =
@@ -3901,6 +3901,10 @@ lemma ref1: "\<xi>\<^sub>A\<^sub>1 = \<xi>\<^sub>A B  adds rems \<Longrightarrow
   unfolding  eq_id  normal_relation_id_def alpha_xstate_def Id_def in_rel_def
   apply auto
   by blast+
+
+definition Inv where
+"Inv  B adds rems \<equiv> {s. state_conf s}   \<inter> {s. \<forall>ch_id. channel_spec_mut B adds rems ch_id s} \<inter>  
+            {s. \<forall>ch_id. \<forall>ch. (chans (communication_' s) ch_id = Some ch \<longrightarrow> mut ch = 0)}"
 
 lemma ref:
       "ArincImp.\<Gamma>\<Turnstile>\<^bsub>/{}\<^esub> imp_program B adds rems SAT[Inv_QueCom_mut  B adds rems \<inter>  
