@@ -4,7 +4,33 @@ begin
 
 lemma id_R_rtrancl_trancl:"\<forall>a. (a,a)\<in>R \<Longrightarrow> R\<^sup>*=R\<^sup>+"
   by (metis equalityI prod.exhaust r_into_rtrancl r_into_trancl' subsetI trancl_rtrancl_absorb transitive_closure_trans(8))
-  
+
+
+definition Stap::"'s set \<Rightarrow> ('s \<times> 's) set \<Rightarrow> bool" 
+  where 
+ "Stap \<equiv> \<lambda>f g. (\<forall>x y. x \<in> f  \<longrightarrow>  (x,y)\<in> g \<longrightarrow>  y \<in> f)"
+
+lemma Sta1:"Stap f R \<Longrightarrow> R `` f \<subseteq> f"
+  unfolding Stap_def by auto
+
+lemma Sta2:"R `` f \<subseteq> f \<Longrightarrow> Stap f R"
+  unfolding Stap_def by auto
+
+lemma Sta3:"Stap f R = (R `` f \<subseteq> f)"
+  using Sta1 Sta2 by auto
+
+lemma "R `` P \<subseteq> P \<Longrightarrow> R\<^sup>* `` P = P"
+  by (simp add: Image_closed_trancl)
+
+lemma "Stap f R \<Longrightarrow> Stap f (R\<^sup>*)"
+   by (simp add: Sta3 Image_closed_trancl)
+
+lemma "R\<subseteq>\<alpha>\<^sub>x \<Longrightarrow> Sta R p"
+  sorry
+lemma "(\<forall>a b c. (a,b)\<in>R \<and> (b,c)\<in>R  \<longrightarrow> (a,c)\<in>R) \<Longrightarrow> R = R\<^sup>+"
+  sorry
+lemma "ArincQueuing.Rely_Send_ReceiveQ i = (ArincQueuing.Rely_Send_ReceiveQ i)\<^sup>*"
+  sorry
 lemma rely_rtrancl_trancl[simp]:"(ArincQueuing.Rely_Send_ReceiveQ i)\<^sup>* = (ArincQueuing.Rely_Send_ReceiveQ i)\<^sup>+"
   using id_R_rtrancl_trancl reflexive_rely_send   
   by (simp add: id_R_rtrancl_trancl reflexive_rely_send) 
