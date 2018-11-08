@@ -1,0 +1,15 @@
+
+A refinement based formal specification and information-flow security proofs for ARINC 653 compliant separation kernels 
+
+The specification and proof are developed in Isabelle 2016, which can be downloaded at "https://isabelle.in.tum.de/"
+
+The isabelle/HOL sources include:
+(1) SK_SecurityModel.thy: a security model
+(2) SK_TopSpec.thy: a top-level specification and its security proofs 
+(3) SK_L2Spec.thy: refinement and a second-level specification and its security proofs
+
+Specification_Proof_Isabelle_sources.pdf are pdf output of the isabelle/HOL sources. They can be opened by standard pdf readers. 
+
+*.html files are formatted output of the isabelle/HOL sources. They can be opened by web browsers. 
+
+Please contact us for any question by Email: ywzhao@ntu.edu.sg, zhaoyw@buaa.edu.cn
