@@ -1,0 +1,182 @@
+diff -ruN xm-src_v3.7.3/core/drivers/Makefile xm-src_v3.7.3_a/core/drivers/Makefile
+--- xm-src_v3.7.3/core/drivers/Makefile	2017-03-06 15:00:00.000000000 +0800
++++ xm-src_v3.7.3_a/core/drivers/Makefile	2017-03-06 15:00:00.000000000 +0800
+@@ -35,5 +35,6 @@
+ 
+ objs: $(OBJS)
+ 	$(TARGET_LD) $(TARGET_LDFLAGS) -r -o drivers.o $(LOBJS)
++	echo $(TARGET_LD) $(TARGET_LDFLAGS) -r -o drivers.o $(LOBJS) > drivers.SECURIFY_txt
+ 
+ mods: $(OBJS-M)
+diff -ruN xm-src_v3.7.3/core/kernel/Makefile xm-src_v3.7.3_a/core/kernel/Makefile
+--- xm-src_v3.7.3/core/kernel/Makefile	2017-03-06 15:00:00.000000000 +0800
++++ xm-src_v3.7.3_a/core/kernel/Makefile	2017-03-06 15:00:00.000000000 +0800
+@@ -14,5 +14,6 @@
+ 
+ objs: $(OBJS)
+ 	@$(TARGET_LD) $(TARGET_LDFLAGS) -r -o kern.o $(OBJS)
++	@echo $(OBJS) > kern.SECURIFY_txt
+ 
+ #	$(CC) $(filter-out -pg,$(CFLAGS)) -c gprof.c
+diff -ruN xm-src_v3.7.3/core/kernel/mmu/Makefile xm-src_v3.7.3_a/core/kernel/mmu/Makefile
+--- xm-src_v3.7.3/core/kernel/mmu/Makefile	2017-03-06 15:00:00.000000000 +0800
++++ xm-src_v3.7.3_a/core/kernel/mmu/Makefile	2017-03-06 15:00:00.000000000 +0800
+@@ -11,3 +11,4 @@
+ 
+ objs: $(OBJS)
+ 	$(TARGET_LD) $(TARGET_LDFLAGS) -r -o kmm.o $(OBJS)
++	echo $(TARGET_LD) $(TARGET_LDFLAGS) -r -o kmm.o $(OBJS) > kmm.SECURIFY_txt
+diff -ruN xm-src_v3.7.3/core/kernel/sparcv8/Makefile xm-src_v3.7.3_a/core/kernel/sparcv8/Makefile
+--- xm-src_v3.7.3/core/kernel/sparcv8/Makefile	2017-03-06 15:00:00.000000000 +0800
++++ xm-src_v3.7.3_a/core/kernel/sparcv8/Makefile	2017-03-06 15:00:00.000000000 +0800
+@@ -20,3 +20,4 @@
+ 
+ objs: $(OBJS)
+ 	$(TARGET_LD) $(TARGET_LDFLAGS) -r -o karch.o $(OBJS)
++	echo $(TARGET_LD) $(TARGET_LDFLAGS) -r -o karch.o $(OBJS) > karch.SECURIFY_txt
+diff -ruN xm-src_v3.7.3/core/klibc/Makefile xm-src_v3.7.3_a/core/klibc/Makefile
+--- xm-src_v3.7.3/core/klibc/Makefile	2017-03-06 15:00:00.000000000 +0800
++++ xm-src_v3.7.3_a/core/klibc/Makefile	2017-03-06 15:00:00.000000000 +0800
+@@ -12,3 +12,4 @@
+ 
+ objs: $(OBJS)
+ 	@$(TARGET_LD) $(TARGET_LDFLAGS) -r -o libc.o $(OBJS)
++	@echo $(TARGET_LD) $(TARGET_LDFLAGS) -r -o libc.o $(OBJS) > libc.SECURIFY_txt
+diff -ruN xm-src_v3.7.3/core/klibc/sparcv8/Makefile xm-src_v3.7.3_a/core/klibc/sparcv8/Makefile
+--- xm-src_v3.7.3/core/klibc/sparcv8/Makefile	2017-03-06 15:00:00.000000000 +0800
++++ xm-src_v3.7.3_a/core/klibc/sparcv8/Makefile	2017-03-06 15:00:00.000000000 +0800
+@@ -11,3 +11,4 @@
+ 
+ objs: $(OBJS)
+ 	@$(TARGET_LD) $(TARGET_LDFLAGS) -r -o arch_libc.o $(LOBJS)
++	@echo $(TARGET_LD) $(TARGET_LDFLAGS) -r -o arch_libc.o $(LOBJS) > arch_libc.SECURIFY_txt
+diff -ruN xm-src_v3.7.3/core/Makefile xm-src_v3.7.3_a/core/Makefile
+--- xm-src_v3.7.3/core/Makefile	2017-03-06 15:00:00.000000000 +0800
++++ xm-src_v3.7.3_a/core/Makefile	2017-03-06 15:00:00.000000000 +0800
+@@ -106,8 +106,12 @@
+ 		if [ "$$?" -ne 0 ]; then exit 1 ; fi \
+ 	done
+ 	@exec echo "" | $(TARGET_CC) $(TARGET_CFLAGS) -x c -c - -o build_info.o
++	@exec echo "" | $(TARGET_CC) $(TARGET_CFLAGS) -x c -CC -E - -o $(abspath build_info.SECURIFY_preprocessed)
++	@echo '(' cd $(patsubst $(XTRATUM_PATH)/%,%,${CURDIR}) "&&" $(TARGET_CC) $(TARGET_CFLAGS) -x c -c build_info.SECURIFY_preprocessed -o build_info.o ')' >> $(XTRATUM_PATH_LOG) ####
+ 	@$(TARGET_OBJCOPY) --add-section .build_info=build.info build_info.o
+ 	@exec echo "" | $(TARGET_CC) $(TARGET_CFLAGS) -x c -c - -o ldr.o
++	@exec echo "" | $(TARGET_CC) $(TARGET_CFLAGS) -x c -CC -E - -o $(abspath ldr.SECURIFY_preprocessed)
++	@echo '(' cd $(patsubst $(XTRATUM_PATH)/%,%,${CURDIR}) "&&" $(TARGET_CC) $(TARGET_CFLAGS) -x c -c ldr.SECURIFY_preprocessed -o ldr.o ')' >> $(XTRATUM_PATH_LOG) ####
+ 	@$(TARGET_OBJCOPY) --add-section .ldr=ldr/ldr.bin --set-section-flags .ldr=alloc ldr.o
+ 	@exec echo -e "> Linking XM Core";
+ 	@$(TARGET_LD) $(TARGET_LDFLAGS) -nostdlib -Tkernel/$(ARCH)/xm.lds -o xm_core $(KOBJS) $(LIBGCC) ;
+diff -ruN xm-src_v3.7.3/core/objects/Makefile xm-src_v3.7.3_a/core/objects/Makefile
+--- xm-src_v3.7.3/core/objects/Makefile	2017-03-06 15:00:00.000000000 +0800
++++ xm-src_v3.7.3_a/core/objects/Makefile	2017-03-06 15:00:00.000000000 +0800
+@@ -24,5 +24,6 @@
+ 
+ objs: $(OBJS)
+ 	@$(TARGET_LD) $(TARGET_LDFLAGS) -r -o objects.o $(LOBJS)
++	@echo $(TARGET_LD) $(TARGET_LDFLAGS) -r -o objects.o $(LOBJS) > objects.SECURIFY_txt
+ 
+ mods: $(OBJS-M)
+\ No newline at end of file
+diff -ruN xm-src_v3.7.3/core/rules.mk xm-src_v3.7.3_a/core/rules.mk
+--- xm-src_v3.7.3/core/rules.mk	2017-03-06 15:00:00.000000000 +0800
++++ xm-src_v3.7.3_a/core/rules.mk	2017-03-06 15:00:00.000000000 +0800
+@@ -40,9 +40,13 @@
+ 
+ %.o: %.c
+ 	$(TARGET_CC) $(TARGET_CFLAGS)  -c $< -o $@
++	$(TARGET_CC) $(TARGET_CFLAGS)  -CC -E $< -o $(abspath $(basename $@).SECURIFY_preprocessed)
++	echo '(' cd $(patsubst $(XTRATUM_PATH)/%,%,${CURDIR}) "&&" $(TARGET_CC) $(TARGET_CFLAGS) -x c -c $(basename $@).SECURIFY_preprocessed -o $@ ')' >> $(XTRATUM_PATH_LOG) ####
+ 
+ %.o: %.S
+ 	$(TARGET_CC) $(TARGET_ASFLAGS)  -c $< -o $@
++	$(TARGET_CC) $(TARGET_ASFLAGS)  -CC -E $< -o $(abspath $(basename $@).SECURIFY_preprocessed_asm)
++	echo '(' cd $(patsubst $(XTRATUM_PATH)/%,%,${CURDIR}) "&&" $(TARGET_CC) $(TARGET_ASFLAGS) -x assembler-with-cpp -c $(basename $@).SECURIFY_preprocessed_asm -o $@ ')' >> $(XTRATUM_PATH_LOG) ####
+ 
+ %.xo: %.c
+ 	@$(TARGET_CC) $(TARGET_CFLAGS) -c $< -o $@.1
+diff -ruN xm-src_v3.7.3/Makefile xm-src_v3.7.3_a/Makefile
+--- xm-src_v3.7.3/Makefile	2017-03-06 15:00:00.000000000 +0800
++++ xm-src_v3.7.3_a/Makefile	2017-03-06 15:00:00.000000000 +0800
+@@ -13,6 +13,8 @@
+ 	@exec echo -e "# Please don't modify" >> path.mk
+ 	@exec echo -e "XTRATUM_PATH=`pwd`" >> path.mk
+ 	@exec echo -e "export XTRATUM_PATH" >> path.mk
++	@exec echo -e "XTRATUM_PATH_LOG=`pwd`/log" >> path.mk
++	@exec echo -e "export XTRATUM_PATH_LOG" >> path.mk
+ 	@cat path.mk >> xmconfig
+ 	@$(RM) -f path.mk
+ endif
+diff -ruN xm-src_v3.7.3/scripts/kconfig/Makefile xm-src_v3.7.3_a/scripts/kconfig/Makefile
+--- xm-src_v3.7.3/scripts/kconfig/Makefile	2017-03-06 15:00:00.000000000 +0800
++++ xm-src_v3.7.3_a/scripts/kconfig/Makefile	2017-03-06 15:00:00.000000000 +0800
+@@ -12,6 +12,8 @@
+ 
+ %.o: %.c
+ 	$(HOST_CC) $(HOST_CFLAGS) -o $@ -c $<
++	$(HOST_CC) $(HOST_CFLAGS) -o $(abspath $(basename $@).SECURIFY_preprocessed) -CC -E $<
++	echo '(' cd $(patsubst $(XTRATUM_PATH)/%,%,${CURDIR}) "&&" $(HOST_CC) $(HOST_CFLAGS) -x c -o $@ -c $(basename $@).SECURIFY_preprocessed ')' >> $(XTRATUM_PATH_LOG) ####
+ 
+ Kconfig := kernel/$(ARCH)/Kconfig
+ 
+@@ -32,9 +34,11 @@
+ 
+ mconf: dochecklxdialog $(mconf-objs)
+ 	@$(HOST_CC) $(HOST_EXTRACFLAGS) -o $@ $(mconf-objs) $(HOST_EXTRALIBS)
++	@echo $(HOST_CC) $(HOST_EXTRACFLAGS) -o $@ $(mconf-objs) $(HOST_EXTRALIBS) > $(basename $@).SECURIFY_txt
+ 
+ conf: $(conf-objs)
+ 	@$(HOST_CC) $(HOST_EXTRACFLAGS) -o $@ $(conf-objs) $(HOST_EXTRALIBS)
++	@echo $(HOST_CC) $(HOST_EXTRACFLAGS) -o $@ $(conf-objs) $(HOST_EXTRALIBS) > $(basename $@).SECURIFY_txt
+ 
+ #LKC_GENPARSER := 1
+ 
+diff -ruN xm-src_v3.7.3/user/bootloaders/rsw/Makefile xm-src_v3.7.3_a/user/bootloaders/rsw/Makefile
+--- xm-src_v3.7.3/user/bootloaders/rsw/Makefile	2017-03-06 15:00:00.000000000 +0800
++++ xm-src_v3.7.3_a/user/bootloaders/rsw/Makefile	2017-03-06 15:00:00.000000000 +0800
+@@ -58,6 +58,7 @@
+ 
+ rsw_objs.o: $(ARCH)/rsw.lds $(RESIDENT_SW)
+ 	@$(TARGET_LD) $(TARGET_LDFLAGS) -r -o rsw_objs.o $(RESIDENT_SW) -L$(LIBXM_PATH) -lxm
++	@echo $(TARGET_LD) $(TARGET_LDFLAGS) -r -o rsw_objs.o $(RESIDENT_SW) -L$(LIBXM_PATH) -lxm > rsw_objs.SECURIFY_txt
+ endif
+ 
+ distclean: clean
+diff -ruN xm-src_v3.7.3/user/rules.mk xm-src_v3.7.3_a/user/rules.mk
+--- xm-src_v3.7.3/user/rules.mk	2017-03-06 15:00:00.000000000 +0800
++++ xm-src_v3.7.3_a/user/rules.mk	2017-03-06 15:00:00.000000000 +0800
+@@ -34,15 +34,23 @@
+ 
+ %.host.o: %.c
+ 	$(HOST_CC) $(HOST_CFLAGS) -c $< -o $@
++	$(HOST_CC) $(HOST_CFLAGS) -CC -E $< -o $(abspath $(basename $@).SECURIFY_preprocessed)
++	echo '(' cd $(patsubst $(XTRATUM_PATH)/%,%,${CURDIR}) "&&" $(HOST_CC) $(HOST_CFLAGS) -x c -c $(basename $@).SECURIFY_preprocessed -o $@ ')' >> $(XTRATUM_PATH_LOG) ####
+ 
+ %.host.o: %.S
+ 	$(HOST_CC) $(HOST_ASFLAGS) -o $@ -c $<
++	$(HOST_CC) $(HOST_ASFLAGS) -o $(abspath $(basename $@).SECURIFY_preprocessed_asm) -CC -E $<
++	echo '(' cd $(patsubst $(XTRATUM_PATH)/%,%,${CURDIR}) "&&" $(HOST_CC) $(HOST_ASFLAGS) -x assembler-with-cpp -o $@ -c $(basename $@).SECURIFY_preprocessed_asm ')' >> $(XTRATUM_PATH_LOG) ####
+ 
+ %.o: %.c
+ 	$(TARGET_CC) $(TARGET_CFLAGS) -c $< -o $@
++	$(TARGET_CC) $(TARGET_CFLAGS) -CC -E $< -o $(abspath $(basename $@).SECURIFY_preprocessed)
++	echo '(' cd $(patsubst $(XTRATUM_PATH)/%,%,${CURDIR}) "&&" $(TARGET_CC) $(TARGET_CFLAGS) -x c -c $(basename $@).SECURIFY_preprocessed -o $@ ')' >> $(XTRATUM_PATH_LOG) ####
+ 
+ %.o: %.S
+ 	$(TARGET_CC) $(TARGET_ASFLAGS) -o $@ -c $<
++	$(TARGET_CC) $(TARGET_ASFLAGS) -o $(abspath $(basename $@).SECURIFY_preprocessed_asm) -CC -E $<
++	echo '(' cd $(patsubst $(XTRATUM_PATH)/%,%,${CURDIR}) "&&" $(TARGET_CC) $(TARGET_ASFLAGS) -x assembler-with-cpp -o $@ -c $(basename $@).SECURIFY_preprocessed_asm ')' >> $(XTRATUM_PATH_LOG) ####
+ 
+ ifdef CONFIG_DEBUG
+ TARGET_CFLAGS+=-g -D_DEBUG_
+diff -ruN xm-src_v3.7.3/user/tools/xmcparser/Makefile xm-src_v3.7.3_a/user/tools/xmcparser/Makefile
+--- xm-src_v3.7.3/user/tools/xmcparser/Makefile	2017-03-06 15:00:00.000000000 +0800
++++ xm-src_v3.7.3_a/user/tools/xmcparser/Makefile	2017-03-06 15:00:00.000000000 +0800
+@@ -36,6 +36,8 @@
+ 
+ xmcparser: xmc.xsd  $(OBJS) sxsd.host.o exsd.host.o xmc.xsd
+ 	@exec echo "" | $(HOST_CC) $(HOST_CFLAGS) -x c -c - -o tmp.host.o
++	@exec echo "" | $(HOST_CC) $(HOST_CFLAGS) -x c -CC -E - -o $(abspath tmp.host.SECURIFY_preprocessed)
++	@echo '(' cd $(patsubst $(XTRATUM_PATH)/%,%,${CURDIR}) "&&" $(HOST_CC) $(HOST_CFLAGS) -x c -c tmp.host.SECURIFY_preprocessed -o tmp.host.o ')' >> $(XTRATUM_PATH_LOG) ####
+ 	@$(HOST_OBJCOPY) --add-section .rodata.xsd=xmc.xsd tmp.host.o
+ 	$(HOST_CC) -o xmcparser $(HOST_CFLAGS) $(OBJS) sxsd.host.o tmp.host.o exsd.host.o  $(HOST_LDFLAGS)
+ 
