@@ -1,3 +1,0 @@
-mainmenu "XAL Configuration"
-
-source "common/Kconfig"

@@ -1,0 +1,22 @@
+session ArincMultiCoreServices = HOL +
+  theories
+    ArincMultiCoreServices_await_no_axiom
+    ArincMultiCoreServices_axiom_await
+    ArincMulticoreServices_mutex_axiom_mod
+    ArincMulticoreServices_mutex_axiom
+    ArincMultiCoreServices_mutex_global_aux
+    ArincMultiCoreServices_mutex_no_axiom_clear
+    ArincMultiCoreServices_mutex_no_axiom
+    ArincMultiCoreServices
+
+session "ArincMultiCoreServices-dirty" = HOL +
+  options [quick_and_dirty]
+  theories
+    ArincMultiCoreServices_await_no_axiom
+    ArincMultiCoreServices_axiom_await
+    ArincMulticoreServices_mutex_axiom_mod
+    ArincMulticoreServices_mutex_axiom
+    ArincMultiCoreServices_mutex_global_aux
+    ArincMultiCoreServices_mutex_no_axiom_clear
+    ArincMultiCoreServices_mutex_no_axiom
+    ArincMultiCoreServices

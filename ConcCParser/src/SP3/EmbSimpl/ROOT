@@ -1,0 +1,15 @@
+chapter AFP
+
+session Simpl (AFP) = HOL +
+  theories
+    Simpl
+  document_files
+    "mathpartir.sty"
+    "root.bib"
+    "root.tex"
+
+session "Simpl-all" = Simpl +
+  theories
+    "backup/HoarePartialProps_rec"
+    DPC0Library
+    XVcg
