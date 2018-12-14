@@ -1,5 +1,5 @@
 theory Sim_Rules
-imports CRef "../ConCSimpl/SmallStepCon"
+imports CRef "ConCSimpl.SmallStepCon"
 begin
 section \<open>Operational rules for CSimpRGSim\<close>
 

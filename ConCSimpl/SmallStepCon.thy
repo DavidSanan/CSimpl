@@ -27,10 +27,10 @@ USA
 
 section {* Small-Step Semantics and Infinite Computations*} 
 
-theory SmallStepCon imports "../EmbSimpl/SmallStep" "SemanticCon"  
+theory SmallStepCon imports "EmbSimpl.SmallStep" "SemanticCon"  
                             "TerminationCon"
                             "../lib/sep_algebra/Sep_Heap_Instance" 
-                            "../lib/actions/ActionsSemantics"
+                            "../lib/actions/ActionsSemantics" 
 begin
 
 text {* The redex of a statement is the substatement, which is actually altered

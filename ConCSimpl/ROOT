@@ -1,8 +1,12 @@
-session ConCSimpl = HOL +
-  options [timeout=600]
-  
+session ConCSimpl = EmbSimpl +
+  options [timeout=600]  
+  sessions
+  "EmbSimpl"
+  "HOL-Library"
+  "HOL-Statespace"
+  "HOL-Eisbach"
   theories
-    LocalRG_HoareDef
+    LocalRG_HoareDef XVcgCon 
   document_files
     "mathpartir.sty"
     "root.bib"

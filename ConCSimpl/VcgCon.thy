@@ -27,7 +27,7 @@ USA
 
 section {* Facilitating the Hoare Logic *}
 theory VcgCon 
-imports  "../lib/VcgCommon" LocalRG_HoareDef 
+imports  "EmbSimpl.VcgCommon" LocalRG_HoareDef 
 keywords "procedures" "hoarestate" :: thy_decl
 begin
 
