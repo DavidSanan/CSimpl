@@ -2,5 +2,5 @@
 if [ "$1" == "CSimpl" ]; then
   isabelle jedit -d . -l ConCSimpl
 elif [ "$1" == "CSim" ]; then
-  isabelle jedit -d . -l Conc_Refinement
+  isabelle jedit -d . -l Conc_Refinement 
 fi

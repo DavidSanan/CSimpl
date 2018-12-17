@@ -28,7 +28,7 @@ USA
 
 section {* The Simpl Syntax *}
 
-theory Language imports "~~/src/HOL/Library/Old_Recdef" begin
+theory Language imports "HOL-Library.Old_Recdef" begin
 
 subsection {* The Core Language *}
 

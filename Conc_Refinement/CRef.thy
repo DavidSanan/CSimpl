@@ -1,5 +1,5 @@
 theory CRef
-imports Main "../ConCSimpl/LocalRG_HoareDef" "../EmbSimpl/HoareTotalProps"
+imports Main "ConCSimpl.LocalRG_HoareDef" "EmbSimpl.HoareTotalProps"
 begin
   
 abbreviation \<tau>  where "\<tau> \<equiv> None"

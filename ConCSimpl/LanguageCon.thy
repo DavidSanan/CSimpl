@@ -28,7 +28,7 @@ USA
 
 section {* The Simpl Syntax *}
 
-theory LanguageCon imports "~~/src/HOL/Library/Old_Recdef" "../EmbSimpl/Language" begin
+theory LanguageCon imports "HOL-Library.Old_Recdef" "EmbSimpl.Language" begin
 
 subsection {* The Core Language *}
 

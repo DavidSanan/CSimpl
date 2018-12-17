@@ -1,5 +1,5 @@
 theory VcgCommon
-imports "../EmbSimpl/StateSpace" "~~/src/HOL/Statespace/StateSpaceLocale" "../EmbSimpl/Generalise" HoareCon
+imports "../ConCSimpl/EmbSimpl/StateSpace" "HOL-Statespace.StateSpaceLocale" "../ConCSimpl/EmbSimpl/Generalise" HoareCon
  
 begin
 

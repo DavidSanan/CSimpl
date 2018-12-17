@@ -26,8 +26,8 @@ USA
 *)
 theory ArincMultiCoreState
  
-imports "../../EmbSimpl/HeapList" "../../ConCSimpl/XVcgCon" "../../EmbSimpl/VcgSeq" 
-        "~~/src/HOL/Library/Multiset" "~~/src/HOL/Eisbach/Eisbach" 
+imports "EmbSimpl.HeapList" "ConCSimpl.XVcgCon" "EmbSimpl.VcgSeq" 
+        "HOL-Eisbach.Eisbach" 
 begin
 section {* Definitions *}
 

@@ -1,6 +1,8 @@
 session Conc_Refinement = ConCSimpl +
   options [timeout=600]
-  
+  sessions
+    ConCSimpl
+    EmbSimpl
   theories
     Sim_Rules (* "Case-Study/ArincImp" "Case-Study/ArincSpec" *)
   document_files
