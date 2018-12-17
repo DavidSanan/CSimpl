@@ -9,4 +9,3 @@ session Conc_Refinement = ConCSimpl +
     "mathpartir.sty"
     "root.bib"
     "root.tex"	
-	"splncs03.bst"
