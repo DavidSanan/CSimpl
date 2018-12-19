@@ -66,7 +66,7 @@ get_nat_from_mask w m v \<equiv> if (w AND (mask m) =0) then (w>>m, v+m)
 definition get_nat_from_mask32::"word32\<Rightarrow> nat"
 where
 "get_nat_from_mask32 w \<equiv> 
-                            if (w=0) then len_of TYPE (word_length32)
+                            if (w=0) then len_of TYPE (32)
                             else
                                 let (w,res) = get_nat_from_mask w 16 0 in
                                      let (w,res)= get_nat_from_mask w 8 res in

@@ -10,7 +10,7 @@
 
 theory Sparc_Execution
 imports Main Sparc_Instruction Sparc_State Sparc_Types 
-"~~/src/HOL/Eisbach/Eisbach_Tools"
+"HOL-Eisbach.Eisbach_Tools"
 begin
 
 primrec sum :: "nat \<Rightarrow> nat" where
@@ -572,7 +572,7 @@ cptn1:"\<lbrakk>length \<alpha> = max_proc\<rbrakk> \<Longrightarrow> (\<Gamma>,
 
 
 
-type_synonym leon3_state = "(word_length5) sparc_state"
+type_synonym leon3_state = "(5) sparc_state"
 
 type_synonym ('e) leon3_state_monad = "(leon3_state, 'e) nondet_monad"
 

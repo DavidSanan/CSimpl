@@ -31,15 +31,15 @@ definition page_size :: "word32" where "page_size \<equiv> 4096"
 type_synonym virtua_page_address = word20
 type_synonym context_type = word8
 
-type_synonym word_length_t1 = word_length8
-type_synonym word_length_t2 = word_length6
-type_synonym word_length_t3 = word_length6
-type_synonym word_length_offset = word_length12
-type_synonym word_length_page = word_length24
-type_synonym word_length_phys_address = word_length36
-type_synonym word_length_virtua_address = word_length32
-type_synonym word_length_entry_type = word_length2
-type_synonym word_length_machine_word = word_length32
+type_synonym word_length_t1 = 8
+type_synonym word_length_t2 = 6
+type_synonym word_length_t3 = 6
+type_synonym word_length_offset = 12
+type_synonym word_length_page = 24
+type_synonym word_length_phys_address = 36
+type_synonym word_length_virtua_address = 32
+type_synonym word_length_entry_type = 2
+type_synonym word_length_machine_word = 32
 
 definition length_machine_word :: "nat" 
  where "length_machine_word \<equiv> len_of TYPE(word_length_machine_word)"
