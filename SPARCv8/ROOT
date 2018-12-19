@@ -8,6 +8,6 @@ session "SPARCv8" = "Lib" +
 session "SPARCWM" = "HOL-Word" +
   options [document = pdf, document_output = "output"] 
   sessions "HOL-Eisbach"
-  theories "SparcModelWeakMemory/TSO2/Examples"
+  theories "SparcWeakMemory/TSO2/Examples"
   document_files
     "root.tex"
