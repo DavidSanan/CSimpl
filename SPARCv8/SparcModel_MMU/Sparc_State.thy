@@ -10,7 +10,7 @@
 
 text {* SPARC V8 state model*}
 theory Sparc_State
-imports Main Sparc_Types  "../lib/wp/DetMonadLemmas" "MMU" 
+imports Main Sparc_Types  "Lib.NonDetMonadLemmaBucket" "MMU"
 begin                                                                    
 section {* state as a function *}
 
@@ -26,17 +26,20 @@ Additionally, a boolean indicates whether the state is
 undefined or not.
 *}
 
-record (overloaded) ('a) sparc_state =
+record (overloaded) ('a) sparc_local_state = 
 cpu_reg:: cpu_context
 user_reg:: "('a) user_context"
 sys_reg:: sys_context
-mem:: mem_context
 mmu:: MMU_state
 cache:: cpu_cache
 dwrite:: delayed_write_pool
 state_var:: sparc_state_var
 traps:: "Trap set"
 undef:: bool
+
+
+record (overloaded) ('a) sparc_state = "('a) sparc_local_state" +
+mem:: mem_context
 
 section{* functions for state member access *}
 
@@ -626,12 +629,6 @@ where "reset_mode_val state \<equiv> get_reset_mode (state_var state)"
 definition reset_mode_mod :: "bool \<Rightarrow> ('a) sparc_state \<Rightarrow> ('a) sparc_state"
 where "reset_mode_mod b s \<equiv> s\<lparr>state_var := write_reset_mode b (state_var s)\<rparr>"
 
-definition err_mode_val :: "('a) sparc_state \<Rightarrow> bool"
-where "err_mode_val state \<equiv> get_err_mode (state_var state)"
-
-definition err_mode_mod :: "bool \<Rightarrow> ('a) sparc_state \<Rightarrow> ('a) sparc_state"
-where "err_mode_mod b s \<equiv> s\<lparr>state_var := write_err_mode b (state_var s)\<rparr>"
-
 definition ticc_trap_type_val :: "('a) sparc_state \<Rightarrow> word7"
 where "ticc_trap_type_val state \<equiv> get_ticc_trap_type (state_var state)"
 
@@ -692,6 +689,9 @@ where "emp_trap_set s \<equiv> s\<lparr>traps := {}\<rparr>"
 
 definition state_undef:: "('a) sparc_state \<Rightarrow> bool"
 where "state_undef state \<equiv> (undef state)"
+
+definition err_mode_val :: "('a) sparc_state \<Rightarrow> bool"
+where "err_mode_val state \<equiv> \<not> exe_mode_val state"
 
 text {* The memory\_read interface that conforms with the SPARCv8 manual. *}
 definition memory_read :: "asi_type \<Rightarrow> virtua_address \<Rightarrow> 
@@ -884,7 +884,7 @@ where
   | Some s1 \<Rightarrow> Some (store_barrier_pending_mod False s1)"
 
 text {* monad for sequential operations over the register representation*}
-type_synonym ('a,'e) sparc_state_monad = "(('a) sparc_state,'e) det_monad" 
+type_synonym ('a,'e) sparc_state_monad = "(('a) sparc_state,'e) nondet_monad" 
 
 text {* Given a word32 value, a cpu register, 
         write the value in the cpu register. *}
@@ -944,12 +944,6 @@ where "set_reset_mode b \<equiv>
     return ()
   od" 
 
-definition set_err_mode :: "bool \<Rightarrow> ('a,unit) sparc_state_monad"
-where "set_err_mode b \<equiv>
-  do
-    modify (\<lambda>s. (err_mode_mod b s));
-    return ()
-  od"
 
 fun get_delayed_0 :: "(int \<times> reg_type \<times> CPU_register) list \<Rightarrow> 
   (int \<times> reg_type \<times> CPU_register) list"

@@ -31,15 +31,15 @@ definition page_size :: "word32" where "page_size \<equiv> 4096"
 type_synonym virtua_page_address = word20
 type_synonym context_type = word8
 
-type_synonym word_length_t1 = 8
-type_synonym word_length_t2 = 6
-type_synonym word_length_t3 = 6
-type_synonym word_length_offset = 12
-type_synonym word_length_page = 24
-type_synonym word_length_phys_address = 36
-type_synonym word_length_virtua_address = 32
-type_synonym word_length_entry_type = 2
-type_synonym word_length_machine_word = 32
+type_synonym word_length_t1 = word_length8
+type_synonym word_length_t2 = word_length6
+type_synonym word_length_t3 = word_length6
+type_synonym word_length_offset = word_length12
+type_synonym word_length_page = word_length24
+type_synonym word_length_phys_address = word_length36
+type_synonym word_length_virtua_address = word_length32
+type_synonym word_length_entry_type = word_length2
+type_synonym word_length_machine_word = word_length32
 
 definition length_machine_word :: "nat" 
  where "length_machine_word \<equiv> len_of TYPE(word_length_machine_word)"
@@ -64,11 +64,11 @@ text{*
    Aeroflex, June 20, 2012, p35.
 *}
 datatype MMU_register
- = CR    \<comment> \<open>"Control Register"\<close>
- | CTP   \<comment> \<open>"ConText Pointer register"\<close>
- | CNR   \<comment>  \<open>"Context Register"\<close>
- | FTSR   \<comment> \<open>"Fault Status Register"\<close>
- | FAR    \<comment> \<open>"Fault Address Register"\<close>
+ = CR   \<comment>\<open>"Control Register"\<close>
+ | CTP   \<comment>\<open>  "ConText Pointer register"\<close>
+ | CNR   \<comment>\<open>  "Context Register"\<close>
+ | FTSR   \<comment>\<open>  "Fault Status Register"\<close>
+ | FAR   \<comment>\<open>  "Fault Address Register"\<close>
 
 lemma MMU_register_induct: 
   "P CR \<Longrightarrow> P CTP \<Longrightarrow> P CNR \<Longrightarrow> P FTSR \<Longrightarrow> P FAR 
@@ -111,19 +111,19 @@ text {*
   architecture.
 *}
 datatype CPU_register = 
-   PSR   \<comment> \<open>"Processor State Register" \<close>
- | WIM   \<comment> \<open>  "Window Invalid Mask"\<close>
- | TBR    \<comment> \<open> "Trap Base Register"\<close>
- | Y      \<comment> \<open> "Multiply/Divide Register"\<close>
- | PC     \<comment> \<open> "Program Counter"\<close>
- | nPC    \<comment> \<open> "next Program Counter"\<close>
- | DTQ    \<comment> \<open> "Deferred-Trap Queue"\<close>
- | FSR    \<comment> \<open>  "Floating-Point State Register"\<close>
- | FQ     \<comment> \<open>  "Floating-Point Deferred-Trap Queue"\<close>
- | CSR    \<comment> \<open>  "Coprocessor State Register"\<close>
- | CQ     \<comment> \<open> "Coprocessor Deferred-Trap Queue"\<close>
- (*| CCR    \<comment> \<open>   "Cache Control Register"\<close>*)
- | ASR "word5"  \<comment> \<open>   "Ancillary State Register"\<close>
+   PSR   \<comment>\<open>   "Processor State Register"\<close>
+ | WIM   \<comment>\<open>   "Window Invalid Mask"\<close>
+ | TBR   \<comment>\<open>   "Trap Base Register"\<close>
+ | Y     \<comment>\<open>   "Multiply/Divide Register"\<close>
+ | PC    \<comment>\<open>   "Program Counter"\<close>
+ | nPC   \<comment>\<open>   "next Program Counter"\<close>
+ | DTQ   \<comment>\<open>   "Deferred-Trap Queue"\<close>
+ | FSR   \<comment>\<open>   "Floating-Point State Register"\<close>
+ | FQ    \<comment>\<open>   "Floating-Point Deferred-Trap Queue"\<close>
+ | CSR   \<comment>\<open>   "Coprocessor State Register"\<close>
+ | CQ    \<comment>\<open>   "Coprocessor Deferred-Trap Queue"\<close>
+ (*| CCR   \<comment>\<open>   "Cache Control Register"\<close>*)
+ | ASR "word5"  \<comment>\<open>   "Ancillary State Register"\<close>
 
 text {* The following two functions are dummies since we will not use 
         ASRs. Future formalisation may add more details to this. *}
@@ -345,9 +345,9 @@ in that user register.
 type_synonym ('a) user_context = "('a) window_size \<Rightarrow> window_context"
 
 datatype sys_reg = 
-         CCR    \<comment>\<open>"Cache control register" \<close>
-        |ICCR   \<comment>\<open>"Instruction cache configuration register"\<close>
-        |DCCR   \<comment>\<open>"Data cache configuration register"\<close>
+         CCR    \<comment>\<open>  "Cache control register"\<close>
+        |ICCR   \<comment>\<open>  "Instruction cache configuration register"\<close>
+        |DCCR   \<comment>\<open>  "Data cache configuration register"\<close>
 
 type_synonym sys_context = "sys_reg \<Rightarrow> reg_type"
 
@@ -450,8 +450,6 @@ where "write_exe_mode b v \<equiv> v\<lparr>exe := b\<rparr>"
 definition write_reset_mode :: "bool \<Rightarrow> sparc_state_var \<Rightarrow> sparc_state_var"
 where "write_reset_mode b v \<equiv> v\<lparr>reset := b\<rparr>"
 
-definition write_err_mode :: "bool \<Rightarrow> sparc_state_var \<Rightarrow> sparc_state_var"
-where "write_err_mode b v \<equiv> v\<lparr>err := b\<rparr>"
 
 definition write_ticc_trap_type :: "word7 \<Rightarrow> sparc_state_var \<Rightarrow> sparc_state_var"
 where "write_ticc_trap_type w v \<equiv> v\<lparr>ticc := w\<rparr>"
@@ -588,86 +586,86 @@ The SPARC V8 architecture is composed of the following set of instructions:
 *}
 
 text {* The CALL instruction. *}
-datatype call_type = CALL  \<comment> \<open> "Call and Link"\<close>
+datatype call_type = CALL \<comment>\<open>"Call and Link"\<close>
 
 text {* The SETHI instruction. *}
-datatype sethi_type = SETHI     \<comment> \<open>"Set High 22 bits of r Register"\<close>
+datatype sethi_type = SETHI    \<comment>\<open>"Set High 22 bits of r Register"\<close>
 
 text {* The NOP instruction. *}
-datatype nop_type = NOP       \<comment> \<open>"No Operation"\<close>
+datatype nop_type = NOP      \<comment>\<open>"No Operation"\<close>
 
 text {* The Branch on integer condition codes instructions. *} 
 datatype bicc_type = 
-  BE        \<comment> \<open>"Branch on Equal"\<close>
- | BNE      \<comment> \<open>"Branch on Not Equal"\<close>
- | BGU      \<comment> \<open>"Branch on Greater Unsigned"\<close>
- | BLE      \<comment> \<open>"Branch on Less or Equal"\<close>
- | BL       \<comment> \<open>"Branch on Less"\<close>
- | BGE      \<comment> \<open>"Branch on Greater or Equal"\<close>
- | BNEG     \<comment> \<open>"Branch on Negative"\<close>
- | BG       \<comment> \<open>"Branch on Greater"\<close>
- | BCS      \<comment> \<open>"Branch on Carry Set (Less than, Unsigned)"\<close>
- | BLEU     \<comment> \<open>"Branch on Less or Equal Unsigned"\<close>
- | BCC      \<comment> \<open>"Branch on Carry Clear (Greater than or Equal, Unsigned)"\<close>
- | BA       \<comment> \<open>"Branch Always"\<close>
- | BN       \<comment> \<open>"Branch Never"\<close> (* Added for unconditional branches *)
- | BPOS     \<comment> \<open>"Branch on Positive"\<close>
- | BVC      \<comment> \<open>"Branch on Overflow Clear"\<close>
- | BVS      \<comment> \<open>"Branch on Overflow Set"\<close>
+  BE       \<comment>\<open>    "Branch on Equal"\<close>
+ | BNE      \<comment>\<open>    "Branch on Not Equal"\<close>
+ | BGU      \<comment>\<open>    "Branch on Greater Unsigned"\<close>
+ | BLE      \<comment>\<open>    "Branch on Less or Equal"\<close>
+ | BL       \<comment>\<open>    "Branch on Less"\<close>
+ | BGE      \<comment>\<open>    "Branch on Greater or Equal"\<close>
+ | BNEG     \<comment>\<open>    "Branch on Negative"\<close>
+ | BG       \<comment>\<open>    "Branch on Greater"\<close>
+ | BCS      \<comment>\<open>    "Branch on Carry Set (Less than, Unsigned)"\<close>
+ | BLEU     \<comment>\<open>    "Branch on Less or Equal Unsigned"\<close>
+ | BCC      \<comment>\<open>    "Branch on Carry Clear (Greater than or Equal, Unsigned)"\<close>
+ | BA       \<comment>\<open>    "Branch Always"\<close>
+ | BN       \<comment>\<open>    "Branch Never"\<close> (* Added for unconditional branches *)
+ | BPOS     \<comment>\<open>  "Branch on Positive"\<close>
+ | BVC      \<comment>\<open>  "Branch on Overflow Clear"\<close>
+ | BVS      \<comment>\<open>  "Branch on Overflow Set"\<close>
 
 text {* Memory instructions. That is, load and store. *}
 datatype load_store_type =
-  LDSB     \<comment> \<open>    "Load Signed Byte"\<close>
- | LDUB     \<comment> \<open>    "Load Unsigned Byte"\<close>
- | LDUBA    \<comment> \<open>    "Load Unsigned Byte from Alternate space"\<close>
- | LDUH     \<comment> \<open>    "Load Unsigned Halfword"\<close>
- | LD       \<comment> \<open>    "Load Word"\<close>
- | LDA      \<comment> \<open>    "Load Word from Alternate space"\<close>
- | LDD      \<comment> \<open>    "Load Doubleword"\<close>
- | STB      \<comment> \<open>    "Store Byte"\<close>
- | STH      \<comment> \<open>    "Store Halfword"\<close>
- | ST       \<comment> \<open>    "Store Word"\<close>
- | STA      \<comment> \<open>    "Store Word into Alternate space"\<close>
- | STD      \<comment> \<open>    "Store Doubleword"\<close>
- | LDSBA    \<comment> \<open>  "Load Signed Byte from Alternate space"\<close>
- | LDSH     \<comment> \<open>  "Load Signed Halfword"\<close>
- | LDSHA    \<comment> \<open>  "Load Signed Halfword from Alternate space"\<close>
- | LDUHA    \<comment> \<open>  "Load Unsigned Halfword from Alternate space"\<close>
- | LDDA     \<comment> \<open>  "Load Doubleword from Alternate space"\<close>
- | STBA     \<comment> \<open>  "Store Byte into Alternate space"\<close>
- | STHA     \<comment> \<open>  "Store Halfword into Alternate space"\<close>
- | STDA     \<comment> \<open>  "Store Doubleword into Alternate space"\<close>
- | LDSTUB   \<comment> \<open>  "Atomic Load Store Unsigned Byte"\<close>
- | LDSTUBA  \<comment> \<open>  "Atomic Load Store Unsinged Byte in Alternate space"\<close>
- | SWAP     \<comment> \<open>  "Swap r Register with Mmemory"\<close>
- | SWAPA    \<comment> \<open>  "Swap r Register with Mmemory in Alternate space"\<close>
- | FLUSH    \<comment> \<open>    "Flush Instruction Memory"\<close>
- | STBAR    \<comment> \<open>  "Store Barrier"\<close>
- | CASA     \<comment> \<open>  "Compare and Swap Word from Alternate space"\<close>
- | CASXA    \<comment> \<open>  "Compare and Swap Extended from Alternate space"\<close>
+  LDSB     \<comment>\<open>    "Load Signed Byte"\<close>
+ | LDUB     \<comment>\<open>    "Load Unsigned Byte"\<close>
+ | LDUBA    \<comment>\<open>    "Load Unsigned Byte from Alternate space"\<close>
+ | LDUH     \<comment>\<open>    "Load Unsigned Halfword"\<close>
+ | LD       \<comment>\<open>    "Load Word"\<close>
+ | LDA      \<comment>\<open>    "Load Word from Alternate space"\<close>
+ | LDD      \<comment>\<open>    "Load Doubleword"\<close>
+ | STB      \<comment>\<open>    "Store Byte"\<close>
+ | STH      \<comment>\<open>    "Store Halfword"\<close>
+ | ST       \<comment>\<open>    "Store Word"\<close>
+ | STA      \<comment>\<open>    "Store Word into Alternate space"\<close>
+ | STD      \<comment>\<open>    "Store Doubleword"\<close>
+ | LDSBA    \<comment>\<open>  "Load Signed Byte from Alternate space"\<close>
+ | LDSH     \<comment>\<open>  "Load Signed Halfword"\<close>
+ | LDSHA    \<comment>\<open>  "Load Signed Halfword from Alternate space"\<close>
+ | LDUHA    \<comment>\<open>  "Load Unsigned Halfword from Alternate space"\<close>
+ | LDDA     \<comment>\<open>  "Load Doubleword from Alternate space"\<close>
+ | STBA     \<comment>\<open>  "Store Byte into Alternate space"\<close>
+ | STHA     \<comment>\<open>  "Store Halfword into Alternate space"\<close>
+ | STDA     \<comment>\<open>  "Store Doubleword into Alternate space"\<close>
+ | LDSTUB   \<comment>\<open>  "Atomic Load Store Unsigned Byte"\<close>
+ | LDSTUBA  \<comment>\<open>  "Atomic Load Store Unsinged Byte in Alternate space"\<close>
+ | SWAP     \<comment>\<open>  "Swap r Register with Mmemory"\<close>
+ | SWAPA    \<comment>\<open>  "Swap r Register with Mmemory in Alternate space"\<close>
+ | FLUSH    \<comment>\<open>    "Flush Instruction Memory"\<close>
+ | STBAR    \<comment>\<open>  "Store Barrier"\<close>
+ | CASA     \<comment>\<open>  "Compare and Swap Word from Alternate space"\<close>
+ | CASXA    \<comment>\<open>  "Compare and Swap Extended from Alternate space"\<close>
 
 text {* Arithmetic instructions. *}
 datatype arith_type =
-  ADD      \<comment> \<open>    "Add"\<close>
- | ADDcc    \<comment> \<open>    "Add and modify icc"\<close>
- | ADDX     \<comment> \<open>    "Add with Carry"\<close>
- | SUB      \<comment> \<open>    "Subtract"\<close>
- | SUBcc    \<comment> \<open>    "Subtract and modify icc"\<close>
- | SUBX     \<comment> \<open>    "Subtract with Carry"\<close>
- | UMUL     \<comment> \<open>    "Unsigned Integer Multiply"\<close>
- | SMUL     \<comment> \<open>    "Signed Integer Multiply"\<close>
- | SMULcc   \<comment> \<open>    "Signed Integer Multiply and modify icc"\<close>
- | UDIV     \<comment> \<open>    "Unsigned Integer Divide"\<close>
- | UDIVcc   \<comment> \<open>    "Unsigned Integer Divide and modify icc"\<close>
- | SDIV     \<comment> \<open>    "Signed Integer Divide" \<close>
- | ADDXcc   \<comment> \<open>  "Add with Carry and modify icc"\<close>
- | TADDcc   \<comment> \<open>  "Tagged Add and modify icc"\<close>
- | TADDccTV \<comment> \<open>  "Tagged Add and modify icc and Trap on overflow"\<close>
- | SUBXcc   \<comment> \<open>  "Subtract with Carry and modify icc"\<close>
- | TSUBcc   \<comment> \<open>  "Tagged Subtract and modify icc"\<close>
- | TSUBccTV \<comment> \<open>  "Tagged Subtract and modify icc and Trap on overflow"\<close>
- | MULScc   \<comment> \<open>  "Multiply Step and modify icc"\<close>
- | UMULcc   \<comment> \<open>  "Unsigned Integer Multiply and modify icc"\<close>
+  ADD      \<comment>\<open>    "Add"\<close>
+ | ADDcc    \<comment>\<open>    "Add and modify icc"\<close>
+ | ADDX     \<comment>\<open>    "Add with Carry"\<close>
+ | SUB      \<comment>\<open>    "Subtract"\<close>
+ | SUBcc    \<comment>\<open>    "Subtract and modify icc"\<close>
+ | SUBX     \<comment>\<open>    "Subtract with Carry"\<close>
+ | UMUL     \<comment>\<open>    "Unsigned Integer Multiply"\<close>
+ | SMUL     \<comment>\<open>    "Signed Integer Multiply"\<close>
+ | SMULcc   \<comment>\<open>    "Signed Integer Multiply and modify icc"\<close>
+ | UDIV     \<comment>\<open>    "Unsigned Integer Divide"\<close>
+ | UDIVcc   \<comment>\<open>    "Unsigned Integer Divide and modify icc"\<close>
+ | SDIV     \<comment>\<open>    "Signed Integer Divide" \<close>
+ | ADDXcc   \<comment>\<open>  "Add with Carry and modify icc"\<close>
+ | TADDcc   \<comment>\<open>  "Tagged Add and modify icc"\<close>
+ | TADDccTV \<comment>\<open>  "Tagged Add and modify icc and Trap on overflow"\<close>
+ | SUBXcc   \<comment>\<open>  "Subtract with Carry and modify icc"\<close>
+ | TSUBcc   \<comment>\<open>  "Tagged Subtract and modify icc"\<close>
+ | TSUBccTV \<comment>\<open>  "Tagged Subtract and modify icc and Trap on overflow"\<close>
+ | MULScc   \<comment>\<open>  "Multiply Step and modify icc"\<close>
+ | UMULcc   \<comment>\<open>  "Unsigned Integer Multiply and modify icc"\<close>
  | SDIVcc   \<comment>\<open>  "Signed Integer Divide and modify icc"\<close>
 
 text {* Logical instructions. *}
@@ -712,7 +710,7 @@ datatype sreg_type =
  | WRTBR    \<comment>\<open>    "Write Trap Base Register" \<close>
 
 text {* Unimplemented instruction. *}
-datatype uimp_type = UNIMP    \<comment>\<open>  "Unimplemented"\<close> 
+datatype uimp_type = UNIMP    \<comment>\<open>  "Unimplemented" \<close>
 
 text {* Trap on integer condition code instructions. *}
 datatype ticc_type =
@@ -772,6 +770,9 @@ reset
 |division_by_zero
 |trap_instruction
 |interrupt_level_n
+|No_Trap
+|add_instruction_access_exception
+|Annul
 
 datatype Exception =
 (* The following are processor states that are not in the instruction model,

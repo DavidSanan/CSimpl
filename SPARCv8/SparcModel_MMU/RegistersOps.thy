@@ -1,6 +1,6 @@
 text{* Register Operations*}
 theory RegistersOps
-imports Main "WordDecl"
+imports Main "WordDecl" 
 begin
 
 text{*
@@ -56,17 +56,17 @@ text{*
   Gets the natural value of a 32 bit mask 
 *}
 
-definition get_nat_from_mask::"32 word \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (32 word \<times> nat)" 
+definition get_nat_from_mask::"word32 \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (word32 \<times> nat)" 
 where
 "
 get_nat_from_mask w m v \<equiv> if (w AND (mask m) =0) then (w>>m, v+m)
                           else (w,m)
 "
 
-definition get_nat_from_mask32::"32 word \<Rightarrow> nat"
+definition get_nat_from_mask32::"word32\<Rightarrow> nat"
 where
 "get_nat_from_mask32 w \<equiv> 
-                            if (w=0) then len_of TYPE (32)
+                            if (w=0) then len_of TYPE (word_length32)
                             else
                                 let (w,res) = get_nat_from_mask w 16 0 in
                                      let (w,res)= get_nat_from_mask w 8 res in

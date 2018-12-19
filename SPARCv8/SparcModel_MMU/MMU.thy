@@ -21,7 +21,7 @@ ASI = 8, 10 are for user; ASI = 9, 11 are for supervisor. *}
 subsection "MMU Types"
 
 type_synonym word_PTE_flags = word8
-type_synonym word_length_PTE_flags = 8
+type_synonym word_length_PTE_flags = word_length8
 
 subsection "MMU length values"
 

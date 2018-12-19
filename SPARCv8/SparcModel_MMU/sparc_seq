@@ -85,8 +85,9 @@ let rec plus_inta k l = match k, l with Neg m, Neg n -> Neg (plus_num m n)
                     | Zero_int, l -> l
                     | k, Zero_int -> k
 and sub
-  x0 x1 = match x0, x1 with Bit0 m, Bit1 n -> minus_int (dup (sub m n)) one_inta
-    | Bit1 m, Bit0 n -> plus_inta (dup (sub m n)) one_inta
+  x0 x1 = match x0, x1 with
+    Bit0 m, Bit1 n -> minus_int (dup (sub m n)) (Pos One)
+    | Bit1 m, Bit0 n -> plus_inta (dup (sub m n)) (Pos One)
     | Bit1 m, Bit1 n -> dup (sub m n)
     | Bit0 m, Bit0 n -> dup (sub m n)
     | One, Bit1 n -> Neg (Bit0 n)
@@ -3396,6 +3397,8 @@ let equal_sparc_operation =
 
 type 'a set = Set of 'a list | Coset of 'a list;;
 
+type char = Zero_char | Char of num;;
+
 type ('a, 'b) sum = Inl of 'a | Inr of 'b;;
 
 type exceptiona = Invalid_cond_f2 | Invalid_op2_f2 | Illegal_instruction2 |
@@ -3483,7 +3486,7 @@ let rec less_eq_int x0 x1 = match x0, x1 with Neg k, Neg l -> less_eq_num l k
 let rec divmod_step_int
   l (q, r) =
     (if less_eq_int (Pos l) r
-      then (plus_inta (times_inta (Pos (Bit0 One)) q) one_inta,
+      then (plus_inta (times_inta (Pos (Bit0 One)) q) (Pos One),
              minus_int r (Pos l))
       else (times_inta (Pos (Bit0 One)) q, r));;
 
@@ -3497,7 +3500,7 @@ let rec divmod_int
           else divmod_step_int (Bit1 n) (divmod_int (Bit0 m) (Bit0 (Bit1 n))))
     | Bit1 m, Bit0 n ->
         (let (q, r) = divmod_int m n in
-          (q, plus_inta (times_inta (Pos (Bit0 One)) r) one_inta))
+          (q, plus_inta (times_inta (Pos (Bit0 One)) r) (Pos One)))
     | Bit0 m, Bit0 n ->
         (let (q, r) = divmod_int m n in (q, times_inta (Pos (Bit0 One)) r))
     | One, Bit1 n -> (Zero_int, Pos One)
@@ -3542,13 +3545,13 @@ let rec modulo_int
     | Zero_int, k -> Zero_int
     | k, Zero_int -> k;;
 
-let rec bin_last w = equal_inta (modulo_int w (Pos (Bit0 One))) one_inta;;
+let rec bin_last w = equal_inta (modulo_int w (Pos (Bit0 One))) (Pos One);;
 
-let rec bit k b = plus_inta (plus_inta (if b then one_inta else Zero_int) k) k;;
+let rec bit k b = plus_inta (plus_inta (if b then Pos One else Zero_int) k) k;;
 
 let rec sbintrunc
   x0 bin = match x0, bin with
-    Zero_nat, bin -> (if bin_last bin then uminus_int one_inta else Zero_int)
+    Zero_nat, bin -> (if bin_last bin then Neg One else Zero_int)
     | Suc n, bin -> bit (sbintrunc n (bin_rest bin)) (bin_last bin);;
 
 let rec sint _A
@@ -3642,14 +3645,14 @@ let rec shiftl_word _A w n = funpow n (shiftl1 _A) w;;
 
 let rec bitAND_int
   x y = (if equal_inta x Zero_int then Zero_int
-          else (if equal_inta x (uminus_int one_inta) then y
+          else (if equal_inta x (Neg One) then y
                  else bit (bitAND_int (bin_rest x) (bin_rest y))
                         (bin_last x && bin_last y)));;
 
 let rec bitAND_word _A
   a b = word_of_int _A (bitAND_int (uint _A a) (uint _A b));;
 
-let rec bitNOT_int x = (fun xa -> minus_int (uminus_int xa) one_inta) x;;
+let rec bitNOT_int x = (fun xa -> minus_int (uminus_int xa) (Pos One)) x;;
 
 let rec bitOR_int
   x = (fun xa y -> bitNOT_int (bitAND_int (bitNOT_int xa) (bitNOT_int y))) x;;
@@ -3661,7 +3664,7 @@ let rec equal_nat x0 x1 = match x0, x1 with Zero_nat, Suc x2 -> false
                     | Suc x2, Suc y2 -> equal_nat x2 y2
                     | Zero_nat, Zero_nat -> true;;
 
-let rec one_word _A = word_of_int _A one_inta;;
+let rec one_word _A = word_of_int _A (Pos One);;
 
 let rec less_nat m x1 = match m, x1 with m, Suc n -> less_eq_nat m n
                    | n, Zero_nat -> false
@@ -3878,7 +3881,7 @@ let rec mmu_readable
             (insert equal_int (Pos (Bit0 (Bit1 (Bit0 One)))) bot_set))
       then (if member equal_int (uint len0_word_length3 f)
                  (insert equal_int Zero_int
-                   (insert equal_int one_inta
+                   (insert equal_int (Pos One)
                      (insert equal_int (Pos (Bit0 One))
                        (insert equal_int (Pos (Bit1 One))
                          (insert equal_int (Pos (Bit1 (Bit0 One))) bot_set)))))
@@ -3888,7 +3891,7 @@ let rec mmu_readable
                    (insert equal_int (Pos (Bit1 (Bit1 (Bit0 One)))) bot_set))
              then (if member equal_int (uint len0_word_length3 f)
                         (insert equal_int Zero_int
-                          (insert equal_int one_inta
+                          (insert equal_int (Pos One)
                             (insert equal_int (Pos (Bit0 One))
                               (insert equal_int (Pos (Bit1 One))
                                 (insert equal_int (Pos (Bit1 (Bit0 One)))
@@ -3904,14 +3907,14 @@ let rec mmu_writable
           (insert equal_int (Pos (Bit0 (Bit0 (Bit0 One))))
             (insert equal_int (Pos (Bit0 (Bit1 (Bit0 One)))) bot_set))
       then (if member equal_int (uint len0_word_length3 f)
-                 (insert equal_int one_inta
+                 (insert equal_int (Pos One)
                    (insert equal_int (Pos (Bit1 One)) bot_set))
              then true else false)
       else (if member equal_int (uint len0_word_length8 asi)
                  (insert equal_int (Pos (Bit1 (Bit0 (Bit0 One))))
                    (insert equal_int (Pos (Bit1 (Bit1 (Bit0 One)))) bot_set))
              then (if member equal_int (uint len0_word_length3 f)
-                        (insert equal_int one_inta
+                        (insert equal_int (Pos One)
                           (insert equal_int (Pos (Bit1 One))
                             (insert equal_int (Pos (Bit1 (Bit0 One)))
                               (insert equal_int (Pos (Bit1 (Bit1 One)))
@@ -4025,7 +4028,7 @@ let rec mem_mod
               (Pos (Bit0 (Bit1 (Bit0 One))))
         then (let asi2 =
                 word_of_int len0_word_length8
-                  (plus_inta (uint len0_word_length8 asi) one_inta)
+                  (plus_inta (uint len0_word_length8 asi) (Pos One))
                 in
                mem_update
                  (fun _ ->
@@ -4039,7 +4042,7 @@ let rec mem_mod
                      (Pos (Bit1 (Bit1 (Bit0 One))))
                then (let asi2 =
                        word_of_int len0_word_length8
-                         (minus_int (uint len0_word_length8 asi) one_inta)
+                         (minus_int (uint len0_word_length8 asi) (Pos One))
                        in
                       mem_update
                         (fun _ ->
@@ -4065,7 +4068,7 @@ let rec get_PIL
  (Bit0 (Bit0 (Bit0 (Bit0 (Bit1 (Bit1 (Bit1 One))))))))))))))
             (nat_of_num (Bit0 (Bit0 (Bit0 One)))));;
 
-let rec exe_pool w = (let (n, (v, c)) = w in (minus_int n one_inta, (v, c)));;
+let rec exe_pool w = (let (n, (v, c)) = w in (minus_int n (Pos One), (v, c)));;
 
 let delaynum : int = Zero_int;;
 
@@ -4298,7 +4301,7 @@ let rec minus_word _A a b = word_of_int _A (minus_int (uint _A a) (uint _A b));;
 
 let rec pre_window _A
   win = (if less_int Zero_int (uint _A win) then minus_word _A win (one_word _A)
-          else word_of_int _A (minus_int nwindows one_inta));;
+          else word_of_int _A (minus_int nwindows (Pos One)));;
 
 let rec out_reg_mod _A
   data_w32 win ur state =
@@ -4323,7 +4326,7 @@ let rec out_reg_mod _A
         statea);;
 
 let rec next_window _A
-  win = (if less_int (uint _A win) (minus_int nwindows one_inta)
+  win = (if less_int (uint _A win) (minus_int nwindows (Pos One))
           then plus_word _A win (one_word _A) else zero_word _A);;
 
 let rec in_reg_mod _A
@@ -5049,7 +5052,7 @@ let rec load_word_mem
 let rec memory_read
   asi addr state =
     (let asi_int = uint len0_word_length8 asi in
-      (if equal_inta asi_int one_inta
+      (if equal_inta asi_int (Pos One)
         then (let r1 =
                 load_word_mem state addr
                   (word_of_int len0_word_length8 (Pos (Bit0 (Bit0 (Bit0 One)))))
@@ -5286,7 +5289,7 @@ let rec parse_instr_f3
                      (uint len0_word_length6
                        (word_of_int len0_word_length6
                          (Pos (Bit1 (Bit0 (Bit0 One))))))
-                 then (if equal_inta flagi one_inta
+                 then (if equal_inta flagi (Pos One)
                         then Inr (Load_store_type LDSB,
                                    [Flag (word_of_int len0_word_length1 flagi);
                                      W5 (word_of_int len0_word_length5 rs1);
@@ -5312,7 +5315,7 @@ let rec parse_instr_f3
                                    (uint len0_word_length6
                                      (word_of_int len0_word_length6
                                        (Pos (Bit0 (Bit1 (Bit0 One))))))
-                               then (if equal_inta flagi one_inta
+                               then (if equal_inta flagi (Pos One)
                                       then Inr
      (Load_store_type LDSH,
        [Flag (word_of_int len0_word_length1 flagi);
@@ -5337,7 +5340,7 @@ let rec parse_instr_f3
          W5 (word_of_int len0_word_length5 rd)])
                                       else (if equal_inta op3
          (uint len0_word_length6 (one_word len0_word_length6))
-     then (if equal_inta flagi one_inta
+     then (if equal_inta flagi (Pos One)
             then Inr (Load_store_type LDUB,
                        [Flag (word_of_int len0_word_length1 flagi);
                          W5 (word_of_int len0_word_length5 rs1);
@@ -5361,7 +5364,7 @@ let rec parse_instr_f3
             else (if equal_inta op3
                        (uint len0_word_length6
                          (word_of_int len0_word_length6 (Pos (Bit0 One))))
-                   then (if equal_inta flagi one_inta
+                   then (if equal_inta flagi (Pos One)
                           then Inr (Load_store_type LDUH,
                                      [Flag
 (word_of_int len0_word_length1 flagi);
@@ -5389,7 +5392,7 @@ let rec parse_instr_f3
                           else (if equal_inta op3
                                      (uint len0_word_length6
                                        (zero_word len0_word_length6))
-                                 then (if equal_inta flagi one_inta
+                                 then (if equal_inta flagi (Pos One)
 then Inr (Load_store_type LD,
            [Flag (word_of_int len0_word_length1 flagi);
              W5 (word_of_int len0_word_length5 rs1);
@@ -5412,7 +5415,7 @@ then Inr (Load_store_type LDA,
 else (if equal_inta op3
            (uint len0_word_length6
              (word_of_int len0_word_length6 (Pos (Bit1 One))))
-       then (if equal_inta flagi one_inta
+       then (if equal_inta flagi (Pos One)
               then Inr (Load_store_type LDD,
                          [Flag (word_of_int len0_word_length1 flagi);
                            W5 (word_of_int len0_word_length5 rs1);
@@ -5437,7 +5440,7 @@ else (if equal_inta op3
                          (uint len0_word_length6
                            (word_of_int len0_word_length6
                              (Pos (Bit1 (Bit0 (Bit1 One))))))
-                     then (if equal_inta flagi one_inta
+                     then (if equal_inta flagi (Pos One)
                             then Inr (Load_store_type LDSTUB,
                                        [Flag
   (word_of_int len0_word_length1 flagi);
@@ -5462,7 +5465,7 @@ else (if equal_inta op3
                             else (if equal_inta op3
                                        (uint len0_word_length6
  (word_of_int len0_word_length6 (Pos (Bit1 (Bit0 One)))))
-                                   then (if equal_inta flagi one_inta
+                                   then (if equal_inta flagi (Pos One)
   then Inr (Load_store_type STB,
              [Flag (word_of_int len0_word_length1 flagi);
                W5 (word_of_int len0_word_length5 rs1);
@@ -5485,7 +5488,7 @@ else (if equal_inta op3
   else (if equal_inta op3
              (uint len0_word_length6
                (word_of_int len0_word_length6 (Pos (Bit0 (Bit1 One)))))
-         then (if equal_inta flagi one_inta
+         then (if equal_inta flagi (Pos One)
                 then Inr (Load_store_type STH,
                            [Flag (word_of_int len0_word_length1 flagi);
                              W5 (word_of_int len0_word_length5 rs1);
@@ -5510,7 +5513,7 @@ else (if equal_inta op3
                            (uint len0_word_length6
                              (word_of_int len0_word_length6
                                (Pos (Bit0 (Bit0 One)))))
-                       then (if equal_inta flagi one_inta
+                       then (if equal_inta flagi (Pos One)
                               then Inr (Load_store_type ST,
  [Flag (word_of_int len0_word_length1 flagi);
    W5 (word_of_int len0_word_length5 rs1);
@@ -5534,7 +5537,7 @@ else (if equal_inta op3
                               else (if equal_inta op3
  (uint len0_word_length6
    (word_of_int len0_word_length6 (Pos (Bit1 (Bit1 One)))))
-                                     then (if equal_inta flagi one_inta
+                                     then (if equal_inta flagi (Pos One)
     then Inr (Load_store_type STD,
                [Flag (word_of_int len0_word_length1 flagi);
                  W5 (word_of_int len0_word_length5 rs1);
@@ -5557,7 +5560,7 @@ else (if equal_inta op3
     else (if equal_inta op3
                (uint len0_word_length6
                  (word_of_int len0_word_length6 (Pos (Bit1 (Bit1 (Bit1 One))))))
-           then (if equal_inta flagi one_inta
+           then (if equal_inta flagi (Pos One)
                   then Inr (Load_store_type SWAP,
                              [Flag (word_of_int len0_word_length1 flagi);
                                W5 (word_of_int len0_word_length5 rs1);
@@ -6990,7 +6993,7 @@ let rec save_restore_instr _A
                   (if equal_sparc_operationa instr_name (Ctrl_type SAVE)
                     then bind (gets (fun _ ->
                                       word_of_int len0_word_length5
-(modulo_int (minus_int (uint _A curr_win) one_inta) nwindows)))
+(modulo_int (minus_int (uint _A curr_win) (Pos One)) nwindows)))
                            (fun new_cwp ->
                              (if not (equal_worda len0_word_length1
                                        (get_WIM_bit
@@ -7003,7 +7006,7 @@ let rec save_restore_instr _A
 save_retore_sub1 _A result new_cwp rd)))
                     else bind (gets (fun _ ->
                                       word_of_int len0_word_length5
-(modulo_int (plus_inta (uint _A curr_win) one_inta) nwindows)))
+(modulo_int (plus_inta (uint _A curr_win) (Pos One)) nwindows)))
                            (fun new_cwp ->
                              (if not (equal_worda len0_word_length1
                                        (get_WIM_bit
@@ -7059,7 +7062,7 @@ let rec memory_write_asi
     (let asi_int = uint len0_word_length8 asi in
      let psr_val = cpu_reg_val PSR state in
      let _ = get_S psr_val in
-      (if equal_inta asi_int one_inta
+      (if equal_inta asi_int (Pos One)
         then store_word_mem state addr data_w32 byte_mask
                (word_of_int len0_word_length8 (Pos (Bit0 (Bit1 (Bit0 One)))))
         else (if equal_inta asi_int (Pos (Bit0 One))
@@ -7446,77 +7449,77 @@ let rec eval_icc
   instr_name n_val z_val v_val c_val =
     (if equal_sparc_operationa instr_name (Bicc_type BNE)
       then (if equal_worda len0_word_length1 z_val (zero_word len0_word_length1)
-             then one_inta else Zero_int)
+             then Pos One else Zero_int)
       else (if equal_sparc_operationa instr_name (Bicc_type BE)
              then (if equal_worda len0_word_length1 z_val
                         (one_word len0_word_length1)
-                    then one_inta else Zero_int)
+                    then Pos One else Zero_int)
              else (if equal_sparc_operationa instr_name (Bicc_type BG)
                     then (if equal_worda len0_word_length1
                                (bitOR_word len0_word_length1 z_val
                                  (bitXOR_word len0_word_length1 n_val v_val))
                                (zero_word len0_word_length1)
-                           then one_inta else Zero_int)
+                           then Pos One else Zero_int)
                     else (if equal_sparc_operationa instr_name (Bicc_type BLE)
                            then (if equal_worda len0_word_length1
                                       (bitOR_word len0_word_length1 z_val
 (bitXOR_word len0_word_length1 n_val v_val))
                                       (one_word len0_word_length1)
-                                  then one_inta else Zero_int)
+                                  then Pos One else Zero_int)
                            else (if equal_sparc_operationa instr_name
                                       (Bicc_type BGE)
                                   then (if equal_worda len0_word_length1
      (bitXOR_word len0_word_length1 n_val v_val) (zero_word len0_word_length1)
- then one_inta else Zero_int)
+ then Pos One else Zero_int)
                                   else (if equal_sparc_operationa instr_name
      (Bicc_type BL)
  then (if equal_worda len0_word_length1
             (bitXOR_word len0_word_length1 n_val v_val)
             (one_word len0_word_length1)
-        then one_inta else Zero_int)
+        then Pos One else Zero_int)
  else (if equal_sparc_operationa instr_name (Bicc_type BGU)
         then (if equal_worda len0_word_length1 c_val
                    (zero_word len0_word_length1) &&
                    equal_worda len0_word_length1 z_val
                      (zero_word len0_word_length1)
-               then one_inta else Zero_int)
+               then Pos One else Zero_int)
         else (if equal_sparc_operationa instr_name (Bicc_type BLEU)
                then (if equal_worda len0_word_length1 c_val
                           (one_word len0_word_length1) ||
                           equal_worda len0_word_length1 z_val
                             (one_word len0_word_length1)
-                      then one_inta else Zero_int)
+                      then Pos One else Zero_int)
                else (if equal_sparc_operationa instr_name (Bicc_type BCC)
                       then (if equal_worda len0_word_length1 c_val
                                  (zero_word len0_word_length1)
-                             then one_inta else Zero_int)
+                             then Pos One else Zero_int)
                       else (if equal_sparc_operationa instr_name (Bicc_type BCS)
                              then (if equal_worda len0_word_length1 c_val
 (one_word len0_word_length1)
-                                    then one_inta else Zero_int)
+                                    then Pos One else Zero_int)
                              else (if equal_sparc_operationa instr_name
 (Bicc_type BNEG)
                                     then (if equal_worda len0_word_length1 n_val
        (one_word len0_word_length1)
-   then one_inta else Zero_int)
+   then Pos One else Zero_int)
                                     else (if equal_sparc_operationa instr_name
        (Bicc_type BA)
-   then one_inta
+   then Pos One
    else (if equal_sparc_operationa instr_name (Bicc_type BN) then Zero_int
           else (if equal_sparc_operationa instr_name (Bicc_type BPOS)
                  then (if equal_worda len0_word_length1 n_val
                             (zero_word len0_word_length1)
-                        then one_inta else Zero_int)
+                        then Pos One else Zero_int)
                  else (if equal_sparc_operationa instr_name (Bicc_type BVC)
                         then (if equal_worda len0_word_length1 v_val
                                    (zero_word len0_word_length1)
-                               then one_inta else Zero_int)
+                               then Pos One else Zero_int)
                         else (if equal_sparc_operationa instr_name
                                    (Bicc_type BVS)
                                then (if equal_worda len0_word_length1 v_val
   (one_word len0_word_length1)
-                                      then one_inta else Zero_int)
-                               else uminus_int one_inta))))))))))))))));;
+                                      then Pos One else Zero_int)
+                               else Neg One))))))))))))))));;
 
 let rec branch_instr_sub1
   instr_name s =
@@ -7542,7 +7545,7 @@ let rec branch_instr
                 (fun pc_val ->
                   bind (write_cpu npc_val PC)
                     (k_bind
-                      (if equal_inta icc_val one_inta
+                      (if equal_inta icc_val (Pos One)
                         then bind (write_cpu
                                     (plus_word len0_word_length32 pc_val
                                       (sign_ext24
@@ -7933,13 +7936,13 @@ let rec rett_instr _A
                            word_of_int len0_word_length5
                              (modulo_int
                                (plus_inta (uint len0_word_length5 curr_win)
-                                 one_inta)
+                                 (Pos One))
                                nwindows)))
                 (fun new_cwp ->
                   bind (gets (fun _ ->
                                modulo_int
                                  (plus_inta (uint len0_word_length5 curr_win)
-                                   one_inta)
+                                   (Pos One))
                                  nwindows))
                     (fun new_cwp_int ->
                       bind (gets (get_addr _A op_list))
@@ -8054,7 +8057,7 @@ let rec ld_word0
                            (uint len0_word_length2
                              (ucast len0_word_length32 len0_word_length2
                                address))
-                           one_inta
+                           (Pos One)
                        then ucast len0_word_length32 len0_word_length8
                               (shiftr_word len0_word_length32 data_word
                                 (nat_of_num (Bit0 (Bit0 (Bit0 (Bit0 One))))))
@@ -9223,7 +9226,7 @@ let rec execute_trap _A
                                   bind (gets
  (fun _ ->
    word_of_int len0_word_length5
-     (modulo_int (minus_int (uint _A curr_win) one_inta) nwindows)))
+     (modulo_int (minus_int (uint _A curr_win) (Pos One)) nwindows)))
                                     (fun new_cwp ->
                                       bind
 (gets (fun _ ->

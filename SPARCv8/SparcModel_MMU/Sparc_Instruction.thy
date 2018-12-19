@@ -1387,26 +1387,23 @@ where "rett_instr instr \<equiv>
     else if s_val = 0 then
       do 
         write_cpu_tt (0b00000011::word8);
-        set_exe_mode False;
-        set_err_mode True;
+        set_exe_mode False;        
         raise_trap privileged_instruction;
-        fail ()
+        fail 
       od
     else if (get_WIM_bit (nat new_cwp_int) wim_val) \<noteq> 0 then
       do
         write_cpu_tt (0b00000110::word8);
-        set_exe_mode False;
-        set_err_mode True;
+        set_exe_mode False;        
         raise_trap window_underflow;
-        fail ()
+        fail
       od
     else if (bitAND addr (0b00000000000000000000000000000011::word32)) \<noteq> 0 then
       do
         write_cpu_tt (0b00000111::word8);
-        set_exe_mode False;
-        set_err_mode True;
+        set_exe_mode False;        
         raise_trap mem_address_not_aligned;
-        fail ()
+        fail
       od
     else
       do

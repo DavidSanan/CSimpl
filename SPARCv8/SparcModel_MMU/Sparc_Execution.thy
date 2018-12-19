@@ -10,15 +10,15 @@
 
 theory Sparc_Execution
 imports Main Sparc_Instruction Sparc_State Sparc_Types 
-"HOL-Eisbach.Eisbach_Tools"
+"~~/src/HOL/Eisbach/Eisbach_Tools"
 begin
 
 primrec sum :: "nat \<Rightarrow> nat" where
 "sum 0 = 0" |
 "sum (Suc n) = Suc n + sum n"
 
-definition select_trap :: "unit \<Rightarrow> ('a,unit) sparc_state_monad"
-where "select_trap _ \<equiv>
+definition select_trap :: "('a,Trap) sparc_state_monad"
+where "select_trap \<equiv>
   do
     traps \<leftarrow> gets (\<lambda>s. (get_trap_set s));
     rt_val \<leftarrow> gets (\<lambda>s. (reset_trap_val s));
@@ -26,113 +26,113 @@ where "select_trap _ \<equiv>
     et_val \<leftarrow> gets (\<lambda>s. (get_ET psr_val));
     modify (\<lambda>s. (emp_trap_set s));
     if rt_val = True then (* ignore ET, and leave tt unchaged *)
-      return ()
+      return (reset)
     else if et_val = 0 then (* go to error mode, machine needs reset *)
-      do
-        set_err_mode True;
+      do        
+        modify (\<lambda>s. (reset_trap_mod True s));
         set_exe_mode False;
-        fail ()
+        return reset
       od
     (* By the SPARCv8 manual only 1 of the following traps could be in traps. *)
     else if data_store_error \<in> traps  then
       do
         write_cpu_tt (0b00101011::word8);
-        return ()
+        return (data_store_error)
       od
     else if instruction_access_error \<in> traps then
       do
         write_cpu_tt (0b00100001::word8);
-        return ()
+        return (instruction_access_error)
       od
     else if r_register_access_error \<in> traps then
       do
         write_cpu_tt (0b00100000::word8);
-        return ()
+        return (r_register_access_error)
       od
     else if instruction_access_exception \<in> traps then
       do
         write_cpu_tt (0b00000001::word8);
-        return ()
+        return (instruction_access_exception)
       od
     else if privileged_instruction \<in> traps then  
       do
         write_cpu_tt (0b00000011::word8);
-        return ()
+        return (privileged_instruction)
       od
     else if illegal_instruction \<in> traps then
       do
         write_cpu_tt (0b00000010::word8);
-        return ()
+        return (illegal_instruction)
       od
     else if fp_disabled \<in> traps then
       do
         write_cpu_tt (0b00000100::word8);
-        return ()
+        return (fp_disabled)
       od
     else if cp_disabled \<in> traps then
       do
         write_cpu_tt (0b00100100::word8);
-        return ()
+        return (cp_disabled)
       od
     else if unimplemented_FLUSH \<in> traps then
       do
         write_cpu_tt (0b00100101::word8);
-        return ()
+        return (unimplemented_FLUSH)
       od
     else if window_overflow \<in> traps then
       do
         write_cpu_tt (0b00000101::word8);
-        return ()
+        return (window_overflow)
       od
     else if window_underflow \<in> traps then
       do
         write_cpu_tt (0b00000110::word8);
-        return ()
+        return (window_underflow)
       od  
     else if mem_address_not_aligned \<in> traps then
       do
         write_cpu_tt (0b00000111::word8);
-        return ()
+        return (mem_address_not_aligned)
       od
     else if fp_exception \<in> traps then
       do  
         write_cpu_tt (0b00001000::word8);
-        return ()
+        return (fp_exception)
       od
     else if cp_exception \<in> traps then
       do
         write_cpu_tt (0b00101000::word8);
-        return ()
+        return (cp_exception)
       od
     else if data_access_error \<in> traps then
       do
         write_cpu_tt (0b00101001::word8);
-        return ()
+        return (data_access_error)
       od
     else if data_access_exception \<in> traps then
       do
         write_cpu_tt (0b00001001::word8);
-        return ()
+        return (data_access_exception)
       od  
     else if tag_overflow \<in> traps then
       do
         write_cpu_tt (0b00001010::word8);
-        return ()
+        return (tag_overflow)
       od
     else if division_by_zero \<in> traps then
       do
         write_cpu_tt (0b00101010::word8);
-        return ()
+        return (division_by_zero)
       od
     else if trap_instruction \<in> traps then
       do 
         ticc_trap_type \<leftarrow> gets (\<lambda>s. (ticc_trap_type_val s));
         write_cpu_tt (word_cat (1::word1) ticc_trap_type);
-        return ()
+        return (trap_instruction)
       od
     (*else if interrupt_level > 0 then *)
     (* We don't consider interrupt_level *)
-    else return ()
+    else return (No_Trap)
   od"
 
 definition exe_trap_st_pc :: "unit \<Rightarrow> ('a::len0,unit) sparc_state_monad"
@@ -180,16 +180,16 @@ where "exe_trap_wr_pc _ \<equiv>
       od
   od"
   
-definition execute_trap :: "unit \<Rightarrow> ('a::len0,unit) sparc_state_monad"
-where "execute_trap _ \<equiv>
+definition execute_trap :: "('a::len0,Trap) sparc_state_monad"
+where "execute_trap \<equiv>
   do
-    select_trap();
+    trap \<leftarrow> select_trap; 
     err_mode \<leftarrow> gets (\<lambda>s. (err_mode_val s));
     if err_mode = True then 
       (* The SparcV8 manual doesn't say what to do. *)
-      return ()
+      return trap
     else
-      do
+      do 
         psr_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val PSR s));
         s_val \<leftarrow> gets (\<lambda>s. ((ucast (get_S psr_val))::word1));
         curr_win \<leftarrow> get_curr_win();
@@ -198,8 +198,8 @@ where "execute_trap _ \<equiv>
         write_cpu new_psr_val PSR;          
         exe_trap_st_pc();         
         exe_trap_wr_pc();
-        return ()
-      od  
+        return trap     
+     od 
   od"
 
 definition dispatch_instruction :: "instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"
@@ -255,7 +255,7 @@ where "dispatch_instruction instr \<equiv>
         branch_instr instr
       else if instr_name \<in> {load_store_type CASA, load_store_type CASXA} then
         comp_swap_instr instr
-      else fail ()
+      else fail 
     else return ()
   od"
 
@@ -312,28 +312,28 @@ where "execute_instr_sub1 instr \<equiv>
     else return ()
   od"
 
-definition execute_instruction :: "unit \<Rightarrow> ('a::len0,unit) sparc_state_monad"
-where "execute_instruction _ \<equiv> 
+definition execute_instruction :: " ('a::len0,(instruction + Trap) option) sparc_state_monad"
+  where "execute_instruction \<equiv> 
   do
-    traps \<leftarrow> gets (\<lambda>s. (get_trap_set s));
-    if traps = {} then 
+    exe_mode \<leftarrow> gets (\<lambda>s. (exe_mode_val s));
+    if exe_mode = True then 
     do
-      exe_mode \<leftarrow> gets (\<lambda>s. (exe_mode_val s));
-      if exe_mode = True then
-      do
+      traps \<leftarrow> gets (\<lambda>s. (get_trap_set s));
+      if traps = {} then 
+      do      
         modify (\<lambda>s. (delayed_pool_write s));
         fetch_result \<leftarrow> gets (\<lambda>s. (fetch_instruction s));
         case fetch_result of 
         Inl e1 \<Rightarrow> (do (* Memory address in PC is not aligned. *)
                       (* Actually, SparcV8 manual doens't check alignment here. *)
                     raise_trap instruction_access_exception;
-                    return ()
+                    return (Some (Inr add_instruction_access_exception))
                   od) 
         | Inr v1 \<Rightarrow> (do
           dec \<leftarrow> gets (\<lambda>s. (decode_instruction v1));
           case dec of 
             Inl e2 \<Rightarrow> ( (* Instruction is ill-formatted. *)
-                        fail ()
+                        fail
                       )
             | Inr v2 \<Rightarrow> (do
               instr \<leftarrow> gets (\<lambda>s. (v2));
@@ -342,7 +342,7 @@ where "execute_instruction _ \<equiv>
               do
                 dispatch_instruction instr;
                 execute_instr_sub1 instr;
-                return ()
+                return (Some (Inl instr))
               od
               else (* annul \<noteq> False *)
               do
@@ -350,23 +350,23 @@ where "execute_instruction _ \<equiv>
                 npc_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val nPC s));
                 write_cpu npc_val PC;
                 write_cpu (npc_val + 4) nPC;
-                return ()
+                return (Some (Inr Annul))
               od
             od)
         od) 
-      od
-      else return () (* Not in execute_mode. *)
-    od
+      od     
     else (* traps is not empty, which means trap = 1. *)
-    do
-      execute_trap();
-      return ()
+    do             
+      trap \<leftarrow> execute_trap;
+      return (Some (Inr trap))
     od
-  od"
+     od
+   else return None (* Not in execute_mode. *)
+ od"
 
 definition NEXT :: "('a::len0)sparc_state \<Rightarrow> ('a)sparc_state option"
-where "NEXT s \<equiv> case execute_instruction () s of (_,True) \<Rightarrow> None
-| (s',False) \<Rightarrow> Some (snd s')"
+where "NEXT s \<equiv> case execute_instruction s of (_,True) \<Rightarrow> None
+| (s',False) \<Rightarrow> Some (snd (THE x. x\<in>s'))" 
 
 definition good_context :: "('a::len0) sparc_state \<Rightarrow> bool"
 where "good_context s \<equiv> 
@@ -411,24 +411,175 @@ where "good_context s \<equiv>
     )
 "
 
-function (sequential) seq_exec:: "nat \<Rightarrow> ('a::len0,unit) sparc_state_monad"
-where "seq_exec 0 = return ()"
- |
-"seq_exec n =  (do execute_instruction();
-                  (seq_exec (n-1))
-               od)
-"
-by pat_completeness auto
-termination by lexicographic_order
 
-type_synonym leon3_state = "(5) sparc_state"
+type_synonym ('a)config = "((instruction + Trap) list \<times> 'a sparc_state) \<times> bool"
 
-type_synonym ('e) leon3_state_monad = "(leon3_state, 'e) det_monad"
+(* inductive seq_exec_i:: "('a::len0) config \<Rightarrow>('a::len0) config \<Rightarrow> bool"
+("\<turnstile> (_ \<rightarrow>/ _)" [81,81] 100) 
+  where "seq_exec_i 0 l ((i, s),v)"
+  |"seq_exec_i n l ((i, s),True)"
+  |"l\<noteq>[]  \<Longrightarrow> last l = (load_store_type u,ops) \<Longrightarrow> seq_exec_i n l ((i, s),v)"
+  | "\<lbrakk>seq_exec_i (n+1) l ((i, s),False); l=[] \<or> last l \<noteq> (load_store_type u,ops);       
+      ((Some i1, s1),v) = (execute_instruction1  s) \<rbrakk> \<Longrightarrow> seq_exec_i n (l@[i1]) ((i, s1),v)" *)
 
-definition execute_leon3_instruction:: "unit \<Rightarrow> (unit) leon3_state_monad"
+
+definition mem_access :: "(instruction + Trap) \<Rightarrow> bool"
+  where "mem_access evnt \<equiv> 
+  case evnt of Inr t \<Rightarrow> False
+| Inl (inst,ops) \<Rightarrow> 
+  (let ASI_mem = uint (get_operand_asi (ops !((length ops)-2))) = 10 \<or> 
+                uint (get_operand_asi (ops !((length ops)-2))) = 11 in
+  case inst of (load_store_type lst) \<Rightarrow>                               
+    (case lst of LDUBA  \<Rightarrow> ASI_mem     
+               | LDA    \<Rightarrow> ASI_mem    
+               | STA     \<Rightarrow> ASI_mem  
+               | LDSBA   \<Rightarrow> ASI_mem 
+               | LDSHA    \<Rightarrow> ASI_mem
+               | LDUHA    \<Rightarrow> ASI_mem
+               | LDDA     \<Rightarrow> ASI_mem
+               | STBA     \<Rightarrow> ASI_mem
+               | STHA    \<Rightarrow> ASI_mem
+               | STDA     \<Rightarrow> ASI_mem               
+               | LDSTUBA  \<Rightarrow> ASI_mem
+               | SWAPA    \<Rightarrow> ASI_mem
+               | CASA     \<Rightarrow> ASI_mem
+               | CASXA  \<Rightarrow> ASI_mem
+               | _ \<Rightarrow> True)
+  | _ \<Rightarrow> False)"
+
+
+inductive seq_exec_ind:: "word32 set \<Rightarrow> ('a::len0) config \<Rightarrow>('a::len0) config \<Rightarrow> bool"
+("_ \<turnstile> (_ \<rightarrow>/ _)" [81,81] 100) for \<Gamma>::"word32 set"
+where                      
+ arch_step: "\<lbrakk>\<alpha>=[] \<or>  \<not> mem_access (last \<alpha>) ; cpu_reg_val PC \<sigma> \<notin> \<Gamma>;
+             (Some i, \<sigma>')\<in>\<sigma>'s ; (\<sigma>'s,v) = (execute_instruction  \<sigma>) \<rbrakk> \<Longrightarrow> 
+  \<Gamma> \<turnstile> ((\<alpha>,\<sigma>),False) \<rightarrow>  ((\<alpha>@[i], \<sigma>'),v)"
+
+lemma 
+  assumes a0:"({(Some (Inl (ins,opns)), \<sigma>')},v) = (execute_instruction  \<sigma>)" and
+          a1:"\<nexists>i. ins = load_store_type i"        
+        shows "mem \<sigma>' = mem \<sigma>"
+  using a0 unfolding execute_instruction_def  (* apply wp *)
+  sorry        
+
+abbreviation 
+ "step_rtrancl" :: "[word32 set, ('a::len0) config,('a::len0) config] \<Rightarrow> bool"
+                                ("_\<turnstile>(_ \<rightarrow>\<^sup>+/ _)" [81,81] 100)
+ where                                
+  "\<Gamma>\<turnstile>cf0 \<rightarrow>\<^sup>+ cf1 \<equiv> ((CONST seq_exec_ind \<Gamma>))\<^sup>+\<^sup>+ cf0 cf1" 
+
+definition final_cfg::"word32 set \<Rightarrow> ('a::len0) config \<Rightarrow> bool"
+  where
+"final_cfg \<Gamma> cfg \<equiv> \<nexists>cfg'. \<Gamma> \<turnstile> cfg \<rightarrow>  cfg'"
+
+abbreviation 
+ "step_rtrancl_f" :: "[word32 set, ('a::len0) config,('a::len0) config] \<Rightarrow> bool"
+                                ("_\<turnstile>\<^sub>f(_ \<rightarrow>\<^sup>+/ _)" [81,81] 100)
+ where                                
+  "\<Gamma>\<turnstile>\<^sub>f cf0 \<rightarrow>\<^sup>+ cf1 \<equiv> (\<Gamma>\<turnstile>cf0 \<rightarrow>\<^sup>+ cf1) \<and> final_cfg \<Gamma> cf1" 
+
+inductive_set cptn\<^sub>s::"(word32 set \<times> ((instruction + Trap) list) list \<times> (('a::len0) sparc_state \<times> bool) list) set"
+  where 
+single:"(\<Gamma>,[],[cfg]) \<in> cptn\<^sub>s"
+|steps:"\<lbrakk>\<Gamma> \<turnstile>\<^sub>f (([],\<sigma>),st) \<rightarrow>\<^sup>+  ((\<alpha>', \<sigma>'),st'); (\<Gamma>, (\<alpha>, ((\<sigma>',st')#xs))) \<in> cptn\<^sub>s \<rbrakk> \<Longrightarrow> 
+           (\<Gamma>,\<alpha>'#\<alpha>,(\<sigma>,st)#((\<sigma>',st')#xs)) \<in> cptn\<^sub>s"
+
+consts max_proc :: nat 
+
+type_synonym proc = nat
+
+
+record (overloaded) ('a) sparc_state_multi = 
+ cpus:: "('a) sparc_local_state list"
+ memg:: mem_context
+
+definition sparc_multi_to_seq::"nat \<Rightarrow> ('a::len0) sparc_state_multi \<Rightarrow> ('a::len0) sparc_state"
+  where
+"sparc_multi_to_seq i mst \<equiv> sparc_local_state.extend ((cpus mst)!i) (sparc_state.fields (memg mst))"
+                                                                       
+definition sparc_seq_to_local::"('a::len0) sparc_state \<Rightarrow> ('a::len0) sparc_local_state"
+  where
+"sparc_seq_to_local st \<equiv> sparc_local_state.truncate st"
+
+inductive par_exec:: "(nat \<Rightarrow> word32 set) \<Rightarrow> (((instruction + Trap) list) list \<times>  ('a::len0) sparc_state_multi) \<times> bool \<Rightarrow> 
+                        (((instruction + Trap) list) list \<times> ('a::len0) sparc_state_multi) \<times> bool \<Rightarrow> bool"
+("_ \<turnstile>\<^sub>p (_ \<rightarrow>/ _)" [81,81] 100) for \<Gamma>::"nat \<Rightarrow> word32 set"
+where   
+ arch_step: "\<lbrakk>i<max_proc; 
+              (\<Gamma> i)\<turnstile>\<^sub>f (([],(sparc_multi_to_seq i \<sigma>)),val) \<rightarrow>\<^sup>+ ((\<alpha>\<^sub>l,\<sigma>\<^sub>l'),val')  \<rbrakk> \<Longrightarrow> 
+              \<Gamma> \<turnstile>\<^sub>p ((\<alpha>,\<sigma>),val) \<rightarrow> ((\<alpha>[i:=\<alpha>!i@\<alpha>\<^sub>l],\<lparr>cpus = (cpus \<sigma>)[i:= sparc_seq_to_local \<sigma>\<^sub>l'], memg = (mem \<sigma>\<^sub>l')\<rparr>),val')"
+
+inductive_cases 
+par_exec_ind_cases: "\<Gamma> \<turnstile>\<^sub>p ((\<alpha>,\<sigma>),st) \<rightarrow> ((\<alpha>', \<sigma>'),st')"
+
+
+lemma par_exec_trace_i:
+  assumes a0:"length \<alpha> = max_proc" and
+              a1:"\<Gamma> \<turnstile>\<^sub>p ((\<alpha>,\<sigma>),st) \<rightarrow> ((\<alpha>', \<sigma>'),st')"
+  shows "\<exists>i. i<length \<alpha> \<and> (\<forall>j. j\<noteq>i \<longrightarrow> \<alpha>'!j = \<alpha>!j) \<and> (\<exists>e. \<alpha>'!i = \<alpha>!i@e)" 
+proof-
+  obtain i e where "i< length \<alpha>  \<and> \<alpha>' = \<alpha>[i := \<alpha> ! i @ e]" 
+    using par_exec_ind_cases[OF a1] a0 by fastforce  
+  then have "i< length \<alpha>" and "\<alpha>'!i = \<alpha>!i@e"  and "\<forall>j. j\<noteq>i \<longrightarrow> \<alpha>'!j = \<alpha>!j"  by auto
+  then show ?thesis by blast
+qed
+
+lemma par_exec_state_i:
+  assumes a0:"length (cpus \<sigma>) = max_proc" and
+              a1:"\<Gamma> \<turnstile>\<^sub>p ((\<alpha>,\<sigma>),st) \<rightarrow> ((\<alpha>', \<sigma>'),st')"
+            shows "\<exists>i \<sigma>\<^sub>l' \<alpha>\<^sub>l. ((\<Gamma> i)\<turnstile>\<^sub>f (([],(sparc_multi_to_seq i \<sigma>)),st) \<rightarrow>\<^sup>+ ((\<alpha>\<^sub>l,\<sigma>\<^sub>l'),st')) \<and> 
+                           memg \<sigma>' = mem \<sigma>\<^sub>l' \<and> 
+                           (\<forall>j. j\<noteq>i \<longrightarrow> (cpus \<sigma>')!j = (cpus \<sigma>)!j) \<and> 
+                           (cpus \<sigma>')!i = sparc_seq_to_local \<sigma>\<^sub>l'" 
+proof-
+  obtain i \<sigma>\<^sub>l' \<alpha>\<^sub>l where "i< length (cpus \<sigma>)  \<and> 
+                        ((\<Gamma> i)\<turnstile>\<^sub>f (([],(sparc_multi_to_seq i \<sigma>)),st) \<rightarrow>\<^sup>+ ((\<alpha>\<^sub>l,\<sigma>\<^sub>l'),st')) \<and> 
+                        \<sigma>' = \<lparr>cpus = cpus \<sigma>[i := sparc_seq_to_local \<sigma>\<^sub>l'], memg = mem \<sigma>\<^sub>l'\<rparr> " 
+    using par_exec_ind_cases[OF a1] a0 by fastforce 
+  moreover have "memg \<sigma>' = mem \<sigma>\<^sub>l'" and 
+                "(cpus \<sigma>')!i = sparc_seq_to_local \<sigma>\<^sub>l'"  and "(\<forall>j. j\<noteq>i \<longrightarrow> (cpus \<sigma>')!j = (cpus \<sigma>)!j)"
+    using calculation  by auto
+  ultimately show ?thesis by blast
+qed
+
+lemma par_exec_i:
+  assumes a0:"length \<alpha> = max_proc" and a0':"length (cpus \<sigma>) = max_proc" and
+              a1:"\<Gamma> \<turnstile>\<^sub>p ((\<alpha>,\<sigma>),st) \<rightarrow> ((\<alpha>', \<sigma>'),st')"
+            shows "\<exists>i \<sigma>\<^sub>l' \<alpha>\<^sub>l. i<length \<alpha> \<and> (\<forall>j. j\<noteq>i \<longrightarrow> \<alpha>'!j = \<alpha>!j) \<and>  \<alpha>'!i = \<alpha>!i@\<alpha>\<^sub>l \<and>
+                     ((\<Gamma> i)\<turnstile>\<^sub>f (([],(sparc_multi_to_seq i \<sigma>)),st) \<rightarrow>\<^sup>+ ((\<alpha>\<^sub>l,\<sigma>\<^sub>l'),st')) \<and> 
+                           memg \<sigma>' = mem \<sigma>\<^sub>l' \<and> 
+                           (\<forall>j. j\<noteq>i \<longrightarrow> (cpus \<sigma>')!j = (cpus \<sigma>)!j) \<and> 
+                           (cpus \<sigma>')!i = sparc_seq_to_local \<sigma>\<^sub>l'" 
+proof-
+  obtain i \<sigma>\<^sub>l' \<alpha>\<^sub>l where "i< max_proc  \<and> \<alpha>' = \<alpha>[i := \<alpha> ! i @ \<alpha>\<^sub>l] \<and>
+                        ((\<Gamma> i)\<turnstile>\<^sub>f (([],(sparc_multi_to_seq i \<sigma>)),st) \<rightarrow>\<^sup>+ ((\<alpha>\<^sub>l,\<sigma>\<^sub>l'),st')) \<and> 
+                        \<sigma>' = \<lparr>cpus = cpus \<sigma>[i := sparc_seq_to_local \<sigma>\<^sub>l'], memg = mem \<sigma>\<^sub>l'\<rparr> " 
+    by (auto intro:par_exec_ind_cases[OF a1] )
+  moreover have "i< length \<alpha>" and "\<alpha>'!i = \<alpha>!i@\<alpha>\<^sub>l"  and "\<forall>j. j\<noteq>i \<longrightarrow> \<alpha>'!j = \<alpha>!j" and 
+                "memg \<sigma>' = mem \<sigma>\<^sub>l'" and "(cpus \<sigma>')!i = sparc_seq_to_local \<sigma>\<^sub>l'"  and 
+                "(\<forall>j. j\<noteq>i \<longrightarrow> (cpus \<sigma>')!j = (cpus \<sigma>)!j)"
+    using a0 a0' calculation  by auto
+  ultimately show ?thesis by blast
+qed
+
+  
+
+inductive_set cptn::"((nat \<Rightarrow> word32 set) \<times>  (((instruction + Trap) list) list) \<times> (nat\<times>('a::len0) sparc_state_multi \<times> bool) list) set"
+  where 
+cptn1:"\<lbrakk>length \<alpha> = max_proc\<rbrakk> \<Longrightarrow> (\<Gamma>,\<alpha>,[cfg]) \<in> cptn "
+|cptns:"\<lbrakk>\<Gamma> \<turnstile>\<^sub>p ((\<alpha>,\<sigma>),st) \<rightarrow> ((\<alpha>', \<sigma>'),st'); (\<Gamma>, (\<alpha>, ((j,\<sigma>',st')#xs))) \<in> cptn  \<rbrakk> \<Longrightarrow> 
+            (\<Gamma>,\<alpha>',(i,\<sigma>,st)#((j,\<sigma>',st')#xs)) \<in> cptn"
+
+
+
+type_synonym leon3_state = "(word_length5) sparc_state"
+
+type_synonym ('e) leon3_state_monad = "(leon3_state, 'e) nondet_monad"
+
+(* definition execute_leon3_instruction:: " (unit) leon3_state_monad"
 where "execute_leon3_instruction \<equiv> execute_instruction"
 
 definition seq_exec_leon3:: "nat \<Rightarrow> (unit) leon3_state_monad"
-where "seq_exec_leon3 \<equiv> seq_exec"
+where "seq_exec_leon3 \<equiv> seq_exec" *)
 
 end

@@ -5,7 +5,7 @@
  * the BSD 2-Clause license. Note that NO WARRANTY is provided.
  * See "LICENSE_BSD2.txt" for details.
  *
- * Author: Zhe Hou.
+ * Author: Zhe Hou.David Sanan
  *)
 
 theory Sparc_Properties
@@ -26,457 +26,241 @@ text {* The following shows that, if the pre-state satisfies certain
 
 method save_restore_proof =
 ((simp add: save_restore_instr_def),
- (simp add: Let_def simpler_gets_def bind_def h1_def h2_def),
+ (simp add: Let_def simpler_gets_def bind_def),
  (simp add: case_prod_unfold),
  (simp add: raise_trap_def simpler_modify_def),
- (simp add: simpler_gets_def bind_def h1_def h2_def),
+ (simp add: simpler_gets_def bind_def ),
  (simp add: save_retore_sub1_def),
  (simp add: write_cpu_def simpler_modify_def),
  (simp add: write_reg_def simpler_modify_def),
  (simp add: get_curr_win_def),
- (simp add: simpler_gets_def bind_def h1_def h2_def))
+ (simp add: simpler_gets_def bind_def))
 
 method select_trap_proof0 = 
 ((simp add: select_trap_def exec_gets return_def),
- (simp add: DetMonad.bind_def h1_def h2_def simpler_modify_def),
+ (simp add: bind_def simpler_modify_def),
  (simp add: write_cpu_tt_def write_cpu_def),
- (simp add: DetMonad.bind_def h1_def h2_def simpler_modify_def),
+ (simp add: bind_def simpler_modify_def),
  (simp add: return_def simpler_gets_def))
 
 method select_trap_proof1 =
 ((simp add: select_trap_def exec_gets return_def),
- (simp add: DetMonad.bind_def h1_def h2_def simpler_modify_def),
+ (simp add: bind_def   simpler_modify_def),
  (simp add: write_cpu_tt_def write_cpu_def),
- (simp add: DetMonad.bind_def h1_def h2_def simpler_modify_def),
+ (simp add: bind_def  simpler_modify_def),
  (simp add: return_def simpler_gets_def),
- (simp add: emp_trap_set_def err_mode_val_def cpu_reg_mod_def))
+ (simp add: emp_trap_set_def  exe_mode_val_def err_mode_val_def cpu_reg_mod_def))
 
 method dispatch_instr_proof1 =
 ((simp add: dispatch_instruction_def),
- (simp add: simpler_gets_def bind_def h1_def h2_def),
+ (simp add: simpler_gets_def bind_def),
  (simp add: Let_def))
 
 method exe_proof_to_decode =
 ((simp add: execute_instruction_def),
- (simp add: exec_gets bind_def h1_def h2_def Let_def return_def),
+ (simp add: exec_gets bind_def Let_def return_def),
  clarsimp,
- (simp add: simpler_gets_def bind_def h1_def h2_def Let_def simpler_modify_def),
+ (simp add: simpler_gets_def bind_def  Let_def simpler_modify_def),
  (simp add: return_def))
 
 method exe_proof_dispatch_rett =
 ((simp add: dispatch_instruction_def),
- (simp add: simpler_gets_def bind_def h1_def h2_def Let_def),
+ (simp add: simpler_gets_def bind_def  Let_def),
  (simp add: rett_instr_def),
- (simp add: simpler_gets_def bind_def h1_def h2_def Let_def))
+ (simp add: simpler_gets_def bind_def   Let_def))
 
-lemma write_cpu_result: "snd (write_cpu w r s) = False"
-by (simp add: write_cpu_def simpler_modify_def)
+lemma raise_trap_no_fail:"no_fail P (raise_trap t)"
+  by  (auto simp add: raise_trap_def add_trap_set_def, wp)
 
-lemma set_annul_result: "snd (set_annul b s) = False"
-by (simp add: set_annul_def simpler_modify_def)
+lemma write_reg_no_fail:"no_fail P (write_reg rs2 curr_win rd)"
+  unfolding write_reg_def user_reg_mod_def apply auto
+  by wp
 
-lemma raise_trap_result : "snd (raise_trap t s) = False"
-by (simp add: raise_trap_def simpler_modify_def)
+lemma write_cpu_no_fail: "no_fail P (write_cpu w r)"
+  unfolding write_cpu_def apply auto by wp
 
-lemma rett_instr_result: "(fst i) = ctrl_type RETT \<and> 
-  (get_ET (cpu_reg_val PSR s) \<noteq> 1 \<and>
+lemma set_annul_no_fail: "no_fail P (set_annul b)"
+  unfolding set_annul_def apply auto by wp+
+
+lemma write_cpu_tt_no_fail: "no_fail P (write_cpu_tt b)"
+  unfolding write_cpu_tt_def apply auto by (wp+, simp add: write_cpu_no_fail)+
+
+lemma set_exec_mode_no_fail: "no_fail P (set_exe_mode b)"
+  unfolding set_exe_mode_def apply auto by wp 
+
+lemma rett_instr_no_fail: "
+  no_fail (\<lambda>s. (get_ET (cpu_reg_val PSR s) \<noteq> 1 \<and>
   ((ucast (get_S (cpu_reg_val PSR s)))::word1) \<noteq> 0 \<and>
   (get_WIM_bit (nat (((uint (get_CWP (cpu_reg_val PSR s))) + 1) mod NWINDOWS)) 
     (cpu_reg_val WIM s)) = 0 \<and>
-  (bitAND (get_addr (snd i) s) (0b00000000000000000000000000000011::word32)) = 0) \<Longrightarrow>
-  snd (rett_instr i s) = False"
-apply (simp add: rett_instr_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def)
-apply (simp add: write_cpu_def simpler_modify_def)
-apply (simp add: raise_trap_def simpler_modify_def)
-by (simp add: return_def)
+  (bitAND (get_addr (snd i) s) (0b00000000000000000000000000000011::word32)) = 0))
+  (rett_instr i)"
+  apply (auto simp add: rett_instr_def)
+  by ((wp | auto simp add: raise_trap_no_fail write_cpu_tt_no_fail write_cpu_no_fail set_exec_mode_no_fail)[1])+
 
-lemma call_instr_result: "(fst i) = call_type CALL \<Longrightarrow>
-  snd (call_instr i s) = False"
-apply (simp add: call_instr_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def case_prod_unfold)
-apply (simp add: write_cpu_def write_reg_def)
-apply (simp add: get_curr_win_def get_CWP_def)
-by (simp add: simpler_modify_def simpler_gets_def)
+lemma get_curr_win_no_fail: "no_fail P (get_curr_win e)"
+  unfolding get_curr_win_def 
+  by ((wp | auto )[1])+
 
-lemma branch_instr_result: "(fst i) \<in> {bicc_type BE,bicc_type BNE,bicc_type BGU,
- bicc_type BLE,bicc_type BL,bicc_type BGE,bicc_type BNEG,bicc_type BG,
- bicc_type BCS,bicc_type BLEU,bicc_type BCC,bicc_type BA,bicc_type BN}  \<Longrightarrow>
-  snd (branch_instr i s) = False" 
-proof (cases "eval_icc (fst i) (get_icc_N ((cpu_reg s) PSR)) (get_icc_Z ((cpu_reg s) PSR))
-                           (get_icc_V ((cpu_reg s) PSR)) (get_icc_C ((cpu_reg s) PSR)) = 1")
-  case True
-  then have f1: "eval_icc (fst i) (get_icc_N ((cpu_reg s) PSR)) (get_icc_Z ((cpu_reg s) PSR))
-                           (get_icc_V ((cpu_reg s) PSR)) (get_icc_C ((cpu_reg s) PSR)) = 1" 
-    by auto
-  then show ?thesis
-  proof (cases "(fst i) = bicc_type BA \<and> get_operand_flag ((snd i)!0) = 1")
-    case True
-    then show ?thesis using f1
-    apply (simp add: branch_instr_def)
-    apply (simp add: Let_def simpler_gets_def bind_def h1_def h2_def)    
-    apply (simp add: set_annul_def case_prod_unfold)
-    apply (simp add: write_cpu_def simpler_modify_def)
-    by (simp add: return_def)   
-  next
-    case False
-    then have f2: "\<not> (fst i = bicc_type BA \<and> get_operand_flag (snd i ! 0) = 1)" by auto
-    then show ?thesis using f1
-    apply (simp add: branch_instr_def)
-    apply (simp add: simpler_gets_def bind_def h1_def h2_def)
-    apply (simp add: write_cpu_def simpler_modify_def)
-    apply (simp add: branch_instr_sub1_def)
-    apply (simp add: Let_def)
-    apply auto
-    apply (simp add: write_cpu_def simpler_modify_def)    
-    by (simp add: write_cpu_def simpler_modify_def)
-  qed
-next
-  case False
-  then show ?thesis
-  apply (simp add: branch_instr_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)
-  apply (simp add: write_cpu_def simpler_modify_def)
-  apply (simp add: branch_instr_sub1_def)
+
+lemma call_instr_no_fail: "no_fail P (call_instr s)"
+  unfolding call_instr_def 
+  by ((wp+ | auto simp add: write_reg_no_fail get_curr_win_no_fail raise_trap_no_fail write_cpu_tt_no_fail write_cpu_no_fail set_exec_mode_no_fail)[1])+
+
+lemma branch_instr_no_fail: "no_fail P (branch_instr i)"
+  unfolding branch_instr_def
   apply (simp add: Let_def)
   apply auto
-   apply (simp add: Let_def bind_def h1_def h2_def)
-   apply (simp add: write_cpu_def simpler_modify_def)
-   apply (simp add: cpu_reg_mod_def set_annul_def simpler_modify_def)
-  by (simp add: write_cpu_def simpler_modify_def)
-qed
+  by (wp+ | (auto simp add: set_annul_no_fail  write_cpu_def write_cpu_no_fail )[1])+ 
+  
+lemma nop_instr_no_fail: "no_fail P (nop_instr i)"
+  apply (simp add: nop_instr_def)
+  by wp
 
-lemma nop_instr_result: "(fst i) = nop_type NOP \<Longrightarrow>
-  snd (nop_instr i s) = False"
-apply (simp add: nop_instr_def)
-by (simp add: returnOk_def return_def)
+lemma sethi_instr_no_fail: "no_fail P (sethi_instr i)"
+  apply (auto simp add: sethi_instr_def Let_def)
+  by (wp | (auto simp add: get_curr_win_no_fail write_reg_no_fail)[1])+
+  
+lemma jmpl_instr_no_fail: "no_fail P (jmpl_instr i)"
+  apply (auto simp add: jmpl_instr_def Let_def get_curr_win_def)
+  by (wp | (auto simp add: get_CWP_def raise_trap_def get_addr_def get_curr_win_no_fail write_reg_no_fail write_cpu_no_fail))+
+  
+lemma save_restore_instr_no_fail: "no_fail P (save_restore_instr i)"
+  unfolding save_restore_instr_def Let_def 
+  by (wp | (auto simp add:  save_retore_sub1_def write_cpu_def get_curr_win_def raise_trap_def get_addr_def get_curr_win_no_fail write_reg_no_fail write_cpu_no_fail))+
+  
+lemma flush_instr_no_fail: "no_fail P (flush_instr i)" 
+  apply (simp add: flush_instr_def)
+  by (wp, auto)
 
-lemma sethi_instr_result: "(fst i) = sethi_type SETHI \<Longrightarrow>
-  snd (sethi_instr i s) = False"
-apply (simp add: sethi_instr_def)
-apply (simp add: Let_def)
-apply (simp add: get_curr_win_def get_CWP_def cpu_reg_val_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def)
-apply (simp add: write_reg_def simpler_modify_def)
-by (simp add: return_def)
+lemma read_state_reg_instr_no_fail: "no_fail P (read_state_reg_instr i)"
+  unfolding read_state_reg_instr_def Let_def
+  apply auto
+  by (wp+ | (auto simp add:  raise_trap_def get_curr_win_def  write_cpu_def write_reg_def)[1])+
+  
+lemma write_state_reg_instr_no_fail: "no_fail P (write_state_reg_instr i)" 
+  unfolding write_state_reg_instr_def Let_def 
+  apply auto
+  by (wp+ | (auto simp add:  raise_trap_no_fail  get_curr_win_def  write_cpu_def))+
+  
 
-lemma jmpl_instr_result: "(fst i) = ctrl_type JMPL \<Longrightarrow>
-  snd (jmpl_instr i s) = False"
-apply (simp add: jmpl_instr_def)
-apply (simp add: get_curr_win_def get_CWP_def cpu_reg_val_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def)
-apply (simp add: Let_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def)
-apply (simp add: write_reg_def simpler_modify_def)
-apply (simp add: write_cpu_def simpler_modify_def)
-by (simp add: raise_trap_def simpler_modify_def)
+lemma logical_instr_result: "no_fail P (logical_instr i) "
+  unfolding logical_instr_def Let_def
+  apply auto 
+  by  (wp+ | (auto simp add:  raise_trap_def  get_curr_win_def  write_cpu_def write_reg_def logical_instr_sub1_def)[1])+
 
-lemma save_restore_instr_result: "(fst i) \<in> {ctrl_type SAVE,ctrl_type RESTORE} \<Longrightarrow>
-  snd (save_restore_instr i s) = False"
-proof (cases "(fst i) = ctrl_type SAVE")
-  case True
-  then show ?thesis
-  by save_restore_proof
-next
-  case False
-  then show ?thesis
-  by save_restore_proof
-qed
+lemma shift_instr_no_fail: "no_fail P (shift_instr i)"
+  unfolding shift_instr_def Let_def
+  apply auto
+  by (wp+ | (auto simp add:    get_curr_win_def   write_reg_def)[1])+
 
-lemma flush_instr_result: "(fst i) = load_store_type FLUSH  \<Longrightarrow>
-  snd (flush_instr i s) = False" 
-apply (simp add: flush_instr_def)
-by (simp add: simpler_gets_def bind_def h1_def h2_def simpler_modify_def)
+lemma add_instr_no_fail: "no_fail P (add_instr i)"
+  unfolding add_instr_def Let_def
+  apply (simp add: add_instr_def)
+  by(wp+ | (auto simp add:    get_curr_win_def write_cpu_def  write_reg_def add_instr_sub1_def)[1])+
 
-lemma read_state_reg_instr_result: "(fst i) \<in> {sreg_type RDY,sreg_type RDPSR,
-  sreg_type RDWIM,sreg_type RDTBR} \<Longrightarrow>
-  snd (read_state_reg_instr i s) = False"
-apply (simp add: read_state_reg_instr_def)
-apply (simp add: Let_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
-apply (simp add: case_prod_unfold)
-apply (simp add: simpler_gets_def bind_def)
-apply (simp add: write_reg_def simpler_modify_def)
-apply (simp add: raise_trap_def simpler_modify_def return_def)
-apply (simp add: bind_def h1_def h2_def)
-by (simp add: get_curr_win_def simpler_gets_def)
+lemma sub_instr_no_fail: "no_fail P (sub_instr i)"
+  unfolding sub_instr_def Let_def
+  by (wp+ | (auto simp add: sub_instr_sub1_def   get_curr_win_def write_cpu_def  write_reg_def )[1])+
 
-lemma write_state_reg_instr_result: "(fst i) \<in> {sreg_type WRY,sreg_type WRPSR,
-  sreg_type WRWIM,sreg_type WRTBR} \<Longrightarrow>
-  snd (write_state_reg_instr i s) = False" 
-apply (simp add: write_state_reg_instr_def)
-apply (simp add: Let_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
-apply (simp add: case_prod_unfold)
-apply (simp add: simpler_modify_def)
-apply (simp add: raise_trap_def simpler_modify_def return_def)
-apply (simp add: bind_def h1_def h2_def)
-apply (simp add: simpler_gets_def)
-apply (simp add: write_cpu_def simpler_modify_def)
-by (simp add: get_curr_win_def simpler_gets_def)
+lemma mul_instr_no_fail: "no_fail P (mul_instr i)"
+  unfolding mul_instr_def Let_def 
+  by (wp+ | (auto simp add: mul_instr_sub1_def   get_curr_win_def write_cpu_def  write_reg_def )[1])+
 
-lemma logical_instr_result: "(fst i) \<in> {logic_type ANDs,logic_type ANDcc,
-  logic_type ANDN,logic_type ANDNcc,logic_type ORs,logic_type ORcc,
-  logic_type ORN,logic_type XORs,logic_type XNOR} \<Longrightarrow>
-  snd (logical_instr i s) = False"
-apply (simp add: logical_instr_def)
-apply (simp add: Let_def simpler_gets_def)
-apply (simp add: write_reg_def simpler_modify_def)
-apply (simp add: bind_def h1_def h2_def Let_def)
-apply (simp add: case_prod_unfold)
-apply (simp add: logical_instr_sub1_def)
-apply (simp add: return_def)
-apply (simp add: write_cpu_def simpler_modify_def)
-apply (simp add: bind_def h1_def h2_def)
-apply (simp add: case_prod_unfold)
-apply (simp add: simpler_gets_def)
-by (simp add: get_curr_win_def simpler_gets_def)
+lemma div_write_new_val_no_fail: "no_fail P (div_write_new_val i result temp_V)"
+  apply (simp add: div_write_new_val_def)
+by (wp+ | (auto simp add:    write_cpu_def   )[1])+
 
-lemma shift_instr_result: "(fst i) \<in> {shift_type SLL,shift_type 
-  SRL,shift_type SRA} \<Longrightarrow>
-  snd (shift_instr i s) = False"
-apply (simp add: shift_instr_def)
-apply (simp add: Let_def)
-apply (simp add: get_curr_win_def simpler_gets_def bind_def h1_def h2_def)
-apply (simp add: return_def)
-apply (simp add: bind_def h1_def h2_def)
-by (simp add: write_reg_def simpler_modify_def)
+lemma div_no_fail: "no_fail P (div_comp instr rs1 rd operand2 )"
+  apply (simp add: div_comp_def)
+  by (wp+ | (auto simp add:   get_curr_win_def write_reg_def div_write_new_val_no_fail write_cpu_def   )[1])+
 
-method add_sub_instr_proof =
-((simp add: Let_def),
- auto,
- (simp add: write_reg_def simpler_modify_def),
- (simp add: simpler_gets_def bind_def),
- (simp add: get_curr_win_def simpler_gets_def),
- (simp add: write_reg_def write_cpu_def simpler_modify_def),
- (simp add: bind_def),
- (simp add: case_prod_unfold),
- (simp add: simpler_gets_def),
- (simp add: get_curr_win_def simpler_gets_def),
- (simp add: write_reg_def simpler_modify_def),
- (simp add: simpler_gets_def bind_def),
- (simp add: get_curr_win_def simpler_gets_def))
+lemma div_instr_result: "
+  no_fail P (div_instr i)"
+  apply (simp add: div_instr_def Let_def)
+  by (wp+ | (auto simp add: raise_trap_no_fail div_no_fail)[1])+
 
-lemma add_instr_result: "(fst i) \<in> {arith_type ADD,arith_type 
-  ADDcc,arith_type ADDX} \<Longrightarrow>
-  snd (add_instr i s) = False"
-apply (simp add: add_instr_def)
-apply (simp add: Let_def)
-apply auto
-  apply (simp add: add_instr_sub1_def)
-  apply (simp add: write_reg_def simpler_modify_def)
-  apply (simp add: bind_def h1_def h2_def Let_def)
-  apply (simp add: case_prod_unfold)
-  apply (simp add: simpler_gets_def)
-  apply (simp add: get_curr_win_def simpler_gets_def)
- apply (simp add: add_instr_sub1_def)
- apply (simp add: write_reg_def simpler_modify_def)
- apply (simp add: simpler_gets_def bind_def h1_def h2_def)
- apply (simp add: get_curr_win_def simpler_gets_def)
- apply (simp add: write_cpu_def simpler_modify_def)
-apply (simp add: add_instr_sub1_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def)
-apply (simp add: get_curr_win_def simpler_gets_def)
-by (simp add: write_reg_def simpler_modify_def)
+lemma load_sub2_no_fail: "no_fail P (load_sub2 address asi rd curr_win word0)"
+  apply (simp add: load_sub2_def)
+by (wp+ | (auto simp add:  raise_trap_no_fail get_curr_win_def write_reg_def )[1])+
 
-lemma sub_instr_result: "(fst i) \<in> {arith_type SUB,arith_type SUBcc,
-  arith_type SUBX} \<Longrightarrow>
-  snd (sub_instr i s) = False"
-apply (simp add: sub_instr_def)
-apply (simp add: Let_def)
-apply auto
-  apply (simp add: sub_instr_sub1_def)
-  apply (simp add: write_reg_def simpler_modify_def)
-  apply (simp add: bind_def h1_def h2_def Let_def)
-  apply (simp add: case_prod_unfold)
-  apply (simp add: simpler_gets_def)
-  apply (simp add: get_curr_win_def simpler_gets_def)
- apply (simp add: sub_instr_sub1_def)
- apply (simp add: write_reg_def simpler_modify_def)
- apply (simp add: simpler_gets_def bind_def h1_def h2_def)
- apply (simp add: get_curr_win_def simpler_gets_def)
- apply (simp add: write_cpu_def simpler_modify_def)
-apply (simp add: sub_instr_sub1_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def)
-apply (simp add: get_curr_win_def simpler_gets_def)
-by (simp add: write_reg_def simpler_modify_def)
 
-lemma mul_instr_result: "(fst i) \<in> {arith_type UMUL,arith_type SMUL,
-  arith_type SMULcc} \<Longrightarrow>
-  snd (mul_instr i s) = False"
-apply (simp add: mul_instr_def)
-apply (simp add: Let_def)
-apply auto
-  apply (simp add: mul_instr_sub1_def)
-  apply (simp add: write_reg_def simpler_modify_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)
-  apply (simp add: get_curr_win_def simpler_gets_def)
-  apply (simp add: write_reg_def write_cpu_def simpler_modify_def)
- apply (simp add: mul_instr_sub1_def)
- apply (simp add: simpler_gets_def)
- apply (simp add: write_cpu_def write_reg_def simpler_modify_def)
- apply (simp add: bind_def h1_def h2_def Let_def)
- apply (simp add: get_curr_win_def simpler_gets_def)
-apply (simp add: mul_instr_sub1_def)
-apply (simp add: simpler_gets_def)
-apply (simp add: write_cpu_def write_reg_def simpler_modify_def)
-apply (simp add: bind_def h1_def h2_def)
-by (simp add: get_curr_win_def simpler_gets_def)
+lemma load_sub3_no_fail: "no_fail P (load_sub3 instr curr_win rd asi address)"
+  apply (simp add: load_sub3_def)
+by (wp+ | (auto simp add:  load_sub2_no_fail raise_trap_no_fail  write_reg_def )[1])+
+ 
 
-lemma div_write_new_val_result: "snd (div_write_new_val i result temp_V s) = False"
-apply (simp add: div_write_new_val_def)
-apply (simp add: return_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def)
-by (simp add: write_cpu_def simpler_modify_def)
+lemma load_sub1_no_fail: "no_fail P (load_sub1 i rd s_val)"
+  apply (simp add: load_sub1_def)
+by (wp+ | (auto simp add: get_curr_win_def load_sub3_no_fail  raise_trap_def  write_reg_def )[1])+
 
-lemma div_result: "snd (div_comp instr rs1 rd operand2 s) = False"
-apply (simp add: div_comp_def)
-apply (simp add: simpler_gets_def)
-apply (simp add: bind_def h1_def h2_def Let_def)
-apply (simp add: case_prod_unfold)
-apply (simp add: write_reg_def simpler_modify_def)
-apply (simp add: get_curr_win_def simpler_gets_def)
-by (simp add: div_write_new_val_result)
+lemma load_instr_result: "no_fail P (load_instr i)"
+  apply (auto simp add: load_instr_def Let_def)
+  by (wp+ | (auto simp add: get_curr_win_def load_sub1_no_fail  raise_trap_def  write_reg_def )[1])+
 
-lemma div_instr_result: "(fst i) \<in> {arith_type UDIV,arith_type UDIVcc,
-  arith_type SDIV} \<Longrightarrow>
-  snd (div_instr i s) = False"
-apply (simp add: div_instr_def)
-apply (simp add: Let_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def)
-apply (simp add: raise_trap_def simpler_modify_def)
-apply (simp add: return_def bind_def)
-by (simp add: div_result)
+lemma store_sub2_no_fail: "no_fail P  (store_sub2 instr curr_win rd asi address)"
+  apply (auto simp add: store_sub2_def)
+  by (wp+ | (auto simp add: get_curr_win_def   raise_trap_def  write_reg_def )[1])+
 
-lemma load_sub2_result: "snd (load_sub2 address asi rd curr_win word0 s) = False"
-apply (simp add: load_sub2_def)
-apply (simp add: write_reg_def simpler_modify_def)
-apply (simp add: bind_def h1_def h2_def Let_def)
-apply (simp add: case_prod_unfold)
-apply (simp add: raise_trap_def simpler_modify_def)
-apply (simp add: bind_def h1_def h2_def)
-apply (simp add: write_reg_def simpler_modify_def)
-by (simp add: simpler_gets_def)
-
-lemma load_sub3_result: "snd (load_sub3 instr curr_win rd asi address s) = False"
-apply (simp add: load_sub3_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def)
-apply (simp add: case_prod_unfold)
-apply (simp add: simpler_modify_def bind_def h1_def h2_def Let_def)
-apply (simp add: write_reg_def simpler_modify_def)
-apply (simp add: load_sub2_result)
-by (simp add: raise_trap_def simpler_modify_def)
-
-lemma load_sub1_result: "snd (load_sub1 i rd s_val s) = False"
-apply (simp add: load_sub1_def)
-apply (simp add: bind_def h1_def h2_def Let_def)
-apply (simp add: case_prod_unfold)
-apply (simp add: raise_trap_def simpler_modify_def)
-apply (simp add: get_curr_win_def simpler_gets_def)
-by (simp add: load_sub3_result)
-
-lemma load_instr_result: "(fst i) \<in> {load_store_type LDSB,load_store_type LDUB,
-  load_store_type LDUBA,load_store_type LDUH,load_store_type LD,
-  load_store_type LDA,load_store_type LDD} \<Longrightarrow>
-  snd (load_instr i s) = False"
-apply (simp add: load_instr_def)
-apply (simp add: Let_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def)
-apply (simp add: raise_trap_def simpler_modify_def)
-apply (simp add: return_def)
-by (simp add: load_sub1_result)
-
-lemma store_sub2_result: "snd (store_sub2 instr curr_win rd asi address s) = False"
-apply (simp add: store_sub2_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def)
-apply (simp add: raise_trap_def simpler_modify_def)
-apply (simp add: return_def)
-apply (simp add: raise_trap_def simpler_modify_def)
-by (simp add: bind_def h1_def h2_def)
-
-lemma store_sub1_result: "snd (store_sub1 instr rd s_val s) = False"
+lemma store_sub1_no_fail: "no_fail P (store_sub1 instr rd s_val)"
 apply (simp add: store_sub1_def)
-apply (simp add: bind_def h1_def h2_def Let_def)
-apply (simp add: case_prod_unfold)
-apply (simp add: raise_trap_def simpler_modify_def)
-apply (simp add: get_curr_win_def)
-apply (simp add: simpler_gets_def)
-by (simp add: store_sub2_result)
+by (wp+ | (auto simp add: get_curr_win_def store_sub2_no_fail  raise_trap_def  write_reg_def )[1])+
 
-lemma store_instr_result: "(fst i) \<in> {load_store_type STB,load_store_type STH,
-  load_store_type ST,load_store_type STA,load_store_type STD} \<Longrightarrow>
-  snd (store_instr i s) = False"
-apply (simp add: store_instr_def)
-apply (simp add: Let_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def)
-apply (simp add: raise_trap_def simpler_modify_def)
-apply (simp add: return_def)
-  by (simp add: store_sub1_result)
+lemma store_instr_no_def: "no_fail P (store_instr i )"
+  apply (simp add: store_instr_def Let_def)
+by (wp+ | (auto simp add: get_curr_win_def store_sub1_no_fail  raise_trap_def  write_reg_def )[1])+
     
 lemma swap_sub1_result: "snd (swap_sub1 instr rd s_val s) = False"    
   apply (simp add: swap_sub1_def)   
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)  
-  apply (simp add: Let_def)       
+  apply (simp add: simpler_gets_def bind_def  )
   apply (simp add: case_prod_unfold)    
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)
-  apply (simp add: Let_def)
+  apply (simp add: simpler_gets_def bind_def  )
   apply (simp add: case_prod_unfold)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def) 
-  apply (simp add: Let_def) 
+  apply (simp add: simpler_gets_def bind_def  )
   apply (simp add: case_prod_unfold)  
   apply (simp add: write_reg_def simpler_modify_def raise_trap_def return_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)     
+  apply (simp add: simpler_gets_def bind_def  )     
   apply (simp add: get_curr_win_def simpler_gets_def return_def)    
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)  
+  apply (simp add: simpler_gets_def bind_def  )  
   by (simp add: write_cpu_def simpler_modify_def)      
     
 lemma swap_instr_result: "(fst i) \<in> {load_store_type SWAP, load_store_type SWAPA} \<Longrightarrow>
   snd (swap_instr i s) = False"   
   apply (simp add: swap_instr_def)
   apply (simp add: Let_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)
+  apply (simp add: simpler_gets_def bind_def  )
   apply (simp add: raise_trap_def simpler_modify_def)
   apply (simp add: return_def)  
   by (simp add: swap_sub1_result)
 
 lemma comp_swap_sub2_result: "snd (comp_swap_sub2 addr asi rs2 rd curr_win word0 s) = False"    
   apply (simp add: comp_swap_sub2_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def) 
+  apply (simp add: simpler_gets_def bind_def  ) 
   apply (simp add: case_prod_unfold)     
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)  
-  apply (simp add: Let_def)  
+  apply (simp add: simpler_gets_def bind_def  )  
   apply (simp add: case_prod_unfold)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)   
-  apply (simp add: Let_def)   
+  apply (simp add: simpler_gets_def bind_def  )   
   apply (simp add: case_prod_unfold)
   apply (simp add: raise_trap_def simpler_modify_def return_def) 
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def) 
+  apply (simp add: simpler_gets_def bind_def  ) 
   apply (simp add: case_prod_unfold)
-  apply (simp add: Let_def)  
   by (simp add: write_reg_def simpler_modify_def)     
 
-lemma comp_swap_sub1_result: "snd (comp_swap_sub1 instr rs1 rs2 rd s_val asi s) = False"
-  apply (simp add: comp_swap_sub1_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)  
-  apply (simp add: Let_def)
-  apply (simp add: case_prod_unfold)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)  
-  apply (simp add: Let_def) 
-  apply (simp add: case_prod_unfold)
-  apply (simp add: get_curr_win_def simpler_gets_def return_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)
-  apply (simp add: simpler_modify_def)  
-  apply (simp add: Let_def)
-  apply (simp add: case_prod_unfold)  
-  apply (simp add: write_reg_def simpler_modify_def return_def raise_trap_def)    
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)    
-  by (simp add: comp_swap_sub2_result)  
+lemma no_fail_comp_swap_sub2:"no_fail P (comp_swap_sub2 addr asi rs2 rd curr_win word0)"
+  unfolding no_fail_def using comp_swap_sub2_result by fastforce 
+
+
+
+lemma comp_swap_sub1_result: "no_fail P (comp_swap_sub1 instr rs1 rs2 rd s_val asi)"
+  apply (simp add: comp_swap_sub1_def get_curr_win_def)
+  by ((((wp|auto simp add: no_fail_comp_swap_sub2 raise_trap_no_fail write_reg_no_fail)[1])+))
+
 
 lemma comp_swap_instr_result: "(fst i) \<in> {load_store_type CASA, load_store_type CASXA} \<Longrightarrow>
   snd (comp_swap_instr i s) = False"     
   apply (simp add: comp_swap_instr_def)
   apply (simp add: Let_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)  
+  apply (simp add: simpler_gets_def bind_def  )  
   apply (simp add: raise_trap_def simpler_modify_def)
   apply (simp add: return_def) 
   by (simp add: comp_swap_sub1_result)  
@@ -953,7 +737,7 @@ next
   case False
   then show ?thesis
   apply (simp add: dispatch_instruction_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)
+  apply (simp add: simpler_gets_def bind_def  )
   apply (simp add: Let_def)
   by (simp add: returnOk_def return_def)
 qed
@@ -969,13 +753,13 @@ proof (cases "get_trap_set s = {}")
   case True
   then show ?thesis using a1
   apply (simp add: dispatch_instruction_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   by (simp add: rett_instr_result)
 next
   case False
   then show ?thesis using a1
   apply (simp add: dispatch_instruction_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   by (simp add: return_def)
 qed
 
@@ -985,7 +769,7 @@ proof (cases "get_trap_set s = {} \<and> (fst i) \<in> {call_type CALL,ctrl_type
   case True
   then show ?thesis 
   apply (simp add: execute_instr_sub1_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)
+  apply (simp add: simpler_gets_def bind_def  )
   apply (simp add: write_cpu_def simpler_modify_def)
   apply auto
      by (auto simp add: return_def)
@@ -993,35 +777,35 @@ next
   case False
   then show ?thesis
   apply (simp add: execute_instr_sub1_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)
+  apply (simp add: simpler_gets_def bind_def  )
   apply (simp add: write_cpu_def simpler_modify_def)
   by (auto simp add: return_def)
 qed
 
-lemma next_match : "snd (execute_instruction () s) = False \<Longrightarrow>
-  NEXT s = Some (snd (fst (execute_instruction () s)))"
+lemma next_match : "snd (execute_instruction s) = False \<Longrightarrow>
+  NEXT s = Some (snd (fst (execute_instruction  s)))"
 apply (simp add: NEXT_def)
 by (simp add: case_prod_unfold)
 
-lemma exec_ss1 : "\<exists>s'. (execute_instruction () s = (s', False)) \<Longrightarrow> 
-  \<exists>s''. (execute_instruction() s = (s'', False))"
+lemma exec_ss1 : "\<exists>s'. (execute_instruction s = (s', False)) \<Longrightarrow> 
+  \<exists>s''. (execute_instruction s = (s'', False))"
 proof -
-  assume "\<exists>s'. (execute_instruction () s = (s', False))"
-  hence "(snd (execute_instruction() s)) = False" 
+  assume "\<exists>s'. (execute_instruction  s = (s', False))"
+  hence "(snd (execute_instruction s)) = False" 
          by (auto simp add: execute_instruction_def case_prod_unfold)         
-  hence "(execute_instruction() s) = 
-        ((fst (execute_instruction() s)),False)"
+  hence "(execute_instruction s) = 
+        ((fst (execute_instruction s)),False)"
          by (metis (full_types) prod.collapse) 
-  hence "\<exists>s''. (execute_instruction() s = (s'', False))" 
+  hence "\<exists>s''. (execute_instruction s = (s'', False))" 
         by blast
   thus ?thesis by assumption
 qed
 
-lemma exec_ss2 : "snd (execute_instruction() s) = False \<Longrightarrow>
-  snd (execute_instruction () s) = False"
+lemma exec_ss2 : "snd (execute_instruction s) = False \<Longrightarrow>
+  snd (execute_instruction  s) = False"
 proof -
-  assume "snd (execute_instruction() s) = False"
-  hence "snd (execute_instruction () s) = False" 
+  assume "snd (execute_instruction s) = False"
+  hence "snd (execute_instruction  s) = False" 
     by (auto simp add:execute_instruction_def)
   thus ?thesis by assumption
 qed
@@ -1374,19 +1158,20 @@ proof -
 qed
 
 lemma select_trap_result1 : "(reset_trap_val s) = True \<Longrightarrow>
-  snd (select_trap() s) = False"   
+  snd (select_trap s) = False"   
 apply (simp add: select_trap_def exec_gets return_def)
-by (simp add: bind_def  h1_def h2_def simpler_modify_def)
+by (simp add: bind_def    simpler_modify_def)
+
 
 lemma select_trap_result2 : 
 assumes a1: "\<not>(reset_trap_val s = False \<and> get_ET (cpu_reg_val PSR s) = 0)"
-shows  "snd (select_trap() s) = False"
+shows  "snd (select_trap s) = False"
 proof (cases "reset_trap_val s = True") 
   case True
   then show ?thesis using select_trap_result1 
   by blast
 next
-  case False
+  case a00:False
   then have f1: "reset_trap_val s = False \<and> get_ET (cpu_reg_val PSR s) \<noteq> 0"
     using a1 by auto
     then show ?thesis
@@ -1395,157 +1180,133 @@ next
       then show ?thesis using f1
       by select_trap_proof0
     next
-      case False
-      then have f2: "data_store_error \<notin> get_trap_set s" by auto
+      case a01:False
       then show ?thesis 
       proof (cases "instruction_access_error \<in> get_trap_set s")
         case True
-        then show ?thesis using f1 f2
+        then show ?thesis using f1 a01
         by select_trap_proof0
       next
-        case False
-        then have f3: "instruction_access_error \<notin> get_trap_set s" by auto
+        case a02:False
         then show ?thesis 
         proof (cases "r_register_access_error \<in> get_trap_set s")
           case True
-          then show ?thesis using f1 f2 f3
+          then show ?thesis using f1 a01 a02
           by select_trap_proof0
         next
-          case False
-          then have f4: "r_register_access_error \<notin> get_trap_set s" by auto
+          case a03:False
           then show ?thesis 
           proof (cases "instruction_access_exception \<in> get_trap_set s")
             case True
-            then show ?thesis using f1 f2 f3 f4
+            then show ?thesis using f1 a01 a02 a03
             by select_trap_proof0
           next
-            case False
-            then have f5: "instruction_access_exception \<notin> get_trap_set s" by auto
+            case a04:False
             then show ?thesis 
             proof (cases "privileged_instruction \<in> get_trap_set s")
               case True
-              then show ?thesis using f1 f2 f3 f4 f5
+              then show ?thesis using f1 a01 a02 a03 a04
               by select_trap_proof0
             next  
-              case False
-              then have f6: "privileged_instruction \<notin> get_trap_set s" by auto
+              case a05:False
               then show ?thesis 
               proof (cases "illegal_instruction \<in> get_trap_set s")
                 case True
-                then show ?thesis using f1 f2 f3 f4 f5 f6
+                then show ?thesis using f1 a01 a02 a03 a04 a05
                 by select_trap_proof0
               next
-                case False
-                then have f7: "illegal_instruction \<notin> get_trap_set s" by auto
+                case a06:False
                 then show ?thesis
                 proof (cases "fp_disabled \<in> get_trap_set s")
                   case True
-                  then show ?thesis using f1 f2 f3 f4 f5 f6 f7
+                  then show ?thesis using f1 a01 a02 a03 a04 a05 a06
                   by select_trap_proof0
                 next
-                  case False
-                  then have f8: "fp_disabled \<notin> get_trap_set s" by auto
+                  case a07:False
                   then show ?thesis 
                   proof (cases "cp_disabled \<in> get_trap_set s")
                     case True
-                    then show ?thesis using f1 f2 f3 f4 f5 f6 f7 f8
+                    then show ?thesis using f1 a01 a02 a03 a04 a05 a06 a07
                     by select_trap_proof0
                   next
-                    case False
-                    then have f9: "cp_disabled \<notin> get_trap_set s" by auto
+                    case a08:False
                     then show ?thesis 
                     proof (cases "unimplemented_FLUSH \<in> get_trap_set s")
                       case True
-                      then show ?thesis using f1 f2 f3 f4 f5 f6 f7 f8 f9
+                      then show ?thesis using f1 a01 a02 a03 a04 a05 a06 a07 a08
                       by select_trap_proof0
                     next
                       case False
-                      then have f10: "unimplemented_FLUSH \<notin> get_trap_set s" by auto
                       then show ?thesis 
                       proof (cases "window_overflow \<in> get_trap_set s")
                         case True
-                        then show ?thesis using f1 f2 f3 f4 f5 f6 f7 f8 f9 f10
+                        then show ?thesis using f1 a01 a02 a03 a04 a05 a06 a07 a08
                         by select_trap_proof0
                       next 
-                        case False
-                        then have f11: "window_overflow \<notin> get_trap_set s" by auto
+                        case a9:False                        
                         then show ?thesis 
                         proof (cases "window_underflow \<in> get_trap_set s")
                           case True
-                          then show ?thesis using f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11
+                          then show ?thesis using f1 a01 a02 a03 a04 a05 a06 a07 a08 a9
                           by select_trap_proof0
                         next
-                          case False
-                          then have f12: "window_underflow \<notin> get_trap_set s" by auto
+                          case a10:False
                           then show ?thesis 
                           proof (cases "mem_address_not_aligned \<in> get_trap_set s")
                             case True
-                            then show ?thesis using f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12
+                            then show ?thesis using f1 a01 a02 a03 a04 a05 a06 a07 a08 a9 a10
                             by select_trap_proof0
                           next
-                            case False
-                            then have f13: "mem_address_not_aligned \<notin> get_trap_set s" by auto
+                            case a11:False
                             then show ?thesis 
                             proof (cases "fp_exception \<in> get_trap_set s")
                               case True
-                              then show ?thesis using f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 f13
+                              then show ?thesis using f1 a01 a02 a03 a04 a05 a06 a07 a08 a9 a10 a11
                               by select_trap_proof0
                             next
-                              case False
-                              then have f14: "fp_exception \<notin> get_trap_set s" by auto
+                              case a12:False                              
                               then show ?thesis 
                               proof (cases "cp_exception \<in> get_trap_set s")
                                 case True
-                                then show ?thesis using f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 f13
-                                f14 
+                                then show ?thesis using f1 a01 a02 a03 a04 a05 a06 a07 a08 a9 a10 a11 a12
                                 by select_trap_proof0
                               next
-                                case False
-                                then have f15: "cp_exception \<notin> get_trap_set s" by auto
+                                case a13:False
                                 then show ?thesis 
                                 proof (cases "data_access_error \<in> get_trap_set s")
                                   case True
-                                  then show ?thesis using f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 f13
-                                f14 f15 
+                                  then show ?thesis using f1 a01 a02 a03 a04 a05 a06 a07 a08 a9 a10 a11 a12                                 
                                 by select_trap_proof0
                                 next
-                                  case False
-                                  then have f16: "data_access_error \<notin> get_trap_set s" by auto
+                                  case a14:False                                  
                                   then show ?thesis 
                                   proof (cases "data_access_exception \<in> get_trap_set s")
                                     case True
-                                    then show ?thesis using f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 
-                                    f13 f14 f15 f16
+                                    then show ?thesis using f1 a01 a02 a03 a04 a05 a06 a07 a08 a9 a10 a11 a12 a13
                                     by select_trap_proof0
                                   next
-                                    case False
-                                    then have f17: "data_access_exception \<notin> get_trap_set s" by auto
+                                    case a15:False
                                     then show ?thesis 
                                     proof (cases "tag_overflow \<in> get_trap_set s")
                                       case True
-                                      then show ?thesis using f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 
-                                      f13 f14 f15 f16 f17
+                                      then show ?thesis using f1 a01 a02 a03 a04 a05 a06 a07 a08 a9 a10 a11 a12 a13 a14
                                       by select_trap_proof0
                                     next
-                                      case False
-                                      then have f18: "tag_overflow \<notin> get_trap_set s" by auto
+                                      case a16:False
                                       then show ?thesis 
                                       proof (cases "division_by_zero \<in> get_trap_set s")
                                         case True
-                                        then show ?thesis using f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 
-                                        f12 f13 f14 f15 f16 f17 f18 
+                                        then show ?thesis using f1 a01 a02 a03 a04 a05 a06 a07 a08 a9 a10 a11 a12 a13 a14 a15 
                                         by select_trap_proof0
                                       next
                                         case False
-                                        then show ?thesis using f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 
-                                        f12 f13 f14 f15 f16 f17 f18
+                                        then show ?thesis using f1 a01 a02 a03 a04 a05 a06 a07 a08 a9 a10 a11 a12 a13 a14 a15 
                                         apply (simp add: select_trap_def exec_gets return_def)
-                                        apply (simp add: DetMonad.bind_def h1_def h2_def simpler_modify_def)
+                                        apply (simp add: DetMonad.bind_def   simpler_modify_def)
                                         apply (simp add: return_def simpler_gets_def)
-                                        apply (simp add: case_prod_unfold)
-                                        apply (simp add: return_def)
+                                        apply (simp add: case_prod_unfold)                                        
                                         apply (simp add: write_cpu_tt_def write_cpu_def)
-                                        by (simp add: simpler_gets_def bind_def h1_def h2_def simpler_modify_def)
+                                        by (simp add: simpler_gets_def bind_def   simpler_modify_def)
                                       qed
                                     qed
                                   qed
@@ -1567,36 +1328,36 @@ next
 qed
 
 lemma emp_trap_set_err_mode : "err_mode_val s = err_mode_val (emp_trap_set s)"
-by (auto simp add: emp_trap_set_def err_mode_val_def)
+by (auto simp add: emp_trap_set_def err_mode_val_def exe_mode_val_def)
 
 lemma write_cpu_tt_err_mode : "err_mode_val s = err_mode_val (snd (fst (write_cpu_tt w s)))"
 apply (simp add: write_cpu_tt_def err_mode_val_def write_cpu_def)  
 apply (simp add: exec_gets return_def)
 apply (simp add: bind_def simpler_modify_def)
-by (simp add: cpu_reg_mod_def)
+by (simp add: cpu_reg_mod_def exe_mode_val_def)
 
-lemma select_trap_monad : "snd (select_trap() s) = False \<Longrightarrow> 
-  err_mode_val s = err_mode_val (snd (fst (select_trap () s)))"
+lemma select_trap_monad : "snd (select_trap s) = False \<Longrightarrow> 
+  err_mode_val s = err_mode_val (snd (fst (select_trap  s)))"
 proof -
-  assume a1: "snd (select_trap() s) = False"
+  assume a1: "snd (select_trap s) = False"
   then have f0: "reset_trap_val s = False \<and> get_ET (cpu_reg_val PSR s) = 0 \<Longrightarrow> False" 
     apply (simp add: select_trap_def exec_gets return_def)
-    apply (simp add: bind_def h1_def h2_def simpler_modify_def)
+    apply (simp add: bind_def   simpler_modify_def )
     by (simp add: fail_def split_def)  
   then show ?thesis
     proof (cases "reset_trap_val s = True")
       case True
       from a1 f0 this show ?thesis 
       apply (simp add: select_trap_def exec_gets return_def)
-      apply (simp add: bind_def h1_def h2_def simpler_modify_def)
-      by (simp add: emp_trap_set_def err_mode_val_def)
+      apply (simp add: bind_def   simpler_modify_def)
+      by (simp add: emp_trap_set_def err_mode_val_def exe_mode_val_def)
     next
       case False
       then have f1: "reset_trap_val s = False \<and> get_ET (cpu_reg_val PSR s) \<noteq> 0" using f0 by auto
       then show ?thesis using f1 a1
       proof (cases "data_store_error \<in> get_trap_set s")
         case True
-        then show ?thesis using f1 a1
+        then show ?thesis using f1 a1 
         by select_trap_proof1
       next 
         case False
@@ -1745,15 +1506,14 @@ proof -
                                           then show ?thesis using f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 
                                           f12 f13 f14 f15 f16 f17 f18 a1
                                           apply (simp add: select_trap_def exec_gets return_def)
-                                          apply (simp add: bind_def h1_def h2_def simpler_modify_def)
+                                          apply (simp add: bind_def   simpler_modify_def)
                                           apply (simp add: return_def simpler_gets_def)
-                                          apply (simp add: emp_trap_set_def err_mode_val_def
+                                          apply (simp add: emp_trap_set_def err_mode_val_def exe_mode_val_def
                                             cpu_reg_mod_def)
-                                          apply (simp add: case_prod_unfold)
-                                          apply (simp add: return_def)
+                                          apply (simp add: case_prod_unfold)                                          
                                           apply clarsimp                                          
                                           apply (simp add: write_cpu_tt_def write_cpu_def write_tt_def)
-                                          apply (simp add: simpler_gets_def bind_def h1_def h2_def)
+                                          apply (simp add: simpler_gets_def bind_def  )
                                           apply (simp add: simpler_modify_def)
                                           by (simp add: cpu_reg_val_def cpu_reg_mod_def)
                                         qed
@@ -1783,14 +1543,14 @@ proof (cases "annul_val s = True")
   then show ?thesis 
   apply (simp add: exe_trap_st_pc_def get_curr_win_def)
   apply (simp add: exec_gets return_def)
-  apply (simp add: DetMonad.bind_def h1_def h2_def)
+  apply (simp add: DetMonad.bind_def  )
   by (simp add: set_annul_def write_reg_def simpler_modify_def)
 next
   case False
   then show ?thesis
   apply (simp add: exe_trap_st_pc_def get_curr_win_def)
   apply (simp add: exec_gets return_def)
-  apply (simp add: DetMonad.bind_def h1_def h2_def)
+  apply (simp add: DetMonad.bind_def  )
   by (simp add: write_reg_def simpler_modify_def)
 qed
 
@@ -1800,64 +1560,64 @@ proof (cases "reset_trap_val s = True")
   then show ?thesis 
   apply (simp add: exe_trap_wr_pc_def get_curr_win_def)
   apply (simp add: exec_gets return_def)
-  apply (simp add: DetMonad.bind_def h1_def h2_def)
+  apply (simp add: DetMonad.bind_def  )
   apply (simp add: write_cpu_def simpler_modify_def)
   apply (simp add: simpler_gets_def)
   apply (simp add: cpu_reg_val_def update_S_def cpu_reg_mod_def reset_trap_val_def)
-  apply (simp add: write_cpu_def simpler_modify_def DetMonad.bind_def h1_def h2_def)
+  apply (simp add: write_cpu_def simpler_modify_def DetMonad.bind_def  )
   apply (simp add: return_def)
-  by (simp add: set_reset_trap_def simpler_modify_def DetMonad.bind_def h1_def h2_def return_def)
+  by (simp add: set_reset_trap_def simpler_modify_def DetMonad.bind_def   return_def)
 next
   case False
   then show ?thesis
   apply (simp add: exe_trap_wr_pc_def get_curr_win_def)
   apply (simp add: exec_gets return_def)
-  apply (simp add: DetMonad.bind_def h1_def h2_def)
+  apply (simp add: DetMonad.bind_def  )
   apply (simp add: write_cpu_def simpler_modify_def)
   apply (simp add: simpler_gets_def)
   apply (simp add: cpu_reg_val_def update_S_def cpu_reg_mod_def reset_trap_val_def)
-  apply (simp add: write_cpu_def simpler_modify_def DetMonad.bind_def h1_def h2_def)
+  apply (simp add: write_cpu_def simpler_modify_def DetMonad.bind_def  )
   by (simp add: return_def)
 qed
 
 lemma execute_trap_result : "\<not>(reset_trap_val s = False \<and> get_ET (cpu_reg_val PSR s) = 0) \<Longrightarrow>
-  snd (execute_trap() s) = False"
+  snd (execute_trap s) = False"
 proof -
   assume "\<not>(reset_trap_val s = False \<and> get_ET (cpu_reg_val PSR s) = 0)"
-  then have fact1: "snd (select_trap() s) = False" using select_trap_result2 by blast
+  then have fact1: "snd (select_trap s) = False" using select_trap_result2 by blast
   then show ?thesis 
     proof (cases "err_mode_val s = True")
       case True
       then show ?thesis using fact1 
         apply (simp add: execute_trap_def exec_gets return_def)
-        apply (simp add: DetMonad.bind_def h1_def h2_def Let_def)
+        apply (simp add: DetMonad.bind_def   Let_def)
         apply (simp add: case_prod_unfold)
-        by (simp add: in_gets return_def select_trap_monad simpler_gets_def)
+        by (simp add: in_gets return_def select_trap_monad simpler_gets_def get_exe_mode_def)        
     next 
       case False
       then show ?thesis using fact1 select_trap_monad
       apply (simp add: execute_trap_def exec_gets return_def)
-      apply (simp add: DetMonad.bind_def h1_def h2_def)
+      apply (simp add: DetMonad.bind_def  )
       apply (simp add: case_prod_unfold)
       apply (simp add: simpler_gets_def)
       apply (auto simp add: select_trap_monad)
-      apply (simp add: DetMonad.bind_def h1_def h2_def get_curr_win_def)
+      apply (simp add: DetMonad.bind_def   get_curr_win_def)
       apply (simp add: get_CWP_def cpu_reg_val_def)
       apply (simp add: simpler_gets_def return_def write_cpu_def)
-      apply (simp add: simpler_modify_def DetMonad.bind_def h1_def h2_def)
+      apply (simp add: simpler_modify_def DetMonad.bind_def  )
       apply (simp add: exe_trap_st_pc_result)
       by (simp add: case_prod_unfold exe_trap_wr_pc_result)
     qed
 qed
 
 lemma execute_trap_result2 : "\<not>(reset_trap_val s = False \<and> get_ET (cpu_reg_val PSR s) = 0) \<Longrightarrow>
-  snd (execute_trap() s) = False"
+  snd (execute_trap s) = False"
 using execute_trap_result
 by blast
 
-lemma exe_instr_all : 
+lemma exe_instr_all: 
 "good_context (s::(('a::len0) sparc_state)) \<Longrightarrow> 
-  snd (execute_instruction() s) = False"
+  snd (execute_instruction s) = False"
 proof -
   assume asm1: "good_context s"
   let ?s' = "delayed_pool_write s"
@@ -1883,175 +1643,176 @@ proof -
    from f1 have f2: "get_trap_set s \<noteq> {} \<Longrightarrow> 
    (reset_trap_val s) \<noteq> False \<or> get_ET (cpu_reg_val PSR s) \<noteq> 0" 
     by auto
-   show ?thesis 
-   proof (cases "get_trap_set s = {}")
-    case True
-    then have f3: "get_trap_set s = {}" by auto
-    then show ?thesis
-    proof (cases "exe_mode_val s = True")
+   show ?thesis    
+  proof (cases "exe_mode_val s = True")
+    case exe_mode:True
+    then have f4: "exe_mode_val s = True" by auto
+    then show ?thesis 
+    proof (cases "get_trap_set s = {}")
       case True
-      then have f4: "exe_mode_val s = True" by auto
-      then show ?thesis 
-      proof (cases "\<exists>e1. fetch_instruction ?s' = Inl e1")
-        case True
-        then show ?thesis using f3
-        apply exe_proof_to_decode
-        apply (simp add: raise_trap_def simpler_modify_def)
-        by (simp add: bind_def h1_def h2_def return_def)
-      next
-        case False
-        then have f5: "\<exists> v1. fetch_instruction ?s' = Inr v1" using fetch_instr_result_1 by blast
-        then have f6: "\<exists>v1 v2. fetch_instruction ?s' = Inr v1 \<and> 
-          ((decode_instruction v1)::(Exception list + instruction)) = Inr v2"
-        using f1 fetch_instr_result_2 by blast
-        then show ?thesis 
-        proof (cases "annul_val ?s' = True")
+      then have f3: "get_trap_set s = {}" by auto
+      then show ?thesis
+        proof (cases "\<exists>e1. fetch_instruction ?s' = Inl e1")
           case True
-          then show ?thesis using f3 f4 f6
-          apply exe_proof_to_decode
-          apply (simp add: set_annul_def annul_mod_def simpler_modify_def bind_def h1_def h2_def)
-          apply (simp add: return_def simpler_gets_def)
-          by (simp add: write_cpu_def simpler_modify_def)
+          then show ?thesis using f3
+           apply exe_proof_to_decode
+           by (simp add: raise_trap_def simpler_modify_def)
         next
           case False
-          then have f7: "\<exists>v1 v2. fetch_instruction ?s' = Inr v1 \<and> 
-          ((decode_instruction v1)::(Exception list + instruction)) = Inr v2 \<and> 
-          (\<forall>v1' v2'. fetch_instruction ?s' = Inr v1' \<and> 
-          ((decode_instruction v1')::(Exception list +  instruction)) = Inr v2' \<longrightarrow>
-          supported_instruction (fst v2') = True) \<and> annul_val ?s' = False"
-          using f1 f6 fetch_instr_result_2 by auto
-          then have f7': "\<exists>v1 v2. fetch_instruction ?s' = Inr v1 \<and> 
-          ((decode_instruction v1)::(Exception list + instruction)) = Inr v2 \<and> 
-          supported_instruction (fst v2) = True \<and> annul_val ?s' = False"
-          by auto
+          then have f5: "\<exists> v1. fetch_instruction ?s' = Inr v1" using fetch_instr_result_1 by blast
+          then have f6: "\<exists>v1 v2. fetch_instruction ?s' = Inr v1 \<and> 
+            ((decode_instruction v1)::(Exception list + instruction)) = Inr v2"
+          using f1 fetch_instr_result_2 by blast
           then show ?thesis 
-          proof (cases "\<exists>v1 v2. fetch_instruction ?s' = Inr v1 \<and> 
-          ((decode_instruction v1)::(Exception list + instruction)) = Inr v2 \<and> 
-          (fst v2) = ctrl_type RETT")
+          proof (cases "annul_val ?s' = True")
             case True
-            then have f8: "\<exists>v1 v2. fetch_instruction ?s' = Inr v1 \<and> 
+            then show ?thesis using f3 f4 f6
+            apply exe_proof_to_decode
+            apply (simp add: set_annul_def annul_mod_def simpler_modify_def bind_def  )
+            apply (simp add: return_def simpler_gets_def)
+            by (simp add: write_cpu_def simpler_modify_def)
+          next
+            case False
+            then have f7: "\<exists>v1 v2. fetch_instruction ?s' = Inr v1 \<and> 
             ((decode_instruction v1)::(Exception list + instruction)) = Inr v2 \<and> 
-            (fst v2) = ctrl_type RETT" by auto
+            (\<forall>v1' v2'. fetch_instruction ?s' = Inr v1' \<and> 
+            ((decode_instruction v1')::(Exception list +  instruction)) = Inr v2' \<longrightarrow>
+            supported_instruction (fst v2') = True) \<and> annul_val ?s' = False"
+              using f1 f6 fetch_instr_result_2 by auto
+            then have f7': "\<exists>v1 v2. fetch_instruction ?s' = Inr v1 \<and> 
+            ((decode_instruction v1)::(Exception list + instruction)) = Inr v2 \<and> 
+            supported_instruction (fst v2) = True \<and> annul_val ?s' = False"
+              by auto
             then show ?thesis 
-            proof (cases "get_trap_set ?s' = {}")
+            proof (cases "\<exists>v1 v2. fetch_instruction ?s' = Inr v1 \<and> 
+            ((decode_instruction v1)::(Exception list + instruction)) = Inr v2 \<and> 
+            (fst v2) = ctrl_type RETT")
               case True
-              then have f9: "get_trap_set ?s' = {}" by auto
+              then have f8: "\<exists>v1 v2. fetch_instruction ?s' = Inr v1 \<and> 
+              ((decode_instruction v1)::(Exception list + instruction)) = Inr v2 \<and> 
+              (fst v2) = ctrl_type RETT" by auto
               then show ?thesis 
-              proof (cases "get_ET (cpu_reg_val PSR ?s') = 1")
+              proof (cases "get_trap_set ?s' = {}")
                 case True
-                then have f10: "get_ET (cpu_reg_val PSR ?s') = 1" by auto
+                then have f9: "get_trap_set ?s' = {}" by auto
                 then show ?thesis 
-                proof (cases "((ucast (get_S (cpu_reg_val PSR ?s')))::word1) = 0")
+                proof (cases "get_ET (cpu_reg_val PSR ?s') = 1")
                   case True
-                  then show ?thesis using f3 f4 f7 f8 f9 f10
-                  apply exe_proof_to_decode              
-                  apply exe_proof_dispatch_rett
-                  apply (simp add: raise_trap_def simpler_modify_def)
-                  apply (auto simp add: execute_instr_sub1_result return_def)
-                  by (simp add: case_prod_unfold)
-                next
+                  then have f10: "get_ET (cpu_reg_val PSR ?s') = 1" by auto
+                  then show ?thesis 
+                  proof (cases "((ucast (get_S (cpu_reg_val PSR ?s')))::word1) = 0")
+                    case True
+                    then show ?thesis using f3 f4 f7 f8 f9 f10
+                    apply exe_proof_to_decode              
+                    apply exe_proof_dispatch_rett
+                    apply (simp add: raise_trap_def simpler_modify_def)
+                    apply (auto simp add: execute_instr_sub1_result return_def)
+                    by (simp add: case_prod_unfold)
+                  next
+                    case False
+                    then show ?thesis using f3 f4 f7 f8 f9 f10
+                    apply exe_proof_to_decode
+                    apply exe_proof_dispatch_rett
+                    apply (simp add: raise_trap_def simpler_modify_def)
+                    apply (auto simp add: execute_instr_sub1_result return_def)
+                    by (simp add: case_prod_unfold)
+                  qed
+                next              
                   case False
-                  then show ?thesis using f3 f4 f7 f8 f9 f10
-                  apply exe_proof_to_decode
-                  apply exe_proof_dispatch_rett
-                  apply (simp add: raise_trap_def simpler_modify_def)
-                  apply (auto simp add: execute_instr_sub1_result return_def)
-                  by (simp add: case_prod_unfold)
+                  then have f11: "\<exists>v1 v2. fetch_instruction ?s' = Inr v1 \<and> 
+                  ((decode_instruction v1)::(Exception list + instruction)) = Inr v2 \<and>
+                  annul_val ?s' = False \<and>
+                  (fst v2) = ctrl_type RETT \<and>
+                  (get_ET (cpu_reg_val PSR ?s') \<noteq> 1 \<and>
+                  ((ucast (get_S (cpu_reg_val PSR ?s')))::word1) \<noteq> 0 \<and>
+                  (get_WIM_bit (nat (((uint (get_CWP (cpu_reg_val PSR ?s'))) + 1) mod NWINDOWS)) 
+                    (cpu_reg_val WIM ?s')) = 0 \<and>
+                  (bitAND (get_addr (snd v2) ?s') (0b00000000000000000000000000000011::word32)) = 0)"
+                  using f1 fetch_instr_result_2 f7' f8 by auto
+                  then show ?thesis using f3 f4
+                  proof (cases "get_trap_set ?s' = {}")
+                    case True
+                    then show ?thesis using f3 f4 f11
+                    apply (simp add: execute_instruction_def)
+                    apply (simp add: simpler_gets_def bind_def   simpler_modify_def)
+                    apply clarsimp
+                    apply (simp add: return_def)
+                    apply (simp add: bind_def   Let_def)
+                    apply (simp add: case_prod_unfold)   
+                    apply auto
+                     apply (simp add: execute_instr_sub1_result)                
+                    apply (simp add: dispatch_instruction_def)
+                    apply (simp add: simpler_gets_def bind_def   Let_def)  
+                    by (simp add: rett_instr_result)
+                  next
+                    case False
+                    then show ?thesis using f3 f4 f11
+                    apply (simp add: execute_instruction_def)
+                    apply (simp add: simpler_gets_def bind_def   simpler_modify_def)
+                    apply clarsimp
+                    apply (simp add: return_def)
+                    apply (simp add: bind_def  )
+                    apply (simp add: case_prod_unfold)   
+                    apply (simp add: execute_instr_sub1_result)
+                    apply (simp add: dispatch_instruction_def)
+                    apply (simp add: simpler_gets_def bind_def   Let_def)
+                    by (simp add: return_def)
+                  qed             
                 qed
               next
                 case False
-                then have f11: "\<exists>v1 v2. fetch_instruction ?s' = Inr v1 \<and> 
-                ((decode_instruction v1)::(Exception list + instruction)) = Inr v2 \<and>
-                annul_val ?s' = False \<and>
-                (fst v2) = ctrl_type RETT \<and>
-                (get_ET (cpu_reg_val PSR ?s') \<noteq> 1 \<and>
-                ((ucast (get_S (cpu_reg_val PSR ?s')))::word1) \<noteq> 0 \<and>
-                (get_WIM_bit (nat (((uint (get_CWP (cpu_reg_val PSR ?s'))) + 1) mod NWINDOWS)) 
-                  (cpu_reg_val WIM ?s')) = 0 \<and>
-                (bitAND (get_addr (snd v2) ?s') (0b00000000000000000000000000000011::word32)) = 0)"
-                using f1 fetch_instr_result_2 f7' f8 by auto
-                then show ?thesis using f3 f4
-                proof (cases "get_trap_set ?s' = {}")
-                  case True
-                  then show ?thesis using f3 f4 f11
-                  apply (simp add: execute_instruction_def)
-                  apply (simp add: simpler_gets_def bind_def h1_def h2_def simpler_modify_def)
-                  apply clarsimp
-                  apply (simp add: return_def)
-                  apply (simp add: bind_def h1_def h2_def Let_def)
-                  apply (simp add: case_prod_unfold)   
-                  apply auto
-                   apply (simp add: execute_instr_sub1_result)                
+                then show ?thesis using f3 f4 f7 f8
+                  apply exe_proof_to_decode
                   apply (simp add: dispatch_instruction_def)
-                  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)  
-                  by (simp add: rett_instr_result)
-                next
-                  case False
-                  then show ?thesis using f3 f4 f11
-                  apply (simp add: execute_instruction_def)
-                  apply (simp add: simpler_gets_def bind_def h1_def h2_def simpler_modify_def)
-                  apply clarsimp
-                  apply (simp add: return_def)
-                  apply (simp add: bind_def h1_def h2_def)
-                  apply (simp add: case_prod_unfold)   
-                  apply (simp add: execute_instr_sub1_result)
-                  apply (simp add: dispatch_instruction_def)
-                  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
-                  by (simp add: return_def)
-                qed             
+                  apply (simp add: simpler_gets_def bind_def  )
+                  apply (simp add: case_prod_unfold)
+                  by (auto simp add: execute_instr_sub1_result return_def Let_def)
               qed
             next
-              case False
-              then show ?thesis using f3 f4 f7 f8
-              apply exe_proof_to_decode
-              apply (simp add: dispatch_instruction_def)
-              apply (simp add: simpler_gets_def bind_def h1_def h2_def)
-              apply (simp add: case_prod_unfold)
-              by (auto simp add: execute_instr_sub1_result return_def Let_def)
+              case False (* Instruction is not RETT. *)
+              then have "\<exists>v1 v2. fetch_instruction ?s' = Inr v1 \<and> 
+              ((decode_instruction v1)::(Exception list + instruction)) = Inr v2 \<and> 
+              (fst v2) \<noteq> ctrl_type RETT" using f7 by auto
+              then have "\<exists>v1 v2. fetch_instruction ?s' = Inr v1 \<and> 
+              ((decode_instruction v1)::(Exception list + instruction)) = Inr v2 \<and>
+              (fst v2) \<noteq> ctrl_type RETT \<and>
+              supported_instruction (fst v2) = True \<and> annul_val ?s' = False"
+                using f7 by auto 
+              then have "\<exists>v1 v2. fetch_instruction ?s' = Inr v1 \<and> 
+              ((decode_instruction v1)::(Exception list + instruction)) = Inr v2 \<and>
+              (fst v2) \<noteq> ctrl_type RETT \<and>
+              supported_instruction (fst v2) = True \<and> annul_val ?s' = False \<and>
+              snd (dispatch_instruction v2 ?s') = False"
+                by (auto simp add: dispatch_instr_result)                   
+              then show ?thesis using f3 f4
+                apply exe_proof_to_decode
+                apply (simp add: bind_def  )
+                apply (simp add: case_prod_unfold)
+                by (simp add: execute_instr_sub1_result)            
             qed
-          next
-            case False (* Instruction is not RETT. *)
-            then have "\<exists>v1 v2. fetch_instruction ?s' = Inr v1 \<and> 
-            ((decode_instruction v1)::(Exception list + instruction)) = Inr v2 \<and> 
-            (fst v2) \<noteq> ctrl_type RETT" using f7 by auto
-            then have "\<exists>v1 v2. fetch_instruction ?s' = Inr v1 \<and> 
-            ((decode_instruction v1)::(Exception list + instruction)) = Inr v2 \<and>
-            (fst v2) \<noteq> ctrl_type RETT \<and>
-            supported_instruction (fst v2) = True \<and> annul_val ?s' = False"
-            using f7 by auto            
-            then have "\<exists>v1 v2. fetch_instruction ?s' = Inr v1 \<and> 
-            ((decode_instruction v1)::(Exception list + instruction)) = Inr v2 \<and>
-            (fst v2) \<noteq> ctrl_type RETT \<and>
-            supported_instruction (fst v2) = True \<and> annul_val ?s' = False \<and>
-            snd (dispatch_instruction v2 ?s') = False"
-            by (auto simp add: dispatch_instr_result)                   
-            then show ?thesis using f3 f4
-              apply exe_proof_to_decode
-              apply (simp add: bind_def h1_def h2_def)
-              apply (simp add: case_prod_unfold)
-              by (simp add: execute_instr_sub1_result)            
           qed
         qed
+      next
+        case False
+        then have "get_trap_set s \<noteq> {} \<and> ((reset_trap_val s) \<noteq> False \<or> get_ET (cpu_reg_val PSR s) \<noteq> 0)" 
+        using f2 by auto                      
+      then show ?thesis
+        apply (simp add: execute_instruction_def )
+        apply (simp add:  exec_gets exe_mode) 
+        apply (simp add:   exec_gets bind_def Let_def return_def  )
+        by (auto simp add: execute_trap_result2 case_prod_beta')
+        
       qed
     next
-      case False
-      then show ?thesis using f3
-      apply (simp add: execute_instruction_def)
-      by (simp add: exec_gets return_def)
-    qed
-   next
-    case False
-    then have "get_trap_set s \<noteq> {} \<and> 
-    ((reset_trap_val s) \<noteq> False \<or> get_ET (cpu_reg_val PSR s) \<noteq> 0)" 
-      using f2 by auto
-    then show ?thesis
-    apply (simp add: execute_instruction_def exec_gets)
-    by (simp add: execute_trap_result2)
-   qed
+      case False then show ?thesis 
+          apply (simp add: execute_instruction_def)
+          by (simp add: exec_gets return_def)
+ qed
 qed
 
+
 lemma dispatch_fail: 
-"snd (execute_instruction() (s::(('a::len0) sparc_state))) = False \<and>
+"snd (execute_instruction (s::(('a::len0) sparc_state))) = False \<and>
   get_trap_set s = {} \<and>
   exe_mode_val s \<and>
   fetch_instruction (delayed_pool_write s) = Inr v  \<and> 
@@ -2061,20 +1822,20 @@ using decode_instr_result_2
 apply (simp add: execute_instruction_def)
 apply (simp add: exec_gets bind_def)
 apply clarsimp
-apply (simp add: simpler_gets_def bind_def h1_def h2_def)
+apply (simp add: simpler_gets_def bind_def  )
 apply (simp add: simpler_modify_def return_def)
 by (simp add: fail_def)
 
-lemma no_error : "good_context s \<Longrightarrow> snd (execute_instruction () s) = False"
+lemma no_error : "good_context s \<Longrightarrow> snd (execute_instruction  s) = False"
 proof -
   assume "good_context s"
-  hence "snd (execute_instruction() s) = False" 
+  hence "snd (execute_instruction s) = False" 
     using exe_instr_all by auto
-  hence "snd (execute_instruction () s) = False" by (simp add: exec_ss2)
+  hence "snd (execute_instruction  s) = False" by (simp add: exec_ss2)
   thus ?thesis by assumption
 qed
 
-theorem single_step : "good_context s \<Longrightarrow> NEXT s = Some (snd (fst (execute_instruction () s)))"
+theorem single_step : "good_context s \<Longrightarrow> NEXT s = Some (snd (fst (execute_instruction  s)))"
 by (simp add: no_error next_match)
 
 (*********************************************************************)
@@ -2407,17 +2168,17 @@ proof (cases "fst (memory_read asi (addr + 4)
   case True
   then show ?thesis using a1
   apply (simp add: load_sub2_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (simp add: case_prod_unfold)
   by (auto intro: raise_trap_privilege write_reg_privilege)
 next
   case False
   then show ?thesis using a1
   apply (simp add: load_sub2_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)
+  apply (simp add: simpler_gets_def bind_def  )
   apply (simp add: case_prod_unfold)
   apply clarsimp
-  apply (simp add: simpler_modify_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_modify_def bind_def   Let_def)
   by (auto intro: write_reg_privilege memory_read_privilege)
 qed
 
@@ -2429,7 +2190,7 @@ proof (cases "fst (memory_read asi address s) = None")
   case True
   then show ?thesis using a1
   apply (simp add: load_sub3_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)
+  apply (simp add: simpler_gets_def bind_def  )
   apply (simp add: case_prod_unfold)
   by (auto intro: raise_trap_privilege)
 next
@@ -2450,21 +2211,21 @@ next
     case True
     then show ?thesis using a1 f1
     apply (simp add: load_sub3_def)
-    apply (simp add: simpler_gets_def bind_def h1_def h2_def)
+    apply (simp add: simpler_gets_def bind_def  )
     apply (simp add: case_prod_unfold)
     apply clarsimp
-    apply (simp add: simpler_modify_def bind_def h1_def h2_def Let_def)
+    apply (simp add: simpler_modify_def bind_def   Let_def)
     by (auto intro: write_reg_privilege memory_read_privilege)
   next 
     case False
     then show ?thesis using a1 f1
     apply (simp add: load_sub3_def)
-    apply (simp add: simpler_gets_def bind_def h1_def h2_def)
+    apply (simp add: simpler_gets_def bind_def  )
     apply (simp add: case_prod_unfold)
     apply auto
-     apply (simp add: simpler_modify_def bind_def h1_def h2_def)
+     apply (simp add: simpler_modify_def bind_def  )
      apply (auto intro: load_sub2_privilege memory_read_privilege)
-    apply (simp add: simpler_modify_def bind_def h1_def h2_def)
+    apply (simp add: simpler_modify_def bind_def  )
     by (auto intro: load_sub2_privilege memory_read_privilege)
   qed
 qed
@@ -2475,7 +2236,7 @@ assumes a1: "s' = snd (fst (load_sub1 instr rd s_val s))
 shows "((ucast (get_S (cpu_reg_val PSR s')))::word1) = 0"
 using a1
 apply (simp add: load_sub1_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+apply (simp add: simpler_gets_def bind_def   Let_def)
 apply (simp add: case_prod_unfold)
 apply auto
                by (auto intro: get_curr_win_privilege raise_trap_privilege load_sub3_privilege)
@@ -2484,7 +2245,7 @@ lemma load_instr_privilege: "s' = snd (fst (load_instr i s))
   \<and> ((ucast (get_S (cpu_reg_val PSR s)))::word1) = 0
   \<Longrightarrow> ((ucast (get_S (cpu_reg_val PSR s')))::word1) = 0"
 apply (simp add: load_instr_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def)
+apply (simp add: simpler_gets_def bind_def  )
 apply (simp add: Let_def)
 apply clarsimp
 by (auto intro: get_curr_win_privilege raise_trap_privilege load_sub1_privilege)
@@ -2698,7 +2459,7 @@ proof (cases "memory_write asi address (st_byte_mask instr address)
   case True
   then show ?thesis using a1
   apply (simp add: store_sub2_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (simp add: case_prod_unfold)
   by (metis fst_conv raise_trap_privilege return_def snd_conv)
 next
@@ -2713,13 +2474,13 @@ next
     then have f2: "(fst instr) \<in> {load_store_type STD,load_store_type STDA}" by auto
     then show ?thesis using a1 f1
     apply (simp add: store_sub2_def)
-    apply (simp add: simpler_gets_def bind_def h1_def h2_def)
-    apply (simp add: simpler_modify_def bind_def h1_def h2_def Let_def)
+    apply (simp add: simpler_gets_def bind_def  )
+    apply (simp add: simpler_modify_def bind_def   Let_def)
     apply (simp add: return_def)
     apply (simp add: bind_def case_prod_unfold)
     apply (simp add: simpler_modify_def)
     apply clarsimp
-    apply (simp add: case_prod_unfold bind_def h1_def h2_def Let_def simpler_modify_def)
+    apply (simp add: case_prod_unfold bind_def   Let_def simpler_modify_def)
     apply (simp add: simpler_gets_def)
     apply auto
        using memory_write_privilege raise_trap_privilege apply blast
@@ -2731,7 +2492,7 @@ next
     case False
     then show ?thesis using a1 f1
     apply (simp add: store_sub2_def)
-    apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+    apply (simp add: simpler_gets_def bind_def   Let_def)
     apply clarsimp
     apply (simp add: simpler_modify_def return_def)
     by (auto intro: memory_write_privilege)
@@ -2749,7 +2510,7 @@ proof (cases "(fst instr = load_store_type STH \<or> fst instr = load_store_type
   case True
   then show ?thesis using a1
   apply (simp add: store_sub1_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (simp add: case_prod_unfold)
   using get_curr_win_privilege raise_trap_privilege by blast                
 next
@@ -2763,7 +2524,7 @@ next
     case True
     then show ?thesis using a1 f1
     apply (simp add: store_sub1_def)
-    apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+    apply (simp add: simpler_gets_def bind_def   Let_def)
     apply (simp add: case_prod_unfold)    
     using get_curr_win_privilege raise_trap_privilege by blast
   next
@@ -2777,14 +2538,14 @@ next
       case True
       then show ?thesis using a1 f1 f2
       apply (simp add: store_sub1_def)
-      apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+      apply (simp add: simpler_gets_def bind_def   Let_def)
       apply (simp add: case_prod_unfold) 
       using get_curr_win_privilege raise_trap_privilege by blast
     next
       case False
       then show ?thesis using a1 f1 f2
       apply (simp add: store_sub1_def)
-      apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+      apply (simp add: simpler_gets_def bind_def   Let_def)
       apply (simp add: case_prod_unfold)
       by (meson get_curr_win_privilege store_sub2_privilege)       
     qed
@@ -2799,7 +2560,7 @@ shows "((ucast (get_S (cpu_reg_val PSR
   (s'::(('a::len0) sparc_state)))))::word1) = 0"
 using a1
 apply (simp add: store_instr_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def)
+apply (simp add: simpler_gets_def bind_def  )
 apply (simp add: Let_def)
 using raise_trap_privilege store_sub1_privilege by blast
 
@@ -2810,13 +2571,13 @@ assumes a1: "s' = snd (fst (comp_swap_sub2 address asi rs2 rd curr_win word0
 shows "((ucast (get_S (cpu_reg_val PSR 
   (s'::(('a::len0) sparc_state)))))::word1) = 0"  
   using a1 apply (simp add: comp_swap_sub2_def)  
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (simp add: case_prod_unfold)
   apply (case_tac "fst (memory_read asi (address + 4) s) = None")  
    apply auto
   using get_curr_win_privilege raise_trap_privilege apply blast
   using get_curr_win_privilege raise_trap_privilege apply blast
-   apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)  
+   apply (simp add: simpler_gets_def bind_def   Let_def)  
    apply (simp add: case_prod_unfold)
    apply (case_tac "word0 =
                             user_reg_val curr_win (rs2 AND 30)
@@ -2824,7 +2585,7 @@ shows "((ucast (get_S (cpu_reg_val PSR
                             y = user_reg_val curr_win (rs2 OR 1)
                                  (snd (fst (modify (\<lambda>sa. snd (memory_read asi (address + 4) s)) s)))")
     apply auto
-     apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def) 
+     apply (simp add: simpler_gets_def bind_def   Let_def) 
     apply (case_tac "memory_write asi address 15
                         (user_reg_val curr_win (rd AND 30) (snd (fst (modify (\<lambda>sa. snd (memory_read asi (address + 4) s)) s))))
                         (snd (fst (modify (\<lambda>sa. snd (memory_read asi (address + 4) s)) s))) =
@@ -2833,7 +2594,7 @@ shows "((ucast (get_S (cpu_reg_val PSR
       apply (simp add: case_prod_unfold)
       apply (simp add: simpler_modify_def return_def)
   using raise_trap_privilege memory_read_privilege apply metis
-     apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def) 
+     apply (simp add: simpler_gets_def bind_def   Let_def) 
      apply (simp add: case_prod_unfold)
      apply (case_tac "memory_write asi (address + 4) 15
                              (user_reg_val curr_win (rd OR 1)
@@ -2843,26 +2604,26 @@ shows "((ucast (get_S (cpu_reg_val PSR
       apply auto
         apply (simp add: simpler_modify_def simpler_gets_def bind_def return_def)    
   using raise_trap_privilege memory_read_privilege memory_write_privilege apply metis    
-       apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)    
+       apply (simp add: simpler_gets_def bind_def   Let_def)    
        apply (simp add: case_prod_unfold return_def)    
-      apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)         
+      apply (simp add: simpler_gets_def bind_def   Let_def)         
       apply (simp add: case_prod_unfold)
       apply (simp add: simpler_modify_def simpler_gets_def bind_def return_def) 
-     apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def) 
+     apply (simp add: simpler_gets_def bind_def   Let_def) 
      apply (simp add: case_prod_unfold)
      apply (simp add: simpler_modify_def simpler_gets_def bind_def return_def) 
     using memory_read_privilege memory_write_privilege write_reg_privilege
        apply metis
-      apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+      apply (simp add: simpler_gets_def bind_def   Let_def)
       apply (simp add: case_prod_unfold)
       apply (simp add: simpler_modify_def simpler_gets_def bind_def return_def) 
       using memory_read_privilege write_reg_privilege
         apply metis
-       apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+       apply (simp add: simpler_gets_def bind_def   Let_def)
        apply (simp add: case_prod_unfold)
        apply (simp add: simpler_modify_def simpler_gets_def bind_def return_def) 
       using memory_read_privilege write_reg_privilege apply metis                
-      apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+      apply (simp add: simpler_gets_def bind_def   Let_def)
       apply (simp add: case_prod_unfold)
       apply (case_tac "word0 =
                             user_reg_val curr_win (rs2 AND 30)
@@ -2870,7 +2631,7 @@ shows "((ucast (get_S (cpu_reg_val PSR
                             y = user_reg_val curr_win (rs2 OR 1)
                                  (snd (fst (modify (\<lambda>sa. snd (memory_read asi (address + 4) s)) s)))")
        apply auto
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+        apply (simp add: simpler_gets_def bind_def   Let_def)
         apply (case_tac "memory_write asi address 15
                         (user_reg_val curr_win 0 (snd (fst (modify (\<lambda>sa. snd (memory_read asi (address + 4) s)) s))))
                         (snd (fst (modify (\<lambda>sa. snd (memory_read asi (address + 4) s)) s))) =
@@ -2879,18 +2640,18 @@ shows "((ucast (get_S (cpu_reg_val PSR
          apply (simp add: case_prod_unfold return_def)
          apply (simp add: simpler_modify_def simpler_gets_def bind_def return_def)     
       using raise_trap_privilege memory_read_privilege apply metis
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+        apply (simp add: simpler_gets_def bind_def   Let_def)
         apply (simp add: case_prod_unfold return_def)
         apply (case_tac "memory_write asi (address + 4) 15
                              (user_reg_val curr_win 1 (snd (fst (modify (\<lambda>sa. snd (memory_read asi (address + 4) s)) s))))
                              (snd (fst (modify (\<lambda>s. y) (snd (fst (modify (\<lambda>sa. snd (memory_read asi (address + 4) s)) s)))))) =
                             None")
          apply auto
-         apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+         apply (simp add: simpler_gets_def bind_def   Let_def)
          apply (simp add: case_prod_unfold return_def)
          apply (simp add: simpler_modify_def simpler_gets_def bind_def return_def) 
       using raise_trap_privilege apply (metis memory_read_privilege memory_write_privilege) 
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+        apply (simp add: simpler_gets_def bind_def   Let_def)
         apply (simp add: case_prod_unfold return_def)
         apply (simp add: simpler_modify_def simpler_gets_def bind_def return_def) 
       using memory_read_privilege write_reg_privilege memory_write_privilege apply metis
@@ -2912,7 +2673,7 @@ proof (cases "fst instr = load_store_type CASXA \<and>
   case True    
   then show ?thesis using a1
     apply (simp add: comp_swap_sub1_def)
-    apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+    apply (simp add: simpler_gets_def bind_def   Let_def)
     apply (simp add: case_prod_unfold)
     using get_curr_win_privilege raise_trap_privilege by blast      
 next
@@ -2929,12 +2690,12 @@ next
       case True
       then show ?thesis using a1
         apply (simp add: comp_swap_sub1_def)                
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)          
+        apply (simp add: simpler_gets_def bind_def   Let_def)          
         apply (simp add: case_prod_unfold)          
         using f1 apply clarsimp (* This shows that isabelle is really dumb. *)          
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)          
+        apply (simp add: simpler_gets_def bind_def   Let_def)          
         apply (simp add: case_prod_unfold return_def)  
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)  
+        apply (simp add: simpler_gets_def bind_def   Let_def)  
         apply (simp add: case_prod_unfold) 
         using get_curr_win_privilege raise_trap_privilege by blast  
     next
@@ -2944,12 +2705,12 @@ next
                        None)"  by auto
       then show ?thesis using a1
         apply (simp add: comp_swap_sub1_def)
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)   
+        apply (simp add: simpler_gets_def bind_def   Let_def)   
         apply (simp add: case_prod_unfold) 
         using f1 f2 apply clarsimp
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def) 
+        apply (simp add: simpler_gets_def bind_def   Let_def) 
         apply (simp add: case_prod_unfold return_def)
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+        apply (simp add: simpler_gets_def bind_def   Let_def)
         apply (simp add: case_prod_unfold) 
         apply (case_tac "fst instr = load_store_type CASA")
          apply clarsimp
@@ -2961,7 +2722,7 @@ next
                                              (snd (fst (get_curr_win () s))))))")
           apply clarsimp
           apply (simp add: simpler_modify_def simpler_gets_def bind_def return_def)
-          apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+          apply (simp add: simpler_gets_def bind_def   Let_def)
           apply (case_tac "memory_write asi (user_reg_val (fst (fst (get_curr_win () s))) rs1 (snd (fst (get_curr_win () s)))) 15
                         (user_reg_val (fst (fst (get_curr_win () s))) rd
                           (snd (memory_read asi
@@ -2973,7 +2734,7 @@ next
            apply clarsimp
         using raise_trap_privilege memory_read_privilege apply (metis get_curr_win_privilege option.simps(3))  
           apply clarsimp
-          apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)  
+          apply (simp add: simpler_gets_def bind_def   Let_def)  
           apply (simp add: case_prod_unfold)
           apply (simp add: simpler_modify_def simpler_gets_def bind_def return_def) 
           apply (case_tac "rd \<noteq> 0")
@@ -3029,7 +2790,7 @@ shows "((ucast (get_S (cpu_reg_val PSR
   using a1
   apply (simp add: comp_swap_instr_def)
   apply (simp add: Let_def)  
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def) 
+  apply (simp add: simpler_gets_def bind_def  ) 
   using raise_trap_privilege comp_swap_sub1_privilege
   by (metis (no_types, hide_lams) fst_conv prod.case_eq_if return_def snd_conv)   
   
@@ -3042,7 +2803,7 @@ using a1
 apply (simp add: sethi_instr_def)
 apply (simp add: Let_def)
 apply auto
- apply (simp add: bind_def h1_def h2_def Let_def)
+ apply (simp add: bind_def   Let_def)
  apply (simp add: case_prod_unfold)
  using get_curr_win_privilege write_reg_privilege apply blast
 by (simp add: return_def)
@@ -3219,7 +2980,7 @@ proof (cases "instr_name = logic_type ANDcc \<or>
   case True
   then show ?thesis using a1
   apply (simp add: logical_instr_sub1_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (simp add: logical_new_psr_val_def)
   using write_cpu_PSR_icc_privilege by blast
 next
@@ -3236,7 +2997,7 @@ assumes a1: "s' = snd (fst (logical_instr instr
 shows "((ucast (get_S (cpu_reg_val PSR s')))::word1) = 0"
 using a1
 apply (simp add: logical_instr_def)
-apply (simp add: Let_def simpler_gets_def bind_def h1_def h2_def)
+apply (simp add: Let_def simpler_gets_def bind_def  )
 apply (simp add: case_prod_unfold)
 apply auto
  apply (meson get_curr_win_privilege logical_instr_sub1_privilege write_reg_privilege)
@@ -3246,7 +3007,7 @@ method shift_instr_privilege_proof = (
 (simp add: shift_instr_def),
 (simp add: Let_def), 
 (simp add: simpler_gets_def),
-(simp add: bind_def h1_def h2_def Let_def case_prod_unfold),
+(simp add: bind_def   Let_def case_prod_unfold),
 auto,
 (blast intro: get_curr_win_privilege write_reg_privilege),
 (blast intro: get_curr_win_privilege write_reg_privilege)
@@ -3285,7 +3046,7 @@ next
       apply (simp add: shift_instr_def)
       apply (simp add: Let_def) 
       apply (simp add: simpler_gets_def)
-      apply (simp add: bind_def h1_def h2_def Let_def case_prod_unfold)
+      apply (simp add: bind_def   Let_def case_prod_unfold)
       apply (simp add: return_def)
       using get_curr_win_privilege by blast
     qed
@@ -3301,7 +3062,7 @@ proof (cases "instr_name = arith_type ADDcc \<or> instr_name = arith_type ADDXcc
   case True
   then show ?thesis using a1
   apply (simp add: add_instr_sub1_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   by (blast intro: write_cpu_PSR_icc_privilege)
 next
   case False
@@ -3318,7 +3079,7 @@ shows "((ucast (get_S (cpu_reg_val PSR s')))::word1) = 0"
 using a1
 apply (simp add: add_instr_def)
 apply (simp add: Let_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+apply (simp add: simpler_gets_def bind_def   Let_def)
 apply (simp add: case_prod_unfold)
 by (meson add_instr_sub1_privilege get_curr_win_privilege write_reg_privilege)
 
@@ -3331,7 +3092,7 @@ proof (cases "instr_name = arith_type SUBcc \<or> instr_name = arith_type SUBXcc
   case True
   then show ?thesis using a1
   apply (simp add: sub_instr_sub1_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   by (blast intro: write_cpu_PSR_icc_privilege)
 next
   case False
@@ -3348,7 +3109,7 @@ shows "((ucast (get_S (cpu_reg_val PSR s')))::word1) = 0"
 using a1
 apply (simp add: sub_instr_def)
 apply (simp add: Let_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+apply (simp add: simpler_gets_def bind_def   Let_def)
 apply (simp add: case_prod_unfold)
 by (meson sub_instr_sub1_privilege get_curr_win_privilege write_reg_privilege)
 
@@ -3361,7 +3122,7 @@ proof (cases "instr_name \<in> {arith_type SMULcc,arith_type UMULcc}")
   case True
   then show ?thesis using a1
   apply (simp add: mul_instr_sub1_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   by (blast intro: write_cpu_PSR_icc_privilege)
 next
   case False
@@ -3378,7 +3139,7 @@ shows "((ucast (get_S (cpu_reg_val PSR s')))::word1) = 0"
 using a1
 apply (simp add: mul_instr_def)
 apply (simp add: Let_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+apply (simp add: simpler_gets_def bind_def   Let_def)
 apply (simp add: case_prod_unfold)
 by (meson get_curr_win_privilege mul_instr_sub1_privilege write_cpu_y_privilege write_reg_privilege)
 
@@ -3391,7 +3152,7 @@ proof (cases "(fst i) \<in> {arith_type UDIVcc,arith_type SDIVcc}")
   case True
   then show ?thesis using a1
   apply (simp add: div_write_new_val_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   by (blast intro: write_cpu_PSR_icc_privilege)
 next
   case False
@@ -3407,7 +3168,7 @@ assumes a1: "s' = snd (fst (div_comp instr rs1 rd operand2
 shows "((ucast (get_S (cpu_reg_val PSR s')))::word1) = 0"
 using a1
 apply (simp add: div_comp_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+apply (simp add: simpler_gets_def bind_def   Let_def)
 apply (simp add: case_prod_unfold)
 by (meson get_curr_win_privilege div_write_new_val_privilege write_reg_privilege)
 
@@ -3419,7 +3180,7 @@ shows "((ucast (get_S (cpu_reg_val PSR s')))::word1) = 0"
 using a1
 apply (simp add: div_instr_def)
 apply (simp add: Let_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+apply (simp add: simpler_gets_def bind_def   Let_def)
 apply (simp add: case_prod_unfold)
 apply (simp add: return_def)
 apply auto
@@ -3433,18 +3194,18 @@ assumes a1: "s' = snd (fst (save_retore_sub1 result new_cwp rd
 shows "((ucast (get_S (cpu_reg_val PSR s')))::word1) = 0"
 using a1
 apply (simp add: save_retore_sub1_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+apply (simp add: simpler_gets_def bind_def   Let_def)
 apply (simp add: case_prod_unfold)
 using write_cpu_PSR_CWP_privilege write_reg_privilege by blast
 
 method save_restore_instr_privilege_proof = (
 (simp add: save_restore_instr_def),
 (simp add: Let_def),
-(simp add: simpler_gets_def bind_def h1_def h2_def Let_def),
+(simp add: simpler_gets_def bind_def   Let_def),
 (simp add: case_prod_unfold),
 auto,
 (blast intro: get_curr_win_privilege raise_trap_privilege),
-(simp add: simpler_gets_def bind_def h1_def h2_def Let_def case_prod_unfold),
+(simp add: simpler_gets_def bind_def   Let_def case_prod_unfold),
 (blast intro: get_curr_win_privilege save_retore_sub1_privilege)
 )
 
@@ -3471,7 +3232,7 @@ assumes a1: "s' = snd (fst (call_instr instr
 shows "((ucast (get_S (cpu_reg_val PSR s')))::word1) = 0"
 using a1
 apply (simp add: call_instr_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+apply (simp add: simpler_gets_def bind_def   Let_def)
 apply (simp add: case_prod_unfold)
 by (meson get_curr_win_privilege write_cpu_npc_privilege write_cpu_pc_privilege write_reg_privilege)
 
@@ -3483,11 +3244,11 @@ shows "((ucast (get_S (cpu_reg_val PSR s')))::word1) = 0"
 using a1
 apply (simp add: jmpl_instr_def)
 apply (simp add: Let_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+apply (simp add: simpler_gets_def bind_def   Let_def)
 apply (simp add: case_prod_unfold)
 apply auto
  using get_curr_win_privilege raise_trap_privilege apply blast
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+apply (simp add: simpler_gets_def bind_def   Let_def)
 apply (simp add: case_prod_unfold)
 by (meson get_curr_win_privilege write_cpu_npc_privilege write_cpu_pc_privilege write_reg_privilege)
 
@@ -3499,18 +3260,18 @@ assumes a1: "snd (rett_instr i s) = False \<and>
 shows "((ucast (get_S (cpu_reg_val PSR s')))::word1) = 0"
 using a1
 apply (simp add: rett_instr_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+apply (simp add: simpler_gets_def bind_def   Let_def)
 apply auto
  apply (simp add: case_prod_unfold)
  apply (simp add: return_def)
  apply (blast intro: raise_trap_privilege)
-apply (simp add: bind_def h1_def h2_def Let_def)
+apply (simp add: bind_def   Let_def)
 by (simp add: case_prod_unfold fail_def)
 
 method read_state_reg_instr_privilege_proof = (
 (simp add: read_state_reg_instr_def),
 (simp add: Let_def),
-(simp add: simpler_gets_def bind_def h1_def h2_def Let_def),
+(simp add: simpler_gets_def bind_def   Let_def),
 (simp add: case_prod_unfold)
 )
 
@@ -3557,7 +3318,7 @@ next
         case True
         then show ?thesis using a1 f1 f2 f3
         apply (simp add: read_state_reg_instr_def)
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+        apply (simp add: simpler_gets_def bind_def   Let_def)
         apply (simp add: case_prod_unfold)
         by (blast intro: get_curr_win_privilege write_reg_privilege)        
       next
@@ -3568,7 +3329,7 @@ next
           case True
           then show ?thesis using a1 f1 f2 f3 f4
           apply read_state_reg_instr_privilege_proof
-          apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+          apply (simp add: simpler_gets_def bind_def   Let_def)
           by (blast intro: get_curr_win_privilege write_reg_privilege) 
         next
           case False
@@ -3583,7 +3344,7 @@ next
             case False
             then show ?thesis using a1 f1 f2 f3 f4 f5
             apply read_state_reg_instr_privilege_proof
-            apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+            apply (simp add: simpler_gets_def bind_def   Let_def)
             by (blast intro: get_curr_win_privilege write_reg_privilege) 
           qed
         qed
@@ -3601,7 +3362,7 @@ qed
 method write_state_reg_instr_privilege_proof = (
 (simp add: write_state_reg_instr_def),
 (simp add: Let_def),
-(simp add: simpler_gets_def bind_def h1_def h2_def Let_def),
+(simp add: simpler_gets_def bind_def   Let_def),
 (simp add: case_prod_unfold)
 )
 
@@ -3674,7 +3435,7 @@ assumes a1: "s' = snd (fst (flush_instr instr
 shows "((ucast (get_S (cpu_reg_val PSR s')))::word1) = 0"
 using a1
 apply (simp add: flush_instr_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def simpler_modify_def)
+apply (simp add: simpler_gets_def bind_def   Let_def simpler_modify_def)
 by (auto simp add: flush_cache_all_privilege)
 
 lemma branch_instr_privilege: 
@@ -3684,13 +3445,13 @@ assumes a1: "s' = snd (fst (branch_instr instr
 shows "((ucast (get_S (cpu_reg_val PSR s')))::word1) = 0"
 using a1
 apply (simp add: branch_instr_def)
-apply (simp add: Let_def simpler_gets_def bind_def h1_def h2_def)
+apply (simp add: Let_def simpler_gets_def bind_def  )
 apply (simp add: case_prod_unfold return_def)
 by (meson set_annul_privilege write_cpu_npc_privilege write_cpu_pc_privilege)
 
 method dispath_instr_privilege_proof = (
 (simp add: dispatch_instruction_def),
-(simp add: simpler_gets_def bind_def h1_def h2_def Let_def),
+(simp add: simpler_gets_def bind_def   Let_def),
 (simp add: Let_def)
 )
 
@@ -3938,7 +3699,7 @@ next
   case False
   then show ?thesis using a1
   apply (simp add: dispatch_instruction_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)
+  apply (simp add: simpler_gets_def bind_def  )
   apply (simp add: Let_def)
   by (simp add: return_def)
 qed
@@ -3957,17 +3718,35 @@ proof (cases "get_trap_set s = {} \<and> fst i \<notin> {call_type CALL,ctrl_typ
   case True
   then show ?thesis using a1
   apply (simp add: execute_instr_sub1_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (simp add: case_prod_unfold return_def)
   by (auto intro: write_cpu_pc_privilege write_cpu_npc_privilege)
 next
   case False
   then show ?thesis using a1
   apply (simp add: execute_instr_sub1_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (simp add: case_prod_unfold return_def)
   by auto
 qed
+
+
+lemma fetch_inst: assumes a0:"get_delayed_pool s = [] \<and> get_trap_set s = {} \<and>
+  snd (execute_instruction s) = False \<and>
+  s' = snd (fst (execute_instruction s))" and a2:"exe_mode_val s" and
+ a1:"    \<forall>e. fetch_instruction (delayed_pool_write s) \<noteq> Inl e" 
+shows"     \<exists>v. fetch_instruction (delayed_pool_write s) = Inr v \<and>
+    (\<exists>v1. ((decode_instruction v)::(Exception list + instruction)) = Inr v1)"
+proof-
+  have f5: "\<exists>v. fetch_instruction (delayed_pool_write s) = Inr v"
+    using fetch_instr_result_1 a1 by blast 
+  then have f6: "\<exists>v. fetch_instruction (delayed_pool_write s) = Inr v \<and>
+    \<not> (\<exists>e. ((decode_instruction v)::(Exception list + instruction)) = Inl e)"
+    using a0 a2 dispatch_fail by blast 
+  then show ?thesis
+    using decode_instr_result_4 by auto
+qed
+
 
 text {* 
   Assume that there is no delayed\_write and 
@@ -3977,75 +3756,26 @@ text {*
   the execution. *}
 theorem safe_privilege : 
 assumes a1: "get_delayed_pool s = [] \<and> get_trap_set s = {} \<and>
-  snd (execute_instruction() s) = False \<and>
-  s' = snd (fst (execute_instruction() s)) \<and> 
+  snd (execute_instruction s) = False \<and>
+  s' = snd (fst (execute_instruction s))" and a0:" 
   ((ucast (get_S (cpu_reg_val PSR s)))::word1) = 0"
 shows "((ucast (get_S (cpu_reg_val PSR s')))::word1) = 0"
-proof (cases "exe_mode_val s")
-  case True   
-  then have f2: "exe_mode_val s = True" by auto
-  then show ?thesis
-  proof (cases "\<exists>e. fetch_instruction (delayed_pool_write s) = Inl e")
-    case True
-    then have f3: "\<exists>e. fetch_instruction (delayed_pool_write s) = Inl e"
-      by auto
-    then have f4: "\<not> (\<exists>v. fetch_instruction (delayed_pool_write s) = Inr v)" 
-      using fetch_instr_result_3 by auto
-    then show ?thesis using a1 f2 f3 raise_trap_result empty_delayed_pool_write_privilege raise_trap_privilege        
-    apply (simp add: execute_instruction_def)
-    apply (simp add: exec_gets return_def)
-    apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
-    apply (simp add: simpler_modify_def)
-    apply clarsimp
-    apply (simp add: case_prod_unfold)
-    by (blast intro: empty_delayed_pool_write_privilege raise_trap_privilege)      
-  next
-    case False
-    then have f5: "\<exists>v. fetch_instruction (delayed_pool_write s) = Inr v"
-      using fetch_instr_result_1 by blast
-    then have f6: "\<exists>v. fetch_instruction (delayed_pool_write s) = Inr v \<and>
-    \<not> (\<exists>e. ((decode_instruction v)::(Exception list + instruction)) = Inl e)"
-      using a1 f2 dispatch_fail by blast 
-    then have f7: "\<exists>v. fetch_instruction (delayed_pool_write s) = Inr v \<and>
-    (\<exists>v1. ((decode_instruction v)::(Exception list + instruction)) = Inr v1)"
-      using decode_instr_result_4 by auto 
-    then show ?thesis
-    proof (cases "annul_val (delayed_pool_write s)")
-      case True
-      then show ?thesis using  a1 f2 f7           
-      apply (simp add: execute_instruction_def)
-      apply (simp add: exec_gets return_def)
-      apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
-      apply (simp add: simpler_modify_def)
-      apply clarsimp
-      apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
-      apply (simp add: case_prod_unfold)
-      by (auto intro: empty_delayed_pool_write_privilege 
-      set_annul_privilege write_cpu_npc_privilege write_cpu_pc_privilege)
-    next 
-      case False
-      then show ?thesis using  a1 f2 f7 
-      apply (simp add: execute_instruction_def)
-      apply (simp add: exec_gets return_def)
-      apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
-      apply (simp add: simpler_modify_def)
-      apply clarsimp
-      apply (simp add: bind_def h1_def h2_def Let_def)
-      apply (simp add: case_prod_unfold)
-      apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
-      apply (simp add: simpler_modify_def return_def)
-      apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
-      apply (simp add: case_prod_unfold)
-      by (auto intro: empty_delayed_pool_write_privilege dispath_instr_privilege 
-         execute_instr_sub1_privilege)        
-    qed
-  qed    
-next
-  case False
-  then show ?thesis using a1 
+  using a1 a0
   apply (simp add: execute_instruction_def)
-  by (simp add: simpler_gets_def bind_def h1_def h2_def Let_def return_def) 
-qed
+      apply (simp add: exec_gets return_def condition_split_asm)
+    apply (simp add: simpler_gets_def bind_def   Let_def)
+    apply (simp add: simpler_modify_def)
+  apply clarsimp  
+  apply (case_tac "\<exists>e. fetch_instruction (delayed_pool_write s) = Inl e")
+  apply auto
+  apply (simp add: case_prod_unfold)
+   apply (blast intro: empty_delayed_pool_write_privilege raise_trap_privilege)   
+  apply (drule fetch_inst[OF a1], simp) 
+   apply (auto simp add: simpler_gets_def bind_def   Let_def  simpler_modify_def return_def case_prod_unfold)  
+        by (auto  intro: empty_delayed_pool_write_privilege dispath_instr_privilege execute_instr_sub1_privilege
+      set_annul_privilege write_cpu_npc_privilege write_cpu_pc_privilege) 
+
+
 
 (*********************************************************************)
 
@@ -4111,7 +3841,7 @@ Some t = NEXT s \<Longrightarrow>
 t = s"
 apply (simp add: NEXT_def execute_instruction_def)
 apply auto
-by (simp add: simpler_gets_def bind_def h1_def h2_def Let_def return_def)
+by (simp add: simpler_gets_def bind_def   Let_def return_def)
 
 lemma exe_mode_low_equal:
 assumes a1: "low_equal s1 s2"
@@ -4457,8 +4187,8 @@ proof -
       (s\<lparr>cpu_reg := new_cpu_reg,
          state_var := new_state_var\<rparr>))"
     by auto        
-  then show ?thesis 
-    by (metis Sparc_State.sparc_state.surjective Sparc_State.sparc_state.update_convs(1) Sparc_State.sparc_state.update_convs(8))
+  then show ?thesis
+    by (metis sparc_local_state.surjective sparc_local_state.update_convs(1) sparc_local_state.update_convs(7)) 
 qed
 
 lemma state_var_mod_mem: "fst (memory_read asi addr s) =
@@ -5128,7 +4858,7 @@ proof (cases "fst (memory_read 10 (address + 4)
     by auto
   then show ?thesis using a1
   apply (simp add: load_sub2_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (simp add: case_prod_unfold)
   apply (simp add: raise_trap_def add_trap_set_def)
   apply (simp add: simpler_modify_def)
@@ -5154,10 +4884,10 @@ next
     using f2 by auto
   then show ?thesis using a1
   apply (simp add: load_sub2_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (simp add: case_prod_unfold)
   apply clarsimp
-  apply (simp add: simpler_modify_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_modify_def bind_def   Let_def)
   using f4 apply clarsimp
   using f3 by (auto intro: mem_read2_low_equal write_reg_low_equal)
 qed
@@ -5174,7 +4904,7 @@ proof (cases "fst (memory_read 10 address s1) = None")
     using a1 by (auto simp add: mem_read_low_equal)
   then show ?thesis using a1
   apply (simp add: load_sub3_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)
+  apply (simp add: simpler_gets_def bind_def  )
   apply (simp add: case_prod_unfold)
   apply (simp add: raise_trap_def add_trap_set_def)
   apply (simp add: simpler_modify_def)
@@ -5200,20 +4930,20 @@ next
     case True
     then show ?thesis using a1 f1
     apply (simp add: load_sub3_def)
-    apply (simp add: simpler_gets_def bind_def h1_def h2_def)
+    apply (simp add: simpler_gets_def bind_def  )
     apply (simp add: case_prod_unfold)
     apply clarsimp
-    apply (simp add: simpler_modify_def bind_def h1_def h2_def Let_def)
+    apply (simp add: simpler_modify_def bind_def   Let_def)
     apply (simp add: mem_read_low_equal)
     by (meson mem_read2_low_equal write_reg_low_equal)
   next
     case False
     then show ?thesis using a1 f1
     apply (simp add: load_sub3_def)
-    apply (simp add: simpler_gets_def bind_def h1_def h2_def)
+    apply (simp add: simpler_gets_def bind_def  )
     apply (simp add: case_prod_unfold)
     apply clarsimp
-    apply (simp add: simpler_modify_def bind_def h1_def h2_def Let_def)
+    apply (simp add: simpler_modify_def bind_def   Let_def)
     apply (simp add: mem_read_low_equal)
     by (meson load_sub2_low_equal mem_read2_low_equal)
   qed
@@ -5267,7 +4997,7 @@ proof (cases "(fst instr = load_store_type LDD \<or> fst instr = load_store_type
     by (metis (mono_tags, lifting) assms get_addr_low_equal)    
   then show ?thesis using a1
   apply (simp add: load_sub1_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (simp add: case_prod_unfold)
   apply (simp add: raise_trap_def add_trap_set_def)
   apply (simp add: simpler_modify_def)
@@ -5308,7 +5038,7 @@ next
                     (snd (fst (get_curr_win () s2))))))"
       using load_sub3_low_equal by blast 
     show ?thesis using a1
-    unfolding load_sub1_def simpler_gets_def bind_def h1_def h2_def Let_def case_prod_unfold
+    unfolding load_sub1_def simpler_gets_def bind_def   Let_def case_prod_unfold
     using f1 f2 apply clarsimp
     by (simp add: get_addr2_low_equal get_curr_win_low_equal ld_asi_user)
   qed
@@ -5332,7 +5062,7 @@ proof -
     using a1 by (simp add: ucast_id) 
   then show ?thesis using a1
   apply (simp add: load_instr_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)
+  apply (simp add: simpler_gets_def bind_def  )
   apply (simp add: Let_def)
   apply clarsimp
   apply (simp add: raise_trap_def add_trap_set_def)
@@ -6346,7 +6076,7 @@ proof (cases "memory_write 10 addr (st_byte_mask instr addr)
     using a1 by (metis memory_write_low_equal_none st_data0_low_equal) 
   then show ?thesis using a1
   apply (simp add: store_sub2_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (simp add: case_prod_unfold return_def)
   apply (simp add: raise_trap_def add_trap_set_def)
   apply (simp add: simpler_modify_def)
@@ -6363,13 +6093,13 @@ next
     case True
     then show ?thesis using a1 f1
     apply (simp add: store_sub2_def)
-    apply (simp add: simpler_gets_def bind_def h1_def h2_def)
-    apply (simp add: simpler_modify_def bind_def h1_def h2_def Let_def)
+    apply (simp add: simpler_gets_def bind_def  )
+    apply (simp add: simpler_modify_def bind_def   Let_def)
     apply (simp add: return_def)
     apply (simp add: bind_def case_prod_unfold)
     apply (simp add: simpler_modify_def)
     apply clarsimp
-    apply (simp add: case_prod_unfold bind_def h1_def h2_def Let_def simpler_modify_def)
+    apply (simp add: case_prod_unfold bind_def   Let_def simpler_modify_def)
     apply (simp add: simpler_gets_def)
     apply auto
            apply (simp add: raise_trap_def add_trap_set_def)
@@ -6396,8 +6126,8 @@ next
     case False
     then show ?thesis using a1 f1
     apply (simp add: store_sub2_def)
-    apply (simp add: simpler_gets_def bind_def h1_def h2_def)
-    apply (simp add: simpler_modify_def bind_def h1_def h2_def Let_def)
+    apply (simp add: simpler_gets_def bind_def  )
+    apply (simp add: simpler_modify_def bind_def   Let_def)
     apply (simp add: return_def)
     apply (simp add: bind_def case_prod_unfold)
     apply clarsimp
@@ -6426,7 +6156,7 @@ proof (cases "(fst instr = load_store_type STH \<or> fst instr = load_store_type
     by (metis (mono_tags, lifting) assms get_addr_low_equal) 
   then show ?thesis using a1
   apply (simp add: store_sub1_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (simp add: case_prod_unfold)
   apply (simp add: raise_trap_def add_trap_set_def)
   apply (simp add: simpler_modify_def)
@@ -6451,7 +6181,7 @@ next
       by (metis (mono_tags, lifting) assms get_addr_low_equal) 
     then show ?thesis using a1 f1
     apply (simp add: store_sub1_def)
-    apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+    apply (simp add: simpler_gets_def bind_def   Let_def)
     apply (simp add: case_prod_unfold) 
     apply (simp add: raise_trap_def add_trap_set_def)
     apply (simp add: simpler_modify_def)
@@ -6481,7 +6211,7 @@ next
         by (metis (mono_tags, lifting) assms get_addr_low_equal) 
       then show ?thesis using a1 
       apply (simp add: store_sub1_def)
-      apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+      apply (simp add: simpler_gets_def bind_def   Let_def)
       apply auto
       apply (simp add: case_prod_unfold) 
       apply (simp add: raise_trap_def add_trap_set_def)
@@ -6502,7 +6232,7 @@ next
         by auto
       show ?thesis using a1
       apply (simp add: store_sub1_def)
-      apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+      apply (simp add: simpler_gets_def bind_def   Let_def)
       apply (unfold case_prod_beta)
       apply (simp add: f1 f2 f3)
       apply (simp_all add: st_asi_def)
@@ -6529,7 +6259,7 @@ proof -
     using a1 by (simp add: ucast_id) 
   then show ?thesis using a1
   apply (simp add: store_instr_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)
+  apply (simp add: simpler_gets_def bind_def  )
   apply (simp add: Let_def)
   apply clarsimp
   apply (simp add: raise_trap_def add_trap_set_def)
@@ -6553,7 +6283,7 @@ proof (cases "fst (memory_read 10 (address + 4) s1) = None")
     using mem_read_low_equal a1 by fastforce
   then show ?thesis using a1
     apply (simp add: comp_swap_sub2_def)
-    apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+    apply (simp add: simpler_gets_def bind_def   Let_def)
     using f1 f2 apply (simp add: case_prod_unfold)
     apply (simp add: raise_trap_def add_trap_set_def)
     apply (simp add: simpler_modify_def)      
@@ -6632,13 +6362,13 @@ next
             \<lparr>traps := insert data_access_exception (traps (snd (memory_read 10 (address + 4) s2)))\<rparr>"
             using a1 
             apply (simp add: comp_swap_sub2_def)                
-            apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)          
+            apply (simp add: simpler_gets_def bind_def   Let_def)          
             using f3 f4 apply (simp add: case_prod_unfold)          
             apply clarsimp                
-            apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)  
+            apply (simp add: simpler_gets_def bind_def   Let_def)  
             apply (simp add: case_prod_unfold)
             using f5 f6 apply (simp add: simpler_modify_def)
-            using f7 f8 apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+            using f7 f8 apply (simp add: simpler_gets_def bind_def   Let_def)
             apply (simp add: case_prod_unfold return_def)
             apply (simp add: raise_trap_def add_trap_set_def)
             apply (simp add: simpler_modify_def)
@@ -6731,32 +6461,32 @@ next
               show ?thesis using a1
                 apply simp
                    apply (subst(asm) comp_swap_sub2_def)
-                   apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+                   apply (simp add: simpler_gets_def bind_def   Let_def)
                 using f3 apply (simp add: case_prod_unfold)
-                   apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)                  
+                   apply (simp add: simpler_gets_def bind_def   Let_def)                  
                    using f5 apply (simp add: simpler_modify_def) 
-                   using f9 apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)                 
+                   using f9 apply (simp add: simpler_gets_def bind_def   Let_def)                 
                       apply (simp add: case_prod_unfold return_def)
                    using f11 apply (simp add: simpler_modify_def)                     
                    apply (subst(asm) comp_swap_sub2_def)                     
-                   apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+                   apply (simp add: simpler_gets_def bind_def   Let_def)
                    using f4 apply (simp add: case_prod_unfold)                     
-                   apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)                         
+                   apply (simp add: simpler_gets_def bind_def   Let_def)                         
                    using f6 apply (simp add: simpler_modify_def)                      
-                   using f10 apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def) 
+                   using f10 apply (simp add: simpler_gets_def bind_def   Let_def) 
                    apply (simp add: case_prod_unfold return_def)                     
                    using f12 apply (simp add: simpler_modify_def)                     
                    using a1 by auto                        
             qed                  
             then show ?thesis using a1 
             apply (simp add: comp_swap_sub2_def)                
-            apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)          
+            apply (simp add: simpler_gets_def bind_def   Let_def)          
             using f3 f4 apply (simp add: case_prod_unfold)          
             apply clarsimp                
-            apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)  
+            apply (simp add: simpler_gets_def bind_def   Let_def)  
             apply (simp add: case_prod_unfold)
             using f5 f6 apply (simp add: simpler_modify_def)
-            using f9 f10 apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+            using f9 f10 apply (simp add: simpler_gets_def bind_def   Let_def)
             apply (simp add: case_prod_unfold return_def)            
             using f11 f12 apply (simp add: simpler_modify_def)
             apply (simp add: raise_trap_def add_trap_set_def)
@@ -6822,20 +6552,20 @@ next
                 using a1 apply simp
                 apply (subst comp_swap_sub2_def) 
                 apply (subst comp_swap_sub2_def)  
-                apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)                  
+                apply (simp add: simpler_gets_def bind_def   Let_def)                  
                 using rd0 apply clarsimp  
                 apply (simp add: case_prod_unfold)                   
                 using f3 f4 apply clarsimp
                 apply (simp add: simpler_modify_def)                                    
-                apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+                apply (simp add: simpler_gets_def bind_def   Let_def)
                 using f5 f6 apply clarsimp 
                 apply (simp add: case_prod_unfold return_def) 
                 using f9 f10 apply clarsimp
-                apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def) 
+                apply (simp add: simpler_gets_def bind_def   Let_def) 
                 apply (simp add: case_prod_unfold return_def)  
                 apply (simp add: simpler_modify_def)   
                 using f14 f15 apply clarsimp
-                apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)   
+                apply (simp add: simpler_gets_def bind_def   Let_def)   
                 by (simp add: case_prod_unfold return_def)  
               show ?thesis using t1t2                  
               proof -
@@ -6923,20 +6653,20 @@ next
                 using a1 apply simp
                 apply (subst comp_swap_sub2_def) 
                 apply (subst comp_swap_sub2_def) 
-                apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+                apply (simp add: simpler_gets_def bind_def   Let_def)
                 using rdn0 apply clarsimp 
                 apply (simp add: case_prod_unfold)
                 using f3 f4 apply clarsimp
                 apply (simp add: simpler_modify_def)
-                apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+                apply (simp add: simpler_gets_def bind_def   Let_def)
                 using f5 f6 apply clarsimp   
                 apply (simp add: case_prod_unfold return_def)
                 using f9 f10 apply clarsimp  
-                apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+                apply (simp add: simpler_gets_def bind_def   Let_def)
                 apply (simp add: case_prod_unfold return_def)
                 apply (simp add: simpler_modify_def)   
                 using f14 f15 apply clarsimp
-                apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+                apply (simp add: simpler_gets_def bind_def   Let_def)
                 by (simp add: case_prod_unfold return_def)                    
               then show ?thesis
               proof -
@@ -7011,10 +6741,10 @@ next
       have f20: "\<forall>y. (fst (memory_read 10 (address + 4) s1) = Some y \<and> rd = 0) \<longrightarrow>
         t1 = snd (fst (write_reg y curr_win 1 (snd (memory_read 10 (address + 4) s1))))"
         using a1 apply (subst(asm) comp_swap_sub2_def)
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)          
+        apply (simp add: simpler_gets_def bind_def   Let_def)          
         using f3 f4 apply (simp add: case_prod_unfold)          
         apply clarsimp                
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)  
+        apply (simp add: simpler_gets_def bind_def   Let_def)  
         apply (simp add: case_prod_unfold)
         apply (simp add: simpler_modify_def)
         using f18 f19 by clarsimp   
@@ -7026,10 +6756,10 @@ next
             by auto
           then show ?thesis 
             apply (subst(asm) comp_swap_sub2_def)
-            apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)          
+            apply (simp add: simpler_gets_def bind_def   Let_def)          
             using f3 f4 apply (simp add: case_prod_unfold)          
             apply clarsimp                
-            apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)  
+            apply (simp add: simpler_gets_def bind_def   Let_def)  
             apply (simp add: case_prod_unfold)
             apply (simp add: simpler_modify_def)
             using f18 f19 by clarsimp  
@@ -7040,17 +6770,17 @@ next
           then show ?thesis using a1   
             apply simp
             apply (subst(asm) comp_swap_sub2_def)
-            apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)          
+            apply (simp add: simpler_gets_def bind_def   Let_def)          
             using f3 f4 apply (simp add: case_prod_unfold)          
             apply clarsimp                
-            apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)  
+            apply (simp add: simpler_gets_def bind_def   Let_def)  
             apply (simp add: case_prod_unfold)
             apply (simp add: simpler_modify_def)
             using f18 f19 apply clarsimp   
             apply (subst(asm) comp_swap_sub2_def)
-            apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)          
+            apply (simp add: simpler_gets_def bind_def   Let_def)          
             using f3 f4 apply (simp add: case_prod_unfold)            
-            apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)  
+            apply (simp add: simpler_gets_def bind_def   Let_def)  
             apply (simp add: case_prod_unfold)
             apply (simp add: simpler_modify_def)
             using f18 f19 apply clarsimp                           
@@ -7077,24 +6807,24 @@ next
           then show ?thesis using a1
             apply simp
             apply (subst(asm) comp_swap_sub2_def)
-            apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)          
+            apply (simp add: simpler_gets_def bind_def   Let_def)          
             using f3 f4 apply (simp add: case_prod_unfold)          
             apply clarsimp                
-            apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)  
+            apply (simp add: simpler_gets_def bind_def   Let_def)  
             apply (simp add: case_prod_unfold)
             apply (simp add: simpler_modify_def)
             using f18 f19 apply clarsimp   
-            apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+            apply (simp add: simpler_gets_def bind_def   Let_def)
             apply (simp add: case_prod_unfold)              
             apply (subst(asm) comp_swap_sub2_def)
-            apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)          
+            apply (simp add: simpler_gets_def bind_def   Let_def)          
             using f3 f4 apply (simp add: case_prod_unfold)            
-            apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)  
+            apply (simp add: simpler_gets_def bind_def   Let_def)  
             apply (simp add: case_prod_unfold)
             apply (simp add: simpler_modify_def)
             using f18 f19 apply clarsimp                           
             using a1 apply clarsimp
-            apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+            apply (simp add: simpler_gets_def bind_def   Let_def)
             apply (simp add: case_prod_unfold)              
             using mem_read2_low_equal write_reg_low_equal user_reg_val_low_equal memory_write_low_equal
           proof -
@@ -7158,7 +6888,7 @@ proof (cases "fst instr = load_store_type CASXA \<and>
   qed      
   show ?thesis using a1
     apply (simp add: comp_swap_sub1_def)  
-    apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+    apply (simp add: simpler_gets_def bind_def   Let_def)
     using f1 f2 apply (simp add: case_prod_unfold)       
     apply (simp add: raise_trap_def add_trap_set_def)
     apply (simp add: simpler_modify_def)  
@@ -7214,9 +6944,9 @@ next
     qed        
     then show ?thesis using a1
     apply (simp add: comp_swap_sub1_def)
-    apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+    apply (simp add: simpler_gets_def bind_def   Let_def)
     using f3 f4 apply (simp add: case_prod_unfold)  
-    using f5 f6 apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+    using f5 f6 apply (simp add: simpler_gets_def bind_def   Let_def)
     apply (simp add: case_prod_unfold return_def)
     apply (simp add: raise_trap_def add_trap_set_def)
     apply (simp add: simpler_modify_def)  
@@ -7329,12 +7059,12 @@ next
                (snd (fst (get_curr_win () s1)))) (snd (fst (get_curr_win () s1))))))\<rparr>" 
             apply auto
             apply (subst comp_swap_sub1_def)  
-            apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+            apply (simp add: simpler_gets_def bind_def   Let_def)
             using f3 f4 apply (simp add: case_prod_unfold)
-            using f7 f8 apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+            using f7 f8 apply (simp add: simpler_gets_def bind_def   Let_def)
             using f9 apply (simp add: case_prod_unfold return_def)  
             using f10 f11 apply (simp add: simpler_modify_def)  
-            apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+            apply (simp add: simpler_gets_def bind_def   Let_def)
             using f12 f13 apply auto 
               apply (simp add: case_prod_unfold return_def)
             apply (simp add: raise_trap_def add_trap_set_def)
@@ -7352,12 +7082,12 @@ next
                (snd (fst (get_curr_win () s2)))) (snd (fst (get_curr_win () s2))))))\<rparr>" 
             apply auto
             apply (subst comp_swap_sub1_def)  
-            apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+            apply (simp add: simpler_gets_def bind_def   Let_def)
             using f3 f4 apply (simp add: case_prod_unfold)
-            using f7 f8 apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+            using f7 f8 apply (simp add: simpler_gets_def bind_def   Let_def)
             using f9 apply (simp add: case_prod_unfold return_def)  
             using f10 f11 apply (simp add: simpler_modify_def)  
-            apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+            apply (simp add: simpler_gets_def bind_def   Let_def)
             using f12 f13 apply auto 
               apply (simp add: case_prod_unfold return_def)
             apply (simp add: raise_trap_def add_trap_set_def)
@@ -7427,12 +7157,12 @@ next
             case True
             then show ?thesis 
               using a1 apply (simp add: comp_swap_sub1_def)
-              apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+              apply (simp add: simpler_gets_def bind_def   Let_def)
               using f3 f4 apply (simp add: case_prod_unfold)  
-              using f7 f8 apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+              using f7 f8 apply (simp add: simpler_gets_def bind_def   Let_def)
               using f9 apply (simp add: case_prod_unfold return_def)
               using f10 f11 apply (simp add: simpler_modify_def)
-              apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+              apply (simp add: simpler_gets_def bind_def   Let_def)
               using f16 f17 apply clarsimp  
               apply (simp add: simpler_modify_def)  
               apply (simp add: case_prod_unfold return_def)  
@@ -7465,12 +7195,12 @@ next
             case False
             then show ?thesis 
               using a1 apply (simp add: comp_swap_sub1_def)
-              apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+              apply (simp add: simpler_gets_def bind_def   Let_def)
               using f3 f4 apply (simp add: case_prod_unfold)  
-              using f7 f8 apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+              using f7 f8 apply (simp add: simpler_gets_def bind_def   Let_def)
               using f9 apply (simp add: case_prod_unfold return_def)
               using f10 f11 apply (simp add: simpler_modify_def)
-              apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+              apply (simp add: simpler_gets_def bind_def   Let_def)
               using f16 f17 apply clarsimp  
               apply (simp add: simpler_modify_def)  
               apply (simp add: case_prod_unfold return_def)  
@@ -7535,9 +7265,9 @@ next
         case True
         then show ?thesis 
           using a1 apply (simp add: comp_swap_sub1_def)
-          apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+          apply (simp add: simpler_gets_def bind_def   Let_def)
           using f3 f4 apply (simp add: case_prod_unfold)  
-          using f7 f8 apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+          using f7 f8 apply (simp add: simpler_gets_def bind_def   Let_def)
           using f9 apply (simp add: case_prod_unfold return_def)
           using f18 f19 apply (simp add: simpler_modify_def return_def)
           using get_curr_win2_low_equal get_curr_win_low_equal mem_read2_low_equal user_reg_val_low_equal
@@ -7558,12 +7288,12 @@ next
         case False
         then show ?thesis 
           using a1 apply (simp add: comp_swap_sub1_def)
-          apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+          apply (simp add: simpler_gets_def bind_def   Let_def)
           using f3 f4 apply (simp add: case_prod_unfold)  
-          using f7 f8 apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+          using f7 f8 apply (simp add: simpler_gets_def bind_def   Let_def)
           using f9 apply (simp add: case_prod_unfold return_def)
           using f18 f19 apply (simp add: simpler_modify_def return_def)
-          apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def) 
+          apply (simp add: simpler_gets_def bind_def   Let_def) 
           apply (simp add: case_prod_unfold return_def)
           apply clarsimp
           using get_curr_win2_low_equal mod_trap_low_equal traps_low_equal 
@@ -7598,9 +7328,9 @@ next
       by auto
     then show ?thesis using a1
     apply (simp add: comp_swap_sub1_def)
-    apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+    apply (simp add: simpler_gets_def bind_def   Let_def)
     using f3 f4 apply (simp add: case_prod_unfold)  
-    using f7 f8 apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+    using f7 f8 apply (simp add: simpler_gets_def bind_def   Let_def)
     using f20 apply (simp add: case_prod_unfold return_def)
     apply (simp add: raise_trap_def add_trap_set_def)
     apply (simp add: simpler_modify_def)
@@ -7641,7 +7371,7 @@ proof -
     using a1 by (simp add: ucast_id) 
   then show ?thesis using a1
   apply (simp add: comp_swap_instr_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)
+  apply (simp add: simpler_gets_def bind_def  )
   apply (simp add: Let_def)
   apply clarsimp
   apply (simp add: raise_trap_def add_trap_set_def)
@@ -7657,7 +7387,7 @@ apply (simp add: sethi_instr_def)
 apply (simp add: Let_def)
 apply (case_tac "get_operand_w5 (snd instr ! Suc 0) \<noteq> 0")
  apply auto
- apply (simp add: bind_def h1_def h2_def Let_def)
+ apply (simp add: bind_def   Let_def)
  apply (simp add: case_prod_unfold)
  apply (simp add: get_curr_win_low_equal)
  using get_curr_win2_low_equal write_reg_low_equal
@@ -7683,7 +7413,7 @@ proof (cases "instr_name = logic_type ANDcc \<or>
   case True
   then show ?thesis using a1
   apply (simp add: logical_instr_sub1_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (simp add: logical_new_psr_val_def)    
   using write_cpu_low_equal cpu_reg_val_low_equal
   by fastforce  
@@ -7698,7 +7428,7 @@ lemma logical_instr_low_equal: "low_equal s1 s2 \<and>
 t1 = snd (fst (logical_instr instr s1)) \<and> t2 = snd (fst (logical_instr instr s2)) \<Longrightarrow>
 low_equal t1 t2"
 apply (simp add: logical_instr_def)
-apply (simp add: Let_def simpler_gets_def bind_def h1_def h2_def)
+apply (simp add: Let_def simpler_gets_def bind_def  )
 apply (simp add: case_prod_unfold)
 apply auto
  apply (simp_all add: get_curr_win_low_equal)
@@ -7774,7 +7504,7 @@ proof (cases "(fst instr = shift_type SLL) \<and> (get_operand_w5 ((snd instr)!3
   apply (simp add: shift_instr_def)
   apply (simp add: Let_def)
   apply (simp add: simpler_gets_def)
-  apply (simp add: bind_def h1_def h2_def Let_def case_prod_unfold)
+  apply (simp add: bind_def   Let_def case_prod_unfold)
   apply auto
     apply (simp_all add: get_curr_win_low_equal)
     proof -
@@ -7833,7 +7563,7 @@ next
     apply (simp add: shift_instr_def)
     apply (simp add: Let_def)
     apply (simp add: simpler_gets_def)
-    apply (simp add: bind_def h1_def h2_def Let_def case_prod_unfold)
+    apply (simp add: bind_def   Let_def case_prod_unfold)
     apply auto
       apply (simp_all add: get_curr_win_low_equal)
       proof -
@@ -7886,7 +7616,7 @@ next
       apply (simp add: shift_instr_def)
       apply (simp add: Let_def)
       apply (simp add: simpler_gets_def)
-      apply (simp add: bind_def h1_def h2_def Let_def case_prod_unfold)
+      apply (simp add: bind_def   Let_def case_prod_unfold)
       apply auto
        apply (simp_all add: get_curr_win_low_equal)
        proof -
@@ -7934,7 +7664,7 @@ next
       apply (simp add: shift_instr_def)
       apply (simp add: Let_def) 
       apply (simp add: simpler_gets_def)
-      apply (simp add: bind_def h1_def h2_def Let_def case_prod_unfold)
+      apply (simp add: bind_def   Let_def case_prod_unfold)
       apply (simp add: return_def)
       using get_curr_win2_low_equal by blast
     qed
@@ -7950,7 +7680,7 @@ proof (cases "instr_name = arith_type ADDcc \<or> instr_name = arith_type ADDXcc
   case True
   then show ?thesis using a1
   apply (simp add: add_instr_sub1_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (clarsimp simp add: cpu_reg_val_low_equal)
   using write_cpu_low_equal by blast
 next
@@ -8026,7 +7756,7 @@ proof -
                                 (snd (fst (get_curr_win () s2))))))))"
   using a1 apply (simp add: add_instr_def)
   apply (simp add: Let_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   by (simp add: case_prod_unfold)
   then show ?thesis
   proof (cases "get_operand_w5 (snd instr ! 3) \<noteq> 0")
@@ -8173,7 +7903,7 @@ proof (cases "instr_name = arith_type SUBcc \<or> instr_name = arith_type SUBXcc
   case True
   then show ?thesis using a1
   apply (simp add: sub_instr_sub1_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (clarsimp simp add: cpu_reg_val_low_equal)
   using write_cpu_low_equal by blast
 next
@@ -8249,7 +7979,7 @@ proof -
                                 (snd (fst (get_curr_win () s2))))))))"
   using a1 apply (simp add: sub_instr_def)
   apply (simp add: Let_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   by (simp add: case_prod_unfold)
   then show ?thesis
   proof (cases "get_operand_w5 (snd instr ! 3) \<noteq> 0")
@@ -8358,7 +8088,7 @@ proof (cases "instr_name \<in> {arith_type SMULcc,arith_type UMULcc}")
   case True
   then show ?thesis using a1
   apply (simp add: mul_instr_sub1_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (clarsimp simp add: cpu_reg_val_low_equal)
   using write_cpu_low_equal by blast
 next
@@ -8375,7 +8105,7 @@ shows "low_equal t1 t2"
 using a1
 apply (simp add: mul_instr_def)
 apply (simp add: Let_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+apply (simp add: simpler_gets_def bind_def   Let_def)
 apply (simp add: case_prod_unfold)
 proof -
   assume a1: "low_equal s1 s2 \<and> t1 = snd (fst (mul_instr_sub1 (fst instr) (ucast (if fst instr = arith_type UMUL \<or> fst instr = arith_type UMULcc then word_of_int (uint (user_reg_val (fst (fst (get_curr_win () s1))) (get_operand_w5 (snd instr ! Suc 0)) (snd (fst (get_curr_win () s1)))) * uint (get_operand2 (snd instr) s1))::word64 else word_of_int (sint (user_reg_val (fst (fst (get_curr_win () s1))) (get_operand_w5 (snd instr ! Suc 0)) (snd (fst (get_curr_win () s1)))) * sint (get_operand2 (snd instr) s1)))) (snd (fst (write_reg (if get_operand_w5 (snd instr ! 3) \<noteq> 0 then ucast (if fst instr = arith_type UMUL \<or> fst instr = arith_type UMULcc then word_of_int (uint (user_reg_val (fst (fst (get_curr_win () s1))) (get_operand_w5 (snd instr ! Suc 0)) (snd (fst (get_curr_win () s1)))) * uint (get_operand2 (snd instr) s1))::word64 else word_of_int (sint (user_reg_val (fst (fst (get_curr_win () s1))) (get_operand_w5 (snd instr ! Suc 0)) (snd (fst (get_curr_win () s1)))) * sint (get_operand2 (snd instr) s1))) else user_reg_val (fst (fst (get_curr_win () s1))) (get_operand_w5 (snd instr ! 3)) (snd (fst (write_cpu (ucast ((if fst instr = arith_type UMUL \<or> fst instr = arith_type UMULcc then word_of_int (uint (user_reg_val (fst (fst (get_curr_win () s1))) (get_operand_w5 (snd instr ! Suc 0)) (snd (fst (get_curr_win () s1)))) * uint (get_operand2 (snd instr) s1))::word64 else word_of_int (sint (user_reg_val (fst (fst (get_curr_win () s1))) (get_operand_w5 (snd instr ! Suc 0)) (snd (fst (get_curr_win () s1)))) * sint (get_operand2 (snd instr) s1))) >> 32)) Y (snd (fst (get_curr_win () s1))))))) (fst (fst (get_curr_win () s1))) (get_operand_w5 (snd instr ! 3)) (snd (fst (write_cpu (ucast ((if fst instr = arith_type UMUL \<or> fst instr = arith_type UMULcc then word_of_int (uint (user_reg_val (fst (fst (get_curr_win () s1))) (get_operand_w5 (snd instr ! Suc 0)) (snd (fst (get_curr_win () s1)))) * uint (get_operand2 (snd instr) s1))::word64 else word_of_int (sint (user_reg_val (fst (fst (get_curr_win () s1))) (get_operand_w5 (snd instr ! Suc 0)) (snd (fst (get_curr_win () s1)))) * sint (get_operand2 (snd instr) s1))) >> 32)) Y (snd (fst (get_curr_win () s1))))))))))) \<and> t2 = snd (fst (mul_instr_sub1 (fst instr) (ucast (if fst instr = arith_type UMUL \<or> fst instr = arith_type UMULcc then word_of_int (uint (user_reg_val (fst (fst (get_curr_win () s2))) (get_operand_w5 (snd instr ! Suc 0)) (snd (fst (get_curr_win () s2)))) * uint (get_operand2 (snd instr) s2))::word64 else word_of_int (sint (user_reg_val (fst (fst (get_curr_win () s2))) (get_operand_w5 (snd instr ! Suc 0)) (snd (fst (get_curr_win () s2)))) * sint (get_operand2 (snd instr) s2)))) (snd (fst (write_reg (if get_operand_w5 (snd instr ! 3) \<noteq> 0 then ucast (if fst instr = arith_type UMUL \<or> fst instr = arith_type UMULcc then word_of_int (uint (user_reg_val (fst (fst (get_curr_win () s2))) (get_operand_w5 (snd instr ! Suc 0)) (snd (fst (get_curr_win () s2)))) * uint (get_operand2 (snd instr) s2))::word64 else word_of_int (sint (user_reg_val (fst (fst (get_curr_win () s2))) (get_operand_w5 (snd instr ! Suc 0)) (snd (fst (get_curr_win () s2)))) * sint (get_operand2 (snd instr) s2))) else user_reg_val (fst (fst (get_curr_win () s2))) (get_operand_w5 (snd instr ! 3)) (snd (fst (write_cpu (ucast ((if fst instr = arith_type UMUL \<or> fst instr = arith_type UMULcc then word_of_int (uint (user_reg_val (fst (fst (get_curr_win () s2))) (get_operand_w5 (snd instr ! Suc 0)) (snd (fst (get_curr_win () s2)))) * uint (get_operand2 (snd instr) s2))::word64 else word_of_int (sint (user_reg_val (fst (fst (get_curr_win () s2))) (get_operand_w5 (snd instr ! Suc 0)) (snd (fst (get_curr_win () s2)))) * sint (get_operand2 (snd instr) s2))) >> 32)) Y (snd (fst (get_curr_win () s2))))))) (fst (fst (get_curr_win () s2))) (get_operand_w5 (snd instr ! 3)) (snd (fst (write_cpu (ucast ((if fst instr = arith_type UMUL \<or> fst instr = arith_type UMULcc then word_of_int (uint (user_reg_val (fst (fst (get_curr_win () s2))) (get_operand_w5 (snd instr ! Suc 0)) (snd (fst (get_curr_win () s2)))) * uint (get_operand2 (snd instr) s2))::word64 else word_of_int (sint (user_reg_val (fst (fst (get_curr_win () s2))) (get_operand_w5 (snd instr ! Suc 0)) (snd (fst (get_curr_win () s2)))) * sint (get_operand2 (snd instr) s2))) >> 32)) Y (snd (fst (get_curr_win () s2)))))))))))"
@@ -8510,7 +8240,7 @@ proof (cases "(fst i) \<in> {arith_type UDIVcc,arith_type SDIVcc}")
   case True
   then show ?thesis using a1
   apply (simp add: div_write_new_val_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (clarsimp simp add: cpu_reg_val_low_equal)
   using write_cpu_low_equal by blast
 next
@@ -8527,7 +8257,7 @@ t2 = snd (fst (div_comp instr rs1 rd operand2 s2))"
 shows "low_equal t1 t2"
 using a1
 apply (simp add: div_comp_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+apply (simp add: simpler_gets_def bind_def   Let_def)
 apply (simp add: case_prod_unfold)
 apply (clarsimp simp add: get_curr_win_low_equal)
 proof -
@@ -8605,7 +8335,7 @@ shows "low_equal t1 t2"
 using a1
 apply (simp add: div_instr_def)
 apply (simp add: Let_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+apply (simp add: simpler_gets_def bind_def   Let_def)
 apply (simp add: case_prod_unfold)
 apply (simp add: return_def)
 apply (auto simp add: get_operand2_low_equal)
@@ -8638,7 +8368,7 @@ t2 = snd (fst (save_retore_sub1 result new_cwp rd s2))"
 shows "low_equal t1 t2"
 using a1
 apply (simp add: save_retore_sub1_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+apply (simp add: simpler_gets_def bind_def   Let_def)
 apply (simp add: case_prod_unfold)
 apply (auto simp add: cpu_reg_val_low_equal)
 using write_cpu_low_equal write_reg_low_equal
@@ -8690,15 +8420,15 @@ proof (cases "fst instr = ctrl_type SAVE")
   then show ?thesis using a1
   apply (simp add: save_restore_instr_def)
   apply (simp add: Let_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (simp add: case_prod_unfold)
   apply auto
      apply (simp add: raise_trap_def add_trap_set_def simpler_modify_def)
      apply (simp add: get_curr_win_traps_low_equal)
-    apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+    apply (simp add: simpler_gets_def bind_def   Let_def)
     apply (simp add: get_WIM_bit_low_equal)
    apply (simp add: get_WIM_bit_low_equal)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (simp add: get_curr_win_low_equal)
   using get_curr_win2_low_equal save_restore_instr_sub1_low_equal get_addr2_low_equal
   by metis 
@@ -8707,15 +8437,15 @@ next
   then show ?thesis using a1
   apply (simp add: save_restore_instr_def)
   apply (simp add: Let_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (simp add: case_prod_unfold)
   apply auto
      apply (simp add: raise_trap_def add_trap_set_def simpler_modify_def)
      apply (simp add: get_curr_win_traps_low_equal)
-    apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+    apply (simp add: simpler_gets_def bind_def   Let_def)
     apply (simp add: get_WIM_bit_low_equal2)
    apply (simp add: get_WIM_bit_low_equal2)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (simp add: get_curr_win_low_equal)
   using get_curr_win2_low_equal save_restore_instr_sub1_low_equal get_addr2_low_equal
   by metis 
@@ -8727,7 +8457,7 @@ t1 = snd (fst (call_instr instr s1)) \<and> t2 = snd (fst (call_instr instr s2))
 shows "low_equal t1 t2"
 using a1
 apply (simp add: call_instr_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+apply (simp add: simpler_gets_def bind_def   Let_def)
 apply (simp add: case_prod_unfold)
 apply (auto simp add: get_curr_win_low_equal)
 using cpu_reg_val_low_equal get_curr_win2_low_equal
@@ -8878,14 +8608,14 @@ shows "low_equal t1 t2"
 using a1
 apply (simp add: jmpl_instr_def)
 apply (simp add: Let_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+apply (simp add: simpler_gets_def bind_def   Let_def)
 apply (simp add: case_prod_unfold)
 apply auto
    apply (simp add: raise_trap_def add_trap_set_def simpler_modify_def)
    apply (simp add: get_curr_win_traps_low_equal)
   apply (simp add: get_addr2_low_equal)
  apply (simp add: get_addr2_low_equal)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+apply (simp add: simpler_gets_def bind_def   Let_def)
 apply (simp add: case_prod_unfold)
 apply (simp_all add: get_addr2_low_equal)
 apply (simp_all add: get_curr_win_low_equal)
@@ -8905,14 +8635,14 @@ t1 = snd (fst (rett_instr instr s1)) \<and> t2 = snd (fst (rett_instr instr s2))
 shows "low_equal t1 t2"
 using a1
 apply (simp add: rett_instr_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+apply (simp add: simpler_gets_def bind_def   Let_def)
 apply auto
    apply (simp add: raise_trap_def add_trap_set_def simpler_modify_def)
    apply (simp add: return_def)
    using mod_trap_low_equal traps_low_equal apply fastforce
   using cpu_reg_val_low_equal apply fastforce
  using cpu_reg_val_low_equal apply fastforce
-apply (simp add: bind_def h1_def h2_def Let_def)
+apply (simp add: bind_def   Let_def)
 by (simp add: case_prod_unfold fail_def)
 
 lemma read_state_reg_low_equal:
@@ -8933,7 +8663,7 @@ proof (cases "(fst instr \<in> {sreg_type RDPSR,sreg_type RDWIM,sreg_type RDTBR}
   then show ?thesis using a1
   apply (simp add: read_state_reg_instr_def)
   apply (simp add: Let_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (simp add: case_prod_unfold)
   apply (simp add: raise_trap_def add_trap_set_def simpler_modify_def)
   apply clarsimp
@@ -8966,7 +8696,7 @@ next
         case True
         then show ?thesis using a1 f1 f2 f3
         apply (simp add: read_state_reg_instr_def)
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+        apply (simp add: simpler_gets_def bind_def   Let_def)
         apply (simp add: case_prod_unfold)
         apply (auto simp add: get_curr_win_low_equal)
         using cpu_reg_val_low_equal get_curr_win2_low_equal write_reg_low_equal
@@ -9016,7 +8746,7 @@ next
       case False
       then show ?thesis using a1 f1 f2
       apply (simp add: read_state_reg_instr_def)
-      apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+      apply (simp add: simpler_gets_def bind_def   Let_def)
       apply (simp add: return_def) 
       apply clarsimp
       apply (simp add: case_prod_unfold)
@@ -9242,7 +8972,7 @@ t2 = snd (fst (flush_instr instr s2))"
 shows "low_equal t1 t2"
 using a1
 apply (simp add: flush_instr_def)
-apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def simpler_modify_def)
+apply (simp add: simpler_gets_def bind_def   Let_def simpler_modify_def)
 apply (simp add: flush_cache_all_def)
 apply (simp add: low_equal_def)
 apply (simp add: user_accessible_def)
@@ -9340,14 +9070,14 @@ t2 = snd (fst (branch_instr instr s2))"
 shows "low_equal t1 t2"
 using a1 
 apply (simp add: branch_instr_def)
-apply (simp add: Let_def simpler_gets_def bind_def h1_def h2_def)
+apply (simp add: Let_def simpler_gets_def bind_def  )
 apply (simp add: case_prod_unfold return_def)
 apply clarsimp
 apply (simp add: branch_instr_sub1_low_equal)
 apply (simp_all add: cpu_reg_val_low_equal)
 apply (cases "branch_instr_sub1 (fst instr) s2 = 1")
  apply clarsimp
- apply (simp add: bind_def h1_def h2_def Let_def)
+ apply (simp add: bind_def   Let_def)
  apply (simp_all add: cpu_reg_val_low_equal)
  apply (simp add: case_prod_unfold)
  apply (cases "fst instr = bicc_type BA \<and> get_operand_flag (snd instr ! 0) = 1")
@@ -9356,7 +9086,7 @@ apply (cases "branch_instr_sub1 (fst instr) s2 = 1")
  apply clarsimp
  apply (simp add: return_def)
  using branch_instr_low_equal_sub0 apply fastforce
-apply (simp add: bind_def h1_def h2_def Let_def)
+apply (simp add: bind_def   Let_def)
 apply (simp add: case_prod_unfold)
 apply (cases "get_operand_flag (snd instr ! 0) = 1")
  apply clarsimp
@@ -9617,7 +9347,7 @@ next
     using a1 by (simp add: low_equal_def get_trap_set_def)
   then show ?thesis using a1
   apply (simp add: dispatch_instruction_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def)
+  apply (simp add: simpler_gets_def bind_def  )
   apply (simp add: Let_def)
   by (simp add: return_def)
 qed
@@ -9635,7 +9365,7 @@ proof (cases "get_trap_set s1 = {}")
     using a1 by (simp add: low_equal_def get_trap_set_def)
   then show ?thesis using a1
   apply (simp add: execute_instr_sub1_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   apply (case_tac "fst instr \<noteq> call_type CALL \<and>
                 fst instr \<noteq> ctrl_type RETT \<and>
                 fst instr \<noteq> ctrl_type JMPL \<and>
@@ -9652,7 +9382,7 @@ proof (cases "get_trap_set s1 = {}")
                 fst instr \<noteq> bicc_type BCC \<and>
                 fst instr \<noteq> bicc_type BA \<and> fst instr \<noteq> bicc_type BN")
    apply clarsimp
-   apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+   apply (simp add: simpler_gets_def bind_def   Let_def)
    apply (simp add: case_prod_unfold)
    apply (simp add: low_equal_def)
    apply (simp add: cpu_reg_val_def write_cpu_def cpu_reg_mod_def)
@@ -9666,7 +9396,7 @@ next
     using a1 by (simp add: low_equal_def get_trap_set_def)
   then show ?thesis using a1
   apply (simp add: execute_instr_sub1_def)
-  apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+  apply (simp add: simpler_gets_def bind_def   Let_def)
   by (simp add: return_def)
 qed
 
@@ -9684,13 +9414,13 @@ shows "\<exists>t1 t2. Some t1 = NEXT s1 \<and> Some t2 = NEXT s2 \<and>
 low_equal t1 t2"
 proof -
   from a1 have "good_context s1 \<and> good_context s2" by auto
-  then have "NEXT s1 = Some (snd (fst (execute_instruction () s1))) \<and>
-             NEXT s2 = Some (snd (fst (execute_instruction () s2)))"
+  then have "NEXT s1 = Some (snd (fst (execute_instruction  s1))) \<and>
+             NEXT s2 = Some (snd (fst (execute_instruction  s2)))"
        by (simp add: single_step)
   then have "\<exists>t1 t2. Some t1 = NEXT s1 \<and> Some t2 = NEXT s2" 
        by auto
-  then have f0: "snd (execute_instruction() s1) = False \<and>
-             snd (execute_instruction() s2) = False"
+  then have f0: "snd (execute_instruction s1) = False \<and>
+             snd (execute_instruction s2) = False"
        by (auto simp add: NEXT_def case_prod_unfold)
   then have f1: "\<exists>t1 t2. Some t1 = NEXT s1 \<and>
       Some t2 = NEXT s2 \<and>
@@ -9701,7 +9431,7 @@ proof -
        by (auto simp add: safe_privilege)
   then show ?thesis 
   proof (cases "exe_mode_val s1")
-    case True
+    case t0:True
     then have f_exe0: "exe_mode_val s1" by auto
     then have f_exe: "exe_mode_val s1 \<and> exe_mode_val s2"
       proof -
@@ -9716,98 +9446,83 @@ proof -
       then have f_fetch_error: "\<exists>e. fetch_instruction (delayed_pool_write s1) = Inl e" by auto
       then have f_fetch_error2: "(\<exists>e. fetch_instruction (delayed_pool_write s1) = Inl e) \<and> 
                  (\<exists>e. fetch_instruction (delayed_pool_write s2) = Inl e)"
-        proof -
-          have "cpu_reg s1 = cpu_reg s2" 
-            using a1 by (simp add: low_equal_def)
-          then have "cpu_reg_val PC s1 = cpu_reg_val PC s2" 
-            by (simp add: cpu_reg_val_def)
-          then have "cpu_reg_val PC s1 = cpu_reg_val PC s2 \<and>
-                     ((ucast (get_S (cpu_reg_val PSR (delayed_pool_write s1))))::word1) = 0 \<and>
-                     ((ucast (get_S (cpu_reg_val PSR (delayed_pool_write s2))))::word1) = 0"
-            using a1 
-            by (auto simp add: empty_delayed_pool_write_privilege)  
-          then show ?thesis using a1 f_fetch_error
-          apply (simp add: fetch_instruction_def)
-          apply (simp add: Let_def ucast_def)         
-          apply clarsimp
-          apply (case_tac "uint (3 AND cpu_reg_val PC (delayed_pool_write s1)) = 0")
-           apply auto
-           apply (case_tac "fst (memory_read 8 (cpu_reg_val PC (delayed_pool_write s1)) 
-           (delayed_pool_write s1)) = None")
-            apply auto
-            apply (simp add: case_prod_unfold)
-            using a1 apply (auto simp add: mem_read_delayed_write_low_equal)
-           apply (simp add: case_prod_unfold)
-           using a1 apply (auto simp add: mem_read_delayed_write_low_equal)
-          apply (simp add: delayed_pool_write_def)
-          by (simp add: Let_def get_delayed_write_def)
-        qed
-      then show ?thesis 
-      proof (cases "exe_mode_val s1")
-        case True
-        then have "exe_mode_val s1 \<and> exe_mode_val s2" using exe_mode_low_equal a1 by auto
-        then show ?thesis using f1
-        apply (simp add: NEXT_def execute_instruction_def)
-        apply (simp add: bind_def h1_def h2_def Let_def simpler_gets_def)
-        using a1 apply clarsimp
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
-        apply (simp add: simpler_modify_def)
-        using f_fetch_error2 apply clarsimp
-        apply (simp add: raise_trap_def simpler_modify_def return_def)
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
-        apply (simp add: return_def simpler_modify_def)
-        apply (simp add: raise_trap_def simpler_modify_def return_def)
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
-        apply (simp add: return_def)
-        apply (simp add: delayed_pool_write_def get_delayed_write_def Let_def)
-        apply (simp add: low_equal_def)
-        apply (simp add: add_trap_set_def)
-        apply (simp add: cpu_reg_val_def)
+      proof -
+        have "cpu_reg s1 = cpu_reg s2" 
+          using a1 by (simp add: low_equal_def)
+        then have "cpu_reg_val PC s1 = cpu_reg_val PC s2" 
+          by (simp add: cpu_reg_val_def)
+        then have "cpu_reg_val PC s1 = cpu_reg_val PC s2 \<and>
+                   ((ucast (get_S (cpu_reg_val PSR (delayed_pool_write s1))))::word1) = 0 \<and>
+                   ((ucast (get_S (cpu_reg_val PSR (delayed_pool_write s2))))::word1) = 0"
+          using a1 
+          by (auto simp add: empty_delayed_pool_write_privilege)  
+        then show ?thesis using a1 f_fetch_error
+        apply (simp add: fetch_instruction_def)
+        apply (simp add: Let_def ucast_def)         
         apply clarsimp
-        by (simp add: mem_equal_mod_trap user_accessible_mod_trap)       
-      next
-        case False
-        then have "\<not> (exe_mode_val s1) \<and> \<not> (exe_mode_val s2)" 
-          using exe_mode_low_equal a1 by auto
-        then show ?thesis using f1
-        apply (simp add: NEXT_def execute_instruction_def)
-        apply (simp add: bind_def h1_def h2_def Let_def simpler_gets_def)
-        using a1 apply clarsimp
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
-        by (simp add: return_def)
+        apply (case_tac "uint (3 AND cpu_reg_val PC (delayed_pool_write s1)) = 0")
+         apply auto
+         apply (case_tac "fst (memory_read 8 (cpu_reg_val PC (delayed_pool_write s1)) 
+         (delayed_pool_write s1)) = None")
+          apply auto
+          apply (simp add: case_prod_unfold)
+          using a1 apply (auto simp add: mem_read_delayed_write_low_equal)
+         apply (simp add: case_prod_unfold)
+         using a1 apply (auto simp add: mem_read_delayed_write_low_equal)
+        apply (simp add: delayed_pool_write_def)
+        by (simp add: Let_def get_delayed_write_def)
       qed
+      have "exe_mode_val s1 \<and> exe_mode_val s2" using exe_mode_low_equal a1 t0 by auto
+      then show ?thesis using f1
+      apply (simp add: NEXT_def execute_instruction_def)
+      apply (simp add: bind_def   Let_def simpler_gets_def)
+      using a1 apply clarsimp
+      apply (simp add: simpler_gets_def bind_def   Let_def)
+      apply (simp add: simpler_modify_def)
+      using f_fetch_error2 apply clarsimp
+      apply (simp add: raise_trap_def simpler_modify_def return_def)
+      apply (simp add: simpler_gets_def bind_def   Let_def)
+      apply (simp add: return_def simpler_modify_def)
+      apply (simp add: raise_trap_def simpler_modify_def return_def)
+      apply (simp add: simpler_gets_def bind_def   Let_def)        
+      apply (simp add: delayed_pool_write_def get_delayed_write_def Let_def)
+      apply (simp add: low_equal_def)
+      apply (simp add: add_trap_set_def)
+      apply (simp add: cpu_reg_val_def)
+      apply clarsimp
+      by (simp add: mem_equal_mod_trap user_accessible_mod_trap)    
     next
       case False
       then have f_fetch_suc: "(\<exists>v. fetch_instruction (delayed_pool_write s1) = Inr v)" 
         using fetch_instr_result_1 by auto
       then have "(\<exists>v. fetch_instruction (delayed_pool_write s1) = Inr v \<and>
                       fetch_instruction (delayed_pool_write s2) = Inr v)"
-        proof -
-          have "cpu_reg s1 = cpu_reg s2" 
-            using a1 by (simp add: low_equal_def)
-          then have "cpu_reg_val PC s1 = cpu_reg_val PC s2" 
-            by (simp add: cpu_reg_val_def)
-          then have "cpu_reg_val PC s1 = cpu_reg_val PC s2 \<and>
-                     ((ucast (get_S (cpu_reg_val PSR (delayed_pool_write s1))))::word1) = 0 \<and>
-                     ((ucast (get_S (cpu_reg_val PSR (delayed_pool_write s2))))::word1) = 0"
-            using a1 
-            by (auto simp add: empty_delayed_pool_write_privilege)  
-          then show ?thesis using a1 f_fetch_suc
-          apply (simp add: fetch_instruction_def)
-          apply (simp add: Let_def ucast_def) 
-          apply clarsimp
-          apply (case_tac "uint (3 AND cpu_reg_val PC (delayed_pool_write s1)) = 0")
-           apply auto
-           apply (case_tac "fst (memory_read 8 (cpu_reg_val PC (delayed_pool_write s1)) 
-           (delayed_pool_write s1)) = None")
-            apply auto
-            apply (simp add: case_prod_unfold)
-           using a1 apply (auto simp add: mem_read_delayed_write_low_equal)
-           apply (simp add: case_prod_unfold)
-           using a1 apply (auto simp add: mem_read_delayed_write_low_equal)
-          apply (simp add: delayed_pool_write_def)
-          by (simp add: Let_def get_delayed_write_def)
-        qed
+      proof -
+        have "cpu_reg s1 = cpu_reg s2" 
+          using a1 by (simp add: low_equal_def)
+        then have "cpu_reg_val PC s1 = cpu_reg_val PC s2" 
+          by (simp add: cpu_reg_val_def)
+        then have "cpu_reg_val PC s1 = cpu_reg_val PC s2 \<and>
+                   ((ucast (get_S (cpu_reg_val PSR (delayed_pool_write s1))))::word1) = 0 \<and>
+                   ((ucast (get_S (cpu_reg_val PSR (delayed_pool_write s2))))::word1) = 0"
+          using a1 
+          by (auto simp add: empty_delayed_pool_write_privilege)  
+        then show ?thesis using a1 f_fetch_suc
+        apply (simp add: fetch_instruction_def)
+        apply (simp add: Let_def ucast_def) 
+        apply clarsimp
+        apply (case_tac "uint (3 AND cpu_reg_val PC (delayed_pool_write s1)) = 0")
+         apply auto
+         apply (case_tac "fst (memory_read 8 (cpu_reg_val PC (delayed_pool_write s1)) 
+         (delayed_pool_write s1)) = None")
+          apply auto
+          apply (simp add: case_prod_unfold)
+         using a1 apply (auto simp add: mem_read_delayed_write_low_equal)
+         apply (simp add: case_prod_unfold)
+         using a1 apply (auto simp add: mem_read_delayed_write_low_equal)
+        apply (simp add: delayed_pool_write_def)
+        by (simp add: Let_def get_delayed_write_def)
+      qed
       then have "(\<exists>v. fetch_instruction (delayed_pool_write s1) = Inr v \<and>
                       fetch_instruction (delayed_pool_write s2) = Inr v \<and>
                       \<not> (\<exists>e. (decode_instruction v) = Inl e))"
@@ -9826,22 +9541,22 @@ proof -
         then show ?thesis using a1 f1 f_exe f_fetch_dec
         apply (simp add: NEXT_def execute_instruction_def)
         apply (simp add: exec_gets return_def)
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+        apply (simp add: simpler_gets_def bind_def   Let_def)
         apply (simp add: simpler_modify_def)
         apply clarsimp
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+        apply (simp add: simpler_gets_def bind_def   Let_def)
         apply (simp add: case_prod_unfold)
-        apply (simp add: write_cpu_def cpu_reg_val_def set_annul_def)
-        apply (simp add: simpler_modify_def)
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
-        apply (simp add: write_cpu_def cpu_reg_val_def set_annul_def)
+        apply (simp add: write_cpu_def cpu_reg_val_def set_annul_def  )
+          apply (simp add: simpler_modify_def return_def)
+          apply (simp add: simpler_gets_def bind_def  ) 
+          apply (simp add: write_cpu_def cpu_reg_val_def set_annul_def)
         apply (simp add: simpler_modify_def)
         apply (simp add: cpu_reg_mod_def annul_mod_def)
         apply (simp add: delayed_pool_write_def get_delayed_write_def)
-        apply (simp add: write_annul_def)
+          apply (simp add: write_annul_def )
         apply clarsimp
         apply (simp add: low_equal_def)
-        apply (simp add: user_accessible_annul mem_equal_annul)
+        apply (simp add: user_accessible_annul mem_equal_annul) 
         by (metis)        
       next
         case False
@@ -9853,10 +9568,10 @@ proof -
         then show ?thesis using a1 f1 f_exe f_fetch_dec
         apply (simp add: NEXT_def execute_instruction_def)
         apply (simp add: exec_gets return_def)
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+        apply (simp add: simpler_gets_def bind_def   Let_def)
         apply (simp add: simpler_modify_def)
         apply clarsimp
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+        apply (simp add: simpler_gets_def bind_def   Let_def)
         apply (simp add: case_prod_unfold)
         apply (case_tac "snd (execute_instr_sub1 (a, b)
                    (snd (fst (dispatch_instruction (a, b)
@@ -9868,8 +9583,8 @@ proof -
                                (delayed_pool_write s2))))) \<or>
              snd (dispatch_instruction (a, b) (delayed_pool_write s2))")
          apply auto
-        apply (simp add: simpler_modify_def)
-        apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)
+        apply (simp add: simpler_modify_def return_def)
+        apply (simp add: simpler_gets_def bind_def   Let_def)
         apply (simp add: case_prod_unfold)
         apply (simp add: delayed_pool_write_def get_delayed_write_def)
         by (meson dispath_instr_low_equal dispath_instr_privilege execute_instr_sub1_low_equal)        
@@ -9887,7 +9602,7 @@ proof -
       qed
     then show ?thesis using f1 a1    
     apply (simp add: NEXT_def execute_instruction_def)
-    by (simp add: simpler_gets_def bind_def h1_def h2_def Let_def return_def)
+    by (simp add: simpler_gets_def bind_def   Let_def return_def)
   qed
 qed
 
