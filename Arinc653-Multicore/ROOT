@@ -1,9 +1,12 @@
-session "Arinc653-Multicore" = HOL +
+session "Arinc653-Multicore" = ConCSimpl +
   options [document = pdf, document_output = "output", document_variants="document:outline=/proof,/ML"]
-
+  sessions "HOL-Library"
   theories
-    ArincMultiCoreServices
-  document_files
-    "root.bib"
-    "root.tex"
-    "mathpartir.sty"
+    "Services/Communication/Ports/ArincSpec_create_port"
+    "Services/Communication/Queuing/ArincSpec_com_queue_clear"
+    "Services/Communication/Queuing/ArincSpec_com_queue_insert"
+    "Services/Communication/Queuing/ArincSpec_com_queue_remove"
+    "Services/Communication/Sampling/ArincSpec_com_sampling_read"
+    "Services/Communication/Sampling/ArincSpec_com_sampling_write"
+    "Services/Partition/PartitionManager"
+

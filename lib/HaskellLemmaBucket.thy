@@ -14,18 +14,9 @@ imports
   NonDetMonadLemmaBucket
 begin
 
-lemma map_bits_to_bl:  
-  "map (op !! x) [0..<size x] = reverse (to_bl x)"
-  apply simp
-  apply (subst list_eq_iff_nth_eq)
-  apply rule
-   apply (simp add: word_size)
-  apply simp
-  apply rule
-  apply rule
-  apply (subst test_bit_bl)
-  apply (simp add: word_size)
-  done
+lemma map_bits_to_bl:
+  "map ((!!) x) [0..<size x] = reverse (to_bl x)"
+  by (simp add: map_bits_rev_to_bl)
 
 lemma not_orList_is_replicate:
   "\<not> orList ls \<Longrightarrow> ls = replicate (length ls) False"
@@ -117,7 +108,7 @@ lemma break_subsetsD:
    apply simp
   apply (case_tac "break f xs")
   apply (elim meta_allE, drule(1) meta_mp)
-  apply (fastforce simp: split_def split: split_if_asm)
+  apply (fastforce simp: split_def split: if_split_asm)
   done
 
 lemma distinct_prop_breakD:
@@ -125,7 +116,7 @@ lemma distinct_prop_breakD:
     \<Longrightarrow> \<forall>y \<in> set ys. \<forall>z \<in> set zs. P y z"
   apply (induct xs arbitrary: ys zs)
    apply simp
-  apply (simp add: split_def split: split_if_asm)
+  apply (simp add: split_def split: if_split_asm)
   apply (case_tac "break f xs")
   apply (elim meta_allE, drule(1) meta_mp)
   apply (frule break_subsetsD)
@@ -135,22 +126,6 @@ lemma distinct_prop_breakD:
 lemma stateAssert_wp:
   "\<lbrace>\<lambda>s. P s \<longrightarrow> Q () s\<rbrace> stateAssert P e \<lbrace>Q\<rbrace>"
   by (clarsimp simp: stateAssert_def) wp
-
-lemma is_aligned_alignUp[simp]:
-  "is_aligned (alignUp p n) n"
-  by (simp add: alignUp_def complement_def
-                is_aligned_mask mask_def
-                word_bw_assocs)
-
-lemma alignUp_le[simp]:
-  "alignUp p n \<le> p + 2 ^ n - 1"
-  unfolding alignUp_def
-  by (rule word_and_le2)
-
-lemma complement_mask:
-  "complement (2 ^ n - 1) = ~~ mask n"
-  unfolding complement_def mask_def
-  by simp
 
 lemma haskell_assert_wp:
   "\<lbrace>\<lambda>s. Q \<longrightarrow> P s\<rbrace> haskell_assert Q xs \<lbrace>\<lambda>_. P\<rbrace>"
@@ -162,6 +137,14 @@ lemma init_append_last:
    apply simp
   apply (simp add: init_def)
   done
+
+lemma init_Snoc[simp]:
+  "init (xs @ [x]) = xs"
+  by (induct xs) (auto simp: init_def)
+
+lemma init_upto_enum_upt[simp]:
+  "init [0.e.n] = [0..<n]"
+  by (induct n) (auto simp: init_def)
 
 lemma no_fail_stateAssert:
   "no_fail P (stateAssert P xs)"
@@ -193,7 +176,7 @@ lemma fun_is_in_assocs:
 lemma empty_set_is_null:
   "(set xs = {}) = null xs"
   by (clarsimp simp: null_def)
-  
+
 lemma assert_into_when:
   "(assert P) = (when (\<not> P) (haskell_fail []))"
   by (simp add: assert_def when_def)
@@ -203,7 +186,7 @@ lemma const_apply:
   by (simp add: const_def)
 
 lemma const_None_empty:
-  "const None = empty"
+  "const None = Map.empty"
   by (rule ext, simp add: const_apply)
 
 lemma headM_tailM_Cons:
@@ -211,307 +194,15 @@ lemma headM_tailM_Cons:
   "tailM (x # xs) = return xs"
   by (simp add: headM_def tailM_def)+
 
-(* Moved by hand *)
 lemma replicateM_mapM:
   "replicateM n f = mapM (\<lambda>x. f) (replicate n ())"
   by (simp add: replicateM_def mapM_def)
 
-lemma alignUp_idem:
-  fixes a :: "'a::len word"
-  assumes al: "is_aligned a n"
-  and   sz: "n < len_of TYPE('a)"
-  shows "alignUp a n = a"
-  using sz al unfolding alignUp_def 
-  apply (simp add: complement_mask)
-  apply (subst x_power_minus_1)
-  apply (subst neg_mask_is_div)    
-  apply (simp only: word_arith_nat_div  unat_word_ariths)
-  apply (simp only: unat_power_lower)
-  apply (subst power_mod_div)
-  apply (erule is_alignedE)
-  apply simp
-  apply (subst unat_mult_power_lem)
-   apply simp
-  apply (subst unat_sub)
-   apply (subst unat_arith_simps)
-   apply (simp add: word_bits_def)
-  apply (simp add: word_bits_def del: unat_1)
-  apply simp
-  done
-
-lemma alignUp_not_aligned_eq:
-  fixes a :: "'a :: len word"
-  assumes al: "\<not> is_aligned a n"
-  and     sz: "n < len_of TYPE('a)"
-  shows   "alignUp a n = (a div 2 ^ n + 1) * 2 ^ n"
-proof -
-  have anz: "a mod 2 ^ n \<noteq> 0" 
-    by (rule not_aligned_mod_nz) fact+
-  
-  hence um: "unat (a mod 2 ^ n - 1) div 2 ^ n = 0" using sz
-    apply -
-    apply (rule div_less)
-    apply (simp add: unat_minus_one)
-    apply (rule order_less_trans)
-     apply (rule diff_Suc_less)
-     apply (erule contrapos_np)
-     apply (simp add: unat_eq_zero)
-    apply (subst unat_power_lower [symmetric, OF sz[unfolded word_bits_def]])  
-    apply (subst word_less_nat_alt [symmetric])
-    apply (rule word_mod_less_divisor)
-    apply (simp add: p2_gt_0)
-    done
-    
-  have "a + 2 ^ n - 1 = (a div 2 ^ n) * 2 ^ n + (a mod 2 ^ n) + 2 ^ n - 1"
-    by (simp add: word_mod_div_equality)
-  also have "\<dots> = (a mod 2 ^ n - 1) + (a div 2 ^ n + 1) * 2 ^ n"
-    by (simp add: field_simps)
-  finally show "alignUp a n = (a div 2 ^ n + 1) * 2 ^ n" using sz    
-    unfolding alignUp_def
-    apply (subst complement_mask)
-    apply (erule ssubst)
-    apply (subst neg_mask_is_div)
-    apply (simp add: word_arith_nat_div)
-    apply (subst unat_word_ariths(1) unat_word_ariths(2))+
-    apply (subst uno_simps)
-    apply (subst unat_1)
-    apply (subst mod_add_right_eq [symmetric])
-    apply simp
-    apply (subst power_mod_div)
-    apply (subst div_mult_self1)
-     apply simp
-    apply (subst um)
-    apply simp
-    apply (subst mod_mod_power)
-    apply simp
-    apply (subst word_unat_power, subst Abs_fnat_hom_mult)
-    apply (subst mult_mod_left)
-    apply (subst power_add [symmetric])
-    apply simp
-    apply (subst Abs_fnat_hom_1)
-    apply (subst Abs_fnat_hom_add)
-    apply (subst word_unat_power, subst Abs_fnat_hom_mult)
-    apply (subst word_unat.Rep_inverse[symmetric], subst Abs_fnat_hom_mult)
-    apply simp
-    done
-qed
-
-lemma alignUp_ge:
-  fixes a :: "'a :: len word"
-  assumes sz: "n < len_of TYPE('a)"
-  and nowrap: "alignUp a n \<noteq> 0"
-  shows "a \<le> alignUp a n"
-proof (cases "is_aligned a n")
-  case True
-  thus ?thesis using sz
-    by (subst alignUp_idem, simp_all)
-next
-  case False
-
-  have lt0: "unat a div 2 ^ n < 2 ^ (len_of TYPE('a) - n)" using sz
-    apply -
-    apply (subst td_gal_lt [symmetric])
-     apply simp
-    apply (simp add: power_add [symmetric])
-    done
-
-  have"2 ^ n * (unat a div 2 ^ n + 1) \<le> 2 ^ len_of TYPE('a)" using sz
-    apply -
-    apply (rule nat_le_power_trans)
-    apply simp
-    apply (rule Suc_leI [OF lt0])
-    apply simp
-    done
-  moreover have "2 ^ n * (unat a div 2 ^ n + 1) \<noteq> 2 ^ len_of TYPE('a)" using nowrap sz
-    apply -  
-    apply (erule contrapos_nn)
-    apply (subst alignUp_not_aligned_eq [OF False sz])
-    apply (subst unat_arith_simps)
-    apply (subst unat_word_ariths)
-    apply (subst unat_word_ariths)
-    apply simp
-    apply (subst mult_mod_left)
-    apply (simp add: unat_div field_simps power_add[symmetric] mod_mod_power min.absorb2)
-    done
-  ultimately have lt: "2 ^ n * (unat a div 2 ^ n + 1) < 2 ^ len_of TYPE('a)" by simp
-      
-  have "a = a div 2 ^ n * 2 ^ n + a mod 2 ^ n" by (rule word_mod_div_equality [symmetric])
-  also have "\<dots> < (a div 2 ^ n + 1) * 2 ^ n" using sz lt
-    apply (simp add: field_simps)
-    apply (rule word_add_less_mono1)
-    apply (rule word_mod_less_divisor)
-    apply (simp add: word_less_nat_alt)
-    apply (subst unat_word_ariths)
-    apply (simp add: unat_div)
-    done
-  also have "\<dots> =  alignUp a n"
-    by (rule alignUp_not_aligned_eq [symmetric]) fact+  
-  finally show ?thesis by (rule order_less_imp_le)
-qed
-
-lemma alignUp_le_greater_al:
-  fixes x :: "'a :: len word"
-  assumes le: "a \<le> x"
-  and     sz: "n < len_of TYPE('a)"
-  and     al: "is_aligned x n"
-  shows   "alignUp a n \<le> x"
-proof (cases "is_aligned a n")
-  case True
-  thus ?thesis using sz le by (simp add: alignUp_idem)
-next
-  case False
-
-  hence anz: "a mod 2 ^ n \<noteq> 0" 
-    by (rule not_aligned_mod_nz)
-  
-  from al obtain k where xk: "x = 2 ^ n * of_nat k" and kv: "k < 2 ^ (len_of TYPE('a) - n)"
-    by (auto elim!: is_alignedE)
-  
-  hence kn: "unat (of_nat k :: 'a word) * unat ((2::'a word) ^ n) < 2 ^ len_of TYPE('a)" 
-    using sz
-    apply (subst unat_of_nat_eq)
-     apply (erule order_less_le_trans)
-     apply simp
-    apply (subst mult.commute)
-    apply simp
-    apply (rule nat_less_power_trans)
-     apply simp
-    apply simp
-    done
-
-  have au: "alignUp a n = (a div 2 ^ n + 1) * 2 ^ n" 
-    by (rule alignUp_not_aligned_eq) fact+
-  also have "\<dots> \<le> of_nat k * 2 ^ n"
-  proof (rule word_mult_le_mono1 [OF inc_le _ kn])
-    show "a div 2 ^ n < of_nat k" using kv xk le sz anz
-      by (simp add: alignUp_div_helper)
-  
-    show "(0:: 'a word) < 2 ^ n" using sz by (simp add: p2_gt_0 sz)
-  qed
-    
-  finally show ?thesis using xk by (simp add: field_simps)
-qed
-
-lemma alignUp_is_aligned_nz:
-  fixes a :: "'a :: len word"
-  assumes al: "is_aligned x n"
-  and     sz: "n < len_of TYPE('a)"
-  and     ax: "a \<le> x"
-  and     az: "a \<noteq> 0"
-  shows   "alignUp (a::'a :: len word) n \<noteq> 0"
-proof (cases "is_aligned a n")
-  case True
-  hence "alignUp a n = a" using sz by (simp add: alignUp_idem)
-  thus ?thesis using az by simp
-next
-  case False
-  hence anz: "a mod 2 ^ n \<noteq> 0" 
-    by (rule not_aligned_mod_nz)
-
-  {
-    assume asm: "alignUp a n = 0"
-
-    have lt0: "unat a div 2 ^ n < 2 ^ (len_of TYPE('a) - n)" using sz
-      apply -
-      apply (subst td_gal_lt [symmetric])
-      apply simp
-      apply (simp add: power_add [symmetric])
-      done
-
-    have leq: "2 ^ n * (unat a div 2 ^ n + 1) \<le> 2 ^ len_of TYPE('a)" using sz
-      apply -
-      apply (rule nat_le_power_trans)
-      apply simp
-      apply (rule Suc_leI [OF lt0])
-      apply simp
-      done    
-
-    from al obtain k where  kv: "k < 2 ^ (len_of TYPE('a) - n)" and xk: "x = 2 ^ n * of_nat k"
-      by (auto elim!: is_alignedE)
-
-    hence "a div 2 ^ n < of_nat k" using ax sz anz
-      by (rule alignUp_div_helper)
-
-    hence r: "unat a div 2 ^ n < k" using sz
-      apply (simp add: unat_div word_less_nat_alt)
-      apply (subst (asm) unat_of_nat)
-      apply (subst (asm) mod_less)
-       apply (rule order_less_le_trans [OF kv])
-       apply simp+
-      done
-    
-    have "alignUp a n = (a div 2 ^ n + 1) * 2 ^ n"
-      by (rule alignUp_not_aligned_eq) fact+
-    
-    hence "\<dots> = 0" using asm by simp
-    hence "unat a div 2 ^ n = 2 ^ (len_of TYPE('a) - n) - 1" using sz leq
-      apply -
-      apply (rule nat_diff_add)
-      apply simp
-      apply (subst nat_mult_eq_cancel1 [where k = "2 ^ n", symmetric])
-      apply simp
-      apply (subst power_add [symmetric])
-      apply simp
-      apply (drule unat_cong)
-      apply simp
-      apply (subst (asm) unat_word_ariths)
-      apply (subst (asm) unat_word_ariths)
-      apply (simp add: unat_div mult_mod_left power_add [symmetric] mod_mod_power
-                       min.absorb2)
-      apply (clarsimp simp: field_simps)
-      apply (rule ccontr)
-      apply (drule (1) order_le_neq_trans)
-      apply (simp)
-      done
-    
-    hence "2 ^ (len_of TYPE('a) - n) - 1 < k" using r
-      by simp
-    hence False using kv by simp
-  } thus ?thesis by (clarsimp)
-qed
-
-lemma alignUp_ar_helper:
-  fixes a :: "'a :: len word"
-  assumes al: "is_aligned x n"
-  and     sz: "n < len_of TYPE('a)"
-  and    sub: "{x..x + 2 ^ n - 1} \<subseteq> {a..b}"
-  and    anz: "a \<noteq> 0"
-  shows "a \<le> alignUp a n \<and> alignUp a n + 2 ^ n - 1 \<le> b"
-proof 
-  from al have xl: "x \<le> x + 2 ^ n - 1" by (simp add: is_aligned_no_overflow)
-    
-  from xl sub have ax: "a \<le> x"
-    by (clarsimp elim!: range_subset_lower [where x = x])
-
-  show "a \<le> alignUp a n"
-  proof (rule alignUp_ge)
-    show "alignUp a n \<noteq> 0" using al sz ax anz
-      by (rule alignUp_is_aligned_nz)   
-  qed fact+  
-  
-  show "alignUp a n + 2 ^ n - 1 \<le> b"
-  proof (rule order_trans)
-    from xl show tp: "x + 2 ^ n - 1 \<le> b" using sub
-      by (clarsimp elim!: range_subset_upper [where x = x])
-    
-    from ax have "alignUp a n \<le> x"
-      by (rule alignUp_le_greater_al) fact+
-    hence "alignUp a n + (2 ^ n - 1) \<le> x + (2 ^ n - 1)" using xl
-      apply -
-      apply (erule word_plus_mono_left)
-      apply (subst olen_add_eqv)
-      apply (simp add: field_simps)
-      done
-    thus "alignUp a n + 2 ^ n - 1 \<le> x + 2 ^ n - 1"
-      by (simp add: field_simps)
-  qed
-qed
-  
 lemma orList_False:
   "(\<not> orList bs) = (set bs \<subseteq> {False})"
   apply (induct bs)
   apply (simp_all add: orList_def foldl_True)
-  apply (case_tac a)   
+  apply (case_tac a)
   apply (simp_all add: orList_def foldl_True)
   done
 
@@ -526,8 +217,8 @@ lemma findM_on_outcome':
   apply (induct xs)
    apply (simp, wp)
   apply (simp, wp)
-   apply assumption
-  apply (rule x)
+   apply (rule x)
+  apply simp
   done
 
 
@@ -583,14 +274,14 @@ lemma filter_assocs_Cons:
 lemma snd_stateAssert_after:
   "\<not> snd ((do _ \<leftarrow> f; stateAssert R vs od) s) \<Longrightarrow>
   \<not>snd (f s) \<and> (\<forall>(rv, s') \<in> fst (f s). R s')"
-  apply (clarsimp simp: bind_def stateAssert_def get_def assert_def 
-      return_def fail_def split_def split: split_if_asm)
+  apply (clarsimp simp: bind_def stateAssert_def get_def assert_def
+      return_def fail_def split_def split: if_split_asm)
   done
-    
+
 lemma oblivious_stateAssert [simp]:
   "oblivious f (stateAssert g xs) = (\<forall>s. g (f s) = g s)"
   apply (simp add: oblivious_def stateAssert_def exec_get
-                   assert_def return_def fail_def split: split_if)
+                   assert_def return_def fail_def split: if_split)
   apply auto
   done
 
@@ -612,8 +303,29 @@ lemma findM_is_mapME:
                    liftM_def cong: if_cong)
   apply (simp add: liftE_bindE bind_assoc)
   apply (rule bind_cong[OF refl])
-  apply (simp add: bindE_assoc split: split_if)
+  apply (simp add: bindE_assoc split: if_split)
   apply (simp add: liftE_bindE bind_assoc throwError_bind)
   done
+
+text {* Some word equalities can be solved by considering the
+problem bitwise.
+
+This is proven for all n < len_of TYPE ('a), which is different to
+running word_bitwise and expanding into an explicit list of bits.
+*}
+
+lemmas word_eqI_solve_simps = word_and_le1 word_or_zero le_word_or2
+  shiftL_nat word_FF_is_mask word_1FF_is_mask neg_mask_bang nth_ucast
+  linorder_not_less word_size minus_one_norm word_ops_nth_size
+  is_aligned_nth nth_w2p nth_shiftl nth_shiftr conj_comms
+  less_2p_is_upper_bits_unset
+
+method word_eqI_solve = solves \<open>rule word_eqI;
+  clarsimp simp: word_eqI_solve_simps;
+  (eval_int_nat; clarsimp simp: word_eqI_solve_simps)?;
+  fastforce simp: mask_def
+\<close>
+
+add_try_method word_eqI_solve
 
 end

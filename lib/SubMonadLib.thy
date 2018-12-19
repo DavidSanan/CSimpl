@@ -9,7 +9,9 @@
  *)
 
 theory SubMonadLib
-imports EmptyFailLib Corres_UL
+imports
+  EmptyFailLib
+  Corres_UL
 begin
 
 locale submonad_args =
@@ -62,16 +64,16 @@ lemma modify_modify:
   by (simp add: bind_def modify_def get_def put_def)
 
 lemma select_f_walk:
-  assumes m1: "empty_fail m1" 
+  assumes m1: "empty_fail m1"
   assumes S: "fst S = {} \<Longrightarrow> snd S"
   shows "(do a \<leftarrow> m1; b \<leftarrow> select_f S; m2 a b od) = (do b \<leftarrow> select_f S; a \<leftarrow> m1; m2 a b od)"
   apply (rule ext)
-  apply (subst Pair_fst_snd_eq)
+  apply (rule prod.expand)
   apply (rule conjI)
    apply (simp add: select_f_def bind_def split_def)
    apply fastforce
   apply (simp add: select_f_def bind_def split_def)
-  apply (case_tac "fst S = {}")   
+  apply (case_tac "fst S = {}")
    apply clarsimp
    apply (case_tac "fst (m1 x) = {}")
     apply (simp add: empty_failD [OF m1] S)
@@ -112,10 +114,10 @@ lemma select_f_stateAssert:
   apply (rule ext)
   apply (clarsimp simp: stateAssert_def bind_def select_f_def get_def
                         assert_def return_def fail_def split_def image_image)
-  apply (simp only: SUP_def image_def)
+  apply (simp only: image_def)
   apply (clarsimp simp: stateAssert_def bind_def select_f_def get_def
                         assert_def return_def fail_def split_def image_image)
-  apply (simp only: image_def mem_simps empty_fail_def simp_thms)  
+  apply (simp only: image_def mem_simps empty_fail_def simp_thms)
   apply fastforce
   done
 
@@ -225,7 +227,7 @@ proof (induct xs)
     by (simp add: mapM_def sequence_def return_def)
   next
   case (Cons x xs)
-  thus ?case 
+  thus ?case
     apply (clarsimp simp: o_def mapM_Cons return_def bind_def)
     apply (drule guard_preserved)
     apply fastforce
@@ -240,7 +242,7 @@ proof (induct xs)
     by (simp add: mapM_x_def sequence_x_def return_def)
   next
   case (Cons x xs)
-  thus ?case 
+  thus ?case
     apply (clarsimp simp: o_def mapM_x_Cons return_def bind_def)
     apply (drule guard_preserved)
     apply fastforce
@@ -257,7 +259,7 @@ lemma (in submonad) fn_stateAssert:
   apply (simp add: fn_is_sm submonad_fn_def bind_assoc split_def)
   apply (rule ext)
   apply (rule bind_apply_cong [OF refl])+
-  apply (clarsimp simp: stateAssert_def bind_assoc in_monad select_f_def) 
+  apply (clarsimp simp: stateAssert_def bind_assoc in_monad select_f_def)
   apply (drule iffD2 [OF replace_preserves_guard])
   apply (fastforce simp: bind_def assert_def get_def return_def)
   done
@@ -266,7 +268,7 @@ lemma submonad_mapM:
   assumes sm: "submonad f r g sm" and sm': "submonad f r g sm'"
   assumes efm: "\<And>x. empty_fail (m x)"
   shows
-  "(sm (mapM m l)) = (stateAssert g [] >>= (\<lambda>u. mapM (sm' \<circ> m) l))" 
+  "(sm (mapM m l)) = (stateAssert g [] >>= (\<lambda>u. mapM (sm' \<circ> m) l))"
 proof (induct l)
   case Nil
   thus ?case
@@ -291,7 +293,7 @@ lemma submonad_mapM_x:
   assumes sm: "submonad f r g sm" and sm': "submonad f r g sm'"
   assumes efm: "\<And>x. empty_fail (m x)"
   shows
-  "(sm (mapM_x m l)) = (stateAssert g [] >>= (\<lambda>u. mapM_x (sm' \<circ> m) l))" 
+  "(sm (mapM_x m l)) = (stateAssert g [] >>= (\<lambda>u. mapM_x (sm' \<circ> m) l))"
 proof (induct l)
   case Nil
   thus ?case
@@ -312,23 +314,23 @@ proof (induct l)
 qed
 
 lemma corres_select:
-  "(\<forall>s' \<in> S'. \<exists>s \<in> S. rvr s s') \<Longrightarrow> corres_underlying sr nf rvr \<top> \<top> (select S) (select S')"
+  "(\<forall>s' \<in> S'. \<exists>s \<in> S. rvr s s') \<Longrightarrow> corres_underlying sr nf nf' rvr \<top> \<top> (select S) (select S')"
   by (clarsimp simp: select_def corres_underlying_def)
 
 lemma corres_select_f:
-  "\<lbrakk> \<forall>s' \<in> fst S'. \<exists>s \<in> fst S. rvr s s'; nf \<Longrightarrow> \<not> snd S' \<rbrakk>
-      \<Longrightarrow> corres_underlying sr nf rvr \<top> \<top> (select_f S) (select_f S')"
+  "\<lbrakk> \<forall>s' \<in> fst S'. \<exists>s \<in> fst S. rvr s s'; nf' \<Longrightarrow> \<not> snd S' \<rbrakk>
+      \<Longrightarrow> corres_underlying sr nf nf' rvr \<top> \<top> (select_f S) (select_f S')"
   by (clarsimp simp: select_f_def corres_underlying_def)
 
 lemma corres_modify':
   "\<lbrakk> (\<forall>s s'. (s, s') \<in> sr \<longrightarrow> (f s, f' s') \<in> sr); r () () \<rbrakk>
-      \<Longrightarrow> corres_underlying sr nf r \<top> \<top> (modify f) (modify f')"
+      \<Longrightarrow> corres_underlying sr nf nf' r \<top> \<top> (modify f) (modify f')"
   by (clarsimp simp: modify_def corres_underlying_def bind_def get_def put_def)
 
 (* FIXME: this should only be used for the lemma below *)
 lemma corres_select_f_stronger:
-  "\<lbrakk> \<forall>s' \<in> fst S'. \<exists>s \<in> fst S. rvr s s'; nf \<Longrightarrow> \<not> snd S' \<rbrakk>
-      \<Longrightarrow> corres_underlying sr nf rvr \<top> \<top> (select_f S) (select_f S')"
+  "\<lbrakk> \<forall>s' \<in> fst S'. \<exists>s \<in> fst S. rvr s s'; nf' \<Longrightarrow> \<not> snd S' \<rbrakk>
+      \<Longrightarrow> corres_underlying sr nf nf' rvr \<top> \<top> (select_f S) (select_f S')"
   by (clarsimp simp: select_f_def corres_underlying_def)
 
 lemma stateAssert_sp:
@@ -339,8 +341,8 @@ lemma corres_submonad:
   "\<lbrakk> submonad f r g fn; submonad f' r' g' fn';
      \<forall>s s'. (s, s') \<in> sr \<and> g s \<and> g' s' \<longrightarrow> (f s, f' s') \<in> ssr;
      \<forall>s s' ss ss'. ((s, s') \<in> sr \<and> (ss, ss') \<in> ssr) \<longrightarrow> (r ss s, r' ss' s') \<in> sr;
-     corres_underlying ssr nf rvr \<top> \<top> x x'\<rbrakk>
-   \<Longrightarrow> corres_underlying sr nf rvr g g' (fn x) (fn' x')"
+     corres_underlying ssr False nf' rvr \<top> \<top> x x'\<rbrakk>
+   \<Longrightarrow> corres_underlying sr False nf' rvr g g' (fn x) (fn' x')"
   apply (subst submonad.fn_is_sm, assumption)+
   apply (clarsimp simp: submonad_fn_def)
   apply (rule corres_split' [OF _ _ stateAssert_sp stateAssert_sp])
@@ -509,10 +511,10 @@ lemma assert_opt_submonad:
    apply (rule fail_submonad)
   apply (rule return_submonad)
   apply assumption
-  done 
+  done
 
 lemma is_stateAssert_gets:
-  "\<lbrakk> \<forall>s. \<lbrace>op = s\<rbrace> f \<lbrace>\<lambda>_. op = s\<rbrace>; \<lbrace>\<top>\<rbrace> f \<lbrace>\<lambda>_. guard\<rbrace>;
+  "\<lbrakk> \<forall>s. \<lbrace>(=) s\<rbrace> f \<lbrace>\<lambda>_. (=) s\<rbrace>; \<lbrace>\<top>\<rbrace> f \<lbrace>\<lambda>_. guard\<rbrace>;
      empty_fail f; no_fail guard f; \<lbrace>guard\<rbrace> f \<lbrace>\<lambda>rv s. fetch s = rv\<rbrace> \<rbrakk>
     \<Longrightarrow> f = do stateAssert guard []; gets fetch od"
   apply (rule ext)
@@ -530,7 +532,7 @@ lemma is_stateAssert_gets:
   done
 
 lemma is_modify:
-  "\<And>s. \<lbrakk> \<lbrace>op = s\<rbrace> f \<lbrace>\<lambda>_. op = (replace s)\<rbrace>; empty_fail f;
+  "\<And>s. \<lbrakk> \<lbrace>(=) s\<rbrace> f \<lbrace>\<lambda>_. (=) (replace s)\<rbrace>; empty_fail f;
           no_fail guard f; guard s \<rbrakk>
     \<Longrightarrow> f s = modify replace s"
   apply (clarsimp simp: bind_def empty_fail_def valid_def no_fail_def

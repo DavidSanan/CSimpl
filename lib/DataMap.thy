@@ -9,7 +9,7 @@
  *)
 
 theory DataMap
-imports "~~/src/HOL/Main"
+imports Main
 begin
 
 type_synonym ('k, 'a) map = "'k \<rightharpoonup> 'a"
@@ -49,5 +49,14 @@ where
   "data_map_filterWithKey f m \<equiv> \<lambda>x. case m x of
        None   \<Rightarrow> None
      | Some y \<Rightarrow> if f x y then Some y else None"
+
+abbreviation(input)
+  "data_set_empty \<equiv> {}"
+
+abbreviation(input)
+  "data_set_insert \<equiv> insert"
+
+abbreviation(input)
+  "data_set_delete x S \<equiv> S - {x}"
 
 end

@@ -10,8 +10,8 @@
 
 theory GenericLib
 imports
-  Crunch
-  "wp/WPEx"
+  Crunch_Instances_NonDet
+  "Monad_WP/wp/WPEx"
   HaskellLemmaBucket
 begin
 

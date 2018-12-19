@@ -1,14 +1,25 @@
+(*
+ * Copyright 2014, NICTA
+ *
+ * This software may be distributed and modified according to the terms of
+ * the BSD 2-Clause license. Note that NO WARRANTY is provided.
+ * See "LICENSE_BSD2.txt" for details.
+ *
+ * @TAG(NICTA_BSD)
+ *)
+
 (* Authors: Gerwin Klein and Rafal Kolanski, 2012
    Maintainers: Gerwin Klein <kleing at cse.unsw.edu.au>
                 Rafal Kolanski <rafal.kolanski at nicta.com.au>
 *)
 
-section "Abstract Separation Algebra"
+chapter "Abstract Separation Algebra"
 
 theory Separation_Algebra
-imports Main
+imports
+  Arbitrary_Comm_Monoid
+  "HOL-Library.Adhoc_Overloading"
 begin
-
 
 text {* This theory is the main abstract separation algebra development *}
 
@@ -85,18 +96,23 @@ section {* Separation Algebra as Defined by Calcagno et al. *}
 
 class sep_algebra = pre_sep_algebra +
   assumes sep_disj_addD1: "\<lbrakk> x ## y + z; y ## z \<rbrakk> \<Longrightarrow> x ## y"
-  assumes sep_disj_addI1: "\<lbrakk> x ## y + z; y ## z \<rbrakk> \<Longrightarrow> x + y ##  z"
+  assumes sep_disj_addI1: "\<lbrakk> x ## y + z; y ## z \<rbrakk> \<Longrightarrow> x + y ## z"
 begin
 
 subsection {* Basic Construct Definitions and Abbreviations *}
 
+(* Lower precedence than pred_conj, otherwise "P \<and>* Q and R" is ambiguous,
+ * (noting that Isabelle turns "(P \<and>* Q) and R" into "P \<and>* Q and R").
+ *)
 definition
-  sep_conj :: "('a \<Rightarrow> bool) \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> ('a \<Rightarrow> bool)" (infixr "**" 35)
+  sep_conj :: "('a \<Rightarrow> bool) \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> ('a \<Rightarrow> bool)" (infixr "**" 36)
   where
   "P ** Q \<equiv> \<lambda>h. \<exists>x y. x ## y \<and> h = x + y \<and> P x \<and> Q y"
 
 notation
-  sep_conj (infixr "\<and>*" 35)
+  sep_conj (infixr "\<and>*" 36)
+notation (latex output)
+  sep_conj (infixr "\<and>\<^sup>*" 36)
 
 definition
   sep_empty :: "'a \<Rightarrow> bool" ("\<box>") where
@@ -108,7 +124,7 @@ definition
   "P \<longrightarrow>* Q \<equiv> \<lambda>h. \<forall>h'. h ## h' \<and> P h' \<longrightarrow> Q (h + h')"
 
 definition
-  sep_substate :: "'a => 'a => bool" (infix "\<preceq>" 60) where
+  sep_substate :: "'a \<Rightarrow> 'a \<Rightarrow> bool" (infix "\<preceq>" 60) where
   "x \<preceq> y \<equiv> \<exists>z. x ## z \<and> x + z = y"
 
 (* We want these to be abbreviations not definitions, because basic True and
@@ -118,10 +134,6 @@ abbreviation
 
 abbreviation
   "sep_false \<equiv> \<langle>False\<rangle>"
-
-definition
-  sep_list_conj :: "('a \<Rightarrow> bool) list \<Rightarrow> ('a \<Rightarrow> bool)"  ("\<And>* _" [60] 90) where
-  "sep_list_conj Ps \<equiv> foldl (( ** )) \<box> Ps"
 
 
 subsection {* Disjunction/Addition Properties *}
@@ -133,7 +145,7 @@ lemma sep_add_zero_sym [simp]: "0 + x = x"
   by (simp add: sep_add_commute)
 
 lemma sep_disj_addD2: "\<lbrakk> x ## y + z; y ## z \<rbrakk> \<Longrightarrow> x ## z"
-  by (metis sep_disj_addD1 sep_add_ac)
+  by (metis sep_add_commute sep_disj_addD1 sep_disj_commuteI)
 
 lemma sep_disj_addD: "\<lbrakk> x ## y + z; y ## z \<rbrakk> \<Longrightarrow> x ## y \<and> x ## z"
   by (metis sep_disj_addD1 sep_disj_addD2)
@@ -143,19 +155,19 @@ lemma sep_add_disjD: "\<lbrakk> x + y ## z; x ## y \<rbrakk> \<Longrightarrow> x
 
 lemma sep_disj_addI2:
   "\<lbrakk> x ## y + z; y ## z \<rbrakk> \<Longrightarrow> x + z ## y"
-  by (metis sep_add_ac sep_disj_addI1)
+  using sep_add_commute sep_disj_addI1 sep_disj_commuteI by presburger
 
 lemma sep_add_disjI1:
   "\<lbrakk> x + y ## z; x ## y \<rbrakk> \<Longrightarrow> x + z ## y"
-  by (metis sep_add_ac sep_add_disjD sep_disj_addI2)
+  by (metis sep_add_commute sep_disj_addI1 sep_disj_commuteI sep_add_disjD)
 
 lemma sep_add_disjI2:
   "\<lbrakk> x + y ## z; x ## y \<rbrakk> \<Longrightarrow> z + y ## x"
-  by (metis sep_add_ac sep_add_disjD sep_disj_addI2)
+  by (metis sep_add_commute sep_disj_addI1 sep_disj_commuteI sep_add_disjD)
 
 lemma sep_disj_addI3:
-   "x + y ## z \<Longrightarrow> x ## y \<Longrightarrow> x ## y + z"
-   by (metis sep_add_ac sep_add_disjD sep_add_disjI2)
+  "x + y ## z \<Longrightarrow> x ## y \<Longrightarrow> x ## y + z"
+  by (metis sep_add_commute sep_disj_addI1 sep_disj_commuteI sep_add_disjD)
 
 lemma sep_disj_add:
   "\<lbrakk> y ## z; x ## y \<rbrakk> \<Longrightarrow> x ## y + z = x + y ## z"
@@ -234,6 +246,9 @@ lemma sep_globalise:
   "\<lbrakk> (P ** R) h; (\<And>h. P h \<Longrightarrow> Q h) \<rbrakk> \<Longrightarrow> (Q ** R) h"
   by (fast elim: sep_conj_impl)
 
+lemma sep_conj_trivial_strip1:
+  "Q = R \<Longrightarrow> (P ** Q) = (P ** R)" by simp
+
 lemma sep_conj_trivial_strip2:
   "Q = R \<Longrightarrow> (Q ** P) = (R ** P)" by simp
 
@@ -250,10 +265,6 @@ proof -
 qed
 
 lemmas sep_conj_ac = sep_conj_commute sep_conj_assoc sep_conj_left_commute
-
-lemma ab_semigroup_mult_sep_conj: "class.ab_semigroup_mult  ( ** )"
-  by (unfold_locales)
-     (auto simp: sep_conj_ac)
 
 lemma sep_empty_zero [simp,intro!]: "\<box> 0"
   by (simp add: sep_empty_def)
@@ -272,11 +283,11 @@ lemma sep_conj_sep_true':
 lemma sep_conj_true [simp]:
   "(sep_true ** sep_true) = sep_true"
   unfolding sep_conj_def
-  by (auto intro!: ext intro: disjoint_subheaps_exist)
+  by (auto intro: disjoint_subheaps_exist)
 
 lemma sep_conj_false_right [simp]:
   "(P ** sep_false) = sep_false"
-  by (force elim: sep_conjE intro!: ext)
+  by (force elim: sep_conjE)
 
 lemma sep_conj_false_left [simp]:
   "(sep_false ** P) = sep_false"
@@ -284,7 +295,7 @@ lemma sep_conj_false_left [simp]:
 
 
 
-subsection {* Properties of zero (@{const sep_empty}) *}
+subsection {* Properties of @{const sep_empty} *}
 
 lemma sep_conj_empty [simp]:
   "(P ** \<box>) = P"
@@ -302,12 +313,6 @@ lemma sep_conj_sep_emptyE:
   "\<lbrakk> P s; (P ** \<box>) s \<Longrightarrow> (Q ** R) s \<rbrakk> \<Longrightarrow> (Q ** R) s"
   by simp
 
-lemma monoid_add: "class.monoid_add ( ** ) \<box>"
-  by (unfold_locales) (auto simp: sep_conj_ac)
-
-lemma comm_monoid_add: "class.comm_monoid_add ( ** ) \<box>"
-  by (unfold_locales) (auto simp: sep_conj_ac)
-
 
 subsection {* Properties of top (@{text sep_true}) *}
 
@@ -317,7 +322,7 @@ lemma sep_conj_true_P [simp]:
 
 lemma sep_conj_disj:
   "((P or Q) ** R) = ((P ** R) or (Q ** R))"
-  by (auto simp: sep_conj_def intro!: ext)
+  by (rule ext, auto simp: sep_conj_def)
 
 lemma sep_conj_sep_true_left:
   "(P ** Q) h \<Longrightarrow> (sep_true ** Q) h"
@@ -337,18 +342,23 @@ lemma sep_conj_conj:
 
 lemma sep_conj_exists1:
   "((EXS x. P x) ** Q) = (EXS x. (P x ** Q))"
-  by (force intro!: ext intro: sep_conjI elim: sep_conjE)
+  by (force intro: sep_conjI elim: sep_conjE)
 
 lemma sep_conj_exists2:
   "(P ** (EXS x. Q x)) = (EXS x. P ** Q x)"
-  by (force intro!: sep_conjI ext elim!: sep_conjE)
+  by (force intro!: sep_conjI elim!: sep_conjE)
 
 lemmas sep_conj_exists = sep_conj_exists1 sep_conj_exists2
 
-lemma sep_conj_spec:
+lemma sep_conj_spec1:
   "((ALLS x. P x) ** Q) h \<Longrightarrow> (P x ** Q) h"
   by (force intro: sep_conjI elim: sep_conjE)
 
+lemma sep_conj_spec2:
+  "(P ** (ALLS x. Q x)) h \<Longrightarrow> (P ** Q x) h"
+  by (force intro: sep_conjI elim: sep_conjE)
+
+lemmas sep_conj_spec = sep_conj_spec1 sep_conj_spec2
 
 subsection {* Properties of Separating Implication *}
 
@@ -367,11 +377,11 @@ lemma sep_implE:
 
 lemma sep_impl_sep_true [simp]:
   "(P \<longrightarrow>* sep_true) = sep_true"
-  by (force intro!: sep_implI ext)
+  by (force intro!: sep_implI)
 
 lemma sep_impl_sep_false [simp]:
   "(sep_false \<longrightarrow>* P) = sep_true"
-  by (force intro!: sep_implI ext)
+  by (force intro!: sep_implI)
 
 lemma sep_impl_sep_true_P:
   "(sep_true \<longrightarrow>* P) h \<Longrightarrow> P h"
@@ -379,7 +389,7 @@ lemma sep_impl_sep_true_P:
 
 lemma sep_impl_sep_true_false [simp]:
   "(sep_true \<longrightarrow>* sep_false) = sep_false"
-  by (force intro!: ext dest: sep_impl_sep_true_P)
+  by (force dest: sep_impl_sep_true_P)
 
 lemma sep_conj_sep_impl:
   "\<lbrakk> P h; \<And>h. (P ** Q) h \<Longrightarrow> R h \<rbrakk> \<Longrightarrow> (Q \<longrightarrow>* R) h"
@@ -411,12 +421,12 @@ lemma pure_sep_true:
   by (simp add: pure_def)
 
 lemma pure_sep_false:
-  "pure sep_true"
+  "pure sep_false"
   by (simp add: pure_def)
 
 lemma pure_split:
   "pure P = (P = sep_true \<or> P = sep_false)"
-  by (force simp: pure_def intro!: ext)
+  by (force simp: pure_def)
 
 lemma pure_sep_conj:
   "\<lbrakk> pure P; pure Q \<rbrakk> \<Longrightarrow> pure (P \<and>* Q)"
@@ -582,15 +592,14 @@ proof (rule intuitionisticI)
 qed
 
 lemma strongest_intuitionistic:
-  "\<not> (\<exists>Q. (\<forall>h. (Q h \<longrightarrow> (P \<and>* sep_true) h)) \<and> intuitionistic Q \<and>
-      Q \<noteq> (P \<and>* sep_true) \<and> (\<forall>h. P h \<longrightarrow> Q h))"
-  by (fastforce intro!: ext sep_substate_disj_add
-                dest!: sep_conjD intuitionisticD)
+  "\<not>(\<exists>Q. (\<forall>h. (Q h \<longrightarrow> (P \<and>* sep_true) h)) \<and> intuitionistic Q \<and> Q \<noteq> (P \<and>* sep_true) \<and> (\<forall>h. P h \<longrightarrow> Q h))"
+  by (fastforce intro!: ext sep_substate_disj_add dest!: sep_conjD intuitionisticD)
 
 lemma weakest_intuitionistic:
   "\<not> (\<exists>Q. (\<forall>h. ((sep_true \<longrightarrow>* P) h \<longrightarrow> Q h)) \<and> intuitionistic Q \<and>
       Q \<noteq> (sep_true \<longrightarrow>* P) \<and> (\<forall>h. Q h \<longrightarrow> P h))"
-  apply (clarsimp intro!: ext)
+  apply (clarsimp)
+  apply (rule ext)
   apply (rule iffI)
    apply (rule sep_implI)
    apply (drule_tac h="x" and h'="x + h'" in intuitionisticD)
@@ -603,7 +612,7 @@ lemma intuitionistic_sep_conj_sep_true_P:
 
 lemma intuitionistic_sep_conj_sep_true_simp:
   "intuitionistic P \<Longrightarrow> (P \<and>* sep_true) = P"
-  by (fast intro!: sep_conj_sep_true ext
+  by (fast intro!: sep_conj_sep_true
            elim: intuitionistic_sep_conj_sep_true_P)
 
 lemma intuitionistic_sep_impl_sep_true_P:
@@ -613,8 +622,7 @@ lemma intuitionistic_sep_impl_sep_true_P:
 
 lemma intuitionistic_sep_impl_sep_true_simp:
   "intuitionistic P \<Longrightarrow> (sep_true \<longrightarrow>* P) = P"
-  by (fast intro!: ext
-           elim: sep_impl_sep_true_P intuitionistic_sep_impl_sep_true_P)
+  by (fast elim: sep_impl_sep_true_P intuitionistic_sep_impl_sep_true_P)
 
 
 subsection {* Strictly exact assertions *}
@@ -646,13 +654,6 @@ lemma strictly_exact_conj_impl:
 
 end
 
-interpretation sep: ab_semigroup_mult "( ** )"
-  by (rule ab_semigroup_mult_sep_conj)
-
-interpretation sep: comm_monoid_add "( ** )" \<box>
-  by (rule comm_monoid_add)
-
-
 section {* Separation Algebra with Stronger, but More Intuitive Disjunction Axiom *}
 
 class stronger_sep_algebra = pre_sep_algebra +
@@ -666,63 +667,380 @@ subclass sep_algebra by standard auto
 
 end
 
+interpretation sep: ab_semigroup_mult "( ** )"
+  by unfold_locales (simp add: sep_conj_ac)+
 
-section {* Folding separating conjunction over lists of predicates *}
+interpretation sep: comm_monoid "( ** )" \<box>
+  by unfold_locales simp
+
+interpretation sep: comm_monoid_mult "( ** )" \<box>
+  by unfold_locales simp
+
+section {* Folding separating conjunction over lists and sets of predicates *}
+
+definition
+  sep_list_conj :: "('a::sep_algebra \<Rightarrow> bool) list \<Rightarrow> ('a \<Rightarrow> bool)"  where
+  "sep_list_conj Ps \<equiv> foldl (( ** )) \<box> Ps"
+
+abbreviation
+  sep_map_list_conj :: "('b \<Rightarrow> 'a::sep_algebra \<Rightarrow> bool) \<Rightarrow> 'b list \<Rightarrow> ('a \<Rightarrow> bool)"
+where
+  "sep_map_list_conj g S \<equiv> sep_list_conj (map g S)"
+
+abbreviation
+  sep_map_set_conj :: "('b \<Rightarrow> 'a::sep_algebra \<Rightarrow> bool) \<Rightarrow> 'b set \<Rightarrow> ('a \<Rightarrow> bool)"
+where
+  "sep_map_set_conj g S \<equiv> sep.prod g S"
+
+definition
+  sep_set_conj :: "('a::sep_algebra \<Rightarrow> bool) set \<Rightarrow> ('a \<Rightarrow> bool)"  where
+  "sep_set_conj S \<equiv> sep.prod id S"
+
+(* Notation. *)
+consts
+  sep_conj_lifted :: "'b \<Rightarrow> ('a::sep_algebra \<Rightarrow> bool)" ("\<And>* _" [60] 90)
+notation (latex output) sep_conj_lifted ("\<And>\<^sup>* _" [60] 90)
+notation (latex output) sep_map_list_conj ("\<And>\<^sup>* _" [60] 90)
+
+adhoc_overloading sep_conj_lifted sep_list_conj
+adhoc_overloading sep_conj_lifted sep_set_conj
+
+
+(* FIXME. Add notation for sep_map_list_conj, and consider unifying with sep_map_set_conj. *)
+
+
+text{* Now: lots of fancy syntax. First, @{term "sep_map_set_conj (%x. g) A"} is written @{text"\<And>+x\<in>A. g"}. *}
+
+(* Clagged from Big_Operators. *)
+syntax
+  "_sep_map_set_conj" :: "pttrn => 'a set => 'b => 'b::comm_monoid_add"    ("(3SETSEPCONJ _:_. _)" [0, 51, 10] 10)
+syntax (xsymbols)
+  "_sep_map_set_conj" :: "pttrn => 'a set => 'b => 'b::comm_monoid_add"    ("(3\<And>*_\<in>_. _)" [0, 51, 10] 10)
+syntax (HTML output)
+  "_sep_map_set_conj" :: "pttrn => 'a set => 'b => 'b::comm_monoid_add"    ("(3\<And>*_\<in>_. _)" [0, 51, 10] 10)
+syntax (latex output)
+  "_sep_map_set_conj" :: "pttrn => 'a set => 'b => 'b::comm_monoid_add"    ("(3\<And>\<^sup>*(00\<^bsub>_\<in>_\<^esub>) _)" [0, 51, 10] 10)
+
+translations \<comment> \<open>Beware of argument permutation!\<close>
+  "SETSEPCONJ x:A. g" == "CONST sep_map_set_conj (%x. g) A"
+  "\<And>* x\<in>A. g" == "CONST sep_map_set_conj (%x. g) A"
+
+text{* Instead of @{term"\<And>*x\<in>{x. P}. g"} we introduce the shorter @{text"\<And>+x|P. g"}. *}
+
+syntax
+  "_qsep_map_set_conj" :: "pttrn \<Rightarrow> bool \<Rightarrow> 'a \<Rightarrow> 'a" ("(3SETSEPCONJ _ |/ _./ _)" [0,0,10] 10)
+syntax (xsymbols)
+  "_qsep_map_set_conj" :: "pttrn \<Rightarrow> bool \<Rightarrow> 'a \<Rightarrow> 'a" ("(3\<And>*_ | (_)./ _)" [0,0,10] 10)
+syntax (HTML output)
+  "_qsep_map_set_conj" :: "pttrn \<Rightarrow> bool \<Rightarrow> 'a \<Rightarrow> 'a" ("(3\<And>*_ | (_)./ _)" [0,0,10] 10)
+syntax (latex output)
+  "_qsep_map_set_conj" :: "pttrn \<Rightarrow> bool \<Rightarrow> 'a \<Rightarrow> 'a" ("(3\<And>\<^sup>*(00\<^bsub>_ | (_)\<^esub>) /_)" [0,0,10] 10)
+
+translations
+  "SETSEPCONJ x|P. g" => "CONST sep_map_set_conj (%x. g) {x. P}"
+  "\<And>*x|P. g" => "CONST sep_map_set_conj (%x. g) {x. P}"
+
+print_translation {*
+let
+  fun setsepconj_tr' [Abs (x, Tx, t), Const (@{const_syntax Collect}, _) $ Abs (y, Ty, P)] =
+        if x <> y then raise Match
+        else
+          let
+            val x' = Syntax_Trans.mark_bound_body (x, Tx);
+            val t' = subst_bound (x', t);
+            val P' = subst_bound (x', P);
+          in
+            Syntax.const @{syntax_const "_qsep_map_set_conj"} $ Syntax_Trans.mark_bound_abs (x, Tx) $ P' $ t'
+          end
+    | setsepconj_tr' _ = raise Match;
+in [(@{const_syntax sep_map_set_conj}, K setsepconj_tr')] end
+*}
+
+
+interpretation sep: folding "(\<and>*)" \<box>
+  by unfold_locales (simp add: comp_def sep_conj_ac)
+
+lemma "\<And>* [\<box>,P] = P"
+  by (simp add: sep_list_conj_def)
+
+lemma "\<And>* {\<box>} = \<box>"
+  by (simp add: sep_set_conj_def)
+
+lemma "\<And>* {P,\<box>} = P"
+  by (cases "P = \<box>", auto simp: sep_set_conj_def)
+
+lemma "(\<And>* x\<in>{0,1::nat}. if x=0 then \<box> else P) = P"
+  by auto
+
+lemma map_sep_list_conj_cong:
+  "(\<And>x. x \<in> set xs \<Longrightarrow> f x = g x) \<Longrightarrow> \<And>* map f xs = \<And>* map g xs"
+  by (metis map_cong)
 
 lemma sep_list_conj_Nil [simp]: "\<And>* [] = \<box>"
   by (simp add: sep_list_conj_def)
 
 (* apparently these two are rarely used and had to be removed from List.thy *)
-lemma (in semigroup_add) foldl_assoc:
-shows "foldl (+) (x+y) zs = x + (foldl (+) y zs)"
-by (induct zs arbitrary: y) (simp_all add:add.assoc)
+lemma (in semigroup) foldl_assoc:
+   "foldl f (f x y) zs = f x (foldl f y zs)"
+   by (induct zs arbitrary: y) (simp_all add:assoc)
 
-lemma (in monoid_add) foldl_absorb0:
-shows "x + (foldl (+) 0 zs) = foldl (+) x zs"
-by (induct zs) (simp_all add:foldl_assoc)
+lemma (in monoid) foldl_absorb1:
+  "f x (foldl f z zs) = foldl f x zs"
+  by (induct zs) (simp_all add:foldl_assoc)
 
-lemma sep_list_conj_Cons [simp]: "\<And>* (x#xs) = (x ** \<And>* xs)"
-  by (simp add: sep_list_conj_def sep.foldl_absorb0)
 
-lemma sep_list_conj_append [simp]: "\<And>* (xs @ ys) = (\<And>* xs ** \<And>* ys)"
-  by (simp add: sep_list_conj_def sep.foldl_absorb0)
+context comm_monoid
+begin
 
-lemma (in comm_monoid_add) foldl_map_filter:
-  "foldl (+) 0 (map f (filter P xs)) +
-     foldl (+) 0 (map f (filter (not P) xs))
-   = foldl (+) 0 (map f xs)"
+lemma foldl_map_filter:
+  "f (foldl f z (map P (filter t xs))) (foldl f z (map P (filter (not t) xs))) = foldl f z (map P xs)"
 proof (induct xs)
   case Nil thus ?case by clarsimp
 next
   case (Cons x xs)
-  hence IH: "foldl (+) 0 (map f xs) =
-               foldl (+) 0 (map f (filter P xs)) +
-               foldl (+) 0 (map f [x\<leftarrow>xs . \<not> P x])"
-               by (simp only: eq_commute)
+  hence IH:
+    "foldl f z (map P xs) =  f (foldl f z (map P (filter t xs))) (foldl f z (map P [x\<leftarrow>xs . \<not> t x]))"
+    by (simp only: eq_commute)
 
   have foldl_Cons':
-    "\<And>x xs. foldl (+) 0 (x # xs) = x + (foldl (+) 0 xs)"
-    by (simp, subst foldl_absorb0[symmetric], rule refl)
+    "\<And>x xs. foldl f z (x # xs) = f x (foldl f z xs)"
+    by (simp, subst foldl_absorb1[symmetric], rule refl)
 
-  { assume "P x"
+  { assume "t x"
     hence ?case by (auto simp del: foldl_Cons simp add: foldl_Cons' IH ac_simps)
   } moreover {
-    assume "\<not> P x"
+    assume "\<not> t x"
     hence ?case by (auto simp del: foldl_Cons simp add: foldl_Cons' IH ac_simps)
   }
   ultimately show ?case by blast
 qed
 
+lemma foldl_map_add:
+  "foldl f z (map (\<lambda>x. f (P x) (Q x)) xs) = f (foldl f z (map P xs)) (foldl f z (map Q xs))"
+  apply (induct xs)
+   apply clarsimp
+  apply simp
+  by (metis (full_types) commute foldl_absorb1 foldl_assoc)
 
-section {* Separation Algebra with a Cancellative Monoid (for completeness) *}
+lemma foldl_map_remove1:
+  "x \<in> set xs \<Longrightarrow> foldl f z (map P xs) = f (P x) (foldl f z (map P (remove1 x xs)))"
+  apply (induction xs, simp)
+  apply clarsimp
+  by (metis foldl_absorb1 left_commute)
+
+end
+
+lemma sep_list_conj_Cons [simp]: "\<And>* (x#xs) = (x ** \<And>* xs)"
+  by (simp add: sep_list_conj_def sep.foldl_absorb1)
+
+lemma sep_list_conj_append [simp]: "\<And>* (xs @ ys) = (\<And>* xs ** \<And>* ys)"
+  by (simp add: sep_list_conj_def sep.foldl_absorb1)
+
+lemma sep_list_conj_map_append:
+  "\<And>* map f (xs @ ys) = (\<And>* map f xs \<and>* \<And>* map f ys)"
+  by (metis map_append sep_list_conj_append)
+
+lemma sep_list_con_map_filter:
+  "(\<And>* map P (filter t xs) \<and>* \<And>* map P (filter (not t) xs))
+   = \<And>* map P xs"
+  apply (simp add: sep_list_conj_def)
+  apply (rule sep.foldl_map_filter)
+  done
+
+lemma union_filter:
+  "({x \<in> xs. P x} \<union> {x \<in> xs. \<not> P x}) = xs"
+  by fast
+
+lemma sep_map_set_conj_restrict:
+  "finite xs \<Longrightarrow>
+    sep_map_set_conj P xs =
+   (sep_map_set_conj P {x \<in> xs. t x} \<and>*
+    sep_map_set_conj P {x \<in> xs. \<not> t x})"
+  by (subst sep.prod.union_disjoint [symmetric], (fastforce simp: union_filter)+)
+
+
+lemma sep_list_conj_map_add:
+  "\<And>* map (\<lambda>x. f x \<and>* g x) xs = (\<And>* map f xs \<and>* \<And>* map g xs)"
+  apply (simp add: sep_list_conj_def)
+  apply (rule sep.foldl_map_add)
+  done
+
+
+lemma filter_empty:
+  "x \<notin> set xs \<Longrightarrow> filter ((=) x) xs = []"
+  by (induct xs, clarsimp+)
+
+lemma filter_singleton:
+  "\<lbrakk>x \<in> set xs; distinct xs\<rbrakk> \<Longrightarrow> [x'\<leftarrow>xs . x = x'] = [x]"
+  by (induct xs, auto simp: filter_empty)
+
+lemma remove1_filter:
+  "distinct xs \<Longrightarrow> remove1 x xs = filter (\<lambda>y. x \<noteq> y) xs"
+  apply (induct xs)
+   apply simp
+  apply clarsimp
+  apply (rule sym, rule filter_True)
+  apply clarsimp
+  done
+
+lemma sep_list_conj_map_remove1:
+  "x \<in> set xs \<Longrightarrow> \<And>* map P xs = (P x \<and>* \<And>* map P (remove1 x xs))"
+  apply (simp add: sep_list_conj_def)
+  apply (erule sep.foldl_map_remove1)
+  done
+
+lemma sep_map_take_Suc:
+  "i < length xs \<Longrightarrow>
+  \<And>* map P (take (Suc i) xs) = (\<And>* map P (take i xs) \<and>* P (xs ! i))"
+  by (subst take_Suc_conv_app_nth, simp+)
+
+lemma sep_conj_map_split:
+  "(\<And>* map f xs \<and>* f a \<and>* \<And>* map f ys)
+  = (\<And>* map f (xs @ a # ys))"
+  by (metis list.map(2) map_append sep_list_conj_Cons sep_list_conj_append)
+
+
+section "Separation predicates on sets"
+
+lemma sep_map_set_conj_cong:
+  "\<lbrakk>P = Q; xs = ys\<rbrakk> \<Longrightarrow> sep_map_set_conj P xs = sep_map_set_conj Q ys"
+  by simp
+
+lemma sep_set_conj_empty [simp]:
+  "sep_set_conj {} = \<box>"
+  by (simp add: sep_set_conj_def)
+
+
+(* FIXME: We should be able to pull this from the "comm_monoid_big"
+ * or "comm_monoid_add" locales, but I can't work out how... *)
+lemma sep_map_set_conj_reindex_cong:
+   "\<lbrakk>inj_on f A; B = f ` A; \<And>a. a \<in> A \<Longrightarrow> g a = h (f a)\<rbrakk>
+    \<Longrightarrow> sep_map_set_conj h B = sep_map_set_conj g A"
+  by (simp add: sep.prod.reindex)
+
+lemma sep_list_conj_sep_map_set_conj:
+  "distinct xs
+  \<Longrightarrow> \<And>* (map P xs) = (\<And>* x \<in> set xs. P x)"
+  by (induct xs, simp_all)
+
+lemma sep_list_conj_sep_set_conj:
+  "\<lbrakk>distinct xs; inj_on P (set xs)\<rbrakk>
+  \<Longrightarrow> \<And>* (map P xs) = \<And>* (P ` set xs)"
+  apply (subst sep_list_conj_sep_map_set_conj, assumption)
+  apply (clarsimp simp: sep_set_conj_def sep.prod.reindex)
+  done
+
+lemma sep_map_set_conj_sep_list_conj:
+  "finite A \<Longrightarrow>
+   \<exists>xs. set xs = A \<and> distinct xs \<and> sep_map_set_conj P A = \<And>* map P xs"
+  apply (frule finite_distinct_list)
+  apply (erule exE)
+  apply (rule_tac x=xs in exI)
+  apply clarsimp
+  apply (erule sep_list_conj_sep_map_set_conj [symmetric])
+  done
+
+lemma sep_list_conj_eq:
+  "\<lbrakk>distinct xs; distinct ys; set xs = set ys\<rbrakk> \<Longrightarrow>
+  \<And>* (map P xs) = \<And>* (map P ys)"
+  apply (drule sep_list_conj_sep_map_set_conj [where P=P])
+  apply (drule sep_list_conj_sep_map_set_conj [where P=P])
+  apply simp
+  done
+
+lemma sep_list_conj_impl:
+  "\<lbrakk> list_all2 (\<lambda>x y. \<forall>s. x s \<longrightarrow> y s) xs ys; (\<And>* xs) s \<rbrakk> \<Longrightarrow> (\<And>* ys) s"
+  apply (induct arbitrary: s rule: list_all2_induct)
+   apply simp
+  apply simp
+  apply (erule sep_conj_impl, simp_all)
+  done
+
+lemma sep_list_conj_exists:
+  "(\<exists>x. (\<And>* map (\<lambda>y s. P x y s) ys) s) \<Longrightarrow> ((\<And>* map (\<lambda>y s. \<exists>x. P x y s) ys) s)"
+  apply clarsimp
+  apply (erule sep_list_conj_impl[rotated])
+  apply (rule list_all2I, simp_all)
+  by (fastforce simp: in_set_zip)
+
+lemma sep_list_conj_map_impl:
+  "\<lbrakk>\<And>s x. \<lbrakk>x \<in> set xs; P x s\<rbrakk> \<Longrightarrow> Q x s; (\<And>* map P xs) s\<rbrakk>
+  \<Longrightarrow> (\<And>* map Q xs) s"
+  apply (erule sep_list_conj_impl[rotated])
+  apply (rule list_all2I, simp_all)
+  by (fastforce simp: in_set_zip)
+
+lemma sep_map_set_conj_impl:
+  "\<lbrakk>sep_map_set_conj P A s; \<And>s x. \<lbrakk>x \<in> A; P x s\<rbrakk> \<Longrightarrow> Q x s; finite A\<rbrakk>
+  \<Longrightarrow> sep_map_set_conj Q A s"
+  apply (frule sep_map_set_conj_sep_list_conj [where P=P])
+  apply (drule sep_map_set_conj_sep_list_conj [where P=Q])
+  by (metis sep_list_conj_map_impl sep_list_conj_sep_map_set_conj)
+
+lemma set_sub_sub:
+  "\<lbrakk>zs \<subseteq> ys\<rbrakk> \<Longrightarrow> (xs - zs) - (ys - zs) = (xs - ys)"
+  by blast
+
+lemma sep_map_set_conj_sub_sub_disjoint:
+  "\<lbrakk>finite xs; zs \<subseteq> ys; ys \<subseteq> xs\<rbrakk>
+  \<Longrightarrow> sep_map_set_conj P (xs - zs) = (sep_map_set_conj P (xs - ys) \<and>* sep_map_set_conj P (ys - zs))"
+  apply (cut_tac sep.prod.subset_diff [where A="xs-zs" and B="ys-zs" and g=P])
+    apply (subst (asm) set_sub_sub, fast+)
+  done
+
+lemma foldl_use_filter_map:
+  "foldl (\<and>*) Q (map (\<lambda>x. if T x then P x else \<box>) xs) =
+   foldl (\<and>*) Q (map P (filter T xs))"
+  by (induct xs arbitrary: Q, simp_all)
+
+lemma sep_list_conj_filter_map:
+  "\<And>* (map (\<lambda>x. if T x then P x else \<box>) xs) =
+   \<And>* (map P (filter T xs))"
+  by (clarsimp simp: sep_list_conj_def foldl_use_filter_map)
+
+lemma sep_map_set_conj_restrict_predicate:
+  "finite A \<Longrightarrow> (\<And>* x\<in>A. if T x then P x else \<box>) = (\<And>* x\<in>(Set.filter T A). P x)"
+  by (simp add: Set.filter_def sep.prod.inter_filter)
+
+lemma distinct_filters:
+  "\<lbrakk>distinct xs; \<And>x. (f x \<and> g x) = False\<rbrakk> \<Longrightarrow>
+  set [x\<leftarrow>xs . f x \<or> g x] = set [x\<leftarrow>xs . f x] \<union> set [x\<leftarrow>xs . g x]"
+  by auto
+
+lemma sep_list_conj_distinct_filters:
+  "\<lbrakk>distinct xs; \<And>x. (f x \<and> g x) = False\<rbrakk> \<Longrightarrow>
+  \<And>* map P [x\<leftarrow>xs . f x \<or> g x] = (\<And>* map P [x\<leftarrow>xs . f x] \<and>* \<And>* map P [x\<leftarrow>xs . g x])"
+  apply (subst sep_list_conj_sep_map_set_conj, simp)+
+  apply (subst distinct_filters, simp+)
+  apply (subst sep.prod.union_disjoint, auto)
+  done
+
+lemma sep_map_set_conj_set_disjoint:
+  "\<lbrakk>finite {x. P x}; finite {x. Q x}; \<And>x. (P x \<and> Q x) = False\<rbrakk>
+ \<Longrightarrow> sep_map_set_conj g {x. P x \<or> Q x} =
+  (sep_map_set_conj g {x. P x} \<and>* sep_map_set_conj g {x. Q x})"
+  apply (subst sep.prod.union_disjoint [symmetric], simp+)
+   apply blast
+  apply simp
+  by (metis Collect_disj_eq)
+
+
+text {*
+  Separation algebra with positivity
+  *}
+
+class positive_sep_algebra = stronger_sep_algebra +
+  assumes sep_disj_positive : "a ## a \<Longrightarrow> a + a = b \<Longrightarrow> a = b"
+
+
+
+section {* Separation Algebra with a Cancellative Monoid *}
 
 text {*
   Separation algebra with a cancellative monoid. The results of being a precise
   assertion (distributivity over separating conjunction) require this.
-  although we never actually use this property in our developments, we keep
-  it here for completeness.
   *}
-class cancellative_sep_algebra = sep_algebra +
+class cancellative_sep_algebra = positive_sep_algebra +
   assumes sep_add_cancelD: "\<lbrakk> x + z = y + z ; x ## z ; y ## z \<rbrakk> \<Longrightarrow> x = y"
 begin
 
@@ -731,7 +1049,7 @@ definition
   precise :: "('a \<Rightarrow> bool) \<Rightarrow> bool" where
   "precise P = (\<forall>h hp hp'. hp \<preceq> h \<and> P hp \<and> hp' \<preceq> h \<and> P hp' \<longrightarrow> hp = hp')"
 
-lemma "precise ( (=) s)"
+lemma "precise ((=) s)"
   by (metis (full_types) precise_def)
 
 lemma sep_add_cancel:
@@ -777,7 +1095,7 @@ proof (rule iffI)
     ultimately
     have "((Q and R) \<and>* P) s = ((Q \<and>* P) and (R \<and>* P)) s" using pp by blast
   }
-  thus "\<forall>Q R. ((Q and R) \<and>* P) = ((Q \<and>* P) and (R \<and>* P))" by (blast intro!: ext)
+  thus "\<forall>Q R. ((Q and R) \<and>* P) = ((Q \<and>* P) and (R \<and>* P))" by blast
 
 next
   assume a: "\<forall>Q R. ((Q and R) \<and>* P) = ((Q \<and>* P) and (R \<and>* P))"
@@ -798,7 +1116,7 @@ next
     have "\<forall>Q R. ((Q and R) \<and>* P) (z + hp) = ((Q \<and>* P) and (R \<and>* P)) (z' + hp')"
       by (fastforce simp: h_eq sep_add_ac sep_conj_commute)
 
-    hence "(( (=) z and (=) z') \<and>* P) (z + hp) =
+    hence "(((=) z and (=) z') \<and>* P) (z + hp) =
            (((=) z \<and>* P) and ((=) z' \<and>* P)) (z' + hp')" by blast
 
     thus  "hp = hp'" using php php' hpz hpz' h_eq
@@ -809,6 +1127,10 @@ qed
 
 lemma strictly_precise: "strictly_exact P \<Longrightarrow> precise P"
   by (metis precise_def strictly_exactD)
+
+lemma sep_disj_positive_zero[simp]: "x ## y \<Longrightarrow> x + y = 0 \<Longrightarrow> x = 0 \<and> y = 0"
+  by (metis (full_types) disjoint_zero_sym sep_add_cancelD sep_add_disjD
+                         sep_add_zero_sym sep_disj_positive)
 
 end
 

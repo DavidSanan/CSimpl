@@ -10,7 +10,21 @@
 
 (* Miscellaneous Isabelle tools. *)
 theory NICTATools
-imports (* Apply_Trace_Cmd *) Solves_Tac
+imports
+  Apply_Trace_Cmd
+  Apply_Debug
+  Find_Names
+  (* Solves_Tac *)
+  Rule_By_Method
+  Eisbach_Methods
+  TSubst
+  Time_Methods_Cmd
+  Try_Attribute
+  Trace_Schematic_Insts
+  Insulin
+  ShowTypes
+  AutoLevity_Hooks
+  Locale_Abbrev
 begin
 
 section "Detect unused meta-forall"
@@ -59,7 +73,7 @@ let
    * we can produce a "warning" icon in Isabelle/jEdit. *)
   val _ =
     if length results > 0 then
-      warning (message results |> Pretty.str_of)
+      warning (message results |> Pretty.string_of)
     else ()
 in
   (false, ("", []))
@@ -72,32 +86,5 @@ val _ = Try.tool_setup ("unused_meta_forall",
 
 lemma test_unused_meta_forall: "\<And>x. y \<or> \<not> y"
   oops
-
-(*
- * Tactic that succeeds if and only if there are no subgoals left.
- *
- * Useful for writing tactics of the form:
- *
- *    apply ((rule foo.intros, fastforce+, solved)[1])+
- *
- * which ensures that the entire statement is atomic (and the "fastforce+"
- * doesn't leave anything behind).
- *)
-
-ML {*
-fun solved_tac thm =
-  if Thm.nprems_of thm = 0 then Seq.single thm else Seq.empty
-*}
-
-method_setup solved = {*
-  Scan.succeed (K (SIMPLE_METHOD solved_tac))
-*} "Ensure that all subgoals have been solved."
-
-lemma
-  "(True \<or> (X \<longrightarrow> False))"
-  "((X \<longrightarrow> False) \<or> True)"
-  apply -
-  apply ((rule disjI1 disjI2, simp, solved)[1])+
-  done
 
 end

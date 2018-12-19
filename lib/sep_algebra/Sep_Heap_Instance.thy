@@ -13,7 +13,7 @@
                 Rafal Kolanski <rafal.kolanski at nicta.com.au>
 *)
 
-section "Standard Heaps as an Instance of Separation Algebra"
+chapter "Standard Heaps as an Instance of Separation Algebra"
 
 theory Sep_Heap_Instance
 imports Separation_Algebra
@@ -52,7 +52,7 @@ definition
   sep_disj_fun_def: "sep_disj m1 m2 \<equiv> domain m1 \<inter> domain m2 = {}"
 
 instance
-  apply standard
+  apply intro_classes
         apply (simp add: sep_disj_fun_def domain_def zero_fun_def)
        apply (fastforce simp: sep_disj_fun_def)
       apply (simp add: plus_fun_def zero_fun_def)

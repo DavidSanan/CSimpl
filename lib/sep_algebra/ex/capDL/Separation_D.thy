@@ -13,7 +13,7 @@
                 Rafal Kolanski <rafal.kolanski at nicta.com.au>
 *)
 
-header "Defining some separation logic maps-to predicates on top of the instantiation."
+chapter "Defining some separation logic maps-to predicates on top of the instantiation."
 
 theory Separation_D
 imports Abstract_Separation_D
@@ -47,7 +47,7 @@ lemma sep_map_general_def2:
    apply clarsimp
   apply (clarsimp simp: fun_upd_def)
   apply (rule ext)
-  apply (fastforce simp: dom_def split:split_if)
+  apply (fastforce simp: dom_def split:if_split)
   done
 
 (* There is an object there. *)
@@ -60,7 +60,7 @@ where
 definition
   sep_map_f :: "cdl_object_id \<Rightarrow> cdl_object \<Rightarrow> sep_pred" ("_ \<mapsto>f _" [76,71] 76)
 where
-  "p \<mapsto>f obj \<equiv> sep_map_general p (update_slots empty obj) {None}"
+  "p \<mapsto>f obj \<equiv> sep_map_general p (update_slots Map.empty obj) {None}"
 
 (* There is that cap there. *)
 definition

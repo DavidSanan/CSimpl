@@ -27,7 +27,7 @@ USA
 
 section {* Facilitating the Hoare Logic *}
 theory VcgSeq
-imports "../../lib/VcgCommon"
+imports "../common/VcgCommon"
 keywords "procedures_s" "hoarestate_s" :: thy_decl
 begin
 

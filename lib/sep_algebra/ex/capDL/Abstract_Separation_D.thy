@@ -13,7 +13,7 @@
                 Rafal Kolanski <rafal.kolanski at nicta.com.au>
 *)
 
-header "Instantiating capDL as a separation algebra."
+chapter "Instantiating capDL as a separation algebra."
 
 theory Abstract_Separation_D
 imports
@@ -99,9 +99,9 @@ lemma the_set_inter_empty:
 definition
   slots_of_heap :: "cdl_heap \<Rightarrow> cdl_object_id \<Rightarrow> cdl_cap_map"
 where
-  "slots_of_heap h \<equiv> \<lambda>obj_id. 
-  case h obj_id of 
-    None \<Rightarrow> empty 
+  "slots_of_heap h \<equiv> \<lambda>obj_id.
+  case h obj_id of
+    None \<Rightarrow> Map.empty
   | Some obj \<Rightarrow> object_slots obj"
 
 (* Adds new caps to an object. It won't overwrite on a collision. *)
@@ -111,7 +111,7 @@ where
   "add_to_slots new_val obj \<equiv> update_slots (new_val ++ (object_slots obj)) obj"
 
 lemma add_to_slots_assoc:
-  "add_to_slots x (add_to_slots (y ++ z) obj) = 
+  "add_to_slots x (add_to_slots (y ++ z) obj) =
    add_to_slots (x ++ y) (add_to_slots z obj)"
   apply (clarsimp simp: add_to_slots_def update_slots_def object_slots_def)
   apply (fastforce simp: cdl_tcb.splits cdl_cnode.splits
@@ -124,15 +124,15 @@ lemma add_to_slots_twice [simp]:
   by (fastforce simp: add_to_slots_def update_slots_def object_slots_def
               split: cdl_object.splits)
 
-lemma slots_of_heap_empty [simp]: "slots_of_heap empty object_id = empty"
+lemma slots_of_heap_empty [simp]: "slots_of_heap Map.empty object_id = Map.empty"
   by (simp add: slots_of_heap_def)
 
 lemma slots_of_heap_empty2 [simp]:
-  "h obj_id = None \<Longrightarrow> slots_of_heap h obj_id = empty"
+  "h obj_id = None \<Longrightarrow> slots_of_heap h obj_id = Map.empty"
   by (simp add: slots_of_heap_def)
 
 lemma update_slots_add_to_slots_empty [simp]:
-  "update_slots empty (add_to_slots new obj) = update_slots empty obj"
+  "update_slots Map.empty (add_to_slots new obj) = update_slots Map.empty obj"
   by (clarsimp simp: update_slots_def add_to_slots_def split:cdl_object.splits)
 
 lemma update_object_slots_id [simp]: "update_slots (object_slots a) a = a"
@@ -144,7 +144,7 @@ lemma update_slots_of_heap_id [simp]:
   by (clarsimp simp: update_slots_def slots_of_heap_def object_slots_def
               split: cdl_object.splits)
 
-lemma add_to_slots_empty [simp]: "add_to_slots empty h = h"
+lemma add_to_slots_empty [simp]: "add_to_slots Map.empty h = h"
   by (simp add: add_to_slots_def)
 
 lemma update_slots_eq:
@@ -165,12 +165,12 @@ where
      heap_b = sep_heap state_b;
      gs_a = sep_ghost_state state_a;
      gs_b = sep_ghost_state state_b
- in case (heap_a obj_id, heap_b obj_id) of 
+ in case (heap_a obj_id, heap_b obj_id) of
     (Some o1, Some o2) \<Rightarrow> object_type o1 = object_type o2 \<and> gs_a obj_id \<inter> gs_b obj_id = {}
    | _ \<Rightarrow> True)"
 
 
-(* "Cleans" slots to conform with the compontents. *)
+(* "Cleans" slots to conform with the components. *)
 definition
   clean_slots :: "cdl_cap_map \<Rightarrow> cdl_components \<Rightarrow> cdl_cap_map"
 where
@@ -215,7 +215,7 @@ where
      then (update_slots (object_slots clean_obj_a ++ object_slots clean_obj_b) clean_obj_b)
      else (update_slots (object_slots clean_obj_a ++ object_slots clean_obj_b) clean_obj_a)"
 
-(* Heaps are added by adding their repsective objects.
+(* Heaps are added by adding their respective objects.
  * The ghost state tells us which object's fields should be taken.
  * Adding objects of the same type adds their caps
  *   (overwrites the left with the right).
@@ -224,15 +224,18 @@ definition
   cdl_heap_add :: "sep_state \<Rightarrow> sep_state \<Rightarrow> cdl_heap"
 where
   "cdl_heap_add state_a state_b \<equiv> \<lambda>obj_id.
- let heap_a = sep_heap state_a;
-     heap_b = sep_heap state_b;
-     gs_a = sep_ghost_state state_a;
-     gs_b = sep_ghost_state state_b
- in case heap_b obj_id of
+  let
+    heap_a = sep_heap state_a;
+    heap_b = sep_heap state_b;
+    gs_a = sep_ghost_state state_a;
+    gs_b = sep_ghost_state state_b
+  in
+    case heap_b obj_id of
       None \<Rightarrow> heap_a obj_id
-    | Some obj_b \<Rightarrow> case heap_a obj_id of
-                     None \<Rightarrow> heap_b obj_id
-                   | Some obj_a \<Rightarrow> Some (object_add obj_a obj_b (gs_a obj_id) (gs_b obj_id))"
+    | Some obj_b \<Rightarrow>
+        (case heap_a obj_id of
+           None \<Rightarrow> heap_b obj_id
+         | Some obj_a \<Rightarrow> Some (object_add obj_a obj_b (gs_a obj_id) (gs_b obj_id)))"
 
 (* Heaps are added by adding their repsective objects.
  * The ghost state tells us which object's fields should be taken.
@@ -314,11 +317,11 @@ lemma add_to_slots_object_slots:
   done
 
 lemma not_conflicting_objects_empty [simp]:
-  "not_conflicting_objects s (SepState empty (\<lambda>obj_id. {})) obj_id"
+  "not_conflicting_objects s (SepState Map.empty (\<lambda>obj_id. {})) obj_id"
   by (clarsimp simp: not_conflicting_objects_def split:option.splits)
 
 lemma empty_not_conflicting_objects [simp]:
-  "not_conflicting_objects (SepState empty (\<lambda>obj_id. {})) s obj_id"
+  "not_conflicting_objects (SepState Map.empty (\<lambda>obj_id. {})) s obj_id"
   by (clarsimp simp: not_conflicting_objects_def split:option.splits)
 
 lemma not_conflicting_objects_empty_object [elim!]:
@@ -332,17 +335,17 @@ lemma empty_object_not_conflicting_objects [elim!]:
   done
 
 lemma cdl_heap_add_empty [simp]:
- "cdl_heap_add (SepState h gs) (SepState empty (\<lambda>obj_id. {})) = h"
+ "cdl_heap_add (SepState h gs) (SepState Map.empty (\<lambda>obj_id. {})) = h"
   by (simp add: cdl_heap_add_def)
 
 lemma empty_cdl_heap_add [simp]:
-  "cdl_heap_add (SepState empty (\<lambda>obj_id. {})) (SepState h gs)= h"
+  "cdl_heap_add (SepState Map.empty (\<lambda>obj_id. {})) (SepState h gs)= h"
   apply (simp add: cdl_heap_add_def)
   apply (rule ext)
   apply (clarsimp split: option.splits)
   done
 
-lemma map_add_result_empty1: "a ++ b = empty \<Longrightarrow> a = empty"
+lemma map_add_result_empty1: "a ++ b = Map.empty \<Longrightarrow> a = Map.empty"
   apply (subgoal_tac "dom (a++b) = {}")
    apply (subgoal_tac "dom (a) = {}")
     apply clarsimp
@@ -351,7 +354,7 @@ lemma map_add_result_empty1: "a ++ b = empty \<Longrightarrow> a = empty"
   apply clarsimp
   done
 
-lemma map_add_result_empty2: "a ++ b = empty \<Longrightarrow> b = empty"
+lemma map_add_result_empty2: "a ++ b = Map.empty \<Longrightarrow> b = Map.empty"
   apply (subgoal_tac "dom (a++b) = {}")
    apply (subgoal_tac "dom (a) = {}")
     apply clarsimp
@@ -360,14 +363,14 @@ lemma map_add_result_empty2: "a ++ b = empty \<Longrightarrow> b = empty"
   apply clarsimp
   done
 
-lemma map_add_emptyE [elim!]: "\<lbrakk>a ++ b = empty; \<lbrakk>a = empty; b = empty\<rbrakk> \<Longrightarrow> R\<rbrakk> \<Longrightarrow> R"
+lemma map_add_emptyE [elim!]: "\<lbrakk>a ++ b = Map.empty; \<lbrakk>a = Map.empty; b = Map.empty\<rbrakk> \<Longrightarrow> R\<rbrakk> \<Longrightarrow> R"
   apply (frule map_add_result_empty1)
   apply (frule map_add_result_empty2)
   apply clarsimp
   done
 
 lemma clean_slots_empty [simp]:
-  "clean_slots empty cmp = empty"
+  "clean_slots Map.empty cmp = Map.empty"
   by (clarsimp simp: clean_slots_def)
 
 lemma object_type_update_slots [simp]:
@@ -380,7 +383,7 @@ lemma object_type_object_clean_slots [simp]:
 
 lemma object_type_object_clean_fields [simp]:
   "object_type (object_clean_fields x cmp) = object_type x"
-  by (clarsimp simp: object_clean_fields_def object_type_def split: cdl_object.splits)  
+  by (clarsimp simp: object_clean_fields_def object_type_def split: cdl_object.splits)
 
 lemma object_type_object_clean [simp]:
   "object_type (object_clean x cmp) = object_type x"
@@ -396,7 +399,7 @@ lemma object_slots_update_slots [simp]:
               split: cdl_object.splits)
 
 lemma object_slots_update_slots_empty [simp]:
-  "\<not>has_slots obj \<Longrightarrow> object_slots (update_slots slots obj) = empty"
+  "\<not>has_slots obj \<Longrightarrow> object_slots (update_slots slots obj) = Map.empty"
   by (clarsimp simp: object_slots_def update_slots_def has_slots_def
                  split: cdl_object.splits)
 
@@ -517,16 +520,16 @@ lemma cdl_heap_add_assoc':
    apply (subgoal_tac "has_slots obj_y")
     apply (subgoal_tac "has_slots obj_x")
      apply ((clarsimp simp: has_slots_object_clean_fields has_slots_object_clean_slots has_slots_object_clean
-                           map_add_restrict union_intersection | 
-            drule inter_empty_not_both | 
+                           map_add_restrict union_intersection |
+            drule inter_empty_not_both |
             erule update_slots_object_clean_fields |
             erule object_type_has_slots, simp |
             simp | safe)+)[3]
    apply (subgoal_tac "\<not> has_slots obj_y")
     apply (subgoal_tac "\<not> has_slots obj_x")
      apply ((clarsimp simp: has_slots_object_clean_fields has_slots_object_clean_slots has_slots_object_clean
-                           map_add_restrict union_intersection | 
-            drule inter_empty_not_both | 
+                           map_add_restrict union_intersection |
+            drule inter_empty_not_both |
             erule object_clean_fields_no_slots |
             erule object_type_has_slots, simp |
             simp | safe)+)
@@ -605,7 +608,7 @@ lemma sep_state_add_comm:
   done
 
 lemma add_to_slots_comm:
-  "\<lbrakk>object_slots y_obj \<bottom> object_slots z_obj; update_slots empty y_obj = update_slots empty z_obj \<rbrakk>
+  "\<lbrakk>object_slots y_obj \<bottom> object_slots z_obj; update_slots Map.empty y_obj = update_slots Map.empty z_obj \<rbrakk>
   \<Longrightarrow> add_to_slots (object_slots z_obj) y_obj = add_to_slots (object_slots y_obj) z_obj"
   by (fastforce simp: add_to_slots_def update_slots_def object_slots_def
                      cdl_tcb.splits cdl_cnode.splits
@@ -614,11 +617,11 @@ lemma add_to_slots_comm:
 
 lemma cdl_heap_add_none1:
   "cdl_heap_add x y obj_id = None \<Longrightarrow> (sep_heap x) obj_id = None"
-  by (clarsimp simp: cdl_heap_add_def Let_unfold split:option.splits split_if_asm)
+  by (clarsimp simp: cdl_heap_add_def Let_unfold split:option.splits if_split_asm)
 
 lemma cdl_heap_add_none2:
   "cdl_heap_add x y obj_id = None \<Longrightarrow> (sep_heap y) obj_id = None"
-  by (clarsimp simp: cdl_heap_add_def Let_unfold split:option.splits split_if_asm)
+  by (clarsimp simp: cdl_heap_add_def Let_unfold split:option.splits if_split_asm)
 
 lemma object_type_object_addL:
   "object_type obj = object_type obj'
@@ -669,15 +672,15 @@ lemma sep_state_add_disj:
 
 instantiation "sep_state" :: zero
 begin
-  definition "0 \<equiv> SepState empty (\<lambda>obj_id. {})"
+  definition "0 \<equiv> SepState Map.empty (\<lambda>obj_id. {})"
   instance ..
 end
 
 instantiation "sep_state" :: stronger_sep_algebra
 begin
 
-definition "(op ##) \<equiv> sep_state_disj"
-definition "(op +) \<equiv> sep_state_add"
+definition "(##) \<equiv> sep_state_disj"
+definition "(+) \<equiv> sep_state_add"
 
 
 
@@ -686,18 +689,18 @@ definition "(op +) \<equiv> sep_state_add"
  **********************************************)
 
 instance
-  apply default
+  apply intro_classes
 (* x ## 0 *)
        apply (simp add: sep_disj_sep_state_def sep_state_disj_def zero_sep_state_def)
 (* x ## y \<Longrightarrow> y ## x *)
       apply (clarsimp simp: not_conflicting_objects_comm sep_disj_sep_state_def sep_state_disj_def Let_unfold
-                            map_disj_com not_conflicting_objects_comm Int_commute)
+                            map_disj_com Int_commute)
 (* x + 0 = x *)
      apply (simp add: plus_sep_state_def sep_state_add_def zero_sep_state_def)
      apply (case_tac x)
      apply (clarsimp simp: cdl_heap_add_def)
      apply (rule ext)
-     apply (clarsimp simp: cdl_ghost_state_add_def split:split_if_asm)
+     apply (clarsimp simp: cdl_ghost_state_add_def split:if_split_asm)
 (* x ## y \<Longrightarrow> x + y = y + x *)
     apply (clarsimp simp: plus_sep_state_def sep_disj_sep_state_def)
     apply (erule sep_state_add_comm)

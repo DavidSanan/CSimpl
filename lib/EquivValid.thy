@@ -152,7 +152,7 @@ wp can cope with this.
 definition
   spec_equiv_valid :: "'s \<Rightarrow> ('s \<Rightarrow> 's \<Rightarrow> bool) \<Rightarrow> ('s \<Rightarrow> 's \<Rightarrow> bool) \<Rightarrow> ('s \<Rightarrow> 's \<Rightarrow> bool) \<Rightarrow> ('s \<Rightarrow> bool) \<Rightarrow> ('s,'b) nondet_monad \<Rightarrow> bool"
 where
-  "spec_equiv_valid st I A B P f \<equiv> equiv_valid_2 I A B (op =) (P and (op = st)) P f f"
+  "spec_equiv_valid st I A B P f \<equiv> equiv_valid_2 I A B (=) (P and ((=) st)) P f f"
 
 abbreviation spec_equiv_valid_inv where
   "spec_equiv_valid_inv st I A P f \<equiv> spec_equiv_valid st I A A P f"
@@ -173,7 +173,7 @@ where
   "equiv_valid I A B P f \<equiv> \<forall>st. spec_equiv_valid st I A B P f"
 
 lemma equiv_valid_def2:
-  "equiv_valid I A B P f = equiv_valid_2 I A B (op =) P P f f"
+  "equiv_valid I A B P f = equiv_valid_2 I A B (=) P P f f"
   by (simp add: equiv_valid_def spec_equiv_valid_def equiv_valid_2_def)
 
 abbreviation equiv_valid_rv where
@@ -186,7 +186,7 @@ lemma bind_ev_general:
   assumes hoare: "\<lbrace> P'' \<rbrace> f \<lbrace> Q \<rbrace>"
   shows "equiv_valid I A C (\<lambda>s. P' s \<and> P'' s) (f >>= g)"
   unfolding equiv_valid_def2
-  apply (rule equiv_valid_2_bind_general[where R'="op ="])
+  apply (rule equiv_valid_2_bind_general[where R'="(=)"])
      apply (auto intro: reads_res_1[unfolded equiv_valid_def2] reads_res_2[unfolded equiv_valid_def2])[2]
    apply (rule hoare)
   apply (rule hoare)
@@ -263,7 +263,7 @@ lemma equiv_valid_rv_bind:
   "\<lbrace> P \<rbrace> f \<lbrace> Q \<rbrace>"
   shows "equiv_valid_rv_inv I A R P (f >>= g)"
   using assms by(blast intro: equiv_valid_rv_bind_general)
-      
+
 lemma modify_ev2:
   assumes "\<And> s t. \<lbrakk>I s t; A s t; P s; P' t\<rbrakk> \<Longrightarrow> R () () \<and> I (f s) (f' t) \<and> B (f s) (f' t)"
   shows
@@ -280,13 +280,13 @@ lemma put_ev2:
 
 
 lemma get_bind_ev2:
-  assumes "\<And> rv rv'. \<lbrakk>I rv rv'; A rv rv'\<rbrakk> \<Longrightarrow> equiv_valid_2 I A B R (P and (op = rv)) (P' and (op = rv')) (f rv) (f' rv')"
+  assumes "\<And> rv rv'. \<lbrakk>I rv rv'; A rv rv'\<rbrakk> \<Longrightarrow> equiv_valid_2 I A B R (P and ((=) rv)) (P' and ((=) rv')) (f rv) (f' rv')"
   shows "equiv_valid_2 I A B R P P' (get >>= f) (get >>= f')"
   apply(rule equiv_valid_2_guard_imp)
   apply(rule_tac R'="I And A" in equiv_valid_2_bind_general)
        apply(rule assms, simp+)
       apply(rule get_evrv)
-     apply(wp get_sp)
+     apply(wp get_sp)+
    by(auto)
 
 
@@ -329,7 +329,7 @@ lemma if_ev:
   assumes "b \<Longrightarrow> equiv_valid I A B P f"
   assumes "\<not> b \<Longrightarrow> equiv_valid I A B Q g"
   shows "equiv_valid I A B (\<lambda>s. (b \<longrightarrow> P s) \<and> (\<not>b \<longrightarrow> Q s)) (if b then f else g)"
-  apply (clarsimp split: split_if)
+  apply (clarsimp split: if_split)
   using assms by blast
 
 lemmas if_ev_pre = equiv_valid_guard_imp[OF if_ev]
@@ -419,7 +419,7 @@ lemma gets_the_ev:
   unfolding equiv_valid_def2
   apply(rule equiv_valid_rv_guard_imp[OF gets_the_evrv])
   by simp
-  
+
 lemma throwError_ev_pre:
   "equiv_valid_inv I A P (throwError e)"
   by (auto simp: throwError_def return_ev_pre)
@@ -494,7 +494,7 @@ lemma liftME_ev:
 
 lemma whenE_ev:
   assumes a: "b \<Longrightarrow> equiv_valid_inv I A P m"
-  shows "equiv_valid_inv I A P (whenE b m)"
+  shows "equiv_valid_inv I A (\<lambda>s. b \<longrightarrow> P s) (whenE b m)"
   unfolding whenE_def by (auto intro: a returnOk_ev_pre)
 
 lemma whenE_throwError_bindE_ev:
@@ -770,7 +770,7 @@ lemma equiv_valid_2_bindE:
    by auto
 
 lemma rel_sum_comb_equals:
-  "((op =) \<oplus> (op =)) = (op =)"
+  "((=) \<oplus> (=)) = (=)"
   apply(rule ext)
   apply(rule ext)
   apply(rename_tac a b)
@@ -778,17 +778,17 @@ lemma rel_sum_comb_equals:
   done
 
 definition spec_equiv_valid_2_inv where
-  "spec_equiv_valid_2_inv s I A R P P' f f' \<equiv> 
-      equiv_valid_2 I A A R (P and (op = s)) P' f f'"
+  "spec_equiv_valid_2_inv s I A R P P' f f' \<equiv>
+      equiv_valid_2 I A A R (P and ((=) s)) P' f f'"
 
 lemma spec_equiv_valid_def2:
   "spec_equiv_valid s I A A P f =
-   spec_equiv_valid_2_inv s I A (op =) P P f f"
+   spec_equiv_valid_2_inv s I A (=) P P f f"
   apply(simp add: spec_equiv_valid_def spec_equiv_valid_2_inv_def)
   done
 
 lemma drop_spec_ev2_inv:
-  "equiv_valid_2 I A A R P P' f f' \<Longrightarrow> 
+  "equiv_valid_2 I A A R P P' f f' \<Longrightarrow>
    spec_equiv_valid_2_inv s I A R P P' f f'"
   apply(simp add: spec_equiv_valid_2_inv_def)
   apply(erule equiv_valid_2_guard_imp, auto)
@@ -875,14 +875,14 @@ lemma whenE_spec_ev2_inv:
   assumes a: "b \<Longrightarrow> spec_equiv_valid_2_inv s I A R P P' m m'"
   assumes r: "\<And> x. R x x"
   shows "spec_equiv_valid_2_inv s I A R P P' (whenE b m) (whenE b m')"
-  unfolding whenE_def 
+  unfolding whenE_def
   apply (auto intro: a simp: returnOk_def intro!: drop_spec_ev2_inv[OF return_ev2] intro: r)
   done
 
 lemma whenE_spec_ev:
   assumes a: "b \<Longrightarrow> spec_equiv_valid_inv s I A P m"
   shows "spec_equiv_valid_inv s I A P  (whenE b m) "
-  unfolding whenE_def 
+  unfolding whenE_def
   apply (auto intro: a simp: returnOk_def intro!: drop_spec_ev[OF return_ev_pre])
   done
 
@@ -900,8 +900,8 @@ lemma mapM_ev'':
   assumes inv: "\<And> x. x \<in> set lst \<Longrightarrow> \<lbrace> \<lambda>s. \<forall>x\<in>set lst. P x s \<rbrace> m x \<lbrace> \<lambda>_ s. \<forall>x\<in>set lst. P x s \<rbrace>"
   shows "equiv_valid_inv D A (\<lambda> s. \<forall>x\<in>set lst. P x s) (mapM m lst)"
   apply(rule mapM_ev)
-  apply(rule equiv_valid_guard_imp[OF reads_res], simp+)
-  apply(wp inv, simp)
+  apply(rule equiv_valid_guard_imp[OF reads_res]; simp)
+  apply(wpsimp wp: inv)
   done
 
 lemma mapM_x_ev'':
@@ -909,15 +909,15 @@ lemma mapM_x_ev'':
   assumes inv: "\<And> x. x \<in> set lst \<Longrightarrow> \<lbrace> \<lambda>s. \<forall>x\<in>set lst. P x s \<rbrace> m x \<lbrace> \<lambda>_ s. \<forall>x\<in>set lst. P x s \<rbrace>"
   shows "equiv_valid_inv D A (\<lambda> s. \<forall>x\<in>set lst. P x s) (mapM_x m lst)"
   apply(rule mapM_x_ev)
-  apply(rule equiv_valid_guard_imp[OF reads_res], simp+)
-  apply(wp inv, simp)
+  apply(rule equiv_valid_guard_imp[OF reads_res]; simp)
+  apply(wpsimp wp: inv)
   done
 
 lemma catch_ev[wp]:
   assumes ok:
     "equiv_valid I A A P f"
   assumes err:
-    "\<And> e. equiv_valid I A A (E e) (handler e)" 
+    "\<And> e. equiv_valid I A A (E e) (handler e)"
   assumes hoare:
     "\<lbrace> P \<rbrace> f -, \<lbrace> E \<rbrace>"
   shows
@@ -984,7 +984,7 @@ lemma if_evrv:
   assumes "b \<Longrightarrow> equiv_valid_rv_inv I A R P f"
   assumes "\<not> b \<Longrightarrow> equiv_valid_rv_inv I A R Q g"
   shows "equiv_valid_rv_inv I A R (\<lambda>s. (b \<longrightarrow> P s) \<and> (\<not>b \<longrightarrow> Q s)) (if b then f else g)"
-  apply (clarsimp split: split_if)
+  apply (clarsimp split: if_split)
   using assms by blast
 
 end
