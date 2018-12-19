@@ -209,61 +209,31 @@ by (wp+ | (auto simp add: get_curr_win_def store_sub2_no_fail  raise_trap_def  w
 lemma store_instr_no_def: "no_fail P (store_instr i )"
   apply (simp add: store_instr_def Let_def)
 by (wp+ | (auto simp add: get_curr_win_def store_sub1_no_fail  raise_trap_def  write_reg_def )[1])+
-    
-lemma swap_sub1_result: "snd (swap_sub1 instr rd s_val s) = False"    
-  apply (simp add: swap_sub1_def)   
-  apply (simp add: simpler_gets_def bind_def  )
-  apply (simp add: case_prod_unfold)    
-  apply (simp add: simpler_gets_def bind_def  )
-  apply (simp add: case_prod_unfold)
-  apply (simp add: simpler_gets_def bind_def  )
-  apply (simp add: case_prod_unfold)  
-  apply (simp add: write_reg_def simpler_modify_def raise_trap_def return_def)
-  apply (simp add: simpler_gets_def bind_def  )     
-  apply (simp add: get_curr_win_def simpler_gets_def return_def)    
-  apply (simp add: simpler_gets_def bind_def  )  
-  by (simp add: write_cpu_def simpler_modify_def)      
-    
-lemma swap_instr_result: "(fst i) \<in> {load_store_type SWAP, load_store_type SWAPA} \<Longrightarrow>
-  snd (swap_instr i s) = False"   
-  apply (simp add: swap_instr_def)
-  apply (simp add: Let_def)
-  apply (simp add: simpler_gets_def bind_def  )
-  apply (simp add: raise_trap_def simpler_modify_def)
-  apply (simp add: return_def)  
-  by (simp add: swap_sub1_result)
 
-lemma comp_swap_sub2_result: "snd (comp_swap_sub2 addr asi rs2 rd curr_win word0 s) = False"    
+lemma swap_sub1_no_fail:"no_fail P (swap_sub1 instr rd s_val)"
+  apply (simp add: swap_sub1_def Let_def)
+ by (wp+ | (auto simp add: get_curr_win_def  write_cpu_no_fail raise_trap_def  write_reg_def )[1])+
+
+lemma "no_fail P (swap_instr i)"
+ apply (simp add: swap_instr_def Let_def)
+by (wp | (auto simp add: swap_sub1_no_fail raise_trap_def  ))+
+
+
+lemma comp_swap_sub2_no_fail: "no_fail P  (comp_swap_sub2 addr asi rs2 rd curr_win word0)"    
   apply (simp add: comp_swap_sub2_def)
-  apply (simp add: simpler_gets_def bind_def  ) 
-  apply (simp add: case_prod_unfold)     
-  apply (simp add: simpler_gets_def bind_def  )  
-  apply (simp add: case_prod_unfold)
-  apply (simp add: simpler_gets_def bind_def  )   
-  apply (simp add: case_prod_unfold)
-  apply (simp add: raise_trap_def simpler_modify_def return_def) 
-  apply (simp add: simpler_gets_def bind_def  ) 
-  apply (simp add: case_prod_unfold)
-  by (simp add: write_reg_def simpler_modify_def)     
-
-lemma no_fail_comp_swap_sub2:"no_fail P (comp_swap_sub2 addr asi rs2 rd curr_win word0)"
-  unfolding no_fail_def using comp_swap_sub2_result by fastforce 
+by (wp+ | (auto simp add: swap_sub1_no_fail raise_trap_def write_reg_def  )[1])+
+    
 
 
 
-lemma comp_swap_sub1_result: "no_fail P (comp_swap_sub1 instr rs1 rs2 rd s_val asi)"
+lemma comp_swap_sub1_no_fail: "no_fail P (comp_swap_sub1 instr rs1 rs2 rd s_val asi)"
   apply (simp add: comp_swap_sub1_def get_curr_win_def)
-  by ((((wp|auto simp add: no_fail_comp_swap_sub2 raise_trap_no_fail write_reg_no_fail)[1])+))
+  by ((((wp |auto simp add: comp_swap_sub2_no_fail raise_trap_no_fail write_reg_no_fail)[1])+))
 
+lemma comp_swap_instr_no_fail:  "no_fail P (comp_swap_instr i)"     
+  apply (simp add: comp_swap_instr_def Let_def)
+  by ((((wp |auto simp add: comp_swap_sub1_no_fail raise_trap_no_fail write_reg_no_fail)[1])+))
 
-lemma comp_swap_instr_result: "(fst i) \<in> {load_store_type CASA, load_store_type CASXA} \<Longrightarrow>
-  snd (comp_swap_instr i s) = False"     
-  apply (simp add: comp_swap_instr_def)
-  apply (simp add: Let_def)
-  apply (simp add: simpler_gets_def bind_def  )  
-  apply (simp add: raise_trap_def simpler_modify_def)
-  apply (simp add: return_def) 
-  by (simp add: comp_swap_sub1_result)  
     
 lemma supported_instr_set: "supported_instruction i = True \<Longrightarrow> 
   i \<in> {load_store_type LDSB,load_store_type LDUB,load_store_type LDUBA,
@@ -295,6 +265,22 @@ lemma supported_instr_set: "supported_instruction i = True \<Longrightarrow>
               load_store_type CASA, load_store_type CASXA}"
 apply (simp add: supported_instruction_def)
 by presburger
+
+lemma dispatch_instr_result: 
+assumes a1: "supported_instruction (fst i) = True \<and> (fst i) \<noteq> ctrl_type RETT"
+shows "no_fail P (dispatch_instruction i)"
+  apply (auto simp add: dispatch_instruction_def Let_def)
+
+                      apply (wp add:comp_swap_instr_no_fail)
+                      apply auto
+                      apply (wp add:comp_swap_instr_no_fail branch_instr_no_fail)
+                      apply auto
+                      apply (wp add:comp_swap_instr_no_fail branch_instr_no_fail)
+                      apply auto
+                      apply (wp add:comp_swap_instr_no_fail branch_instr_no_fail)
+                      apply auto
+                      apply (wp add:comp_swap_instr_no_fail branch_instr_no_fail)
+  apply auto
 
 lemma dispatch_instr_result: 
 assumes a1: "supported_instruction (fst i) = True \<and> (fst i) \<noteq> ctrl_type RETT"
