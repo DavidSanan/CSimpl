@@ -28,10 +28,9 @@ where "select_trap \<equiv>
     if rt_val = True then (* ignore ET, and leave tt unchaged *)
       return (reset)
     else if et_val = 0 then (* go to error mode, machine needs reset *)
-      do        
-        modify (\<lambda>s. (reset_trap_mod True s));
+      do                
         set_exe_mode False;
-        return reset
+        fail
       od
     (* By the SPARCv8 manual only 1 of the following traps could be in traps. *)
     else if data_store_error \<in> traps  then
@@ -180,14 +179,14 @@ where "exe_trap_wr_pc _ \<equiv>
       od
   od"
   
-definition execute_trap :: "('a::len0,Trap) sparc_state_monad"
+definition execute_trap :: "('a::len0,Trap option) sparc_state_monad"
 where "execute_trap \<equiv>
   do
     trap \<leftarrow> select_trap; 
     err_mode \<leftarrow> gets (\<lambda>s. (err_mode_val s));
     if err_mode = True then 
       (* The SparcV8 manual doesn't say what to do. *)
-      return trap
+      return None
     else
       do 
         psr_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val PSR s));
@@ -198,7 +197,7 @@ where "execute_trap \<equiv>
         write_cpu new_psr_val PSR;          
         exe_trap_st_pc();         
         exe_trap_wr_pc();
-        return trap     
+        return (Some trap)
      od 
   od"
 
@@ -315,11 +314,11 @@ where "execute_instr_sub1 instr \<equiv>
 definition execute_instruction :: " ('a::len0,(instruction + Trap) option) sparc_state_monad"
   where "execute_instruction \<equiv> 
   do
-    exe_mode \<leftarrow> gets (\<lambda>s. (exe_mode_val s));
-    if exe_mode = True then 
+    traps \<leftarrow> gets (\<lambda>s. (get_trap_set s));
+    if traps = {} then      
     do
-      traps \<leftarrow> gets (\<lambda>s. (get_trap_set s));
-      if traps = {} then 
+      exe_mode \<leftarrow> gets (\<lambda>s. (exe_mode_val s));
+      if exe_mode = True then
       do      
         modify (\<lambda>s. (delayed_pool_write s));
         fetch_result \<leftarrow> gets (\<lambda>s. (fetch_instruction s));
@@ -355,13 +354,16 @@ definition execute_instruction :: " ('a::len0,(instruction + Trap) option) sparc
             od)
         od) 
       od     
+      else return None (* Not in execute_mode. *) 
+    od
     else (* traps is not empty, which means trap = 1. *)
     do             
       trap \<leftarrow> execute_trap;
-      return (Some (Inr trap))
+      if trap = None then 
+        return None 
+      else
+        return (Some (Inr (the trap)))
     od
-     od
-   else return None (* Not in execute_mode. *)
  od"
 
 definition NEXT :: "('a::len0)sparc_state \<Rightarrow> ('a)sparc_state option"

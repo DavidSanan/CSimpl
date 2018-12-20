@@ -144,7 +144,7 @@ lemma write_state_reg_instr_no_fail: "no_fail P (write_state_reg_instr i)"
   by (wp+ | (auto simp add:  raise_trap_no_fail  get_curr_win_def  write_cpu_def))+
   
 
-lemma logical_instr_result: "no_fail P (logical_instr i) "
+lemma logical_instr_no_fail: "no_fail P (logical_instr i) "
   unfolding logical_instr_def Let_def
   apply auto 
   by  (wp+ | (auto simp add:  raise_trap_def  get_curr_win_def  write_cpu_def write_reg_def logical_instr_sub1_def)[1])+
@@ -175,7 +175,7 @@ lemma div_no_fail: "no_fail P (div_comp instr rs1 rd operand2 )"
   apply (simp add: div_comp_def)
   by (wp+ | (auto simp add:   get_curr_win_def write_reg_def div_write_new_val_no_fail write_cpu_def   )[1])+
 
-lemma div_instr_result: "
+lemma div_instr_no_fail: "
   no_fail P (div_instr i)"
   apply (simp add: div_instr_def Let_def)
   by (wp+ | (auto simp add: raise_trap_no_fail div_no_fail)[1])+
@@ -194,7 +194,7 @@ lemma load_sub1_no_fail: "no_fail P (load_sub1 i rd s_val)"
   apply (simp add: load_sub1_def)
 by (wp+ | (auto simp add: get_curr_win_def load_sub3_no_fail  raise_trap_def  write_reg_def )[1])+
 
-lemma load_instr_result: "no_fail P (load_instr i)"
+lemma load_instr_no_fail: "no_fail P (load_instr i)"
   apply (auto simp add: load_instr_def Let_def)
   by (wp+ | (auto simp add: get_curr_win_def load_sub1_no_fail  raise_trap_def  write_reg_def )[1])+
 
@@ -206,7 +206,7 @@ lemma store_sub1_no_fail: "no_fail P (store_sub1 instr rd s_val)"
 apply (simp add: store_sub1_def)
 by (wp+ | (auto simp add: get_curr_win_def store_sub2_no_fail  raise_trap_def  write_reg_def )[1])+
 
-lemma store_instr_no_def: "no_fail P (store_instr i )"
+lemma store_instr_no_fail: "no_fail P (store_instr i )"
   apply (simp add: store_instr_def Let_def)
 by (wp+ | (auto simp add: get_curr_win_def store_sub1_no_fail  raise_trap_def  write_reg_def )[1])+
 
@@ -214,7 +214,7 @@ lemma swap_sub1_no_fail:"no_fail P (swap_sub1 instr rd s_val)"
   apply (simp add: swap_sub1_def Let_def)
  by (wp+ | (auto simp add: get_curr_win_def  write_cpu_no_fail raise_trap_def  write_reg_def )[1])+
 
-lemma "no_fail P (swap_instr i)"
+lemma swap_instr_no_fail:"no_fail P (swap_instr i)"
  apply (simp add: swap_instr_def Let_def)
 by (wp | (auto simp add: swap_sub1_no_fail raise_trap_def  ))+
 
@@ -227,7 +227,7 @@ by (wp+ | (auto simp add: swap_sub1_no_fail raise_trap_def write_reg_def  )[1])+
 
 
 lemma comp_swap_sub1_no_fail: "no_fail P (comp_swap_sub1 instr rs1 rs2 rd s_val asi)"
-  apply (simp add: comp_swap_sub1_def get_curr_win_def)
+  apply (simp add: comp_swap_sub1_def get_curr_win_def) 
   by ((((wp |auto simp add: comp_swap_sub2_no_fail raise_trap_no_fail write_reg_no_fail)[1])+))
 
 lemma comp_swap_instr_no_fail:  "no_fail P (comp_swap_instr i)"     
@@ -269,464 +269,14 @@ by presburger
 lemma dispatch_instr_result: 
 assumes a1: "supported_instruction (fst i) = True \<and> (fst i) \<noteq> ctrl_type RETT"
 shows "no_fail P (dispatch_instruction i)"
-  apply (auto simp add: dispatch_instruction_def Let_def)
-
-                      apply (wp add:comp_swap_instr_no_fail)
-                      apply auto
-                      apply (wp add:comp_swap_instr_no_fail branch_instr_no_fail)
-                      apply auto
-                      apply (wp add:comp_swap_instr_no_fail branch_instr_no_fail)
-                      apply auto
-                      apply (wp add:comp_swap_instr_no_fail branch_instr_no_fail)
-                      apply auto
-                      apply (wp add:comp_swap_instr_no_fail branch_instr_no_fail)
-  apply auto
-
-lemma dispatch_instr_result: 
-assumes a1: "supported_instruction (fst i) = True \<and> (fst i) \<noteq> ctrl_type RETT"
-shows "snd (dispatch_instruction i s) = False"
-proof (cases "get_trap_set s = {}")
-  case True
-  then have f1: "get_trap_set s = {}" by auto
-  then show ?thesis 
-  proof (cases "(fst i) \<in> {load_store_type LDSB,load_store_type LDUB,
-    load_store_type LDUBA,load_store_type LDUH,load_store_type LD,
-    load_store_type LDA,load_store_type LDD}")
-    case True
-    then show ?thesis using f1 
-    apply dispatch_instr_proof1
-    by (simp add: load_instr_result)
-  next
-    case False
-    then have f2: "(fst i) \<in> {load_store_type STB,load_store_type STH,load_store_type ST,
-              load_store_type STA,load_store_type STD,
-              sethi_type SETHI,
-              nop_type NOP,
-              logic_type ANDs,logic_type ANDcc,logic_type ANDN,logic_type ANDNcc,
-              logic_type ORs,logic_type ORcc,logic_type ORN,logic_type XORs,
-              logic_type XNOR,
-              shift_type SLL,shift_type SRL,shift_type SRA,
-              arith_type ADD,arith_type ADDcc,arith_type ADDX,
-              arith_type SUB,arith_type SUBcc,arith_type SUBX,
-              arith_type UMUL,arith_type SMUL,arith_type SMULcc,
-              arith_type UDIV,arith_type UDIVcc,arith_type SDIV,
-              ctrl_type SAVE,ctrl_type RESTORE,
-              call_type CALL,
-              ctrl_type JMPL,
-              sreg_type RDY,sreg_type RDPSR,sreg_type RDWIM,sreg_type RDTBR,
-              sreg_type WRY,sreg_type WRPSR,sreg_type WRWIM,sreg_type WRTBR,
-              load_store_type FLUSH,
-              bicc_type BE,bicc_type BNE,bicc_type BGU,bicc_type BLE,
-              bicc_type BL,bicc_type BGE,bicc_type BNEG,bicc_type BG,
-              bicc_type BCS,bicc_type BLEU,bicc_type BCC,bicc_type BA,
-              bicc_type BN,
-              load_store_type CASA, load_store_type CASXA}"
-     using a1 
-     apply (simp add: supported_instruction_def)
-     by presburger
-     then show ?thesis 
-     proof (cases "(fst i) \<in> {load_store_type STB,load_store_type STH,
-       load_store_type ST,
-       load_store_type STA,load_store_type STD}")
-      case True
-      then show ?thesis using f1
-      apply dispatch_instr_proof1      
-      by (auto simp add: store_instr_result)
-     next
-      case False
-      then have f3: "(fst i) \<in> {sethi_type SETHI,
-              nop_type NOP,
-              logic_type ANDs,logic_type ANDcc,logic_type ANDN,logic_type ANDNcc,
-              logic_type ORs,logic_type ORcc,logic_type ORN,logic_type XORs,
-              logic_type XNOR,
-              shift_type SLL,shift_type SRL,shift_type SRA,
-              arith_type ADD,arith_type ADDcc,arith_type ADDX,
-              arith_type SUB,arith_type SUBcc,arith_type SUBX,
-              arith_type UMUL,arith_type SMUL,arith_type SMULcc,
-              arith_type UDIV,arith_type UDIVcc,arith_type SDIV,
-              ctrl_type SAVE,ctrl_type RESTORE,
-              call_type CALL,
-              ctrl_type JMPL,
-              sreg_type RDY,sreg_type RDPSR,sreg_type RDWIM,sreg_type RDTBR,
-              sreg_type WRY,sreg_type WRPSR,sreg_type WRWIM,sreg_type WRTBR,
-              load_store_type FLUSH,
-              bicc_type BE,bicc_type BNE,bicc_type BGU,bicc_type BLE,
-              bicc_type BL,bicc_type BGE,bicc_type BNEG,bicc_type BG,
-              bicc_type BCS,bicc_type BLEU,bicc_type BCC,bicc_type BA,
-              bicc_type BN,
-              load_store_type CASA, load_store_type CASXA}"
-      using f2 by auto
-      then show ?thesis 
-      proof (cases "(fst i) = sethi_type SETHI")
-        case True
-        then show ?thesis using f1
-        apply dispatch_instr_proof1
-        by (simp add: sethi_instr_result)
-      next
-        case False
-        then have f4: "(fst i) \<in> {nop_type NOP,
-              logic_type ANDs,logic_type ANDcc,logic_type ANDN,logic_type ANDNcc,
-              logic_type ORs,logic_type ORcc,logic_type ORN,logic_type XORs,
-              logic_type XNOR,
-              shift_type SLL,shift_type SRL,shift_type SRA,
-              arith_type ADD,arith_type ADDcc,arith_type ADDX,
-              arith_type SUB,arith_type SUBcc,arith_type SUBX,
-              arith_type UMUL,arith_type SMUL,arith_type SMULcc,
-              arith_type UDIV,arith_type UDIVcc,arith_type SDIV,
-              ctrl_type SAVE,ctrl_type RESTORE,
-              call_type CALL,
-              ctrl_type JMPL,
-              sreg_type RDY,sreg_type RDPSR,sreg_type RDWIM,sreg_type RDTBR,
-              sreg_type WRY,sreg_type WRPSR,sreg_type WRWIM,sreg_type WRTBR,
-              load_store_type FLUSH,
-              bicc_type BE,bicc_type BNE,bicc_type BGU,bicc_type BLE,
-              bicc_type BL,bicc_type BGE,bicc_type BNEG,bicc_type BG,
-              bicc_type BCS,bicc_type BLEU,bicc_type BCC,bicc_type BA,
-              bicc_type BN,
-              load_store_type CASA, load_store_type CASXA}"
-        using f3 by auto         
-        then show ?thesis 
-        proof (cases "fst i = nop_type NOP")
-          case True
-          then show ?thesis using f1
-          apply dispatch_instr_proof1
-          by (simp add: nop_instr_result)
-        next
-          case False
-          then have f5: "(fst i) \<in> {logic_type ANDs,logic_type ANDcc,
-              logic_type ANDN,logic_type ANDNcc,
-              logic_type ORs,logic_type ORcc,logic_type ORN,logic_type XORs,
-              logic_type XNOR,
-              shift_type SLL,shift_type SRL,shift_type SRA,
-              arith_type ADD,arith_type ADDcc,arith_type ADDX,
-              arith_type SUB,arith_type SUBcc,arith_type SUBX,
-              arith_type UMUL,arith_type SMUL,arith_type SMULcc,
-              arith_type UDIV,arith_type UDIVcc,arith_type SDIV,
-              ctrl_type SAVE,ctrl_type RESTORE,
-              call_type CALL,
-              ctrl_type JMPL,
-              sreg_type RDY,sreg_type RDPSR,sreg_type RDWIM,sreg_type RDTBR,
-              sreg_type WRY,sreg_type WRPSR,sreg_type WRWIM,sreg_type WRTBR,
-              load_store_type FLUSH,
-              bicc_type BE,bicc_type BNE,bicc_type BGU,bicc_type BLE,
-              bicc_type BL,bicc_type BGE,bicc_type BNEG,bicc_type BG,
-              bicc_type BCS,bicc_type BLEU,bicc_type BCC,bicc_type BA,
-              bicc_type BN,
-              load_store_type CASA, load_store_type CASXA}"
-          using f4 by auto
-          then show ?thesis 
-          proof (cases "(fst i) \<in> {logic_type ANDs,logic_type ANDcc,
-              logic_type ANDN,logic_type ANDNcc,
-              logic_type ORs,logic_type ORcc,logic_type ORN,logic_type XORs,
-              logic_type XNOR}")
-            case True
-            then show ?thesis using f1
-            apply dispatch_instr_proof1
-            by (auto simp add: logical_instr_result)
-          next
-            case False
-            then have f6: "(fst i) \<in> {shift_type SLL,shift_type SRL,
-              shift_type SRA,
-              arith_type ADD,arith_type ADDcc,arith_type ADDX,
-              arith_type SUB,arith_type SUBcc,arith_type SUBX,
-              arith_type UMUL,arith_type SMUL,arith_type SMULcc,
-              arith_type UDIV,arith_type UDIVcc,arith_type SDIV,
-              ctrl_type SAVE,ctrl_type RESTORE,
-              call_type CALL,
-              ctrl_type JMPL,
-              sreg_type RDY,sreg_type RDPSR,sreg_type RDWIM,sreg_type RDTBR,
-              sreg_type WRY,sreg_type WRPSR,sreg_type WRWIM,sreg_type WRTBR,
-              load_store_type FLUSH,
-              bicc_type BE,bicc_type BNE,bicc_type BGU,bicc_type BLE,
-              bicc_type BL,bicc_type BGE,bicc_type BNEG,bicc_type BG,
-              bicc_type BCS,bicc_type BLEU,bicc_type BCC,bicc_type BA,
-              bicc_type BN,
-              load_store_type CASA, load_store_type CASXA}"
-            using f5 by auto
-            then show ?thesis 
-            proof (cases "(fst i) \<in> {shift_type SLL,shift_type SRL,
-              shift_type SRA}")
-              case True
-              then show ?thesis using f1
-              apply dispatch_instr_proof1
-              by (auto simp add: shift_instr_result)
-            next 
-              case False
-              then have f7: "(fst i) \<in> {arith_type ADD,arith_type ADDcc,
-              arith_type ADDX,
-              arith_type SUB,arith_type SUBcc,arith_type SUBX,
-              arith_type UMUL,arith_type SMUL,arith_type SMULcc,
-              arith_type UDIV,arith_type UDIVcc,arith_type SDIV,
-              ctrl_type SAVE,ctrl_type RESTORE,
-              call_type CALL,
-              ctrl_type JMPL,
-              sreg_type RDY,sreg_type RDPSR,sreg_type RDWIM,sreg_type RDTBR,
-              sreg_type WRY,sreg_type WRPSR,sreg_type WRWIM,sreg_type WRTBR,
-              load_store_type FLUSH,
-              bicc_type BE,bicc_type BNE,bicc_type BGU,bicc_type BLE,
-              bicc_type BL,bicc_type BGE,bicc_type BNEG,bicc_type BG,
-              bicc_type BCS,bicc_type BLEU,bicc_type BCC,bicc_type BA,
-              bicc_type BN,
-              load_store_type CASA, load_store_type CASXA}" 
-              using f6 by auto
-              then show ?thesis 
-              proof (cases "(fst i) \<in> {arith_type ADD,arith_type ADDcc,
-              arith_type ADDX}")
-                case True
-                then show ?thesis using f1
-                apply dispatch_instr_proof1
-                by (auto simp add: add_instr_result)
-              next
-                case False
-                then have f8: "(fst i) \<in> {arith_type SUB,arith_type SUBcc,
-                arith_type SUBX,
-              arith_type UMUL,arith_type SMUL,arith_type SMULcc,
-              arith_type UDIV,arith_type UDIVcc,arith_type SDIV,
-              ctrl_type SAVE,ctrl_type RESTORE,
-              call_type CALL,
-              ctrl_type JMPL,
-              sreg_type RDY,sreg_type RDPSR,sreg_type RDWIM,sreg_type RDTBR,
-              sreg_type WRY,sreg_type WRPSR,sreg_type WRWIM,sreg_type WRTBR,
-              load_store_type FLUSH,
-              bicc_type BE,bicc_type BNE,bicc_type BGU,bicc_type BLE,
-              bicc_type BL,bicc_type BGE,bicc_type BNEG,bicc_type BG,
-              bicc_type BCS,bicc_type BLEU,bicc_type BCC,bicc_type BA,
-              bicc_type BN,
-              load_store_type CASA, load_store_type CASXA}"
-                using f7 by auto
-                then show ?thesis 
-                proof (cases "(fst i) \<in> {arith_type SUB,arith_type SUBcc,
-                arith_type SUBX}")
-                  case True
-                  then show ?thesis using f1
-                  apply dispatch_instr_proof1
-                  by (auto simp add: sub_instr_result)
-                next
-                  case False
-                  then have f9: "(fst i) \<in> {arith_type UMUL,arith_type SMUL,
-                  arith_type SMULcc,
-              arith_type UDIV,arith_type UDIVcc,arith_type SDIV,
-              ctrl_type SAVE,ctrl_type RESTORE,
-              call_type CALL,
-              ctrl_type JMPL,
-              sreg_type RDY,sreg_type RDPSR,sreg_type RDWIM,sreg_type RDTBR,
-              sreg_type WRY,sreg_type WRPSR,sreg_type WRWIM,sreg_type WRTBR,
-              load_store_type FLUSH,
-              bicc_type BE,bicc_type BNE,bicc_type BGU,bicc_type BLE,
-              bicc_type BL,bicc_type BGE,bicc_type BNEG,bicc_type BG,
-              bicc_type BCS,bicc_type BLEU,bicc_type BCC,bicc_type BA,
-              bicc_type BN,
-              load_store_type CASA, load_store_type CASXA}"
-                  using f8 by auto
-                  then show ?thesis 
-                  proof (cases "(fst i) \<in> {arith_type UMUL,arith_type SMUL,
-                  arith_type SMULcc}")
-                    case True
-                    then show ?thesis using f1
-                    apply dispatch_instr_proof1
-                    by (auto simp add: mul_instr_result)
-                  next
-                    case False
-                    then have f10: "(fst i) \<in> {arith_type UDIV,arith_type UDIVcc,
-                    arith_type SDIV,
-              ctrl_type SAVE,ctrl_type RESTORE,
-              call_type CALL,
-              ctrl_type JMPL,
-              sreg_type RDY,sreg_type RDPSR,sreg_type RDWIM,sreg_type RDTBR,
-              sreg_type WRY,sreg_type WRPSR,sreg_type WRWIM,sreg_type WRTBR,
-              load_store_type FLUSH,
-              bicc_type BE,bicc_type BNE,bicc_type BGU,bicc_type BLE,
-              bicc_type BL,bicc_type BGE,bicc_type BNEG,bicc_type BG,
-              bicc_type BCS,bicc_type BLEU,bicc_type BCC,bicc_type BA,
-              bicc_type BN,
-              load_store_type CASA, load_store_type CASXA}"
-                    using f9 by auto
-                    then show ?thesis 
-                    proof (cases "(fst i) \<in> {arith_type UDIV,arith_type UDIVcc,
-                    arith_type SDIV}")
-                      case True
-                      then show ?thesis 
-                      apply dispatch_instr_proof1 using f1
-                      by (auto simp add: div_instr_result)
-                    next
-                      case False
-                      then have f11: "(fst i) \<in> {ctrl_type SAVE,ctrl_type RESTORE,
-              call_type CALL,
-              ctrl_type JMPL,
-              sreg_type RDY,sreg_type RDPSR,sreg_type RDWIM,sreg_type RDTBR,
-              sreg_type WRY,sreg_type WRPSR,sreg_type WRWIM,sreg_type WRTBR,
-              load_store_type FLUSH,
-              bicc_type BE,bicc_type BNE,bicc_type BGU,bicc_type BLE,
-              bicc_type BL,bicc_type BGE,bicc_type BNEG,bicc_type BG,
-              bicc_type BCS,bicc_type BLEU,bicc_type BCC,bicc_type BA,
-              bicc_type BN,
-              load_store_type CASA, load_store_type CASXA}"
-                      using f10 by auto
-                      then show ?thesis 
-                      proof (cases "(fst i) \<in> {ctrl_type SAVE,ctrl_type RESTORE}")
-                        case True
-                        then show ?thesis using f1
-                        apply dispatch_instr_proof1 
-                        by (auto simp add: save_restore_instr_result)
-                      next
-                        case False
-                        then have f12: "(fst i) \<in> {call_type CALL,
-              ctrl_type JMPL,
-              sreg_type RDY,sreg_type RDPSR,sreg_type RDWIM,sreg_type RDTBR,
-              sreg_type WRY,sreg_type WRPSR,sreg_type WRWIM,sreg_type WRTBR,
-              load_store_type FLUSH,
-              bicc_type BE,bicc_type BNE,bicc_type BGU,bicc_type BLE,
-              bicc_type BL,bicc_type BGE,bicc_type BNEG,bicc_type BG,
-              bicc_type BCS,bicc_type BLEU,bicc_type BCC,bicc_type BA,
-              bicc_type BN,
-              load_store_type CASA, load_store_type CASXA}"
-                        using f11 by auto
-                        then show ?thesis 
-                        proof (cases "(fst i) = call_type CALL")
-                          case True
-                          then show ?thesis using f1
-                          apply dispatch_instr_proof1
-                          by (auto simp add: call_instr_result)
-                        next
-                          case False
-                          then have f13: "(fst i) \<in> {ctrl_type JMPL,
-              sreg_type RDY,sreg_type RDPSR,sreg_type RDWIM,sreg_type RDTBR,
-              sreg_type WRY,sreg_type WRPSR,sreg_type WRWIM,sreg_type WRTBR,
-              load_store_type FLUSH,
-              bicc_type BE,bicc_type BNE,bicc_type BGU,bicc_type BLE,
-              bicc_type BL,bicc_type BGE,bicc_type BNEG,bicc_type BG,
-              bicc_type BCS,bicc_type BLEU,bicc_type BCC,bicc_type BA,
-              bicc_type BN,
-              load_store_type CASA, load_store_type CASXA}"
-                          using f12 by auto
-                          then show ?thesis 
-                          proof (cases "(fst i) = ctrl_type JMPL")
-                            case True
-                            then show ?thesis using f1
-                            apply dispatch_instr_proof1
-                            by (auto simp add: jmpl_instr_result)
-                          next
-                            case False
-                            then have f14: "(fst i) \<in> {
-                            sreg_type RDY,
-                            sreg_type RDPSR,sreg_type RDWIM,sreg_type RDTBR,
-              sreg_type WRY,sreg_type WRPSR,sreg_type WRWIM,sreg_type WRTBR,
-              load_store_type FLUSH,
-              bicc_type BE,bicc_type BNE,bicc_type BGU,bicc_type BLE,
-              bicc_type BL,bicc_type BGE,bicc_type BNEG,bicc_type BG,
-              bicc_type BCS,bicc_type BLEU,bicc_type BCC,bicc_type BA,
-              bicc_type BN,
-              load_store_type CASA, load_store_type CASXA}"
-                            using f13 by auto
-                            then show ?thesis 
-                            proof (cases "(fst i) \<in> {sreg_type RDY,
-                            sreg_type RDPSR,sreg_type RDWIM,sreg_type RDTBR}")
-                              case True
-                              then show ?thesis using f1
-                              apply dispatch_instr_proof1
-                              by (auto simp add: read_state_reg_instr_result)
-                            next
-                              case False
-                              then have f15: "(fst i) \<in> {
-                              sreg_type WRY,
-                              sreg_type WRPSR,sreg_type WRWIM,sreg_type WRTBR,
-              load_store_type FLUSH,
-              bicc_type BE,bicc_type BNE,bicc_type BGU,bicc_type BLE,
-              bicc_type BL,bicc_type BGE,bicc_type BNEG,bicc_type BG,
-              bicc_type BCS,bicc_type BLEU,bicc_type BCC,bicc_type BA,
-              bicc_type BN,
-              load_store_type CASA, load_store_type CASXA}"
-                              using f14 by auto
-                              then show ?thesis 
-                              proof (cases "(fst i) \<in> {sreg_type WRY,
-                              sreg_type WRPSR,sreg_type WRWIM,sreg_type WRTBR}")
-                                case True
-                                then show ?thesis using f1
-                                apply dispatch_instr_proof1
-                                by (auto simp add: write_state_reg_instr_result)
-                              next
-                                case False
-                                then have f16: "(fst i) \<in> {
-                                load_store_type FLUSH,
-              bicc_type BE,bicc_type BNE,bicc_type BGU,bicc_type BLE,
-              bicc_type BL,bicc_type BGE,bicc_type BNEG,bicc_type BG,
-              bicc_type BCS,bicc_type BLEU,bicc_type BCC,bicc_type BA,
-              bicc_type BN,
-              load_store_type CASA, load_store_type CASXA}"
-                                using f15 by auto
-                                then show ?thesis 
-                                proof (cases "(fst i) = load_store_type FLUSH")
-                                  case True
-                                  then show ?thesis using f1
-                                  apply dispatch_instr_proof1
-                                  by (auto simp add: flush_instr_result)
-                                next
-                                  case False
-                                  then have f17: "(fst i) \<in>
-                                  {
-                                  bicc_type BE,bicc_type BNE,bicc_type BGU,
-                                  bicc_type BLE,
-              bicc_type BL,bicc_type BGE,bicc_type BNEG,bicc_type BG,
-              bicc_type BCS,bicc_type BLEU,bicc_type BCC,bicc_type BA,
-              bicc_type BN,
-              load_store_type CASA, load_store_type CASXA}"
-                                  using f16 by auto
-                                  then show ?thesis using f1
-                                  proof (cases "(fst i) \<in> {bicc_type BE,
-                                    bicc_type BNE,bicc_type BGU,
-                                  bicc_type BLE,
-              bicc_type BL,bicc_type BGE,bicc_type BNEG,bicc_type BG,
-              bicc_type BCS,bicc_type BLEU,bicc_type BCC,bicc_type BA}")
-                                    case True
-                                    then show ?thesis using f1
-                                    apply dispatch_instr_proof1
-                                    apply auto
-                                      by (auto simp add: branch_instr_result)                                        
-                                  next
-                                    case False
-                                    then have f18: "(fst i) \<in> {bicc_type BN, load_store_type CASA, load_store_type CASXA}" 
-                                    using f17 by auto
-                                  then show ?thesis using f1
-                                  proof (cases "(fst i) = bicc_type BN")
-                                    case True
-                                    then show ?thesis using f1
-                                    apply dispatch_instr_proof1
-                                    apply auto
-                                    by (auto simp add: branch_instr_result)
-                                  next
-                                    case False
-                                    then have "(fst i) \<in> {load_store_type CASA, load_store_type CASXA}"  
-                                      using f18 by auto
-                                    then show ?thesis using f1
-                                     apply dispatch_instr_proof1
-                                    apply auto
-                                    by (auto simp add: comp_swap_instr_result) 
-                                  qed 
-                                qed
-                              qed
-                            qed
-                          qed
-                        qed
-                      qed
-                    qed
-                  qed
-                qed
-              qed
-            qed
-          qed
-        qed
-      qed
-     qed
-  qed
-qed
-next  
-  case False
-  then show ?thesis
-  apply (simp add: dispatch_instruction_def)
-  apply (simp add: simpler_gets_def bind_def  )
-  apply (simp add: Let_def)
-  by (simp add: returnOk_def return_def)
-qed
+  unfolding dispatch_instruction_def Let_def 
+  apply (wp add:comp_swap_instr_no_fail load_instr_no_fail store_instr_no_fail sethi_instr_no_fail 
+nop_instr_no_fail logical_instr_no_fail shift_instr_no_fail add_instr_no_fail sub_instr_no_fail mul_instr_no_fail
+  div_instr_no_fail save_restore_instr_no_fail call_instr_no_fail jmpl_instr_no_fail rett_instr_no_fail
+read_state_reg_instr_no_fail write_state_reg_instr_no_fail flush_instr_no_fail branch_instr_no_fail
+)  
+  using a1  by (fastforce simp add:  supported_instruction_def)+
+   
 
 lemma dispatch_instr_result_rett: 
 assumes a1: "(fst i) = ctrl_type RETT \<and> (get_ET (cpu_reg_val PSR s) \<noteq> 1 \<and>
