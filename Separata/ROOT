@@ -3,7 +3,7 @@ chapter AFP
 session "Separata" (AFP) = "Sep_Algebra" +
 sessions "HOL-Eisbach"
   theories 
-    separata
+    Separata
     Separata_Advanced
     Separata_Pointers
     Separata_Examples
