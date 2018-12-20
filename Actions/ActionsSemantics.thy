@@ -26,7 +26,7 @@ USA
 *)
 theory ActionsSemantics
 imports Main "Sep_Prod_Instance" "Sep_Algebra.Sep_Heap_Instance"
-        "Sep_Algebra.Sep_Tactics" "Separata.separata"
+        "Sep_Algebra.Sep_Tactics" "Separata.Separata"
 begin 
 section {* State definition *}
 text {* 
