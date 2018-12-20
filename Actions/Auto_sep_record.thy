@@ -5,8 +5,8 @@ imports Main  "Sep_Algebra.Separation_Algebra"
 keywords "sep_record" :: thy_decl  and "kk":: thy_decl
 
 begin
-ML_file "../lib/mkterm_antiquote.ML"
-ML_file "../lib/utils.ML"
+ML_file "../tools/autocorres/mkterm_antiquote.ML"
+ML_file "../tools/autocorres/utils.ML"
 ML_file "auto_sep_record.ML"
 
 record h =
