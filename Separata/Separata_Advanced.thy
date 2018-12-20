@@ -9,7 +9,7 @@
  *)
 
 theory Separata_Advanced
-imports Main separata
+imports Main Separata
 begin
 
 declare [[ML_print_depth=1000]] 
