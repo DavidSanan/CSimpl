@@ -2815,7 +2815,6 @@ shows "((ucast (get_S (cpu_reg_val PSR
   apply (case_tac "fst (memory_read asi (address + 4) s) = None")  
    apply auto
   using get_curr_win_privilege raise_trap_privilege apply blast
-  using get_curr_win_privilege raise_trap_privilege apply blast
    apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)  
    apply (simp add: case_prod_unfold)
    apply (case_tac "word0 =
@@ -3102,7 +3101,7 @@ assumes a1: "((ucast (get_S w1))::word1) = 0 \<and>
   bitAND w2 (0b00000000000000000000000010000000::word32) = 0"
 shows "((ucast (get_S (bitOR (bitAND w1 
   (0b11111111000011111111111111111111::word32)) w2)))::word1) = 0"
-by (metis (full_types) assms ucast_s ucast_s2 word_ao_absorbs(8) word_bool_alg.conj_disj_distrib2)
+  by (metis (no_types) assms ucast_s ucast_s2 word_ao_absorbs(8) word_bool_alg.conj_disj_distrib2)
 
 lemma and_or_or_s:
 assumes a1: "((ucast (get_S w1))::word1) = 0 \<and> 
@@ -4126,8 +4125,8 @@ lemma mem_val_mod_state: "mem_val_alt asi a s = mem_val_alt asi a
    state_var := new_state_var,
    traps := new_traps,
    undef := new_undef\<rparr>)"
-  apply (simp add: mem_val_alt_def)
-  by (simp add: Let_def)  
+  by (simp add: mem_val_alt_def Let_def)
+  
 
 
 lemma mem_val_w32_mod_state: "mem_val_w32 asi a s = mem_val_w32 asi a 
@@ -7341,10 +7340,7 @@ next
             apply (simp add: simpler_modify_def) 
              apply (simp add: case_prod_unfold return_def)
              apply (simp add: raise_trap_def add_trap_set_def)
-             apply (simp add: simpler_modify_def) 
-            apply (simp add: case_prod_unfold return_def)              
-            apply (simp add: raise_trap_def add_trap_set_def)              
-            by (simp add: simpler_modify_def)   
+            by (simp add: simpler_modify_def) 
           from a1 f9 have f15: "t2 = snd (memory_read 10
                (user_reg_val (fst (fst (get_curr_win () s2))) rs1 (snd (fst (get_curr_win () s2))))
                (snd (fst (get_curr_win () s2)))) \<lparr>traps := insert data_access_exception
@@ -7364,10 +7360,7 @@ next
             apply (simp add: simpler_modify_def) 
              apply (simp add: case_prod_unfold return_def)
              apply (simp add: raise_trap_def add_trap_set_def)
-             apply (simp add: simpler_modify_def) 
-            apply (simp add: case_prod_unfold return_def)              
-            apply (simp add: raise_trap_def add_trap_set_def)              
-            by (simp add: simpler_modify_def)     
+            by (simp add: simpler_modify_def)                 
           show ?thesis 
             using f14 f15 apply auto
             using a1 get_curr_win2_low_equal mod_trap_low_equal traps_low_equal 
@@ -9811,7 +9804,7 @@ proof -
       then have "(\<exists>v. fetch_instruction (delayed_pool_write s1) = Inr v \<and>
                       fetch_instruction (delayed_pool_write s2) = Inr v \<and>
                       \<not> (\<exists>e. (decode_instruction v) = Inl e))"
-        using dispatch_fail f0 a1 f_exe by auto
+        using dispatch_fail f0 a1 f_exe by blast
       then have f_fetch_dec: "(\<exists>v. fetch_instruction (delayed_pool_write s1) = Inr v \<and>
                       fetch_instruction (delayed_pool_write s2) = Inr v \<and>
                       (\<exists>v1. (decode_instruction v) = Inr v1))"
