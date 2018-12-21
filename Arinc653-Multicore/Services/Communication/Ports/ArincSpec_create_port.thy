@@ -24,7 +24,7 @@ License along with this library; if not, write to the Free Software
 Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307
 USA
 *)
-theory ArincSpec_create_port
+theory ArincSpec_create_s_port
 
 imports "ArincPort" 
 begin 

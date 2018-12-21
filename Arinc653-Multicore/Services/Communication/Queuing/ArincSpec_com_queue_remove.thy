@@ -61,12 +61,12 @@ subsection {* receive queuing message param *}
 
 
 
-definition receive_q_message_i::"nat \<Rightarrow> (vars,(Evnt\<times>nat),Faults,Events) com"
+definition receive_q_message_i::"nat \<Rightarrow> (vars_commu,(Evnt\<times>nat),Faults,Events) com"
 where
 "receive_q_message_i i \<equiv>
    IF (\<not> (p_queuing conf \<acute>communication (pt (\<acute>locals!i)))) \<or>  
        (\<not> (p_destination conf \<acute>communication (pt (\<acute>locals!i)))) \<or>
-       (\<not> port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals!i))) (pt (\<acute>locals!i))) \<or> 
+       (\<not> port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals!i))) (pt (\<acute>locals!i))) \<or> 
        ( \<not> port_open \<acute>communication (pt (\<acute>locals!i)))   
    THEN
         \<acute>locals :==\<^sub>E\<^sub>V \<acute>locals[i:=((\<acute>locals!i)\<lparr>ret_msg := None\<rparr>)]
@@ -95,6 +95,7 @@ where
       FI)
    FI                   
 "
+
 definition 
 "a1 i s \<equiv> s \<lparr> locals_' :=
                locals_' s[i:=(locals_' s!i)
@@ -939,7 +940,7 @@ lemma rec_message_clear_mutex_temp_msg_guar:
 
 
 lemma sta_cond: "LocalRG_HoareDef.Sta
-     (\<lbrace>port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
+     (\<lbrace>port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
        p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
        p_queuing conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow> \<not> port_open \<acute>communication (pt (\<acute>locals ! i))\<rbrace>)
      (Rely_Send_ReceiveQ i)"  
@@ -952,14 +953,14 @@ lemma sta_cond: "LocalRG_HoareDef.Sta
 lemma sta_cond_inv:"i < Sys_Config.procs conf \<Longrightarrow>
     LocalRG_HoareDef.Sta
      (Invariant B adds rems i \<inter> \<lbrace>evnt (\<acute>locals ! i) = Ev\<rbrace> \<inter>
-      \<lbrace>port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
+      \<lbrace>port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
        p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
        p_queuing conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow> \<not> port_open \<acute>communication (pt (\<acute>locals ! i))\<rbrace>)
      (Rely_Send_ReceiveQ i)" 
   using sta_cond sta_event_inv by (fastforce intro:Sta_intro)
  
 lemma sta_not_cond:"LocalRG_HoareDef.Sta 
-      (- \<lbrace>port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
+      (- \<lbrace>port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
        p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
        p_queuing conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow> \<not> port_open \<acute>communication (pt (\<acute>locals ! i))\<rbrace>)
      (Rely_Send_ReceiveQ i)"
@@ -977,7 +978,7 @@ unfolding Sta_def apply clarify
  lemma sta_not_cond_inv:"i < Sys_Config.procs conf \<Longrightarrow>
     LocalRG_HoareDef.Sta
      (Invariant B adds rems i \<inter> \<lbrace>evnt (\<acute>locals ! i) = Ev\<rbrace> \<inter>
-      - \<lbrace>port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
+      - \<lbrace>port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
        p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
        p_queuing conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow> \<not> port_open \<acute>communication (pt (\<acute>locals ! i))\<rbrace>)
      (Rely_Send_ReceiveQ i)"
@@ -1007,13 +1008,13 @@ lemma sta_not_cond_inv_mut1:
  "i < Sys_Config.procs conf \<Longrightarrow>
     LocalRG_HoareDef.Sta
      (Invariant B adds rems i \<inter> \<lbrace>evnt (\<acute>locals ! i) = Ev\<rbrace> \<inter>
-      - \<lbrace>port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
+      - \<lbrace>port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
        p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
        p_queuing conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow> \<not> port_open \<acute>communication (pt (\<acute>locals ! i))\<rbrace> \<inter>
       \<lbrace>port_get_mutex conf \<acute>communication (pt (\<acute>locals ! i)) = Suc i\<rbrace>)
      (Rely_Send_ReceiveQ i)"   
     by (auto intro: subst[of "(Invariant B adds rems i \<inter> \<lbrace>evnt (\<acute>locals ! i) = Ev\<rbrace> \<inter>
-      - \<lbrace>port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
+      - \<lbrace>port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
        p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
        p_queuing conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow> \<not> port_open \<acute>communication (pt (\<acute>locals ! i))\<rbrace> \<inter>
       (\<lbrace>p_destination conf  \<acute>communication  (pt (\<acute>locals ! i)) \<and> 
@@ -1107,7 +1108,7 @@ apply (rule If,(auto simp add: reflexive_Guarantee_Send))
       apply (auto simp add:  modify_ret_msg_inv )                              
 apply (rule Seq[where q="Invariant B adds rems i \<inter>
                                     (\<lbrace>evnt (\<acute>locals ! i) = Receive_Message_Q\<rbrace>) \<inter>
-                                    - \<lbrace>port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
+                                    - \<lbrace>port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
                                         p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
                                         p_queuing conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
                                          \<not> port_open \<acute>communication (pt (\<acute>locals ! i))\<rbrace>  \<inter> 
@@ -1292,7 +1293,7 @@ proof-
 lemma sta_cond_PreQue:"i < Sys_Config.procs conf \<Longrightarrow>
     LocalRG_HoareDef.Sta
      (Pre_QueCom_ch B adds rems ch_id \<inter> \<lbrace>evnt (\<acute>locals ! i) = x\<rbrace> \<inter>
-     \<lbrace>port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
+     \<lbrace>port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
        p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
        p_queuing conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow> \<not> port_open \<acute>communication (pt (\<acute>locals ! i))\<rbrace>)
      (Rely_Send_ReceiveQ i)" 
@@ -1301,7 +1302,7 @@ lemma sta_cond_PreQue:"i < Sys_Config.procs conf \<Longrightarrow>
  lemma sta_not_cond_inv_PreQue:"i < Sys_Config.procs conf \<Longrightarrow>
     LocalRG_HoareDef.Sta
      (Pre_QueCom_ch B adds rems ch_id \<inter> \<lbrace>evnt (\<acute>locals ! i) = x\<rbrace> \<inter>
-      - \<lbrace>port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
+      - \<lbrace>port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
        p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
        p_queuing conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow> \<not> port_open \<acute>communication (pt (\<acute>locals ! i))\<rbrace>)
      (Rely_Send_ReceiveQ i)"
@@ -1311,13 +1312,13 @@ lemma sta_not_cond_inv_mut1_PreQue:
  "i < Sys_Config.procs conf \<Longrightarrow>
     LocalRG_HoareDef.Sta
      (Pre_QueCom_ch B adds rems ch_id \<inter> \<lbrace>evnt (\<acute>locals ! i) = x\<rbrace> \<inter>
-      - \<lbrace>port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
+      - \<lbrace>port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
        p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
        p_queuing conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow> \<not> port_open \<acute>communication (pt (\<acute>locals ! i))\<rbrace> \<inter>
       \<lbrace>port_get_mutex conf \<acute>communication (pt (\<acute>locals ! i)) = Suc i\<rbrace>)
      (Rely_Send_ReceiveQ i)"   
     by (auto intro: subst[of "(Pre_QueCom_ch B adds rems ch_id \<inter> \<lbrace>evnt (\<acute>locals ! i) = x\<rbrace> \<inter>
-      - \<lbrace>port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
+      - \<lbrace>port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
        p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
        p_queuing conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow> \<not> port_open \<acute>communication (pt (\<acute>locals ! i))\<rbrace> \<inter>
       (\<lbrace>p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<and> port_open \<acute>communication (pt (\<acute>locals ! i))\<rbrace> \<inter> \<lbrace>port_get_mutex conf \<acute>communication (pt (\<acute>locals ! i)) = Suc i\<rbrace>))"]
@@ -1344,7 +1345,7 @@ apply (rule If,(auto simp add: reflexive_Guarantee_Send))
     apply (auto simp add: modify_ret_m_QueCom )              
 apply (rule Seq[where q="Pre_QueCom_ch B adds rems ch_id \<inter>
                                     (\<lbrace>evnt (\<acute>locals ! i) = Receive_Message_Q\<rbrace>) \<inter>
-                                    - \<lbrace>port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
+                                    - \<lbrace>port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
                                         p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
                                         p_queuing conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
                                          \<not> port_open \<acute>communication (pt (\<acute>locals ! i))\<rbrace>  \<inter> 

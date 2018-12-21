@@ -30,7 +30,7 @@ begin
   
 section {* tests *}
  
-primrec events::"Evnt \<Rightarrow> nat \<Rightarrow> (vars,(Evnt\<times>nat),Faults,Events) com"
+primrec events::"Evnt \<Rightarrow> nat \<Rightarrow> (vars_commu,(Evnt\<times>nat),Faults,Events) com"
 where 
 "events Send_Message_Q m = (send_q_message_i m)"
 |"events Receive_Message_Q  m = (receive_q_message_i m)"
@@ -40,7 +40,7 @@ where
 subsection {* mapping from parameterized event to list *}
 
 
-definition execute_service :: "nat \<Rightarrow> (vars,(Evnt\<times>nat),Faults,Events) com"
+definition execute_service :: "nat \<Rightarrow> (vars_commu,(Evnt\<times>nat),Faults,Events) com"
 where
 "execute_service i \<equiv> 
   IF evnt ((\<acute>locals)!i) = Send_Message_Q  THEN    
@@ -54,7 +54,7 @@ where
 FI
 "  
   
-definition \<Gamma> :: " (Evnt\<times>nat) \<Rightarrow> ((vars,(Evnt\<times>nat),Faults,Events) com) option"
+definition \<Gamma> :: " (Evnt\<times>nat) \<Rightarrow> ((vars_commu,(Evnt\<times>nat),Faults,Events) com) option"
 where
 "
 \<Gamma> \<equiv> (\<lambda> (s,m). if (m<procs conf) then Some (events s m) else None)

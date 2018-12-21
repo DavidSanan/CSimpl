@@ -68,7 +68,7 @@ where
        ( \<not> port_open \<acute>communication (pt (\<acute>locals!i)))  \<or>
        \<acute>timer - (port_get_msg_tim  conf \<acute>communication (pt (\<acute>locals!i))) > 
           port_refresh_tim conf \<acute>communication (pt (\<acute>locals!i))
-   THEN          
+   THEN
         \<acute>locals :==\<^sub>E\<^sub>V \<acute>locals[i:=((\<acute>locals!i)\<lparr>ret_msg := None\<rparr>)]
    ELSE       
       (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (port_get_mutex conf \<acute>communication (pt ((\<acute>locals)!i)) = 0)

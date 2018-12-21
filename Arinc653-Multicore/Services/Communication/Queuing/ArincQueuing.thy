@@ -21,9 +21,9 @@ where
 lemma union_fold: 
   "fold (\<lambda>m ms. ms + m)  ((l::'a multiset)#ls) s = (l::'a multiset) + (fold (\<lambda>m ms. ms + m)  ls s)"
 proof -
-  have "\<forall>ms m ma. foldl (+) ((ma::'a multiset) + m) ms = foldl (+) ma ms + m"
-    by (simp add: add.foldl_assoc union_commute)
-  then have "foldl (+) s (l # ls) = foldl (+) s ls + l"
+  have "\<forall>ms m ma. foldl op + ((ma::'a multiset) + m) ms = foldl op + ma ms + m"
+    by (simp add: foldl_assoc union_commute)
+  then have "foldl op + s (l # ls) = foldl op + s ls + l"
     by simp
   then show ?thesis
     by (simp add: foldl_conv_fold union_commute)
@@ -1491,7 +1491,7 @@ let ch = (port_channel conf  (communication_' x) (pt (locals_' x !i))) in
                  a_que_aux (locals_' y !j) ch = a_que_aux (locals_' x !j) ch)))    
  "  
                  
-definition Rely_Send_Receive:: "nat \<Rightarrow> ('b vars_scheme \<times> 'b vars_scheme) set"
+definition Rely_Send_Receive:: "nat \<Rightarrow> ('b vars_commu_scheme \<times> 'b vars_commu_scheme) set"
 where
 "Rely_Send_Receive i   \<equiv>
  {(x,y).  
@@ -1523,12 +1523,12 @@ where
  }
 "
 
-definition Rely_Send_ReceiveS::" nat \<Rightarrow> (('c vars_scheme, 'a) xstate \<times> ('c vars_scheme, 'a) xstate) set"
+definition Rely_Send_ReceiveS::" nat \<Rightarrow> (('c vars_commu_scheme, 'a) xstate \<times> ('c vars_commu_scheme, 'a) xstate) set"
 where
 "Rely_Send_ReceiveS i   \<equiv> {(x,y). x=y}
 "
 
-definition Rely_Send_ReceiveQ :: " nat \<Rightarrow> (('c vars_scheme, 'a) xstate \<times> ('c vars_scheme, 'a) xstate) set"
+definition Rely_Send_ReceiveQ :: " nat \<Rightarrow> (('c vars_commu_scheme, 'a) xstate \<times> ('c vars_commu_scheme, 'a) xstate) set"
 where
 "Rely_Send_ReceiveQ i   \<equiv>
   {(x,y). ((\<exists>x1 y1. 
@@ -1542,7 +1542,7 @@ where
           ) \<or> x = y)
   }"
 
-definition Rely :: " nat \<Rightarrow> (('c vars_scheme, 'a) xstate \<times> ('c vars_scheme, 'a) xstate) set"
+definition Rely :: " nat \<Rightarrow> (('c vars_commu_scheme, 'a) xstate \<times> ('c vars_commu_scheme, 'a) xstate) set"
 where
 "Rely i   \<equiv>
   {(x,y). (x,y)\<in> Rely_Send_ReceiveQ i \<or> (x,y)\<in> Rely_Send_ReceiveS i
@@ -2308,10 +2308,10 @@ unfolding  Sta_def
 proof clarify
   fix i y x'
   assume
-   a0:"ch_spec B adds rems (port_channel conf (communication_' (x'::'a vars_scheme)) (pt (locals_' x' ! i))) x'" and
+   a0:"ch_spec B adds rems (port_channel conf (communication_' (x'::'a vars_commu_scheme)) (pt (locals_' x' ! i))) x'" and
    a1:"p_queuing conf (communication_' x') (pt (locals_' x' ! i))" and
    a2:"port_get_mutex conf (communication_' x') (pt (locals_' x' ! i)) = Suc i" and
-   a3:"(Normal x', (y::('a vars_scheme, 'b) xstate)) \<in> Rely_Send_ReceiveQ i  " 
+   a3:"(Normal x', (y::('a vars_commu_scheme, 'b) xstate)) \<in> Rely_Send_ReceiveQ i  " 
   then obtain y' where y:"y=Normal y' \<and> length (locals_' x') = length (locals_' y')" 
     unfolding Rely_Send_ReceiveQ_def by auto
   have eq_chan:"channel_messages (port_channel conf (communication_' x') (pt (locals_' x' ! i))) a_que_aux  (locals_' x') = 
@@ -2366,9 +2366,9 @@ unfolding  Sta_def
 proof clarify
   fix i y x'
 assume
-   a1:"p_queuing conf (communication_' x') (pt (locals_' (x'::'a vars_scheme) ! i))" and
+   a1:"p_queuing conf (communication_' x') (pt (locals_' (x'::'a vars_commu_scheme) ! i))" and
    a2:"port_get_mutex conf (communication_' x') (pt (locals_' x' ! i)) = Suc i" and
-   a3:"(Normal x', (y::('a vars_scheme, 'b) xstate)) \<in> Rely_Send_ReceiveQ i   " and  
+   a3:"(Normal x', (y::('a vars_commu_scheme, 'b) xstate)) \<in> Rely_Send_ReceiveQ i   " and  
    a4:"channel_get_messages (the (chans (communication_' x') (port_channel conf (communication_' x') (pt (locals_' x' ! i))))) =
        add_mset (msg (locals_' x' ! i))
         (B (port_channel conf (communication_' x') (pt (locals_' x' ! i))) + 
@@ -2797,9 +2797,9 @@ lemma Invariant_eq:
      y1\<in> Invariant B adds rems i"
   unfolding Invariant_def 
      apply (frule port_channl_eq_ports[of _ _ i])  
-   unfolding   state_conf_def port_exists_def                                     
+  unfolding   state_conf_def port_exists_def 
    by (simp add: preserves_locals_D1 channel_spec_eq preserves_locals_D3 
-          add_channel_message_not_evnt)+         
+          add_channel_message_not_evnt)+      
         
     
 definition pre_i 
@@ -2933,14 +2933,14 @@ lemma sta_invariant_rely_send:
 unfolding Invariant_def Sta_def 
 proof clarify  
   fix y x'    
-  let ?ch_id = "port_channel conf (communication_' (x'::'a vars_scheme)) (pt (locals_' x' ! i))"
+  let ?ch_id = "port_channel conf (communication_' (x'::'a vars_commu_scheme)) (pt (locals_' x' ! i))"
   assume a0':"i< procs conf" and a0: "state_conf x'" and         
          a2:"channel_spec B adds rems  ?ch_id x'" and
          a2':" channel_messages ?ch_id rems [0..<length (locals_' x')] \<subseteq>#
               channel_messages ?ch_id r_que_aux (locals_' x')" and 
          a2'':"channel_messages ?ch_id adds [0..<length (locals_' x')] \<subseteq>#
               channel_messages ?ch_id a_que_aux (locals_' x')" and
-         a3:"(Normal x', (y::('a vars_scheme, 'b) xstate)) \<in> Rely_Send_ReceiveQ i"   
+         a3:"(Normal x', (y::('a vars_commu_scheme, 'b) xstate)) \<in> Rely_Send_ReceiveQ i"   
   then obtain y' where y:"y=Normal y'" 
     unfolding Rely_Send_ReceiveQ_def by auto 
   have i_len:"i<length (locals_' x')" 
@@ -3101,7 +3101,7 @@ lemma sta_no_channel_rely_send:
     Sta (Pre_QueCom_ch B adds rems ch_id) (Rely_Send_ReceiveQ i)"  
   unfolding Sta_def 
 proof clarsimp   
-   fix x'::"'a vars_scheme" and y::"('a vars_scheme, 'b) xstate"
+   fix x'::"'a vars_commu_scheme" and y::"('a vars_commu_scheme, 'b) xstate"
    assume a0:"i < Sys_Config.procs conf" and
            a1:"x' \<in> Pre_QueCom_ch B adds rems ch_id" and
            a2:"(Normal x', y) \<in> Rely_Send_ReceiveQ i"
@@ -3200,7 +3200,7 @@ lemma sta_not_event:"LocalRG_HoareDef.Sta (-\<lbrace>evnt (\<acute>locals ! i) =
   by fastforce        
     
 lemma sta_not_event_inv:
-  "i < Sys_Config.procs conf \<Longrightarrow>
+  "i < Sys_Config.procs conf \<Longrightarrow>                                              
     LocalRG_HoareDef.Sta (Invariant B adds rems i \<inter> -\<lbrace>evnt (\<acute>locals ! i) = x\<rbrace>) (Rely_Send_ReceiveQ i) "   
    using sta_not_event sta_invariant_rely_send by (fastforce intro:Sta_intro)
     

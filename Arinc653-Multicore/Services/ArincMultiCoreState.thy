@@ -24,173 +24,193 @@ License along with this library; if not, write to the Free Software
 Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307
 USA
 *)
+
 theory ArincMultiCoreState
- 
 imports "EmbSimpl.HeapList" "ConCSimpl.XVcgCon" "EmbSimpl.VcgSeq" 
-        "HOL-Eisbach.Eisbach" "HOL-Library.Multiset"
+        "HOL-Library.Multiset" "HOL-Eisbach.Eisbach" 
+
 begin
+
 section {* Definitions *}
 
-subsection {* Data type, basic components *}
+(*--------------------------------------------------------------------------------------------------*)
+subsection {* basic data type and components *}
 datatype Events = EV ("E\<^sub>V")
-type_synonym  partition_id =  nat
+
+datatype Evnt = Write_Message_S | Read_Message_S | Send_Message_Q | 
+                Receive_Message_Q | Clear_Message_Q |
+                Create_Port | 
+                Get_Partition_Status | Set_Partition_Mode |
+                Scheduler |
+                Get_System_Time | Get_Partition_Time |
+                Raise_Hm_Event | Read_Hm_Event | Ctrl_Hm_Event
+
+type_synonym partition_id = nat
+type_synonym partition_period = nat
+type_synonym partition_duration = nat
+type_synonym partition_name = "string"
+type_synonym partition_start = nat
+type_synonym pattition_mem = nat
+
+type_synonym timer = nat
+type_synonym mutex = nat
+type_synonym ptw_id = nat
+type_synonym vid = nat
+
+datatype Faults = No_F
+
 type_synonym channel_id = nat
 type_synonym port_id = nat
-type_synonym domain_id = nat
 type_synonym port_name = "string"
-type_synonym partition_name = "string"
-type_synonym max_buffer_size = nat
-type_synonym msg_size = nat
-type_synonym buffer_size = nat
 datatype port_direction = SOURCE | DESTINATION
-typedecl msg
-type_synonym Message = "msg\<times>nat"
-type_synonym timer = nat
-type_synonym mem = nat
+
+type_synonym buffer_size = nat
+type_synonym max_buffer_size = nat
+type_synonym max_element = nat
+
+type_synonym msg = nat
+type_synonym msg_size = nat
+type_synonym Message = "msg \<times> msg_size"
 
 datatype Port = Port_Que  port_name port_direction
               | Port_Samp port_name port_direction
 
 datatype Channel = Channel_Sampling channel_id port_name "port_name set" msg_size timer
-                 | Channel_Queuing channel_id max_buffer_size port_name port_name msg_size 
+                  | Channel_Queuing channel_id max_buffer_size port_name port_name msg_size
 
+typedecl hmevent
+typedecl hmaction
+record hmlog = hm_pid :: partition_id
+               timestamp :: timer
+               hme :: hmevent
+               hac :: hmaction
+
+(*--------------------------------------------------------------------------------------------------*)
 subsection {* System Configuration *}
 
 subsubsection {* Communication Configuration *}
-
-record Communication_Config = 
-          ports_conf :: "Port set"
-          channels_conf :: "Channel set"
+record Communication_Config = ports_conf :: "Port set"
+                              channels_conf :: "Channel set"
 
 subsubsection {* Partition Configuration *}
-
-
 datatype partition_type = USER_PARTITION | SYSTEM_PARTITION
-datatype partition_mode_type =  IDLE | WARM_START | COLD_START | NORMAL
-datatype partition_restart_type = 
-    NORMAL_START 
-  | PARTITION_RESTART 
-  | HM_MODULE_RESTART 
-  | HM_PARTITION_RESTART
+datatype partition_mode_type = IDLE | WARM_START | COLD_START | NORMAL
+datatype partition_restart_type = NORMAL_START | PARTITION_RESTART | HM_MODULE_RESTART | HM_PARTITION_RESTART
+datatype Partition_Conf = PartConf partition_id
+                                   partition_period
+                                   partition_duration
+                                   partition_name
+                                   partition_type
+                                   partition_start
+                                   "port_name set"
+                                   "pattition_mem set"
 
-datatype Partition_Conf = PartConf partition_id nat nat partition_name partition_type nat "port_name set" "nat set"
+subsubsection {* Vcpu Configuration *}
+datatype Vcpu_Conf = VcpuConf vid partition_id
 
-type_synonym mutex = nat
+subsubsection {* Scheduler Configuration *}
+type_synonym static_sche = "(((partition_id \<times> timer \<times> vid) list) \<times> timer) list"
+
+subsubsection {* Health Monitor Configuration *}
+datatype Health_Monitor_Conf = HMConf hmevent partition_type hmaction
 
 subsubsection {* System Configuration *}
 record Sys_Config = partconf :: "Partition_Conf set"
-                    commconf :: Communication_Config   
-                    procs::nat
-                    
+                    commconf :: Communication_Config                       
+                    schedule_order :: static_sche
+                    procs :: nat
+                    vcpuconf :: "Vcpu_Conf set"
+                    hmconf :: "Health_Monitor_Conf set"
 
+(*--------------------------------------------------------------------------------------------------*)            
 subsection {* System State *}
 
 subsubsection {* Partition State *}
-record Partition = 
-    part_mode :: partition_mode_type
-    part_restart::partition_restart_type
-    part_mutex::mutex
+record Partition = part_mode :: partition_mode_type
+                   part_restart :: partition_restart_type
+                   part_mutex :: mutex
 
-record Partition_Status =
-    ps_id :: nat
-    ps_period::nat
-    ps_duration::nat
-    ps_mode ::  partition_mode_type
-    ps_restart::partition_restart_type
+record Partition_Status = ps_id :: partition_id
+                          ps_period :: partition_period
+                          ps_duration :: partition_duration
+                          ps_mode :: partition_mode_type
+                          ps_restart :: partition_restart_type
 
 type_synonym partitions = "partition_id \<rightharpoonup> Partition"
 
-subsubsection {* Communication Definition *}
+subsubsection {* Vcpu State *}
+record Vcpu = acc_clock :: timer
+              sched_clock :: timer
 
-text {* Port record: *}
+type_synonym vcpus = "vid \<rightharpoonup> Vcpu"
 
+subsubsection {* Communication State *}
+text {* Channel data: the data a channel contains can be
+        Sampling, which contains the message if any, and the time the message was inserted;
+        Queuing, which contains a multiset with the messages in the queue.
+        Additinally queuing contains two additional multiset representing the set of messages being
+        added or removed in the queue.
+        These variables are auxiliary variables keeping the log.
+        We use them to check that inserted/remove elements is consistent with the queue.
+        That is the queue preserves the equation q = a - r /\ $r\<subseteq>a$ *}
 
-text {* Channel record: *}
- 
+text {* Channel record *}  
+datatype Channel_data = Samp  "Message option" timer
+                      | Queue "Message multiset"
 
-text {* Channel data: the data a channel contains can be 
-Sampling, which contains the message if any, and the time the message was inserted;
-Queuing, which contains a multiset with the messages in the queue.
- Additinally queuing contains two additional multiset representing the set of messages being
-added or removed in the queue. These variables are auxiliary variables keeping the log. we 
-use them to check that inserted/remove elements is consistent with the queue. That is the queue
-preserves the equation q = a - r /\ $r\<subseteq>a$*}
+record channel = mut :: mutex
+                 data :: Channel_data
 
-  
-datatype Channel_data =
-  Samp  "Message option" timer
-  | Queue "Message multiset"
-    
-record Port_data =
-  portid:: "port_id option"
-  timer::timer
- 
-  
+text {* Port record *} 
+record Port_data = portid :: "port_id option"
+                   timer :: timer
 
-record channel =
-  mut :: mutex
-  data :: Channel_data
+text {* Communication record*}
+record communication = chans :: "channel_id \<rightharpoonup> channel"
+                       ports :: "port_name \<rightharpoonup> Port_data"
+                       ports_mut :: mutex
 
-text {* Communication record: structure *}
-
-record communication = 
-  chans::"channel_id \<rightharpoonup> channel"
-  ports::"port_name \<rightharpoonup> Port_data"
-  ports_mut::mutex
- 
-subsubsection {* Scheduler Definition *}
-
-text {* very abstract specification of the scheduler *}
-type_synonym scheduler = partition_id
-
-
-subsubsection {* Global state *}
-(* record globals_d =   
-  partitions_' :: "partition_id \<rightharpoonup> partition"
-  communication_' :: "communication"
-  scheduler_' :: scheduler *)
-
-subsubsection {* Events *}
-datatype Evnt = Write_Message_S | Read_Message_S | Send_Message_Q | 
-                Receive_Message_Q | Clear_Message_Q | Create_Port | 
-                Get_Partition_Status | Set_Partition_Mode | Scheduler
+subsubsection {* System health monitor logs State *}
+record syshmlogs = logs :: "hmlog multiset"
+                   noele :: max_element
+                   logs_mutex :: mutex
 
 subsubsection {* local state *}
-record locals = 
-  evnt::Evnt 
-  pt::port_id
-  msg::Message
-  msg_t::timer
-  ret_n::nat
-  ret_p_s::Partition_Status
-  ret_msg::"Message option"    
-  a_que_aux:: "channel_id \<Rightarrow> Message multiset"
-  r_que_aux:: "channel_id \<Rightarrow> Message multiset"
-  schedule ::  scheduler    
-  port_name_' :: port_name
-  in_p_mode::partition_mode_type
-  in_r_mode::partition_restart_type
-  i_partition::partition_id
+record locals = evnt :: Evnt
+                pt :: port_id
+                msg :: Message
+                msg_t :: timer
+                ret_t :: timer
+                ret_n :: nat
+                ret_p_s :: Partition_Status
+                ret_msg :: "Message option"
+                ret_hmlog :: hmlog
+                a_que_aux :: "channel_id \<Rightarrow> Message multiset"
+                r_que_aux :: "channel_id \<Rightarrow> Message multiset"
+                core_timer :: timer
+                schedule :: ptw_id
+                port_name_' :: port_name
+                in_p_mode :: partition_mode_type
+                in_r_mode :: partition_restart_type
+                i_partition :: partition_id
+                eve :: hmevent
+ 
+record vars_locals = locals_' :: "locals list"
+                     timer_' :: timer
 
-subsubsection {* state *}
-record vars_locals =
- locals_' ::"locals list"
- timer_'::timer
+record vars_commu = vars_locals +
+                    communication_' :: "communication"    
 
-record vars =               
-  vars_locals +
-  communication_' :: "communication"    
+record vars_part = vars_locals +
+                   partitions_' :: "partitions"
 
+record vars_vcpu = vars_locals +
+                   vcpus_' :: "vcpus"
 
-record vars_part =
-  vars_locals +
-  partitions_' :: "partitions"
-  
-  
-    
+record vars_eve = vars_locals +
+                  hmlogs_' :: "syshmlogs"
 
-datatype Faults = No_F
-
+(*--------------------------------------------------------------------------------------------------*)
 section {* Utility Functions used for Event Specification *}
 
 subsection {* Partition Functions *}
@@ -205,11 +225,11 @@ where
 
 primrec part_duration
 where
-"part_duration (PartConf _ _ duration  _ _ _ _ _) = duration"
+"part_duration (PartConf _ _ duration _ _ _ _ _) = duration"
 
 primrec part_name
 where
-"part_name (PartConf _ _ _ p_name  _ _ _ _) = p_name" 
+"part_name (PartConf _ _ _ p_name _ _ _ _) = p_name" 
 
 primrec part_type
 where
@@ -217,17 +237,44 @@ where
 
 primrec part_start
 where
-"part_start (PartConf _ _ _ _ _ start _ _) = start"
+"part_start (PartConf _ _ _ _ _ p_start _ _) = p_start"
 
 primrec part_ports
 where
-"part_ports (PartConf _ _ _ _ _  _ p_set  _) = p_set"
+"part_ports (PartConf _ _ _ _ _  _ p_set _) = p_set"
 
 primrec part_mem
   where
-"part_mem (PartConf _ _ _ _ _  _ _ mem) = mem"
+"part_mem (PartConf _ _ _ _ _  _ _ p_mem) = p_mem"
 
-subsection {* Communication  Functions *}
+(*--------------------------------------------------------------------------------------------------*)
+subsection {* Vcpu Functions *}
+
+primrec vcpu_id
+where
+"vcpu_id (VcpuConf v_id _) = v_id" 
+
+primrec vcpu_partid
+where
+"vcpu_partid (VcpuConf _ partition_id) = partition_id"
+
+(*--------------------------------------------------------------------------------------------------*)
+subsection {* Hm Functions *}
+
+primrec hm_event
+where
+"hm_event (HMConf he _ _) = he"
+
+primrec hm_par
+where
+"hm_par (HMConf _ par _) = par"
+
+primrec hm_action
+where
+"hm_action (HMConf _ _ ha) = ha"
+
+(*--------------------------------------------------------------------------------------------------*)
+subsection {* Communication Functions *}
   
 primrec channel_id 
 where
@@ -297,61 +344,54 @@ where
 primrec port_dest 
 where
 "port_dest (Port_Que _ d) = (d=DESTINATION)"
-|"port_dest (Port_Samp _  d) =(d=DESTINATION)"
+|"port_dest (Port_Samp _ d) =(d=DESTINATION)"
 
 primrec port_sour
 where
 "port_sour (Port_Que _ d) = (d=SOURCE)"
 |"port_sour  (Port_Samp _  d) =(d=SOURCE)"
 
-
-lemma no_p_sampling_queuing:"port_sampling p \<and> port_queuing p \<Longrightarrow> False" 
+lemma no_p_sampling_queuing: "port_sampling p \<and> port_queuing p \<Longrightarrow> False" 
 unfolding port_sampling_def port_queuing_def
 apply (cases p)
 by auto
 
-lemma no_c_sampling_queuing:"channel_sampling c \<and> channel_queuing c \<Longrightarrow> False" 
+lemma no_c_sampling_queuing: "channel_sampling c \<and> channel_queuing c \<Longrightarrow> False" 
 unfolding channel_sampling_def channel_queuing_def
 apply (cases c)
 by auto
 
 primrec channel_valid_ports :: "Channel \<Rightarrow> bool"
 where
-"channel_valid_ports (Channel_Sampling _ ps pds _ _)  = (ps \<notin> pds)"
-|"channel_valid_ports (Channel_Queuing _ _ ps pd _)  = (ps\<noteq>pd)"
+"channel_valid_ports (Channel_Sampling _ ps pds _ _) = (ps \<notin> pds)" |
+"channel_valid_ports (Channel_Queuing _ _ ps pd _) = (ps \<noteq> pd)"
 
-text {* This definitions requires that ch\_id of each channel in system\_conf are different,
-        similarly for port\_id *}
+(*--------------------------------------------------------------------------------------------------*)
+subsection {* Communication Access *}
+text {* This definitions requires that ch_id of each channel in system_conf are different,
+        similarly for port_id *}
 
-definition get_channel::"Sys_Config \<Rightarrow> channel_id \<Rightarrow> Channel"
+definition get_channel :: "Sys_Config \<Rightarrow> channel_id \<Rightarrow> Channel"
 where                                                                       
-"get_channel cnf ch_id \<equiv> THE ch. (ch\<in> (channels_conf (commconf cnf))) \<and> channel_id ch = ch_id
-"
+"get_channel cnf ch_id \<equiv> THE ch. (ch \<in> (channels_conf (commconf cnf))) \<and> channel_id ch = ch_id"
 
-definition get_port::"Sys_Config \<Rightarrow> port_name \<Rightarrow> Port"
+definition get_port :: "Sys_Config \<Rightarrow> port_name \<Rightarrow> Port"
 where
-"get_port cnf p_n \<equiv> THE p. (p\<in> (ports_conf (commconf cnf))) \<and> port_name p = p_n
-"
+"get_port cnf p_n \<equiv> THE p. (p\<in> (ports_conf (commconf cnf))) \<and> port_name p = p_n"
 
 definition ch_id_queuing :: "Sys_Config \<Rightarrow> channel_id \<Rightarrow> bool"
 where                             
-"ch_id_queuing cnf ch_id \<equiv> \<exists>ch.(ch\<in> (channels_conf (commconf cnf))) \<and> channel_id ch = ch_id \<and>  
-                               channel_queuing ch
-"
+"ch_id_queuing cnf ch_id \<equiv> \<exists>ch. (ch \<in> (channels_conf (commconf cnf))) \<and> channel_id ch = ch_id \<and> channel_queuing ch"
 
 definition ch_id_sampling :: "Sys_Config \<Rightarrow> channel_id \<Rightarrow> bool"
 where
-"ch_id_sampling cnf ch_id \<equiv> \<exists>ch.  (ch\<in> (channels_conf (commconf cnf))) \<and> channel_id ch = ch_id \<and>  channel_sampling ch
-"
-
+"ch_id_sampling cnf ch_id \<equiv> \<exists>ch. (ch \<in> (channels_conf (commconf cnf))) \<and> channel_id ch = ch_id \<and>  channel_sampling ch"
 
 definition port_name_in_channel :: "Sys_Config \<Rightarrow> port_name  \<Rightarrow> channel_id \<Rightarrow>bool"
 where                           
-"port_name_in_channel cnf p_n ch_id \<equiv> \<exists>ch.  (ch\<in> (channels_conf (commconf cnf))) \<and> 
-                                         channel_id ch = ch_id \<and> p_n\<in> channel_ports ch 
-"     
+"port_name_in_channel cnf p_n ch_id \<equiv> \<exists>ch. (ch \<in> (channels_conf (commconf cnf))) \<and> channel_id ch = ch_id \<and> p_n \<in> channel_ports ch "     
 
-definition port_exists::"communication \<Rightarrow> port_name \<Rightarrow> bool"
+definition port_exists :: "communication \<Rightarrow> port_name \<Rightarrow> bool"
 where
 "port_exists c p_n \<equiv> \<exists>p. (ports c) p_n = Some p"
 
@@ -363,123 +403,155 @@ definition port_id_name :: "communication \<Rightarrow> port_id \<Rightarrow> po
 where    
 "port_id_name c p_id \<equiv> (THE p_n. port_exists c p_n \<and> portid (the ((ports c) p_n)) = (Some p_id))"  
 
-definition port_id_in_part:: "Sys_Config \<Rightarrow> communication \<Rightarrow> partition_id \<Rightarrow> port_id \<Rightarrow> bool"
+definition port_id_in_part :: "Sys_Config \<Rightarrow> communication \<Rightarrow> partition_id \<Rightarrow> port_id \<Rightarrow> bool"
 where
-"port_id_in_part cfg c pa_id p_id \<equiv> 
-  \<exists>p\<in>partconf cfg. pa_id = part_id p \<and> (port_id_name c p_id)\<in>(part_ports p)
-"   
-definition port_in_channel:: "Sys_Config \<Rightarrow> communication \<Rightarrow> port_id  \<Rightarrow> channel_id \<Rightarrow>bool"
-  where
+"port_id_in_part cfg c pa_id p_id \<equiv> \<exists>p \<in> partconf cfg. pa_id = part_id p \<and> (port_id_name c p_id) \<in> (part_ports p)"   
+
+definition port_in_channel :: "Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> channel_id \<Rightarrow> bool"
+where
 "port_in_channel cnf c p_id ch_id \<equiv> port_name_in_channel cnf (port_id_name c p_id) ch_id"
 
 definition channel_id_get_source :: "Sys_Config \<Rightarrow> channel_id \<Rightarrow> port_name"
 where
 "channel_id_get_source cnf ch_id \<equiv> 
   THE p_n. port_name_in_channel cnf p_n ch_id \<and>
-            (\<exists>p. (p\<in> (ports_conf (commconf cnf))) \<and> port_name p = p_n \<and> port_sour p)
-"
+            (\<exists>p. (p \<in> (ports_conf (commconf cnf))) \<and> port_name p = p_n \<and> port_sour p)"
 
 definition channel_id_get_destinations :: "Sys_Config \<Rightarrow> channel_id \<Rightarrow> port_name set"
 where
 "channel_id_get_destinations cnf ch_id \<equiv> 
    {p_n. port_name_in_channel cnf p_n ch_id \<and>
-          (\<exists>p. (p\<in> (ports_conf (commconf cnf))) \<and> port_name p = p_n \<and> port_dest p)}
-"                                                      
+          (\<exists>p. (p \<in> (ports_conf (commconf cnf))) \<and> port_name p = p_n \<and> port_dest p)}"                                                      
 
-definition conf_ex_port_id::"Sys_Config \<Rightarrow> port_name \<Rightarrow> bool"
+definition conf_ex_port_id :: "Sys_Config \<Rightarrow> port_name \<Rightarrow> bool"
 where
-"conf_ex_port_id cnf p_n \<equiv> \<exists>p. p \<in> ports_conf (commconf cnf) \<and> port_name p = p_n
-"
+"conf_ex_port_id cnf p_n \<equiv> \<exists>p. p \<in> ports_conf (commconf cnf) \<and> port_name p = p_n"
 
 definition port_channel :: "Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> channel_id"
 where                                  
-"port_channel cnf c  p_n \<equiv> THE ch. port_in_channel cnf c p_n ch"
-                                          
+"port_channel cnf c  p_n \<equiv> THE ch. port_in_channel cnf c p_n ch"                                          
 
 definition p_queuing :: "Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> bool"
 where                                             
-"p_queuing cnf c p_id \<equiv> ch_id_queuing cnf (port_channel cnf c p_id)
-"
+"p_queuing cnf c p_id \<equiv> ch_id_queuing cnf (port_channel cnf c p_id)"
 
 definition p_sampling :: "Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> bool"
 where
-"p_sampling cnf c p_id \<equiv>  ch_id_sampling cnf (port_channel cnf c p_id)
-"
+"p_sampling cnf c p_id \<equiv>  ch_id_sampling cnf (port_channel cnf c p_id)"
 
-definition p_source ::"Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> bool"
+definition p_source :: "Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> bool"
 where                                  
 "p_source cnf c p_id \<equiv>  
   (port_id_name c p_id) = channel_id_get_source cnf (port_channel cnf c p_id)"
 
-definition p_destination ::"Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> bool"
+definition p_destination :: "Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> bool"
 where
 "p_destination cnf c p_id \<equiv>
    (port_id_name c p_id) \<in> channel_id_get_destinations cnf (port_channel cnf c p_id)"
 
+(*--------------------------------------------------------------------------------------------------*)
 subsection {* Partition Access *}
 
-definition part_set_mode:: "partitions  \<Rightarrow> partition_id \<Rightarrow> partition_mode_type \<Rightarrow> partitions"
-  where
+definition part_set_mode :: "partitions  \<Rightarrow> partition_id \<Rightarrow> partition_mode_type \<Rightarrow> partitions"
+where
 "part_set_mode p p_id pm \<equiv>
   let part = the (p p_id) in            
-        p (p_id:= Some (part\<lparr>part_mode:=pm\<rparr>))
-"
+        p (p_id:= Some (part\<lparr>part_mode:=pm\<rparr>))"
 
-definition part_get_mode:: "partitions  \<Rightarrow> partition_id \<Rightarrow> partition_mode_type"
-  where
+definition part_get_mode :: "partitions  \<Rightarrow> partition_id \<Rightarrow> partition_mode_type"
+where
 "part_get_mode p p_id \<equiv>
-  part_mode (the (p p_id))
-"
+  part_mode (the (p p_id))"
 
-definition part_set_restart:: "partitions  \<Rightarrow> partition_id \<Rightarrow> partition_restart_type \<Rightarrow> partitions"
-  where
+definition part_set_restart :: "partitions  \<Rightarrow> partition_id \<Rightarrow> partition_restart_type \<Rightarrow> partitions"
+where
 "part_set_restart p p_id rm \<equiv>
   let part = the (p p_id) in            
-        p (p_id:= Some (part\<lparr>part_restart:=rm\<rparr>))
-"
+        p (p_id:= Some (part\<lparr>part_restart:=rm\<rparr>))"
 
-definition part_get_restart:: "partitions  \<Rightarrow> partition_id \<Rightarrow> partition_restart_type"
-  where
+definition part_get_restart :: "partitions  \<Rightarrow> partition_id \<Rightarrow> partition_restart_type"
+where
 "part_get_restart p p_id  \<equiv>
-  part_restart (the (p p_id))
-"
+  part_restart (the (p p_id))"
 
 definition part_set_mutex :: "partitions  \<Rightarrow> partition_id \<Rightarrow> mutex \<Rightarrow> partitions"
 where                                           
 "part_set_mutex p p_id m  \<equiv> 
     let part = the (p p_id) in            
-        p (p_id:= Some (part\<lparr>part_mutex:=m\<rparr>))
-"  
+        p (p_id:= Some (part\<lparr>part_mutex:=m\<rparr>))"  
 
 definition part_get_mutex :: "partitions  \<Rightarrow> partition_id \<Rightarrow> mutex"
 where                                           
 "part_get_mutex p p_id  \<equiv>             
-   part_mutex (the (p p_id))
-"
+   part_mutex (the (p p_id))"
 
-definition parts_conf_part_id::"Sys_Config \<Rightarrow> partition_id  \<Rightarrow> Partition_Conf set"
+definition parts_conf_part_id :: "Sys_Config \<Rightarrow> partition_id  \<Rightarrow> Partition_Conf set"
 where                                           
-"parts_conf_part_id cfg p_id \<equiv> {p. p_id = part_id p \<and> p\<in>partconf cfg }
-"
+"parts_conf_part_id cfg p_id \<equiv> {p. p_id = part_id p \<and> p \<in> partconf cfg}"
 
-definition partition_conf::"Sys_Config \<Rightarrow> partition_id \<Rightarrow> Partition_Conf option"
-  where
+definition partition_conf :: "Sys_Config \<Rightarrow> partition_id \<Rightarrow> Partition_Conf option"
+where
 "partition_conf cfg pa_id \<equiv> let parts = parts_conf_part_id cfg pa_id in
                        if parts = {} then None
-                       else Some (the_elem parts)
-"
+                       else Some (the_elem parts)"
 
-definition port_in_part:: "Sys_Config \<Rightarrow> partition_id \<Rightarrow> port_name \<Rightarrow> bool"
+definition port_in_part :: "Sys_Config \<Rightarrow> partition_id \<Rightarrow> port_name \<Rightarrow> bool"
 where
 "port_in_part cfg pa_id p_n \<equiv> 
-  \<exists>p\<in>partconf cfg. pa_id = part_id p \<and> p_n\<in>(part_ports p)
-" 
+  \<exists>p\<in>partconf cfg. pa_id = part_id p \<and> p_n\<in>(part_ports p)" 
 
-definition part_exists::"partitions \<Rightarrow> partition_id \<Rightarrow> bool"
+definition part_exists :: "partitions \<Rightarrow> partition_id \<Rightarrow> bool"
 where
 "part_exists p p_id \<equiv> \<exists>pa. p p_id = Some pa"
-   
-subsection {* Channel  Functions *}
+
+(*--------------------------------------------------------------------------------------------------*)
+subsection {* Vcpu Access *}
+
+definition vcpu_get_acc :: "vcpus \<Rightarrow> vid \<Rightarrow> timer"
+where                                           
+"vcpu_get_acc v v_id  \<equiv>             
+   acc_clock (the (v v_id))"
+
+definition vcpu_set_acc :: "vcpus \<Rightarrow> vid \<Rightarrow> timer \<Rightarrow> vcpus"
+where
+"vcpu_set_acc v v_id acc  \<equiv>
+  let vcpu = the (v v_id) in
+      v (v_id := Some (vcpu\<lparr>acc_clock := acc\<rparr>))"
+
+definition vcpu_get_sched :: "vcpus  \<Rightarrow> vid \<Rightarrow> timer"
+where                                           
+"vcpu_get_sched v v_id  \<equiv>             
+   sched_clock (the (v v_id))"
+
+definition vcpu_set_sched :: "vcpus \<Rightarrow> vid \<Rightarrow> timer \<Rightarrow> vcpus"
+where
+"vcpu_set_sched v v_id sched  \<equiv>
+  let vcpu = the (v v_id) in
+      v (v_id := Some (vcpu\<lparr>sched_clock := sched\<rparr>))"
+
+definition vcpu_exists :: "vcpus \<Rightarrow> vid \<Rightarrow> bool"
+where
+"vcpu_exists v v_id \<equiv> \<exists>vc. v v_id = Some vc"
+
+(*--------------------------------------------------------------------------------------------------*)
+subsection {* Hm Access *}
+
+definition hm_conf_action_set :: "Sys_Config \<Rightarrow> hmevent \<Rightarrow> partition_type \<Rightarrow> Health_Monitor_Conf set"
+  where "hm_conf_action_set cfg h_e p_t \<equiv> {h. h_e = hm_event h \<and> p_t = hm_par h \<and> h \<in> hmconf cfg}"
+
+definition hm_conf_action :: "Sys_Config \<Rightarrow> hmevent \<Rightarrow> partition_type \<Rightarrow> Health_Monitor_Conf option"
+  where "hm_conf_action cfg h_e p_t \<equiv> let hset = hm_conf_action_set cfg h_e p_t in
+        if hset = {} then None
+        else Some (the_elem hset)"
+
+definition syslog_get_mutex :: "syshmlogs \<Rightarrow> mutex"
+  where "syslog_get_mutex syslog \<equiv> logs_mutex syslog"
+
+definition syslog_set_mutex :: "syshmlogs \<Rightarrow> mutex \<Rightarrow> syshmlogs"
+  where "syslog_set_mutex syslog m \<equiv> syslog\<lparr>logs_mutex := m\<rparr>"
+
+(*--------------------------------------------------------------------------------------------------*)
+subsection {* Channel Functions *}
  
 definition channel_get_messages :: "channel \<Rightarrow> Message multiset"
 where
@@ -488,13 +560,6 @@ where
      (Queue q ) \<Rightarrow> q
     |(Samp s t) \<Rightarrow>(case s of Some m \<Rightarrow> {#m#}
                  |_ \<Rightarrow> {#})"
-  
-definition chan_msg_get_time :: "channel \<Rightarrow> timer"
-where
-"chan_msg_get_time ch \<equiv>
-  case (data ch) of 
-     (Queue q ) \<Rightarrow> 0
-    |(Samp s t) \<Rightarrow>t"
 
 definition channel_set_messages :: "channel \<Rightarrow> Message multiset \<Rightarrow> timer \<Rightarrow> channel"
 where
@@ -504,8 +569,7 @@ where
    |Samp m ts \<Rightarrow> 
      (case size msgs of 
        0 \<Rightarrow> ch\<lparr>data:=Samp None t\<rparr>
-      |_ \<Rightarrow> ch\<lparr>data:=Samp (Some (SOME m. m\<in># msgs)) t\<rparr>)
-"
+      |_ \<Rightarrow> ch\<lparr>data:=Samp (Some (SOME m. m\<in># msgs)) t\<rparr>)"
   
 definition channel_insert_message :: "channel \<Rightarrow> Message \<Rightarrow> timer \<Rightarrow> channel"
 where
@@ -513,7 +577,6 @@ where
   case (data ch) of 
     Queue _  \<Rightarrow> channel_set_messages ch ((channel_get_messages ch) +{#m#}) t
    |Samp _ _ \<Rightarrow> channel_set_messages ch {# m #} t"
-
 
 definition channel_remove_message :: "channel \<Rightarrow> Message \<Rightarrow> channel"
 where
@@ -524,16 +587,21 @@ where
     (case s of Some m' \<Rightarrow>
       if m'=m then ch\<lparr>data:= Samp None ts\<rparr>
       else ch
-    | _ \<Rightarrow> ch \<lparr>data := Samp None ts\<rparr>)
-"
+    | _ \<Rightarrow> ch \<lparr>data := Samp None ts\<rparr>)"
 
 definition channel_clear_messages :: "channel \<Rightarrow> channel"
 where
 "channel_clear_messages ch  \<equiv>
    case (data ch) of 
      Queue q \<Rightarrow> ch\<lparr>data:= Queue {#} \<rparr>
-   | Samp _ ts \<Rightarrow> ch\<lparr>data:= Samp None ts\<rparr>
-"
+   | Samp _ ts \<Rightarrow> ch\<lparr>data:= Samp None ts\<rparr>"
+
+definition chan_msg_get_time :: "channel \<Rightarrow> timer"
+where
+"chan_msg_get_time ch \<equiv>
+  case (data ch) of 
+     (Queue q ) \<Rightarrow> 0
+    |(Samp s t) \<Rightarrow>t"
 
 definition channel_get_mutex :: "channel \<Rightarrow> mutex"
 where
@@ -543,24 +611,20 @@ definition channel_set_mutex :: "channel \<Rightarrow> mutex \<Rightarrow> chann
 where
 "channel_set_mutex ch m = ch\<lparr>mut:=m\<rparr>"
 
-
 definition channel_get_bufsize :: "channel \<Rightarrow>  buffer_size"
 where   
 "channel_get_bufsize ch = size (channel_get_messages ch)"
-
        
 definition channel_full :: "Sys_Config \<Rightarrow> communication \<Rightarrow> channel_id  \<Rightarrow> bool"
 where
 "channel_full cnf com ch_id \<equiv> 
    \<exists>ch. (ch\<in> (channels_conf (commconf cnf))) \<and> channel_id ch = ch_id \<and>
-        channel_size ch \<le> channel_get_bufsize (the  (chans com ch_id))
-"
+        channel_size ch \<le> channel_get_bufsize (the  (chans com ch_id))"
     
 definition channel_empty :: "communication \<Rightarrow> channel_id  \<Rightarrow> bool"
 where
 "channel_empty com ch_id \<equiv>   
-   channel_get_bufsize (the (chans com ch_id)) = 0  
-"
+   channel_get_bufsize (the (chans com ch_id)) = 0"
 
 definition chan_sampling
 where
@@ -573,92 +637,84 @@ where
 "chan_queuing ch \<equiv>
   \<not> (chan_sampling ch)"
 
+(*--------------------------------------------------------------------------------------------------*)
+subsection {* Port Functions *}
 
-subsection {* Communication Functions *}
-
-
-
-definition port_get_mutex :: "Sys_Config \<Rightarrow> communication  \<Rightarrow> port_id \<Rightarrow> mutex"
+definition port_get_mutex :: "Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> mutex"
 where
 "port_get_mutex cnf c p_id  \<equiv> 
    let ch_id = port_channel cnf c p_id in
-       channel_get_mutex (the (chans c ch_id))
-"     
+       channel_get_mutex (the (chans c ch_id))"     
  
-definition port_set_mutex :: "Sys_Config \<Rightarrow> communication  \<Rightarrow> port_id \<Rightarrow> mutex \<Rightarrow> communication "
+definition port_set_mutex :: "Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> mutex \<Rightarrow> communication "
 where                                           
 "port_set_mutex cnf c p_id m  \<equiv> 
     let ch_id = port_channel cnf  c p_id;
         ch = the ((chans c) ch_id) in            
-        c\<lparr> chans := (chans c) (ch_id:= Some (channel_set_mutex ch m)) \<rparr>
-"                      
+        c\<lparr> chans := (chans c) (ch_id:= Some (channel_set_mutex ch m))\<rparr>"                      
 
-definition port_insert_message :: "Sys_Config \<Rightarrow> communication  \<Rightarrow> port_id \<Rightarrow> Message \<Rightarrow> timer \<Rightarrow> communication "
+definition port_insert_message :: "Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> Message \<Rightarrow> timer \<Rightarrow> communication "
 where
 "port_insert_message cnf c p_id m t \<equiv> 
    let ch_id = port_channel cnf  c p_id;
         ch = (the ((chans c) ch_id)) in             
-        c\<lparr> chans:= (chans c) (ch_id:= Some (channel_insert_message ch m t)) \<rparr>
-"    
+        c\<lparr> chans:= (chans c) (ch_id:= Some (channel_insert_message ch m t))\<rparr>"    
 
-definition port_get_message :: "Sys_Config \<Rightarrow> communication  \<Rightarrow> port_id \<Rightarrow> Message option"
+definition port_get_message :: "Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> Message option"
 where
 "port_get_message cnf c p_id \<equiv> 
      let ch_id = port_channel cnf  c p_id;
          ch = the ((chans c) ch_id) in             
         if channel_get_messages ch = {#} then 
           None
-        else Some (SOME m. m\<in>#  channel_get_messages ch)
-"
+        else Some (SOME m. m\<in>#  channel_get_messages ch)"
 
-definition port_get_set_message :: "Sys_Config \<Rightarrow> communication  \<Rightarrow> port_id \<Rightarrow> Message multiset"
+definition port_get_set_message :: "Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> Message multiset"
 where
 "port_get_set_message cnf c p_id \<equiv> 
      let ch_id = port_channel cnf c p_id;
          ch = the ((chans c) ch_id) in             
         if channel_get_messages ch = {#} then {#}
-        else {# (SOME m. m\<in>#  channel_get_messages ch) #}
-"
+        else {# (SOME m. m\<in>#  channel_get_messages ch) #}"
 
 definition port_remove_message :: "Sys_Config \<Rightarrow> communication  \<Rightarrow> port_id \<Rightarrow> Message \<Rightarrow> communication"
 where
 "port_remove_message cnf c p_id m \<equiv> 
     let ch_id = port_channel cnf c p_id;
         ch = the ((chans c) ch_id) in                 
-        c\<lparr> chans:= (chans c) (ch_id:= Some (channel_remove_message ch m)) \<rparr>         
-       
-"
+        c\<lparr> chans:= (chans c) (ch_id:= Some (channel_remove_message ch m)) \<rparr>"
 
 definition port_clear_messages :: "Sys_Config \<Rightarrow> communication  \<Rightarrow> port_id \<Rightarrow>  communication"
 where
 "port_clear_messages cnf c p_id  \<equiv> 
     let ch_id = port_channel cnf c p_id;
         ch = the ((chans c) ch_id) in                 
-        c\<lparr> chans:= (chans c) (ch_id:= Some (channel_clear_messages ch)) \<rparr>         
-       
-"
+        c\<lparr> chans:= (chans c) (ch_id:= Some (channel_clear_messages ch)) \<rparr>"
 
 definition port_get_messages :: "Sys_Config \<Rightarrow> communication  \<Rightarrow> port_id \<Rightarrow> Message multiset"
 where
 "port_get_messages cnf c p_id \<equiv>
    let ch_id = port_channel cnf c p_id;
         ch = the ((chans c) ch_id) in               
-      channel_get_messages ch
-"             
+      channel_get_messages ch"             
 
 definition port_full :: "Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> bool"
 where
 "port_full cnf c p_id \<equiv>
     let ch_id = port_channel cnf c p_id in
-       channel_full cnf c ch_id
-"
+       channel_full cnf c ch_id"
 
 definition port_empty :: "Sys_Config \<Rightarrow>  communication \<Rightarrow> port_id \<Rightarrow> bool"
 where
 "port_empty cnf c p_id \<equiv>
     let ch_id = port_channel cnf c p_id in       
-       channel_empty c ch_id
-"
+       channel_empty c ch_id"
+
+definition port_elem_num :: "Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> nat"
+where
+"port_elem_num cnf c p_id \<equiv>
+    let ch_id = port_channel cnf c p_id in
+       channel_get_bufsize (the (chans c ch_id))"
 
 definition set_que_aux :: "Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> 
                               (channel_id \<Rightarrow> Message multiset) \<Rightarrow> Message multiset \<Rightarrow> 
@@ -666,142 +722,151 @@ definition set_que_aux :: "Sys_Config \<Rightarrow> communication \<Rightarrow> 
 where
 "set_que_aux cnf c  p_id aux m \<equiv>
   let ch_id = port_channel cnf c p_id in 
-    aux(ch_id:= m)
-"
+    aux(ch_id:= m)"
 
 definition get_que_aux :: "Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> (channel_id \<Rightarrow> Message multiset) \<Rightarrow> 
                              Message multiset"
 where
 "get_que_aux cnf c p_id aux \<equiv>
   let ch_id = port_channel cnf c p_id in 
-    (aux ch_id)
-"
+    (aux ch_id)"
 
-definition port_max_size::"Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> nat "
-  where
-    "port_max_size cnf com p_id \<equiv> channel_msg_size (get_channel cnf (port_channel cnf com p_id))"
-    
-definition port_get_msg_tim::"Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> timer "
-    where
-    "port_get_msg_tim cnf com p_id \<equiv> 
-    chan_msg_get_time (the (chans com (port_channel cnf com p_id)))"    
-    
-definition port_refresh_tim::"Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> timer "
-    where
-    "port_refresh_tim cnf com p_id \<equiv> timer (the (ports com (port_id_name com p_id)))"
- 
-definition fresh_port_id::"communication \<Rightarrow> port_id"    
-  where
-   "fresh_port_id com \<equiv> SOME p_id. \<nexists>p. port_exists com p \<and> 
-                                     (\<exists>pid. portid (the ((ports com) p)) = Some pid) \<and> 
-                                     portid (the ((ports com) p)) = Some p_id"
-      
-subsection {* Scheduler abstraction *}
-
-definition current ::"scheduler \<Rightarrow> partition_id"
+definition port_max_size :: "Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> nat "
 where
-"current sch \<equiv> sch"
+"port_max_size cnf com p_id \<equiv> channel_msg_size (get_channel cnf (port_channel cnf com p_id))"
+    
+definition port_get_msg_tim :: "Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> timer "
+where
+"port_get_msg_tim cnf com p_id \<equiv> 
+chan_msg_get_time (the (chans com (port_channel cnf com p_id)))"    
+    
+definition port_refresh_tim :: "Sys_Config \<Rightarrow> communication \<Rightarrow> port_id \<Rightarrow> timer "
+where
+"port_refresh_tim cnf com p_id \<equiv> timer (the (ports com (port_id_name com p_id)))"
+ 
+definition fresh_port_id :: "communication \<Rightarrow> port_id"    
+where
+"fresh_port_id com \<equiv> SOME p_id. \<nexists>p. port_exists com p \<and> 
+                                 (\<exists>pid. portid (the ((ports com) p)) = Some pid) \<and> 
+                                 portid (the ((ports com) p)) = Some p_id"     
 
-                                                                                         
+(*--------------------------------------------------------------------------------------------------*)                                                                          
 subsection {* Lemmas about removing messages *}
 
 definition conf_wit :: Sys_Config
 where 
 "conf_wit \<equiv> \<lparr> partconf = {}, 
-                        commconf = \<lparr> ports_conf = {}, channels_conf = {}\<rparr>,
-                        procs = 1
-                       \<rparr>" 
+              commconf = \<lparr> ports_conf = {}, channels_conf = {}\<rparr>,
+              schedule_order = [([],0)],
+              procs = 1,
+              vcpuconf = {},
+              hmconf = {}\<rparr>" 
 
 consts conf :: "Sys_Config"
-                     
 specification (conf) 
   n_n: "procs conf > 0"
-  port_id_diff:"\<forall>p1 p2. p1\<noteq>p2 \<and> 
-                        p1 \<in> ports_conf (commconf conf) \<and> p2 \<in> ports_conf (commconf conf) \<longrightarrow> 
-                       port_name p1 \<noteq> port_name p2"
-  ch_id_diff: "\<forall>ch1 ch2. ch1\<noteq>ch2 \<and> 
-                        ch1 \<in> channels_conf (commconf conf) \<and> ch2 \<in> channels_conf (commconf conf) \<longrightarrow> 
-                  channel_id ch1 \<noteq> channel_id ch2"
-  part_id_diff: "\<forall>p1 p2. p1\<noteq>p2 \<and> 
-                        p1\<in>partconf conf \<and> p2\<in>partconf conf \<longrightarrow>
-                   part_id p1\<noteq>part_id p2 \<and> part_name p1 \<noteq> part_name p2 \<and>
-                   part_ports p1 \<inter> part_ports p2 ={}" 
-  scdests_not_emp: "\<forall>ch\<in>(channels_conf (commconf conf)). 
-                      channel_destination ch \<noteq>{}" 
-  src_not_dest: "\<forall>ch\<in>(channels_conf (commconf conf)). 
-                   channel_valid_ports ch "
-  port_disj: "\<forall>ch1 ch2. ch1\<noteq>ch2 \<and> ch1\<in>(channels_conf (commconf conf)) \<and> 
-                        ch2\<in>(channels_conf (commconf conf)) \<longrightarrow>
-                           channel_ports ch1 \<inter> channel_ports ch2 = {}"
-  no_disconn_port:"\<forall>p\<in>ports_conf (commconf conf). 
-                     \<exists>ch\<in>(channels_conf (commconf conf)).
-                        port_name p\<in>channel_ports ch"
-  no_disconn_ch: "\<forall>ch\<in>channels_conf (commconf conf). 
-                    \<forall>p_id \<in> channel_ports ch.
-                      \<exists>p\<in>(ports_conf (commconf conf)).
-                        port_name p=p_id"
-  no_disconn_part:"\<forall>part\<in>(partconf conf).   
-                     \<forall>p_name\<in>part_ports part.                  
-                        \<exists>p\<in>(ports_conf (commconf conf)).
-                           port_name p= p_name"
-  same_type:"\<forall>ch\<in>(channels_conf (commconf conf)). 
-               \<forall>p_id \<in> channel_ports ch.                  
-                 channel_queuing ch = port_queuing (get_port conf p_id)"
-  same_direction_source:"\<forall>ch\<in>(channels_conf (commconf conf)).                     
-                           port_dir (get_port conf (channel_source ch)) = SOURCE"
-  same_direction_destination:"\<forall>ch\<in>(channels_conf (commconf conf)). 
-                                 \<forall>p_id \<in> channel_destination ch. 
-                                   port_dir (get_port conf p_id) = DESTINATION"  
-  finite_conf_ports:"finite (ports_conf (commconf conf))"
-  finite_conf_channels:"finite (channels_conf (commconf conf))"
-  finite_conf_parts:"finite (partconf conf)"
+  port_id_diff: "\<forall>p1 p2. p1 \<noteq> p2 \<and>
+                         p1 \<in> ports_conf (commconf conf) \<and> p2 \<in> ports_conf (commconf conf) \<longrightarrow> 
+                         port_name p1 \<noteq> port_name p2"
+  ch_id_diff: "\<forall>ch1 ch2. ch1 \<noteq> ch2 \<and> 
+                         ch1 \<in> channels_conf (commconf conf) \<and> ch2 \<in> channels_conf (commconf conf) \<longrightarrow> 
+                         channel_id ch1 \<noteq> channel_id ch2"
+  part_id_diff: "\<forall>p1 p2. p1 \<noteq> p2 \<and> 
+                         p1 \<in> partconf conf \<and> p2 \<in> partconf conf \<longrightarrow>
+                         part_id p1 \<noteq> part_id p2 \<and> part_name p1 \<noteq> part_name p2 \<and>
+                         part_ports p1 \<inter> part_ports p2 = {}" 
+  scdests_not_emp: "\<forall>ch \<in> (channels_conf (commconf conf)). channel_destination ch \<noteq> {}" 
+  src_not_dest: "\<forall>ch \<in> (channels_conf (commconf conf)). channel_valid_ports ch"
+  port_disj: "\<forall>ch1 ch2. ch1 \<noteq> ch2 \<and>
+                        ch1 \<in> (channels_conf (commconf conf)) \<and> 
+                        ch2 \<in> (channels_conf (commconf conf)) \<longrightarrow>
+                        channel_ports ch1 \<inter> channel_ports ch2 = {}"
+  no_disconn_port: "\<forall>p \<in> ports_conf (commconf conf).
+                    \<exists>ch \<in> (channels_conf (commconf conf)).
+                    port_name p \<in> channel_ports ch"
+  no_disconn_ch: "\<forall>ch \<in> channels_conf (commconf conf). 
+                  \<forall>p_id \<in> channel_ports ch.
+                  \<exists>p \<in> (ports_conf (commconf conf)).
+                  port_name p = p_id"
+  no_disconn_part: "\<forall>part \<in> (partconf conf).   
+                    \<forall>p_name \<in> part_ports part.                  
+                    \<exists>p\<in>(ports_conf (commconf conf)).
+                    port_name p = p_name"
+  same_type: "\<forall>ch \<in> (channels_conf (commconf conf)). 
+              \<forall>p_id \<in> channel_ports ch.                  
+              channel_queuing ch = port_queuing (get_port conf p_id)"
+  same_direction_source: "\<forall>ch \<in> (channels_conf (commconf conf)).                     
+                          port_dir (get_port conf (channel_source ch)) = SOURCE"
+  same_direction_destination: "\<forall>ch \<in> (channels_conf (commconf conf)). 
+                               \<forall>p_id \<in> channel_destination ch. 
+                               port_dir (get_port conf p_id) = DESTINATION"  
+  finite_conf_ports: "finite (ports_conf (commconf conf))"
+  finite_conf_channels: "finite (channels_conf (commconf conf))"
+  finite_conf_parts: "finite (partconf conf)"
+  finite_conf_vcpus: "finite (vcpuconf conf)"
+  sched_len: "length (schedule_order conf) = procs conf"
+  sched_core_times: "\<forall>i<procs conf. \<forall>m<length (fst((schedule_order conf)!i)). \<forall>n<length (fst((schedule_order conf)!i)). 
+                    m < n \<longrightarrow> fst(snd(fst((schedule_order conf)!i)!m)) < fst(snd(fst((schedule_order conf)!i)!n))"
+  sched_core_time_mtw: "\<forall>i<procs conf. length (fst((schedule_order conf)!i)) \<noteq> 0 \<longrightarrow> 
+                       fst(snd(last (fst((schedule_order conf)!i)))) < snd((schedule_order conf)!i)"
+  sched_core_part: "\<forall>i<procs conf. \<forall>n<length (fst ((schedule_order conf)!i)). 
+                   \<exists>p \<in> (partconf conf). fst(fst((schedule_order conf)!i)!n) = part_id p"
+  vcpu_core_vid: "\<forall>i<procs conf. \<forall>n<length (fst ((schedule_order conf)!i)).
+                 \<exists>v \<in> (vcpuconf conf). snd(snd(fst((schedule_order conf)!i)!n)) = vcpu_id v"
+  vcpu_id_diff: "\<forall>v1 v2. v1 \<noteq> v2 \<and> v1 \<in> vcpuconf conf \<and> v2 \<in> vcpuconf conf \<longrightarrow>
+                   vcpu_id v1 \<noteq> vcpu_id v2"
+  hm_diff: "\<nexists>h1 h2. h1 \<in> hmconf conf \<and> h2 \<in> hmconf conf \<and> h1 \<noteq> h2 \<and>
+                    hm_event h1 = hm_event h2 \<and> hm_par h1 = hm_par h2 \<and> hm_action h1 = hm_action h2"
   apply (rule exI[of _ conf_wit])   
   by (simp add: conf_wit_def)
         
-
+definition current :: "nat \<Rightarrow> ptw_id \<Rightarrow> partition_id"
+where
+"current i ptw \<equiv> fst ((fst ((schedule_order conf)!i)) ! ptw)"
    
-definition state_conf :: "'a vars_scheme \<Rightarrow> bool"
+definition state_conf :: "'a vars_commu_scheme \<Rightarrow> bool"
 where
 "state_conf s \<equiv>
-   (\<forall>ch\<in>(channels_conf (commconf conf)). 
-     \<exists>ch_s. chans (communication_' s) (channel_id ch) = Some ch_s \<and>                               
-                  channel_queuing ch = chan_queuing  ch_s) \<and>
-    (\<forall>p \<in> (ports_conf (commconf conf)). port_exists (communication_' s) (port_name p)) \<and>
-    (\<forall>p_n. port_exists (communication_' s) p_n \<longrightarrow> (\<exists>p. p\<in>(ports_conf (commconf conf)) \<and> port_name p = p_n )) \<and>    
-     (\<forall>p_id p1 p2.
-        port_exists (communication_' s) p1 \<and> port_exists (communication_' s) p2 \<and>  
-        portid (the (ports (communication_' s) p1)) = Some p_id \<and>
-        portid (the (ports (communication_' s) p2)) = Some p_id \<longrightarrow>  
-        p1=p2)  \<and>
-    procs conf = length (locals_' s)
- (*\<and>
-    (\<forall>i<length (locals_' s). \<exists>p\<in>(partconf conf).
-                              part_id p = current ((locals_' s)!i) )*)
-"
+   procs conf = length (locals_' s) \<and>
+   (\<forall>ch \<in> (channels_conf (commconf conf)). \<exists>ch_s. chans (communication_' s) (channel_id ch) = Some ch_s \<and> channel_queuing ch = chan_queuing  ch_s) \<and>
+   (\<forall>p \<in> (ports_conf (commconf conf)). port_exists (communication_' s) (port_name p)) \<and>
+   (\<forall>p_n. port_exists (communication_' s) p_n \<longrightarrow> (\<exists>p. p\<in>(ports_conf (commconf conf)) \<and> port_name p = p_n )) \<and>    
+   (\<forall>p_id p1 p2.
+     port_exists (communication_' s) p1 \<and> port_exists (communication_' s) p2 \<and>  
+     portid (the (ports (communication_' s) p1)) = Some p_id \<and>
+     portid (the (ports (communication_' s) p2)) = Some p_id \<longrightarrow>  
+     p1 = p2)"
 
-definition part_state_conf ::  "'b vars_part_scheme \<Rightarrow> bool"
+definition part_state_conf :: "'b vars_part_scheme \<Rightarrow> bool"
 where
 "part_state_conf s \<equiv> 
   (\<forall>p \<in> (partconf conf). part_exists (partitions_' s) (part_id p)) \<and>
-  (\<forall>p_id. part_exists (partitions_' s) p_id \<longrightarrow> (\<exists>p. p\<in>(partconf conf) \<and> part_id p = p_id )) \<and>
-   procs conf = length (locals_' s)
- "
+  (\<forall>p_id. part_exists (partitions_' s) p_id \<longrightarrow> (\<exists>p. p\<in>(partconf conf) \<and> part_id p = p_id)) \<and>
+   procs conf = length (locals_' s)"
 
-definition state_conf1 :: "'b vars_scheme \<Rightarrow> Port set \<Rightarrow> bool"
+definition vcpu_state_conf :: "'c vars_vcpu_scheme \<Rightarrow> bool"
+where
+"vcpu_state_conf s \<equiv> 
+  (\<forall>v \<in> (vcpuconf conf). vcpu_exists (vcpus_' s) (vcpu_id v)) \<and>
+  (\<forall>v_id. vcpu_exists (vcpus_' s) v_id \<longrightarrow> (\<exists>v. v\<in>(vcpuconf conf) \<and> vcpu_id v = v_id)) \<and>
+   procs conf = length (locals_' s)"
+
+definition schedule_state_conf :: "'d vars_locals_scheme \<Rightarrow> bool"
+where
+"schedule_state_conf s \<equiv> 
+  (\<forall>i< length (locals_' s). schedule ((locals_' s)!i) < length (fst((schedule_order conf)!i))) \<and>
+   procs conf = length (locals_' s)"
+
+definition state_conf1 :: "'a vars_commu_scheme \<Rightarrow> Port set \<Rightarrow> bool"
 where
 "state_conf1 s pts \<equiv>
-   
-    (\<forall>p \<in> pts. port_exists (communication_' s) (port_name p)) \<and>
-    (\<forall>p_n. port_exists (communication_' s) p_n \<longrightarrow> (\<exists>p. p\<in>pts \<and> port_name p = p_n )) \<and>    
-     (\<forall>p_id p1 p2.
+  (\<forall>p \<in> pts. port_exists (communication_' s) (port_name p)) \<and>
+  (\<forall>p_n. port_exists (communication_' s) p_n \<longrightarrow> (\<exists>p. p\<in>pts \<and> port_name p = p_n )) \<and>    
+  (\<forall>p_id p1 p2.
         port_exists (communication_' s) p1 \<and> port_exists (communication_' s) p2 \<and>  
         portid (the (ports (communication_' s) p1)) = Some p_id \<and>
         portid (the (ports (communication_' s) p2)) = Some p_id \<longrightarrow>  
-        p1=p2)  
- (*\<and>
-    (\<forall>i<length (locals_' s). \<exists>p\<in>(partconf conf).
-                              part_id p = current ((locals_' s)!i) )*)
-"
+        p1 = p2)"
 
 (* We establish these lemmas after we define the specification *)
     
@@ -837,9 +902,8 @@ lemma finite_ids:
 "state_conf s \<Longrightarrow>
 finite {n.  (\<exists>x. (ports (communication_' s)) n = Some x)}"
 by (auto simp add: dom_def dest: finite_ports)
-
-    
- lemma finite_pids:
+   
+lemma finite_pids:
  assumes a0: "state_conf s" 
  shows "finite ( {pid. (port_open (communication_' s) pid)})"
  proof-
@@ -847,19 +911,18 @@ by (auto simp add: dom_def dest: finite_ports)
      "{pid. port_open (communication_' s) pid} = 
       {pid. (\<exists>n y p_id p. (ports (communication_' s)) n = Some y \<and> 
                          p = the ((ports (communication_' s)) n) \<and> 
-                         (portid p = Some p_id) \<and> pid=the (portid p))}
-       "
+                         (portid p = Some p_id) \<and> pid=the (portid p))}"
    unfolding port_open_def port_exists_def
    by auto
   thus  ?thesis  
   using a0 by (auto dest: finite_ids) 
 qed   
    
-lemma fresh_port_pids:"state_conf s\<Longrightarrow> 
+lemma fresh_port_pids:
+  "state_conf s \<Longrightarrow> 
        \<exists>z. z\<notin>{pid. (port_open (communication_' s) pid)}"
   using ex_new_if_finite finite_pids by fastforce
-
-    
+ 
 lemma port_open_port_exists:
    "port_open c p_id \<Longrightarrow>
     \<exists>p. port_exists c p"
@@ -893,8 +956,7 @@ proof-
     using port_name_open_unique[OF a0 a1] by auto  
   thus ?thesis  
   using the_equality[of _ pn'] a2 pe unfolding port_id_name_def
-  by (metis (mono_tags, lifting) ) 
-   
+  by (metis (mono_tags, lifting) )   
 qed   
   
 lemma port_open_port_conf:
@@ -903,7 +965,7 @@ lemma port_open_port_conf:
    \<exists>p. p\<in> (ports_conf (commconf conf)) \<and> port_name p = port_id_name (communication_' s) p_id"  
   using port_id_name_port  
   unfolding state_conf_def port_exists_def 
-  by blast
+  by fastforce
     
 lemma port_open_unique_port_conf:
   "state_conf s \<Longrightarrow>
@@ -942,7 +1004,8 @@ lemma port_in_part_ex_port_unique:
    using a0 a1 a2 a3  part_id_diff
    by (metis insert_disjoint(1) mk_disjoint_insert port_id_in_part_def)
 
-lemma port_in_part_port_exists: "state_conf s \<Longrightarrow>
+lemma port_in_part_port_exists: 
+  "state_conf s \<Longrightarrow>
        port_in_part conf p_id port_n \<Longrightarrow>
        port_exists (communication_' s) port_n"
   unfolding port_in_part_def port_exists_def state_conf_def
@@ -981,7 +1044,6 @@ using port_open_unique_port_conf
     by blast 
 qed
     
-  
 lemma exist_only_one_channel_id: 
   assumes a0:"state_conf s" and
    a1:"port_open (communication_' s) p_id" 
@@ -993,8 +1055,6 @@ lemma exist_only_one_channel_id:
     unfolding state_conf_def
   by metis   
 
- 
-    
 lemma only_ch_id:
 "ch_id =  channel_id ch' \<and>
  ch_id' = channel_id ch' \<Longrightarrow>
@@ -1006,8 +1066,7 @@ lemma only_ch_ch_id:
        ch_id =  channel_id ch \<Longrightarrow>
        ch = (THE ch. (ch\<in> (channels_conf (commconf conf))) \<and> channel_id ch = ch_id)"
 by (metis (mono_tags, lifting) ch_id_diff the_equality) 
-   
- 
+
 lemma exist_port_in_channel: 
   "state_conf s \<Longrightarrow>
    port_open (communication_' s) p_id \<Longrightarrow>
@@ -1023,7 +1082,6 @@ lemma exist_only_one_quechannel:
   shows   "ch_id1 = ch_id2"
   using a0 exist_only_one_channel 
   unfolding port_in_channel_def port_name_in_channel_def by auto
-
 
 lemma exist_only_one_quechannel': 
   assumes a0:"state_conf s" and
@@ -1079,9 +1137,8 @@ proof -
    by fastforce
 qed
 
-
-lemma port_channel:"
-   state_conf s \<Longrightarrow>
+lemma port_channel:
+  "state_conf s \<Longrightarrow>
    port_open (communication_' s) p_id \<Longrightarrow>
    port_in_channel conf (communication_' s) p_id ch \<Longrightarrow> 
    port_channel conf (communication_' s) p_id = ch"
@@ -1089,17 +1146,15 @@ unfolding port_channel_def
 using  exist_only_one_quechannel
 by blast
 
-lemma port_in_channel_eq_port_channel:"
-   state_conf s \<Longrightarrow>
+lemma port_in_channel_eq_port_channel:
+  "state_conf s \<Longrightarrow>
    port_open (communication_' s) p_id \<Longrightarrow>
    port_in_channel conf (communication_' s) p_id ch \<Longrightarrow> 
    port_channel conf (communication_' s) p_id = ch1 \<Longrightarrow>
    ch = ch1"
 unfolding port_channel_def 
 using port_channel port_channel_def by blast
-  
-  
-  
+
 lemma port_unique_channel:
 "state_conf s \<Longrightarrow>
 port_open (communication_' s) p_id \<Longrightarrow>             
@@ -1108,13 +1163,15 @@ port_open (communication_' s) p_id \<Longrightarrow>
 using port_exist_unique_channel port_channel 
   by blast
     
-lemma port_channel_exists_channel:"port_in_channel conf (communication_' s) p_id ch_id \<Longrightarrow>
+lemma port_channel_exists_channel:
+  "port_in_channel conf (communication_' s) p_id ch_id \<Longrightarrow>
        \<exists>ch. (ch\<in> (channels_conf (commconf conf))) \<and> channel_id ch = ch_id"    
   unfolding state_conf_def port_in_channel_def port_name_in_channel_def port_id_name_def
     port_open_def port_exists_def
   by auto
     
-lemma port_channel_channel_id:"port_in_channel conf (communication_' s) p_id ch_id \<Longrightarrow>
+lemma port_channel_channel_id:
+  "port_in_channel conf (communication_' s) p_id ch_id \<Longrightarrow>
         (ch1\<in> (channels_conf (commconf conf))) \<and> channel_id ch1 = ch_id \<Longrightarrow>
         (ch2\<in> (channels_conf (commconf conf))) \<and> channel_id ch2 = ch_id \<Longrightarrow>
        ch1 = ch2"   
@@ -1145,7 +1202,6 @@ lemma port_max_size_port:
 unfolding port_max_size_def get_channel_def
 using port_open_channel_unique_channel[OF a0 a1] only_ch_ch_id by fastforce
 
-  
 lemma queuing_or_sampling_port:
  "port_sampling p \<or> port_queuing p"
 by (cases p, auto)
@@ -1183,8 +1239,7 @@ lemma p_queuing_port_queuing:"state_conf s \<Longrightarrow>
       p_queuing conf (communication_' s) p_id \<Longrightarrow> 
       \<exists>p. (p\<in> (ports_conf (commconf conf))) \<and> 
       port_id_name (communication_' s) p_id  = port_name p \<and> 
-      port_queuing p
-"
+      port_queuing p"
 proof -
   assume a0: "state_conf s" and
          a1:"port_open (communication_' s) p_id" and
@@ -1210,8 +1265,7 @@ lemma p_sampling_port_sampling:"state_conf s \<Longrightarrow>
       p_sampling conf (communication_' s) p_id \<Longrightarrow> 
       \<exists>p. (p\<in> (ports_conf (commconf conf))) \<and> 
       port_id_name (communication_' s) p_id  = port_name p \<and> 
-      port_sampling p
-"
+      port_sampling p"
 proof -
   assume a0: "state_conf s" and
          a1:"port_open (communication_' s) p_id" and
@@ -1230,17 +1284,14 @@ proof -
     by (metis (no_types, lifting) )
   then show ?thesis using same_type ch p
      no_c_sampling_queuing queuing_or_sampling_port by fastforce
-    
 qed   
     
-
 lemma p_queuing_ch_id_queuing:
      "state_conf s \<Longrightarrow>
       port_open (communication_' s) p_id \<Longrightarrow>
       p_queuing conf (communication_' s) p_id \<Longrightarrow> 
       port_in_channel conf (communication_' s) p_id ch_id \<Longrightarrow>      
-      ch_id_queuing conf ch_id
-"
+      ch_id_queuing conf ch_id"
   using port_channel unfolding p_queuing_def by auto
   
 lemma p_queuing_ch_id_queuing':
@@ -1249,23 +1300,21 @@ lemma p_queuing_ch_id_queuing':
    p_queuing conf (communication_' s) p_id \<Longrightarrow>
    ch_id_queuing conf (port_channel conf (communication_' s) p_id)"
   using port_channel 
-  unfolding p_queuing_def  by auto   
+  unfolding p_queuing_def by auto   
 
 lemma p_sampling_ch_id_sampling:
      "state_conf s \<Longrightarrow>
       port_open (communication_' s) p_id \<Longrightarrow>      
       p_sampling conf (communication_' s) p_id \<Longrightarrow> 
       port_in_channel conf (communication_' s)  p_id ch_id \<Longrightarrow>      
-      ch_id_sampling conf ch_id
-"
+      ch_id_sampling conf ch_id"
   using port_channel unfolding p_sampling_def by auto
     
  lemma p_sampling_ch_id_sampling':
      "state_conf s \<Longrightarrow>
       port_open (communication_' s) p_id \<Longrightarrow>      
       p_sampling conf (communication_' s) p_id \<Longrightarrow>       
-      ch_id_sampling conf (port_channel conf (communication_' s) p_id)
-"
+      ch_id_sampling conf (port_channel conf (communication_' s) p_id)"
 using port_channel unfolding p_sampling_def by auto
 
 lemma p_queuing_chan_queuing:
@@ -1293,7 +1342,7 @@ lemma p_chan:
          a0':" port_open (communication_' s) p_id" and         
          a2: "port_in_channel conf  (communication_' s) p_id ch_id"          
        shows   "\<exists>chan. chans (communication_' s) ch_id = Some chan" 
-  using a0 a2 port_in_channel_get_channel state_conf_def by fastforce
+  using a0 a2 port_in_channel_get_channel state_conf_def by fast
 
 lemma ch_id_queuing:
 "state_conf x \<Longrightarrow>
@@ -1339,8 +1388,6 @@ lemma queuing_remove:
 unfolding channel_get_messages_def channel_remove_message_def channel_set_messages_def
 by (cases "data ch",auto simp add: diff_single_trivial option.case_eq_if)
 
-
-
 lemma port_buffer_remove:
   "port_get_messages conf (port_remove_message conf (communication_' s) p_id m) p_id =
    (port_get_messages conf  (communication_' s) p_id) -{# m #}"
@@ -1366,32 +1413,28 @@ lemma get_port_unfold:
       port_id_name (communication_' s) p_id"
   using get_port_name_unfold port_open_unique_port_conf by fast  
     
-
 lemma not_port_empty_size_messages_not_zero:
-" \<not> port_empty conf com p_id \<Longrightarrow>
-   size (port_get_messages conf com p_id ) > 0
-"
+  "\<not> port_empty conf com p_id \<Longrightarrow>
+   size (port_get_messages conf com p_id ) > 0"
   unfolding  port_empty_def channel_empty_def
              channel_get_bufsize_def  port_get_messages_def 
   by (simp add: nonempty_has_size)  
     
-lemma port_max_size:"state_conf s \<Longrightarrow>
+lemma port_max_size:
+  "state_conf s \<Longrightarrow>
        port_open (communication_' s) p_id \<Longrightarrow>
        \<exists>!n. n = port_max_size conf (communication_' s) p_id"
   by auto
 
-
 lemma not_port_empty_buffer_elem:
-"\<not> port_empty conf com p \<Longrightarrow> 
-    \<exists>x. x \<in># port_get_messages conf com p
-" 
+  "\<not> port_empty conf com p \<Longrightarrow> 
+    \<exists>x. x \<in># port_get_messages conf com p" 
 using not_port_empty_size_messages_not_zero
 by (metis Suc_pred size_eq_Suc_imp_elem) 
 
 lemma not_port_empty_get_some_message:
-"\<not> port_empty conf com p_id \<Longrightarrow> 
-  \<exists>m.  port_get_message conf com p_id = Some m
-"
+  "\<not> port_empty conf com p_id \<Longrightarrow> 
+  \<exists>m.  port_get_message conf com p_id = Some m"
 by (simp add: channel_empty_def channel_get_bufsize_def port_empty_def port_get_message_def)
 
 lemma insert_message_inc_buf_size:        
@@ -1411,9 +1454,6 @@ unfolding channel_get_bufsize_def channel_remove_message_def
           channel_set_messages_def channel_get_messages_def 
           chan_queuing_def chan_sampling_def
  by (cases "data ch", auto simp add: size_mset_mono)
- 
-
-
 
 lemma insert_message_sampchannel:        
 "chan_sampling ch \<Longrightarrow>
@@ -1425,12 +1465,11 @@ unfolding  channel_get_bufsize_def channel_insert_message_def
 by (cases "data ch", auto)
 
 lemma not_sampport_full_size:
-" channel_sampling ch \<Longrightarrow>
+  "channel_sampling ch \<Longrightarrow>
   (ch\<in> (channels_conf (commconf conf))) \<and> channel_id ch = ch_id \<Longrightarrow>
   state_conf s \<Longrightarrow>
   size (channel_get_messages (channel_insert_message (the (chans (communication_' s) ch_id)) m t)) \<le>
-  channel_size ch                
- "
+  channel_size ch"
 proof -
   assume a0:" channel_sampling ch" and
          a1:" (ch\<in> (channels_conf (commconf conf))) \<and> channel_id ch = ch_id" and
@@ -1526,12 +1565,11 @@ proof-
 qed
   
 lemma queuing_port_clear:
-" state_conf  s \<Longrightarrow>
+  "state_conf  s \<Longrightarrow>
     port_open (communication_' s) p_id \<Longrightarrow>
    p_queuing conf (communication_' s) p_id \<Longrightarrow>      
    port_get_messages conf 
-         (port_clear_messages conf (communication_' s) p_id ) p_id = {#}
-"
+         (port_clear_messages conf (communication_' s) p_id ) p_id = {#}"
 proof -
  assume a0: "state_conf  s" and
          a1: " port_open (communication_' s) p_id" and
@@ -1563,14 +1601,14 @@ lemma port_get_set_mutex:
         port_in_channel_def port_id_name_def port_exists_def using channel_get_set_mutex
    by auto
 
-lemma port_channl_eq_pid:"
-ports (communication_' x) = ports (communication_' y) \<Longrightarrow> 
+lemma port_channl_eq_pid:
+  "ports (communication_' x) = ports (communication_' y) \<Longrightarrow> 
   port_channel conf (communication_' x) pid = 
   port_channel conf (communication_' y) pid"                                
  unfolding port_channel_def port_in_channel_def port_id_name_def port_exists_def by auto
      
-lemma port_channl_eq_ports:"
-ports (communication_' x) = ports (communication_' y) \<Longrightarrow> 
+lemma port_channl_eq_ports:
+  "ports (communication_' x) = ports (communication_' y) \<Longrightarrow> 
   port_channel conf (communication_' x) (pt (locals_' x ! i)) = 
   port_channel conf (communication_' y) (pt (locals_' x ! i))"                                
  using port_channl_eq_pid by auto
@@ -1583,10 +1621,8 @@ lemma unique_p_parts_conf_part_id:
   using part_id_diff by auto
 
 lemma part_id_in_parts_singleton:
-"
- parts_conf_part_id conf p_id\<noteq>{} \<Longrightarrow>
- is_singleton (parts_conf_part_id conf p_id)
-" 
+  "parts_conf_part_id conf p_id\<noteq>{} \<Longrightarrow>
+  is_singleton (parts_conf_part_id conf p_id)" 
   using part_id_diff is_singletonI' unique_p_parts_conf_part_id
   by metis 
 
@@ -1595,7 +1631,6 @@ lemma part_exists_part_conf:
   a0:"part_exists (partitions_' s) p_id" and
   a1:"part_state_conf s" 
 shows "\<exists>p. partition_conf conf p_id = Some p"
-
 proof -
   have "parts_conf_part_id conf p_id\<noteq>{}" 
     using a0 a1 unfolding part_state_conf_def parts_conf_part_id_def
@@ -1610,7 +1645,6 @@ definition pre_comm
 where
 "pre_comm \<equiv> \<lbrace>\<forall>ch_id ch.  
               ((chans \<acute>communication) ch_id ) = Some ch \<longrightarrow>
-              channel_get_mutex ch = 0\<rbrace>    
-"
-  
+              channel_get_mutex ch = 0\<rbrace>"
+ 
 end

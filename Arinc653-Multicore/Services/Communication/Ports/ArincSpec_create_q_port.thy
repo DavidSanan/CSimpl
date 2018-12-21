@@ -27,7 +27,7 @@ USA
 theory ArincSpec_create_q_port
 
 imports "ArincPort" 
-begin  
+begin 
   
 section {* tests *}
  
