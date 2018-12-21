@@ -13,15 +13,17 @@ theory Sparc_VCG
 imports Main Sparc_Types Sparc_Instruction "Lib.NonDetMonadVCG"
 begin
 
-lemma "\<lbrace> Q \<rbrace> a \<lbrace> R \<rbrace>"
+lemma get_curr_win_wp:"\<lbrace>(\<lambda>\<sigma>. Q (ucast (get_CWP (cpu_reg_val PSR \<sigma>))) \<sigma>)  \<rbrace> 
+        ((get_curr_win ())::(('a::len0) sparc_state, 'a word) nondet_monad) 
+ \<lbrace> Q \<rbrace>"
+  unfolding get_curr_win_def 
+  by auto
 
-text {* Get the current window from the PSR *}
-definition get_curr_win::"unit \<Rightarrow> ('a,('a::len0 window_size)) sparc_state_monad"
-where "get_curr_win _ \<equiv> 
-  do
-    curr_win \<leftarrow> gets (\<lambda>s. (ucast (get_CWP (cpu_reg_val PSR s))));
-    return curr_win 
-  od"
+lemma write_cpu_wp:"\<lbrace>(\<lambda>\<sigma>. Q () (\<sigma>\<lparr>cpu_reg := ((cpu_reg \<sigma>)(cr := w))\<rparr>))    \<rbrace> 
+        ((write_cpu w cr)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace>"
+  unfolding write_cpu_def cpu_reg_mod_def
+  by wp
 
 text {* Operational semantics for CALL *}
 definition call_instr::"instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"
@@ -38,6 +40,22 @@ where "call_instr instr \<equiv>
     write_cpu (pc_val + mem_addr) nPC;
     return ()
   od"
+
+
+lemma call_instr_wp:
+ "\<lbrace>(\<lambda>\<sigma>. Q () ((user_reg_mod (cpu_reg_val PC \<sigma>) (ucast (get_CWP (cpu_reg_val PSR \<sigma>))) (word_of_int 15) \<sigma>)
+                  \<lparr>cpu_reg := ((cpu_reg \<sigma>)
+                             (PC :=(cpu_reg_val nPC \<sigma>), 
+                              nPC := ((cpu_reg_val PC \<sigma>) + 
+                                       ((ucast (get_operand_w30 ((snd inst)!0)))) << 2)
+                               ))
+                   \<rparr>))    
+  \<rbrace> 
+        ((call_instr inst)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace>"
+  unfolding call_instr_def Let_def
+  apply (wp add: write_cpu_wp)+
+  by wp
 
 text{* Evaluate icc based on the bits N, Z, V, C in PSR 
        and the type of branching instruction. 
