@@ -21,7 +21,13 @@ lemma get_curr_win_wp:"\<lbrace>(\<lambda>\<sigma>. Q (ucast (get_CWP (cpu_reg_v
 
 lemma write_cpu_wp:"\<lbrace>(\<lambda>\<sigma>. Q () (\<sigma>\<lparr>cpu_reg := ((cpu_reg \<sigma>)(cr := w))\<rparr>))    \<rbrace> 
         ((write_cpu w cr)::(('a::len0) sparc_state, unit) nondet_monad) 
- \<lbrace> Q \<rbrace>"
+ \<lbrace> Q \<rbrace>"     
+  unfolding write_cpu_def cpu_reg_mod_def
+  by wp
+
+lemma write_reg_wp:"\<lbrace>(\<lambda>\<sigma>. Q () (\<sigma>\<lparr>cpu_reg := ((cpu_reg \<sigma>)(cr := w))\<rparr>))    \<rbrace> 
+        ((write_cpu w cr)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace>"     
   unfolding write_cpu_def cpu_reg_mod_def
   by wp
 
@@ -53,8 +59,8 @@ lemma call_instr_wp:
   \<rbrace> 
         ((call_instr inst)::(('a::len0) sparc_state, unit) nondet_monad) 
  \<lbrace> Q \<rbrace>"
-  unfolding call_instr_def Let_def
-  apply (wp add: write_cpu_wp)+
+  unfolding call_instr_def Let_def 
+  apply (wp add: write_cpu_wp)+    apply auto
   by wp
 
 text{* Evaluate icc based on the bits N, Z, V, C in PSR 

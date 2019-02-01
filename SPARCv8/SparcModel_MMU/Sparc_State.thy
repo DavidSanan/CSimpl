@@ -53,11 +53,18 @@ where "cpu_reg_mod data_w32 cpu state \<equiv>
   state\<lparr>cpu_reg := ((cpu_reg state)(cpu := data_w32))\<rparr>"
 
 text {* r[0] = 0. Otherwise read the actual value. *}
-definition user_reg_val:: "('a) window_size \<Rightarrow> user_reg_type \<Rightarrow> ('a) sparc_state \<Rightarrow> reg_type"
+
+definition reg_window_val:: "'a window_size \<Rightarrow> window_reg_type \<Rightarrow> (('a) window_size \<Rightarrow> window_context) \<Rightarrow> reg_type"
+  where "reg_window_val w ur c \<equiv> c w ur"
+
+definition user_reg_val:: "('a::len0) window_size \<Rightarrow> user_reg_type \<Rightarrow> ('a) sparc_state \<Rightarrow> reg_type"
 where
-"user_reg_val window ur state \<equiv> 
-  if ur = 0 then 0
-  else (user_reg state) window ur"
+"user_reg_val w ur state \<equiv> 
+  if ur < 8 then (fst (user_reg state)) (scast ur)
+  else (if ur <16 then reg_window_val (w-1) (scast (ur - 8))  (snd (user_reg state))
+        else (if ur < 24 then reg_window_val w (scast (ur - 16))  (snd (user_reg state))
+              else  reg_window_val (w+1) (scast (ur - 24))  (snd (user_reg state))))"
+
 
 text {* Write a global register. win should be initialised as NWINDOWS. *}
 fun (sequential) global_reg_mod :: "word32 \<Rightarrow> nat \<Rightarrow> user_reg_type \<Rightarrow> 

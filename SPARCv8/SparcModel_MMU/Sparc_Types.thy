@@ -315,6 +315,7 @@ text {*
   User registers are defined with the type @{term user_reg} represented by a 5 bits word.
 *}
 
+type_synonym window_reg_type = "word3"
 type_synonym user_reg_type = "word5"
 
 definition PSR_S ::"reg_type"
@@ -324,7 +325,6 @@ text {*
   to @{term reg_type} (32 bits word storing the actual value of the register).
 *}
 
-type_synonym window_context = "user_reg_type \<Rightarrow> reg_type"
 text {* 
   The number of windows is implementation dependent. 
   The LEON architecture is composed of 16 different windows (a 4 bits word).
@@ -335,14 +335,15 @@ where "NWINDOWS \<equiv> 8"
 
 text {* Maximum number of windows is 32 in SPARCv8. *}
 type_synonym ('a) window_size = "'a word"
-
+type_synonym reg_context = "window_reg_type \<Rightarrow> reg_type"
+type_synonym ('a) window_context = "('a) window_size \<Rightarrow> reg_context"
 text {* 
 Finally the user context is defined by another total function @{term user_context} from 
 @{term window_size} to @{term window_context}. That is, the user context is a function taking as
 argument a register set window and a register within that window, and it returns the value stored
 in that user register.
 *}
-type_synonym ('a) user_context = "('a) window_size \<Rightarrow> window_context"
+type_synonym ('a) user_context = "reg_context \<times> 'a window_context"
 
 datatype sys_reg = 
          CCR    \<comment>\<open>  "Cache control register"\<close>
