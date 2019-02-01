@@ -25,11 +25,46 @@ lemma write_cpu_wp:"\<lbrace>(\<lambda>\<sigma>. Q () (\<sigma>\<lparr>cpu_reg :
   unfolding write_cpu_def cpu_reg_mod_def
   by wp
 
-lemma write_reg_wp:"\<lbrace>(\<lambda>\<sigma>. Q () (\<sigma>\<lparr>cpu_reg := ((cpu_reg \<sigma>)(cr := w))\<rparr>))    \<rbrace> 
-        ((write_cpu w cr)::(('a::len0) sparc_state, unit) nondet_monad) 
- \<lbrace> Q \<rbrace>"     
-  unfolding write_cpu_def cpu_reg_mod_def
-  by wp
+
+lemma p0:
+  assumes a1:"(r::('a::len0) word) < m" and a2:"n<r" and a3:"n>m"
+  shows "False" using a1 a2 a3 by (auto simp add: word_less_nat_alt)
+                                                       
+lemma "(r::('a::len0) word) \<noteq> 0 \<Longrightarrow> \<not> r < m \<Longrightarrow>  \<not> n < r \<Longrightarrow> n < m \<Longrightarrow> False"
+  by (auto simp add: word_less_nat_alt)  
+value "(1::5 word) > 31"
+
+
+
+
+lemma write_reg_wp:"     
+      r = 0 \<longrightarrow> P = (\<lambda>\<sigma>. Q () \<sigma>) \<Longrightarrow>
+      0 < r \<and> r < 8 \<longrightarrow> P = (\<lambda>\<sigma>. Q () (\<sigma>\<lparr>user_reg:= ((fst (user_reg \<sigma>))((scast r):= v), snd (user_reg \<sigma>))\<rparr>))  \<Longrightarrow>
+      7 < r \<and> r < 16 \<longrightarrow> P = (\<lambda>\<sigma>. Q () (\<sigma>\<lparr>user_reg:= (fst (user_reg \<sigma>),
+                                                     (snd (user_reg \<sigma>))((w - 1):= 
+                                                        (((snd (user_reg \<sigma>)) (w - 1))
+                                                              ((scast (r - 8)):= v))))\<rparr>)) \<Longrightarrow>
+      15 < r \<and> r < 24 \<longrightarrow> P = (\<lambda>\<sigma>. Q () (\<sigma>\<lparr>user_reg:= (fst (user_reg \<sigma>),
+                                                     (snd (user_reg \<sigma>))(w:= 
+                                                        (((snd (user_reg \<sigma>)) w)
+                                                              ((scast (r - 16)):= v))))\<rparr>)) \<Longrightarrow>
+      23 < r \<and> r \<le> 31 \<longrightarrow> P = (\<lambda>\<sigma>. Q () (\<sigma>\<lparr>user_reg:= (fst (user_reg \<sigma>),
+                                                     (snd (user_reg \<sigma>))(w + 1:= 
+                                                        (((snd (user_reg \<sigma>)) (w + 1))
+                                                              ((scast (r - 24)):= v))))\<rparr>)) \<Longrightarrow>
+      \<lbrace> P \<rbrace>((write_reg v w r)::(('a::len0) sparc_state, unit) nondet_monad) \<lbrace> Q \<rbrace>"     
+  unfolding write_reg_def user_reg_mod_def modify_reg_def modify_window_def
+  apply wp
+  apply (cases "r=0") apply simp 
+  apply (cases "r<8") apply (auto simp add: word_gt_0)[1]
+  apply (cases "r<16") apply (simp add: word_gt_0 word_less_nat_alt)[1]
+  apply (cases "r<24") apply (simp add: word_gt_0 word_less_nat_alt)[1] 
+  apply (cases "r\<le>31")  apply (simp add: word_gt_0 word_less_nat_alt)[1]
+  apply auto 
+   
+  
+
+
 
 text {* Operational semantics for CALL *}
 definition call_instr::"instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"

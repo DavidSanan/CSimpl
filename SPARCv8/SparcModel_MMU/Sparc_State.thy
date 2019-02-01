@@ -54,94 +54,40 @@ where "cpu_reg_mod data_w32 cpu state \<equiv>
 
 text {* r[0] = 0. Otherwise read the actual value. *}
 
-definition reg_window_val:: "'a window_size \<Rightarrow> window_reg_type \<Rightarrow> (('a) window_size \<Rightarrow> window_context) \<Rightarrow> reg_type"
+definition reg_window_val:: "'a window_size \<Rightarrow> window_reg_type \<Rightarrow> 'a window_context \<Rightarrow> reg_type"
   where "reg_window_val w ur c \<equiv> c w ur"
 
 definition user_reg_val:: "('a::len0) window_size \<Rightarrow> user_reg_type \<Rightarrow> ('a) sparc_state \<Rightarrow> reg_type"
 where
 "user_reg_val w ur state \<equiv> 
   if ur < 8 then (fst (user_reg state)) (scast ur)
-  else (if ur <16 then reg_window_val (w-1) (scast (ur - 8))  (snd (user_reg state))
-        else (if ur < 24 then reg_window_val w (scast (ur - 16))  (snd (user_reg state))
-              else  reg_window_val (w+1) (scast (ur - 24))  (snd (user_reg state))))"
+  else (if ur <16 then (snd (user_reg state)) (w-1) (scast (ur - 8))
+        else (if ur < 24 then (snd (user_reg state)) w (scast (ur - 16))  
+              else  (snd (user_reg state)) (w+1) (scast (ur - 24)) ))"
 
+definition modify_reg:: "reg_context \<Rightarrow> window_reg_type \<Rightarrow> reg_type \<Rightarrow> reg_context"
+  where "modify_reg ctxt r v \<equiv> ctxt(r:=v)"
 
-text {* Write a global register. win should be initialised as NWINDOWS. *}
-fun (sequential) global_reg_mod :: "word32 \<Rightarrow> nat \<Rightarrow> user_reg_type \<Rightarrow> 
-  ('a::len0) sparc_state \<Rightarrow> ('a) sparc_state"
-where
-"global_reg_mod data_w32 0 ur state = state"
-|
-"global_reg_mod data_w32 win ur state = (
-    let win_word = word_of_int (int (win-1));
-        ns = state\<lparr>user_reg := 
-          (user_reg state)(win_word := ((user_reg state) win_word)(ur := data_w32))\<rparr> 
-    in
-    global_reg_mod data_w32 (win-1) ur ns
-)"
-
-text {* Compute the next window. *}
-definition next_window :: "('a::len0) window_size \<Rightarrow> ('a) window_size"
-where
-"next_window win \<equiv>
-  if (uint win) < (NWINDOWS - 1) then (win + 1)
-  else 0
-"
-
-text {* Compute the previous window. *}
-definition pre_window :: "('a::len0) window_size \<Rightarrow> ('a::len0) window_size"
-where
-"pre_window win \<equiv>
-  if (uint win) > 0 then (win - 1)
-  else (word_of_int (NWINDOWS - 1))
-"
-
-text {* write an output register. 
-  Also write ur+16 of the previous window. *}
-definition out_reg_mod :: "word32 \<Rightarrow> ('a::len0) window_size \<Rightarrow> user_reg_type \<Rightarrow> 
-  ('a) sparc_state \<Rightarrow> ('a) sparc_state"
-where
-"out_reg_mod data_w32 win ur state \<equiv>
-  let state' = state\<lparr>user_reg :=
-        (user_reg state)(win := ((user_reg state) win)(ur := data_w32))\<rparr>;
-      win' = pre_window win;
-      ur' = ur + 16
-  in
-  state'\<lparr>user_reg := 
-    (user_reg state')(win' := ((user_reg state') win')(ur' := data_w32))\<rparr>
-"
-
-text {* Write a input register.
-  Also write ur-16 of the next window. *}
-definition in_reg_mod :: "word32 \<Rightarrow> ('a::len0) window_size \<Rightarrow> user_reg_type \<Rightarrow>
-  ('a) sparc_state \<Rightarrow> ('a) sparc_state"
-where
-"in_reg_mod data_w32 win ur state \<equiv>
-  let state' = state\<lparr>user_reg :=
-    (user_reg state)(win := ((user_reg state) win)(ur := data_w32))\<rparr>;
-      win' = next_window win;
-      ur' = ur - 16
-  in
-  state'\<lparr>user_reg :=
-    (user_reg state')(win' := ((user_reg state') win')(ur' := data_w32))\<rparr>
-"
+definition modify_window:: "'a window_context \<Rightarrow> ('a) window_size  \<Rightarrow> window_reg_type \<Rightarrow> reg_type \<Rightarrow> 'a window_context"
+  where "modify_window ctxt w r v \<equiv> ctxt(w:= modify_reg (ctxt w) r v)"
 
 text {* Do not modify r[0]. *}
 definition user_reg_mod :: "word32 \<Rightarrow> ('a::len0) window_size \<Rightarrow> user_reg_type \<Rightarrow> 
  ('a) sparc_state \<Rightarrow> ('a) sparc_state"
 where
-"user_reg_mod data_w32 win ur state \<equiv>
-  if ur = 0 then state
-  else if 0 < ur \<and> ur < 8 then
-    global_reg_mod data_w32 (nat NWINDOWS) ur state
-  else if 7 < ur \<and> ur < 16 then 
-    out_reg_mod data_w32 win ur state
-  else if 15 < ur \<and> ur < 24 then
-    state\<lparr>user_reg := 
-      (user_reg state)(win := ((user_reg state) win)(ur := data_w32))\<rparr>
+"user_reg_mod v w r s \<equiv>
+  if r = 0 then s
+  else if r < 8 then
+    s\<lparr>user_reg:= (modify_reg (fst (user_reg s)) (scast r) v, snd (user_reg s)) \<rparr> 
+  else if r < 16 then 
+    s\<lparr>user_reg:= (fst (user_reg s), 
+                      modify_window (snd (user_reg s)) (w - 1) (scast (r - 8)) v) \<rparr>
+  else if r < 24 then
+    s\<lparr>user_reg:= (fst (user_reg s), 
+                      modify_window (snd (user_reg s)) w (scast (r - 16)) v) \<rparr>
   else (* if 23 < ur \<and> ur < 32 then *)
-    in_reg_mod data_w32 win ur state
-(*  else state *)
+    s\<lparr>user_reg:= (fst (user_reg s), 
+                      modify_window (snd (user_reg s)) (w + 1) (scast (r - 24)) v) \<rparr> 
 "
 
 definition sys_reg_val :: "sys_reg \<Rightarrow> ('a) sparc_state \<Rightarrow> reg_type"
