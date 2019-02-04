@@ -72,23 +72,25 @@ definition modify_window:: "'a window_context \<Rightarrow> ('a) window_size  \<
   where "modify_window ctxt w r v \<equiv> ctxt(w:= modify_reg (ctxt w) r v)"
 
 text {* Do not modify r[0]. *}
-definition user_reg_mod :: "word32 \<Rightarrow> ('a::len0) window_size \<Rightarrow> user_reg_type \<Rightarrow> 
+definition user_reg_mod::"word32 \<Rightarrow> ('a::len0) window_size \<Rightarrow> 
+   user_reg_type \<Rightarrow> ('a) user_context \<Rightarrow> ('a) user_context"
+  where "user_reg_mod v w r uc \<equiv> 
+  if r = 0 then uc
+  else if r < 8 then
+    (modify_reg (fst uc) (scast r) v, snd uc)
+  else if r < 16 then 
+      (fst uc, modify_window (snd uc) (w - 1) (scast (r - 8)) v)
+  else if r < 24 then
+    (fst uc, modify_window (snd uc) w (scast (r - 16)) v)
+  else 
+    (fst uc , modify_window (snd uc) (w + 1) (scast (r - 24)) v)"
+
+
+definition state_user_reg_mod :: "word32 \<Rightarrow> ('a::len0) window_size \<Rightarrow> user_reg_type \<Rightarrow> 
  ('a) sparc_state \<Rightarrow> ('a) sparc_state"
 where
-"user_reg_mod v w r s \<equiv>
-  if r = 0 then s
-  else if r < 8 then
-    s\<lparr>user_reg:= (modify_reg (fst (user_reg s)) (scast r) v, snd (user_reg s)) \<rparr> 
-  else if r < 16 then 
-    s\<lparr>user_reg:= (fst (user_reg s), 
-                      modify_window (snd (user_reg s)) (w - 1) (scast (r - 8)) v) \<rparr>
-  else if r < 24 then
-    s\<lparr>user_reg:= (fst (user_reg s), 
-                      modify_window (snd (user_reg s)) w (scast (r - 16)) v) \<rparr>
-  else (* if 23 < ur \<and> ur < 32 then *)
-    s\<lparr>user_reg:= (fst (user_reg s), 
-                      modify_window (snd (user_reg s)) (w + 1) (scast (r - 24)) v) \<rparr> 
-"
+"state_user_reg_mod v w r s \<equiv>
+  s\<lparr>user_reg:= user_reg_mod v w r (user_reg s) \<rparr>"
 
 definition sys_reg_val :: "sys_reg \<Rightarrow> ('a) sparc_state \<Rightarrow> reg_type"
 where
@@ -865,7 +867,7 @@ definition write_reg :: "word32 \<Rightarrow> ('a::len0) word \<Rightarrow> user
   ('a,unit) sparc_state_monad"
 where "write_reg w win ur \<equiv>
   do
-    modify (\<lambda>s.(user_reg_mod w win ur s));
+    modify (\<lambda>s.  s\<lparr>user_reg:= user_reg_mod w win ur (user_reg s) \<rparr>);
     return ()
   od"
 

@@ -9,10 +9,12 @@
  *)
 
 text {* SPARC instruction model *}
+text {* This file takes the instructions represented as monads in Sparc\_Instructions  
+       and provides wp rules for each of them *}
 theory Sparc_VCG
 imports Main Sparc_Types Sparc_Instruction "Lib.NonDetMonadVCG"
 begin
-
+                                          
 lemma get_curr_win_wp:"\<lbrace>(\<lambda>\<sigma>. Q (ucast (get_CWP (cpu_reg_val PSR \<sigma>))) \<sigma>)  \<rbrace> 
         ((get_curr_win ())::(('a::len0) sparc_state, 'a word) nondet_monad) 
  \<lbrace> Q \<rbrace>"
@@ -26,18 +28,7 @@ lemma write_cpu_wp:"\<lbrace>(\<lambda>\<sigma>. Q () (\<sigma>\<lparr>cpu_reg :
   by wp
 
 
-lemma p0:
-  assumes a1:"(r::('a::len0) word) < m" and a2:"n<r" and a3:"n>m"
-  shows "False" using a1 a2 a3 by (auto simp add: word_less_nat_alt)
-                                                       
-lemma "(r::('a::len0) word) \<noteq> 0 \<Longrightarrow> \<not> r < m \<Longrightarrow>  \<not> n < r \<Longrightarrow> n < m \<Longrightarrow> False"
-  by (auto simp add: word_less_nat_alt)  
-value "(1::5 word) > 31"
-
-
-
-
-lemma write_reg_wp:"     
+lemma write_reg_wp':"     
       r = 0 \<longrightarrow> P = (\<lambda>\<sigma>. Q () \<sigma>) \<Longrightarrow>
       0 < r \<and> r < 8 \<longrightarrow> P = (\<lambda>\<sigma>. Q () (\<sigma>\<lparr>user_reg:= ((fst (user_reg \<sigma>))((scast r):= v), snd (user_reg \<sigma>))\<rparr>))  \<Longrightarrow>
       7 < r \<and> r < 16 \<longrightarrow> P = (\<lambda>\<sigma>. Q () (\<sigma>\<lparr>user_reg:= (fst (user_reg \<sigma>),
@@ -54,89 +45,38 @@ lemma write_reg_wp:"
                                                               ((scast (r - 24)):= v))))\<rparr>)) \<Longrightarrow>
       \<lbrace> P \<rbrace>((write_reg v w r)::(('a::len0) sparc_state, unit) nondet_monad) \<lbrace> Q \<rbrace>"     
   unfolding write_reg_def user_reg_mod_def modify_reg_def modify_window_def
-  apply wp
+  apply wp 
   apply (cases "r=0") apply simp 
   apply (cases "r<8") apply (auto simp add: word_gt_0)[1]
   apply (cases "r<16") apply (simp add: word_gt_0 word_less_nat_alt)[1]
   apply (cases "r<24") apply (simp add: word_gt_0 word_less_nat_alt)[1] 
   apply (cases "r\<le>31")  apply (simp add: word_gt_0 word_less_nat_alt)[1]
-  apply auto 
-   
+  apply (subgoal_tac "(31::5 word) = max_word") 
+  apply auto
+  unfolding max_word_def by auto
   
-
+lemma write_reg_wp:"     
+      \<lbrace> (\<lambda>\<sigma>. Q () (\<sigma>\<lparr>user_reg:= user_reg_mod v w r (user_reg \<sigma>) \<rparr>))\<rbrace>
+       ((write_reg v w r)::(('a::len0) sparc_state, unit) nondet_monad) 
+      \<lbrace> Q \<rbrace>"     
+  unfolding write_reg_def 
+  by wp
 
 
 text {* Operational semantics for CALL *}
-definition call_instr::"instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"
-where "call_instr instr \<equiv>
-  let op_list = snd instr;
-      mem_addr = ((ucast (get_operand_w30 (op_list!0)))::word32) << 2
-  in
-  do
-    curr_win \<leftarrow> get_curr_win();
-    pc_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val PC s));
-    npc_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val nPC s));
-    write_reg pc_val curr_win (word_of_int 15);
-    write_cpu npc_val PC;
-    write_cpu (pc_val + mem_addr) nPC;
-    return ()
-  od"
-
-
 lemma call_instr_wp:
- "\<lbrace>(\<lambda>\<sigma>. Q () ((user_reg_mod (cpu_reg_val PC \<sigma>) (ucast (get_CWP (cpu_reg_val PSR \<sigma>))) (word_of_int 15) \<sigma>)
-                  \<lparr>cpu_reg := ((cpu_reg \<sigma>)
-                             (PC :=(cpu_reg_val nPC \<sigma>), 
-                              nPC := ((cpu_reg_val PC \<sigma>) + 
-                                       ((ucast (get_operand_w30 ((snd inst)!0)))) << 2)
-                               ))
-                   \<rparr>))    
-  \<rbrace> 
-        ((call_instr inst)::(('a::len0) sparc_state, unit) nondet_monad) 
+ "\<lbrace>(\<lambda>\<sigma>.  m = ((ucast (get_operand_w30 (snd inst!0)))::word32) << 2 \<and>
+         Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (cpu_reg_val PC \<sigma>) (ucast (get_CWP (cpu_reg_val PSR \<sigma>))) 
+                            (word_of_int 15) (user_reg \<sigma>), 
+                cpu_reg := ((cpu_reg \<sigma>)(PC := (cpu_reg_val nPC \<sigma>), 
+                                        nPC :=(cpu_reg_val PC \<sigma>) + m))
+               \<rparr>))\<rbrace> 
+   ((call_instr inst)::(('a::len0) sparc_state, unit) nondet_monad) 
  \<lbrace> Q \<rbrace>"
   unfolding call_instr_def Let_def 
-  apply (wp add: write_cpu_wp)+    apply auto
-  by wp
-
-text{* Evaluate icc based on the bits N, Z, V, C in PSR 
-       and the type of branching instruction. 
-       See Sparcv8 manual Page 178. *}
-definition eval_icc::"sparc_operation \<Rightarrow> word1 \<Rightarrow> word1 \<Rightarrow> word1 \<Rightarrow> word1 \<Rightarrow> int"
-where
-"eval_icc instr_name n_val z_val v_val c_val \<equiv>
-    if instr_name = bicc_type BNE then
-      if z_val = 0 then 1 else 0
-    else if instr_name = bicc_type BE then 
-      if z_val = 1 then 1 else 0
-    else if instr_name = bicc_type BG then
-      if (bitOR z_val (n_val XOR v_val)) = 0 then 1 else 0
-    else if instr_name = bicc_type BLE then
-      if (bitOR z_val (n_val XOR v_val)) = 1 then 1 else 0
-    else if instr_name = bicc_type BGE then
-      if (n_val XOR v_val) = 0 then 1 else 0
-    else if instr_name = bicc_type BL then
-      if (n_val XOR v_val) = 1 then 1 else 0
-    else if instr_name = bicc_type BGU then
-      if (c_val = 0 \<and> z_val = 0) then 1 else 0
-    else if instr_name = bicc_type BLEU then
-      if (c_val = 1 \<or> z_val = 1) then 1 else 0
-    else if instr_name = bicc_type BCC then
-      if c_val = 0 then 1 else 0
-    else if instr_name = bicc_type BCS then
-      if c_val = 1 then 1 else 0
-    else if instr_name = bicc_type BNEG then
-      if n_val = 1 then 1 else 0
-    else if instr_name = bicc_type BA then 1
-    else if instr_name = bicc_type BN then 0
-    else if instr_name = bicc_type BPOS then
-      if n_val = 0 then 1 else 0
-    else if instr_name = bicc_type BVC then
-      if v_val = 0 then 1 else 0
-    else if instr_name = bicc_type BVS then
-      if v_val = 1 then 1 else 0
-    else -1
-"
-
+  apply (wp add: write_cpu_wp write_reg_wp get_curr_win_wp)
+  by auto
+  
 definition branch_instr_sub1:: "sparc_operation \<Rightarrow> ('a) sparc_state \<Rightarrow> int"
 where "branch_instr_sub1 instr_name s \<equiv>
   let n_val = get_icc_N ((cpu_reg s) PSR);
@@ -151,6 +91,7 @@ text {* Operational semantics for Branching insturctions.
         If the bool value is 1, then the delay instruciton 
         is not executed, otherwise the delay instruction
         is executed. *}
+
 definition branch_instr::"instruction \<Rightarrow> ('a,unit) sparc_state_monad"
 where "branch_instr instr \<equiv>
   let instr_name = fst instr;
