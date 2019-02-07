@@ -77,14 +77,6 @@ lemma call_instr_wp:
   apply (wp add: write_cpu_wp write_reg_wp get_curr_win_wp)
   by auto
   
-definition branch_instr_sub1:: "sparc_operation \<Rightarrow> ('a) sparc_state \<Rightarrow> int"
-where "branch_instr_sub1 instr_name s \<equiv>
-  let n_val = get_icc_N ((cpu_reg s) PSR);
-      z_val = get_icc_Z ((cpu_reg s) PSR);
-      v_val = get_icc_V ((cpu_reg s) PSR);
-      c_val = get_icc_C ((cpu_reg s) PSR)
-  in
-  eval_icc instr_name n_val z_val v_val c_val"
 
 text {* Operational semantics for Branching insturctions. 
         Return exception or a bool value for annulment. 
@@ -92,44 +84,72 @@ text {* Operational semantics for Branching insturctions.
         is not executed, otherwise the delay instruction
         is executed. *}
 
-definition branch_instr::"instruction \<Rightarrow> ('a,unit) sparc_state_monad"
-where "branch_instr instr \<equiv>
-  let instr_name = fst instr;
-      op_list = snd instr;
-      disp22 = get_operand_w22 (op_list!1);
-      flaga = get_operand_flag (op_list!0)
-  in
-  do
-    icc_val \<leftarrow> gets( \<lambda>s. (branch_instr_sub1 instr_name s));
-    npc_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val nPC s));
-    pc_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val PC s));
-    write_cpu npc_val PC;    
-    if icc_val = 1 then 
-      do
-        write_cpu (pc_val + (sign_ext24 (((ucast(disp22))::word24) << 2))) nPC;
-        if (instr_name = bicc_type BA) \<and> (flaga = 1) then 
-          do
-            set_annul True;
-            return ()
-          od
-        else
-          return ()
-      od
-    else (* icc_val = 0 *) 
-      do
-        write_cpu (npc_val + 4) nPC;
-        if flaga = 1 then
-          do                
-            set_annul True;
-            return ()
-          od
-        else return ()
-      od
-  od"
+lemma set_annul_wp : 
+ "\<lbrace>(\<lambda>\<sigma>. Q () (\<sigma>\<lparr>state_var := (state_var \<sigma>)\<lparr>annul:= b\<rparr>\<rparr>))\<rbrace> 
+   ((set_annul b)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace>"
+unfolding  Let_def set_annul_def annul_mod_def write_annul_def
+  by wp
+
+lemma jmp_instr1_wp:
+ "(\<not> ((fst instr) = bicc_type BA)) \<and> get_operand_flag ((snd instr)!0) = 0 \<Longrightarrow>
+   \<lbrace>(\<lambda>\<sigma>. (branch_instr_sub1 (fst instr) \<sigma> = 1 \<and>
+        Q () (\<sigma>\<lparr>cpu_reg := ((cpu_reg \<sigma>)(PC := (cpu_reg_val nPC \<sigma>),
+                                        nPC :=(cpu_reg_val PC \<sigma>) + (sign_ext24 (((ucast(get_operand_w22 (snd instr!1)))::word24) << 2))))
+               \<rparr>)) \<or>  
+        (branch_instr_sub1 (fst instr) \<sigma> = 0 \<and>
+        Q () (\<sigma>\<lparr>cpu_reg := ((cpu_reg \<sigma>)(PC := (cpu_reg_val nPC \<sigma>),
+                                        nPC :=(cpu_reg_val nPC \<sigma>)+ 4))
+               \<rparr>)))\<rbrace> 
+   ((branch_instr instr)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace>"
+  unfolding branch_instr_def Let_def 
+  apply (wp add: write_cpu_wp write_reg_wp set_annul_wp)
+  by auto
+
+lemma jmp_instr2_wp:
+ "(\<not> (((fst instr) = bicc_type BA)) \<and> get_operand_flag ((snd instr)!0) = 1) \<Longrightarrow>
+   \<lbrace>(\<lambda>\<sigma>. (branch_instr_sub1 (fst instr) \<sigma> = 1 \<and>
+        Q () (\<sigma>\<lparr>cpu_reg := ((cpu_reg \<sigma>)(PC := (cpu_reg_val nPC \<sigma>),
+                                        nPC :=(cpu_reg_val PC \<sigma>) + (sign_ext24 (((ucast(get_operand_w22 (snd instr!1)))::word24) << 2))))
+               \<rparr>)) \<or>  
+        (branch_instr_sub1 (fst instr) \<sigma> = 0 \<and>
+        Q () (\<sigma>\<lparr>cpu_reg := ((cpu_reg \<sigma>)(PC := (cpu_reg_val nPC \<sigma>),
+                                        nPC :=(cpu_reg_val nPC \<sigma>)+ 4)),
+                state_var := (state_var \<sigma>)\<lparr>annul:= True\<rparr>
+               \<rparr>)))\<rbrace> 
+   ((branch_instr instr)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace>"
+  unfolding branch_instr_def Let_def 
+  apply (wp add: write_cpu_wp write_reg_wp set_annul_wp)
+  by auto
+
+lemma jmp_instr3_wp:
+ "(((fst instr) = bicc_type BA)) \<and> get_operand_flag ((snd instr)!0) = 1 \<Longrightarrow>
+   \<lbrace>(\<lambda>\<sigma>. (branch_instr_sub1 (fst instr) \<sigma> = 1 \<and>
+        Q () (\<sigma>\<lparr>cpu_reg := ((cpu_reg \<sigma>)(PC := (cpu_reg_val nPC \<sigma>),
+                                        nPC :=(cpu_reg_val PC \<sigma>) + (sign_ext24 (((ucast(get_operand_w22 (snd instr!1)))::word24) << 2)))),
+                state_var := (state_var \<sigma>)\<lparr>annul:= True\<rparr>
+               \<rparr>)) \<or>  
+        (branch_instr_sub1 (fst instr) \<sigma> = 0 \<and>
+        Q () (\<sigma>\<lparr>cpu_reg := ((cpu_reg \<sigma>)(PC := (cpu_reg_val nPC \<sigma>),
+                                        nPC :=(cpu_reg_val nPC \<sigma>)+ 4)),
+                state_var := (state_var \<sigma>)\<lparr>annul:= True\<rparr>
+               \<rparr>)))\<rbrace> 
+   ((branch_instr instr)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace>"
+  unfolding branch_instr_def Let_def 
+  apply (wp add: write_cpu_wp write_reg_wp set_annul_wp)
+  by auto
+
 
 text {* Operational semantics for NOP *}
-definition nop_instr::"instruction \<Rightarrow> ('a,unit) sparc_state_monad"
-where "nop_instr instr \<equiv> return ()"
+lemma noop_wp:
+ "\<lbrace>(\<lambda>\<sigma>. Q () \<sigma>)\<rbrace>
+ ((nop_instr instr)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+  unfolding nop_instr_def by wp
+
 
 text {* Operational semantics for SETHI *}
 definition sethi_instr::"instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"

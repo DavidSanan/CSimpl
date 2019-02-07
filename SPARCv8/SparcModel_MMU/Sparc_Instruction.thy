@@ -1151,7 +1151,7 @@ definition get_curr_win::"unit \<Rightarrow> ('a,('a::len0 window_size)) sparc_s
 where "get_curr_win _ \<equiv> 
   do
     curr_win \<leftarrow> gets (\<lambda>s. (ucast (get_CWP (cpu_reg_val PSR s))));
-    return curr_win 
+    return curr_win                            
   od"
 
 text {* Operational semantics for CALL *}
