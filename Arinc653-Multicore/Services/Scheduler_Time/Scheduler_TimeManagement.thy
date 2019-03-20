@@ -75,7 +75,7 @@ lemma h2:
    b = Normal y1 \<Longrightarrow>       
    Guarantee_partition_schedule x x1 y1 \<Longrightarrow>
    x1 \<noteq> y1 \<Longrightarrow>
-   evnt ((locals_' x1) ! x) = Get_Syetem_Time \<Longrightarrow> 
+   evnt ((locals_' x1) ! x) = Get_System_Time \<Longrightarrow> 
    Rely_partition_schedule i x1 y1"
   unfolding Guarantee_partition_schedule_def Rely_partition_schedule_def
   apply clarify
@@ -105,7 +105,7 @@ lemma Guar_Rely_Send_ReceiveQ:
    (a, b) \<in> Rely_part i"
   unfolding Guarantee_part_def Rely_part_def
   apply simp
-  by(fastforce intro:h1 h2 h3)
+  by(metis h1 h2 h3)
 
 definition get_offset_ptw:: "timer \<Rightarrow> (partition_id \<times> timer \<times> vid) list \<Rightarrow> ptw_id"
   where "get_offset_ptw ti li \<equiv>

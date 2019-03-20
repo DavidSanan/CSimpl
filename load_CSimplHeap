@@ -1,6 +1,6 @@
 #!/bin/bash
 if [ "$1" == "CSimpl" ]; then
-  isabelle jedit -d . -l ConCSimpl
+L4V_ARCH=ARM isabelle jedit -d . -l ConCSimpl
 elif [ "$1" == "CSim" ]; then
-  isabelle jedit -d . -l Conc_Refinement 
+L4V_ARCH=ARM isabelle jedit -d . -l Conc_Refinement 
 fi

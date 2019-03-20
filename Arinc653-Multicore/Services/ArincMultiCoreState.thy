@@ -185,6 +185,8 @@ record locals = evnt :: Evnt
                 ret_p_s :: Partition_Status
                 ret_msg :: "Message option"
                 ret_hmlog :: hmlog
+                a_hmlog_aux :: "hmlog multiset"
+                r_hmlog_aux :: "hmlog multiset"
                 a_que_aux :: "channel_id \<Rightarrow> Message multiset"
                 r_que_aux :: "channel_id \<Rightarrow> Message multiset"
                 core_timer :: timer

@@ -1,3 +1,2 @@
 #!/bin/bash
-##isabelle build -d . -o quick_and_dirty -v -b ConCSimpl
-isabelle build -d . -o quick_and_dirty -v -b Conc_Refinement
+L4V_ARCH=ARM isabelle build -d . -o quick_and_dirty -v -b Conc_Refinement
