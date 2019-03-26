@@ -1,0 +1,9 @@
+session "PiCore" = HOL +
+  options [document = pdf, document_output = "output/Picore"]
+(*theories [document = false]
+    A
+    B*)
+  theories
+	"picore/PiCore_RG_Invariant"
+  document_files
+    "root.tex"

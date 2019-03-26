@@ -1,0 +1,48 @@
+session "PiCore" = HOL +
+  options [document = pdf, document_output = "output/Picore"]
+(*theories [document = false]
+    A
+    B*)
+  theories
+	"picore/PiCore_RG_Invariant"
+  document_files
+    "root.tex"
+
+	
+session "PiCore-SIMP" = HOL +
+  options [document = pdf, document_output = "output/Picore_SIMP"]
+(*theories [document = false]
+    A
+    B*)
+  sessions
+	PiCore "HOL-Hoare_Parallel"
+  theories
+	"Adapter_SIMP/picore_SIMP_Syntax"
+    "cases/SIMP_cases/IRQStepperMotor"
+    "cases/SIMP_cases/ARINC653_MultiCore_QueIPC"
+  document_files
+    "root.tex"
+	
+session "PiCore-CSimpl" = HOL +
+  options [document = pdf, document_output = "output/Picore_CSimpl"]
+  sessions
+    "PiCore" "CSimpl" (* "HOL-Library" "HOL-Eisbach" *)
+(*theories [document = false]
+    A
+    B*)
+  theories
+	"adapter_CSimpl/picore_CSimpl"
+  document_files
+    "root.tex"	
+	
+session "PiCore-SIMP-mempool" = HOL +
+  options [document = pdf, document_output = "output/Picore_SIMP_mempool"]
+  sessions
+	"PiCore-SIMP" "HOL-Eisbach"
+  theories
+    "cases/mempool_v1.00_SIMP/invariant"
+	"cases/mempool_v1.00_SIMP/memory_cover"
+	"cases/mempool_v1.00_SIMP/memory_management_inv"
+	
+  document_files
+    "root.tex"	
