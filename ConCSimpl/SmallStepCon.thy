@@ -29,8 +29,8 @@ section {* Small-Step Semantics and Infinite Computations*}
 
 theory SmallStepCon imports "EmbSimpl.SmallStep" "SemanticCon"  
                             "TerminationCon"
-                            "Sep_Algebra.Sep_Heap_Instance" 
-                            "Actions.ActionsSemantics" 
+                            (* "Sep_Algebra.Sep_Heap_Instance" 
+                            "Actions.ActionsSemantics" *)
 begin
 
 text {* The redex of a statement is the substatement, which is actually altered
@@ -3145,6 +3145,16 @@ inductive_cases  CptnModNest_elim_cases_Call_Stuck [cases set]:
 inductive_cases  CptnModNest_elim_cases_Call [cases set]:
 "(0, \<Gamma>,((Call p), Normal s)#(bdy, Normal s)#ys) \<in> cptn_mod_nest_call"
 
+thm CptnModNest_elim_cases_Call
+
+lemma cptn_mod_nest_mono0: "(0, \<Gamma>,((Call p), Normal s)#(bdy, Normal s)#ys) \<in> cptn_mod_nest_call \<Longrightarrow> False"
+proof (induct ys)
+case Nil
+then show ?case using sorry
+next
+  case (Cons a ys)
+  then show ?case sorry
+qed  
 
 
 lemma cptn_mod_nest_mono1: "(n,\<Gamma>,cfs) \<in>  cptn_mod_nest_call  \<Longrightarrow> (Suc n,\<Gamma>,cfs)\<in> cptn_mod_nest_call"
@@ -4533,7 +4543,7 @@ next
                (\<exists>ys. (n,\<Gamma>,(Q, snd(((P, s)#xs)!length xs))#ys) \<in> cptn_mod_nest_call \<and> 
                 zs=(map (lift_catch Q) xs)@((Q, snd(((P, s)#xs)!length xs))#ys)))) \<or>
                 ((fst(((P, s)#xs)!length xs)=Skip \<and>  
-                  (\<exists>ys. (n,\<Gamma>,(Skip,snd(last ((P, s)#xs)))#ys) \<in> cptn_mod_nest_call \<and>                   
+                  (\<exists>ys. (n, \<Gamma>,(Skip,snd(last ((P, s)#xs)))#ys) \<in> cptn_mod_nest_call \<and>                   
                  zs=(map (lift_catch Q) xs)@((Skip,snd(last ((P, s)#xs)))#ys))                
                  ))))
    ))" using div_catch_nest [OF assum] by (auto simp add: catch_cond_nest_def)
@@ -5447,6 +5457,15 @@ lemma cptn_mod_eq_cptn_mod_nest:
 lemma cptn_mod_eq_cptn_mod_nest':
   "\<exists>n. ((\<Gamma>,cfs)\<in> cptn_mod \<longleftrightarrow> (n,\<Gamma>,cfs) \<in>  cptn_mod_nest_call)"
   using cptn_mod_eq_cptn_mod_nest by auto
+
+lemma cptn_mod_eq_cptn_mod_nest1:
+  "(\<Gamma>,cfs)\<in> cptn_mod = (\<exists>n. (n,\<Gamma>,cfs) \<in>  cptn_mod_nest_call)"
+  using cptn_mod_cptn_mod_nest cptn_mod_nest_cptn_mod by auto
+
+
+lemma cptn_eq_cptn_mod_nest:
+  "(\<Gamma>,cfs)\<in> cptn = (\<exists>n. (n,\<Gamma>,cfs) \<in>  cptn_mod_nest_call)"
+  using cptn_eq_cptn_mod_set cptn_mod_cptn_mod_nest cptn_mod_nest_cptn_mod by blast
 
 
 subsection \<open>computation on nested calls limit\<close>
@@ -8255,6 +8274,14 @@ where
 
 
 lemma cptn_mod_same_n:
+  assumes a0:"(\<Gamma>,cfs)\<in> cptn_mod" 
+  shows "\<exists>n. (n,\<Gamma>,cfs) \<in>  cptn_mod_nest_call"
+proof -
+ show ?thesis using cptn_mod_nest_mono cptn_mod_cptn_mod_nest
+ by (metis a0 cptn_mod_nest_mono2 leI)
+qed
+
+lemma cptn_mod_same_n1:
   assumes a0:"(\<Gamma>,cfs)\<in> cptn_mod" and 
           a1:"(\<Gamma>,cfs1)\<in> cptn_mod"
   shows "\<exists>n. (n,\<Gamma>,cfs) \<in>  cptn_mod_nest_call \<and> (n,\<Gamma>,cfs1) \<in>  cptn_mod_nest_call"
