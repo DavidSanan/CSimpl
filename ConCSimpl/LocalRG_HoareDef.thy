@@ -3923,10 +3923,11 @@ next
         from valid_Proc ctxt_m
         have "\<forall>(P, p, Q, A)\<in>?\<Theta>'. \<Gamma> \<Turnstile>m:\<^bsub>/F\<^esub> P (Language.Call p) Q,A"
           by fastforce
-        with valid_body
-        have valid_body_m: 
-          "\<forall>(P,p,Q,A) \<in>Specs. \<forall>n. \<Gamma> \<Turnstile>m:\<^bsub>/F\<^esub> P (the (\<Gamma> p)) Q,A"
-          by (fastforce simp add: cnvalid_def)
+        
+        then have valid_body_m: 
+          "\<forall>(P,p,Q,A) \<in>Specs. \<Gamma> \<Turnstile>m:\<^bsub>/F\<^esub> P (the (\<Gamma> p)) Q,A" using valid_body
+          unfolding cnvalid_def
+          by blast
         show "\<forall>(P,p,Q,A) \<in>Specs. \<Gamma> \<Turnstile>Suc m:\<^bsub>/F\<^esub> P (Language.Call p) Q,A"
         proof (clarify)
           fix P p Q A assume p: "(P,p,Q,A) \<in> Specs"
@@ -3937,7 +3938,7 @@ next
               "\<Gamma>\<turnstile>\<langle>Language.Call p,Normal s\<rangle> =Suc m\<Rightarrow> t"
             assume Pre: "s \<in> P"
             assume t_notin_F: "t \<notin> Fault ` F"
-            from exec_call
+            from exec_call 
             show "t \<in> Normal ` Q \<union> Abrupt ` A"
             proof (cases)
               fix bdy m' 
@@ -4066,12 +4067,11 @@ inductive_cases  CptnEmpty [cases set]:
 "(n, \<Gamma>,[]) \<in> cptn_mod_nest_call"
 thm CptnEmpty redex_call_cptn_mod_min_nest_call_gr_zero
 
-lemma not_val_zero:" \<forall>(c, p, R, G, q, a)\<in>Specs. c \<in> dom \<Gamma> \<Longrightarrow> \<forall>(c, p, R, G, q, a)\<in>Specs. \<Gamma> \<Turnstile>0\<^bsub>/F\<^esub> Call c sat [p,R, G, q,a]"
+lemma not_val_zero:"c \<in> dom \<Gamma> \<Longrightarrow> \<Gamma> \<Turnstile>0\<^bsub>/F\<^esub> Call c sat [p,R, G, q,a]"
 proof-
-  assume a0:"\<forall>(c, p, R, G, q, a)\<in>Specs. c \<in> dom \<Gamma>"
-  {fix c p R G q a s l
-    assume a00:"(c, p, R, G, q, a)\<in>Specs" and
-           a01:"(\<Gamma>,l) \<in> cpn 0 \<Gamma> (Call c) s \<and> (\<Gamma>,l)\<in> assum(p, R)"
+  assume a0:" c \<in> dom \<Gamma>"
+  {fix l s
+     assume a01:"(\<Gamma>,l) \<in> cpn 0 \<Gamma> (Call c) s \<and> (\<Gamma>,l)\<in> assum(p, R)"
     then have "length l \<ge> 1" unfolding cpn_def using CptnEmpty
       by (metis (no_types, lifting) One_nat_def Product_Type.Collect_case_prodD Suc_leI length_greater_0_conv snd_conv)
     moreover {assume a02:"length l = 1"
@@ -4093,6 +4093,36 @@ proof-
     ultimately have "(\<Gamma>,l)\<in>comm(G, (q,a)) F" by fastforce
   } then show ?thesis unfolding com_validityn_def cpn_def by auto    
 qed
+           
+lemma cpn_rule1:"(\<forall>s. cpn n \<Gamma> P s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F) \<Longrightarrow>
+      (\<forall>s l. (\<Gamma>,l)\<in>cpn n \<Gamma> P s \<and> (\<Gamma>,l)\<in> assum (p, R) \<longrightarrow> (\<Gamma>,l) \<in> comm(G, (q,a)) F)"
+proof-
+  assume a0:"\<forall>s. cpn n \<Gamma> P s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F"
+  {fix s l    
+    assume a00:"(\<Gamma>,l)\<in>cpn n \<Gamma> P s \<and> (\<Gamma>,l)\<in> assum (p, R)"    
+    then have "cpn n \<Gamma> P s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F" using a0 by auto    
+    then have "(\<Gamma>,l) \<in> comm(G, (q,a)) F" using a00 unfolding cpn_def assum_def comm_def
+      by blast
+    } then show ?thesis by auto
+  qed
+
+lemma cpn_rule2:"(\<forall>s l. (\<Gamma>,l)\<in>cpn n \<Gamma> P s \<and> (\<Gamma>,l)\<in> assum (p, R) \<longrightarrow> (\<Gamma>,l) \<in> comm(G, (q,a)) F) \<Longrightarrow>
+                (\<forall>s. cpn n \<Gamma> P s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F)"
+proof-
+  assume a0:"\<forall>s l. (\<Gamma>,l)\<in>cpn n \<Gamma> P s \<and> (\<Gamma>,l)\<in> assum (p, R) \<longrightarrow> (\<Gamma>,l) \<in> comm(G, (q,a)) F"
+  {fix s l
+     assume a00:"(\<Gamma>,l)\<in> cpn n \<Gamma> P s \<and> (\<Gamma>,l)\<in>assum(p, R)"        
+    then have "(\<Gamma>,l) \<in> comm(G, (q,a)) F" using a0 unfolding cpn_def assum_def comm_def
+      by blast
+   } then show ?thesis  unfolding cpn_def by fastforce
+ qed
+
+lemma cpn_rule:"(\<forall>s l. (\<Gamma>,l)\<in>cpn n \<Gamma> P s \<and> (\<Gamma>,l)\<in> assum (p, R) \<longrightarrow> (\<Gamma>,l) \<in> comm(G, (q,a)) F) =
+                (\<forall>s. cpn n \<Gamma> P s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F)"
+  using cpn_rule1 cpn_rule2
+  by metis
+
+
 lemma CallRec_sound1:
     "(c, p, R, G, q, a) \<in> Specs \<Longrightarrow>
      \<forall>(c, p, R, G, q, a)\<in>Specs.
@@ -4115,7 +4145,7 @@ proof -
       valid_body:
       "\<forall>(c, p, R, G, q, a)\<in>Specs.
        c \<in> dom \<Gamma> \<and>  Sta p R \<and>  (\<forall>s. (Normal s,Normal s) \<in> G)  \<and>       
-       \<Gamma>,\<Theta> \<union> Specs \<Turnstile>n\<^bsub>/F\<^esub> the (\<Gamma> c) sat [p,R, G, q,a]" by fastforce
+       (\<forall>x. \<Gamma>,\<Theta> \<union> Specs \<Turnstile>x \<^bsub>/F\<^esub> the (\<Gamma> c) sat [p,R, G, q,a])" by fastforce
   assume a5: "Sta p R" and
          a6: "(\<forall>s. (Normal s,Normal s) \<in> G)" 
   obtain bdy where \<Gamma>bdy:"\<Gamma> c = Some bdy" using a1' by auto
@@ -4123,18 +4153,43 @@ proof -
          "\<forall>(c, p, R, G, q, a)\<in>\<Theta>. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> Call c sat [p,R, G, q,a] \<Longrightarrow>
           \<forall>(c, p, R, G, q, a)\<in>Specs. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> Call c sat [p,R, G, q,a]"
   proof(induct n)
-    case 0
+    case 0    
     show "\<forall>(c, p, R, G, a, d)\<in>Specs. \<Gamma> \<Turnstile>0\<^bsub>/F\<^esub> LanguageCon.com.Call c sat [p,R, G, a,d]"
-      unfolding com_validityn_def comm_def cpn_def apply auto 
-    sorry
+    proof-
+      {fix c p R G a d
+        assume a00:"(c, p, R, G, a, d) \<in> Specs"
+        then have "c\<in>dom \<Gamma>" using a1 by auto
+        then have " \<Gamma> \<Turnstile>0\<^bsub>/F\<^esub> (LanguageCon.com.Call c) sat [p,R, G, a,d]"
+          using not_val_zero by fastforce
+      } then show ?thesis by auto 
+    qed       
   next
     case (Suc n)
-    have hyp:"\<forall>(c, p, R, G, a, d)\<in>\<Theta>.  \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> Call c sat [p,R, G, a,d] \<Longrightarrow>
-             \<forall>(c, p, R, G, a, d)\<in>Specs. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> Call c sat [p,R, G, a,d]" by fact
-    have "\<forall>(c, p, R, G, a, d)\<in>\<Theta>.  \<Gamma> \<Turnstile>Suc n\<^bsub>/F\<^esub> Call c sat [p,R, G, a,d]" by fact
-    then show ?case sorry
+    have hyp:"\<forall>(c, p, R, G, q, a)\<in>\<Theta>.  \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> Call c sat [p,R, G, q,a] \<Longrightarrow>
+             \<forall>(c, p, R, G, q, a)\<in>Specs. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> Call c sat [p,R, G, q,a]" by fact
+    have body:"\<forall>(c, p, R, G, q, a)\<in>\<Theta>.  \<Gamma> \<Turnstile>Suc n\<^bsub>/F\<^esub> Call c sat [p,R, G, q,a]" by fact
+    then show ?case
+    proof-
+      {
+        have ctxt_m:"\<forall>(c, p, R, G, q, a)\<in>\<Theta>. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> Call c sat [p,R, G, q,a]"
+          using body  cptn_mod_nest_mono  unfolding com_validityn_def cpn_def
+          by (fastforce simp add: cpn_rule)
+        then have valid_Proc:"\<forall>(c, p, R, G, q, a)\<in>Specs. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> Call c sat [p,R, G, q,a]"
+          using hyp by auto
+        let ?\<Theta>'= "\<Theta> \<union> Specs"
+        from valid_Proc ctxt_m
+        have "\<forall>(c, p, R, G, q, a)\<in>?\<Theta>'. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> Call c sat [p,R, G, q,a]"
+          by fastforce
+       with valid_body
+       have valid_body_m: 
+          "\<forall>(c, p, R, G, q, a)\<in>Specs. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> (the (\<Gamma> c)) sat [p,R, G, q,a]"
+         by (fastforce  simp:com_cvalidityn_def)        
+        then have ?case
+            sorry
+      } thus ?case by auto
+    qed
   qed
-  proof -
+  (* proof -
     assume a00:"\<forall>(c, p, R, G, q, a)\<in>\<Theta>. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> Call c sat [p,R, G, q,a]"
     { 
        fix c1 p1 R1 G1 q1 a1
@@ -4179,7 +4234,7 @@ proof -
          unfolding com_validityn_def by auto
           
     } thus ?thesis by auto
-  qed
+  qed *)
   then show ?thesis using a0 unfolding com_cvalidityn_def by auto     
 qed
 
