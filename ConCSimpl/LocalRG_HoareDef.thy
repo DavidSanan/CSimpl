@@ -3269,26 +3269,26 @@ qed
 
 lemma If_sound: 
       "\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c1 sat [p \<inter> b,  R, G, q,a] \<Longrightarrow>
-       \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> c1 sat [p \<inter> b,  R, G, q,a] \<Longrightarrow>
+       (\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> b,  R, G, q,a]) \<Longrightarrow>
        \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c2 sat [p \<inter> (-b),  R, G, q,a] \<Longrightarrow>
-       \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> c2 sat [p \<inter> (-b),  R, G, q,a] \<Longrightarrow>      
+       (\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> c2 sat [p \<inter> (-b),  R, G, q,a]) \<Longrightarrow>      
        Sta p R \<Longrightarrow> (\<forall>s. (Normal s, Normal s) \<in> G)  \<Longrightarrow> 
-       \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> (Cond b c1 c2) sat [p, R, G, q,a]"
+       \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> (Cond b c1 c2) sat [p, R, G, q,a]"
 proof -  
  assume
     a0:"\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c1 sat [p \<inter> b,  R, G, q,a]" and
     a1:"\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c2 sat [p \<inter> (-b), R, G, q,a]" and    
-    a2: "\<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> c1 sat [p \<inter> b, R, G, q,a]" and
-    a3: "\<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> c2 sat [p \<inter> (-b), R, G, q,a]" and
+    a2: "\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> b, R, G, q,a]" and
+    a3: "\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> c2 sat [p \<inter> (-b), R, G, q,a]" and
     a4: "Sta p R" and
     a5: "(\<forall>s. (Normal s, Normal s) \<in> G)"
   { 
     fix s
     assume all_call:"\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a]"
     then have a3:"\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> c2 sat [p \<inter> (-b), R, G, q,a]" 
-      using a3 com_cvalidity_def by fastforce 
+      using a3 com_cvalidity_def sorry by fastforce 
     have a2:"\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> c1 sat [p \<inter> b, R, G, q,a]"
-      using a2 all_call com_cvalidity_def by fastforce 
+      using a2 all_call com_cvalidity_def sorry by fastforce 
     have "cp \<Gamma> (Cond b c1 c2)  s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F"
     proof -
     {   
@@ -3455,7 +3455,7 @@ proof -
       }             
       thus ?thesis using c_prod  unfolding comm_def by auto  qed      
     } thus ?thesis by auto qed 
-  } thus ?thesis by (simp add: com_validity_def[of \<Gamma>] com_cvalidity_def) 
+} thus ?thesis by (simp add: com_validity_def[of \<Gamma>] com_cvalidity_def) 
 qed
 
 
@@ -4222,7 +4222,7 @@ lemma CallRec_sound1:
     "(c, p, R, G, q, a) \<in> Specs \<Longrightarrow>
      \<forall>(c, p, R, G, q, a)\<in>Specs.
        c \<in> dom \<Gamma> \<and>
-       Sta p R \<and>  (\<forall>s. (Normal s,Normal s) \<in> G) \<and>      
+       Sta p R \<and>        
        \<Gamma>,\<Theta> \<union> Specs \<turnstile>\<^bsub>/F\<^esub> the (\<Gamma> c) sat [p, R, G, q,a] \<and> 
        (\<forall>x. \<Gamma>,\<Theta> \<union> Specs \<Turnstile>x \<^bsub>/F\<^esub> the (\<Gamma> c) sat [p,R, G, q,a]) \<Longrightarrow>
     Sta p R \<Longrightarrow> (\<forall>s. (Normal s,Normal s) \<in> G) \<Longrightarrow>
@@ -4231,7 +4231,7 @@ proof -
   assume a0: "(c, p, R, G, q, a) \<in> Specs" and
      a1: 
     "\<forall>(c, p, R, G, q, a)\<in>Specs.
-       c \<in> dom \<Gamma> \<and> Sta p R \<and>  (\<forall>s. (Normal s,Normal s) \<in> G) \<and>  
+       c \<in> dom \<Gamma> \<and> Sta p R \<and>  
        \<Gamma>,\<Theta> \<union> Specs \<turnstile>\<^bsub>/F\<^esub> the (\<Gamma> c) sat [p, R, G, q,a] \<and> 
        (\<forall>x. \<Gamma>,\<Theta> \<union> Specs \<Turnstile>x \<^bsub>/F\<^esub> the (\<Gamma> c) sat [p,R, G, q,a])"
   then have a1': "c \<in> dom \<Gamma>"  and       
@@ -4239,7 +4239,7 @@ proof -
     from a1 have 
       valid_body:
       "\<forall>(c, p, R, G, q, a)\<in>Specs.
-       c \<in> dom \<Gamma> \<and>  Sta p R \<and>  (\<forall>s. (Normal s,Normal s) \<in> G)  \<and>       
+       c \<in> dom \<Gamma> \<and>  Sta p R \<and>       
        (\<forall>x. \<Gamma>,\<Theta> \<union> Specs \<Turnstile>x \<^bsub>/F\<^esub> the (\<Gamma> c) sat [p,R, G, q,a])" by fastforce
   assume a5: "Sta p R" and
          a6: "(\<forall>s. (Normal s,Normal s) \<in> G)" 
@@ -8664,7 +8664,7 @@ assume a0':"sa\<noteq>{}" and a0: "\<forall>i\<in>sa. \<Gamma>,\<Theta> \<turnst
   } thus ?thesis by (simp add: com_validity_def[of \<Gamma>] com_cvalidity_def)  
 qed     
 
-lemma localRG_sound: "\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c sat [p, R, G, q,a] \<Longrightarrow> \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> c sat [p, R, G, q,a]"
+lemma localRG_sound: "\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c sat [p, R, G, q,a] \<Longrightarrow> (\<And>n. \<Gamma>,\<Theta> \<Turnstile>n \<^bsub>/F\<^esub> c sat [p, R, G, q,a])"
 proof (induct rule:lrghoare.induct)
   case Skip 
     thus ?case  by (simp add: Skip_sound)
@@ -8685,6 +8685,8 @@ next
   case Call thus ?case by (simp add: Call_sound)
 next
   case Asm thus ?case by (simp add: Asm_sound)
+next 
+  case CallRec thus ?case  by (simp add: CallRec_sound1)
 (* next
   case CallRec thus ?case  sorry (* by (simp add: CallRec_sound) *) *)
 next
