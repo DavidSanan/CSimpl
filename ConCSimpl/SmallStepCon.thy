@@ -3147,14 +3147,14 @@ inductive_cases  CptnModNest_elim_cases_Call [cases set]:
 
 thm CptnModNest_elim_cases_Call
 
-lemma cptn_mod_nest_mono0: "(0, \<Gamma>,((Call p), Normal s)#(bdy, Normal s)#ys) \<in> cptn_mod_nest_call \<Longrightarrow> False"
+(* lemma cptn_mod_nest_mono0: "(0, \<Gamma>,((Call p), Normal s)#(bdy, Normal s)#ys) \<in> cptn_mod_nest_call \<Longrightarrow> False"
 proof (induct ys)
 case Nil
 then show ?case using sorry
 next
   case (Cons a ys)
   then show ?case sorry
-qed  
+qed  *)
 
 
 lemma cptn_mod_nest_mono1: "(n,\<Gamma>,cfs) \<in>  cptn_mod_nest_call  \<Longrightarrow> (Suc n,\<Gamma>,cfs)\<in> cptn_mod_nest_call"
@@ -8174,7 +8174,7 @@ then obtain xs s' s'' where
 qed (fastforce)+
 
 
-lemma elim_redex_call_cptn_mod_min_nest_call':
+(* lemma elim_redex_call_cptn_mod_min_nest_call':
  assumes a0:"min_call n \<Gamma> cfg" and
          a1:"cfg = (P,s)#(Q,t)#cfg1" and
          a2:"redex P = Call f \<and>  
@@ -8200,9 +8200,7 @@ lemma elim_cptn_mod_nest_seq_call_n_dec:
          a3:"r\<le>n \<and> s \<le>n \<and> r>s"         
  shows "(n-1,\<Gamma>,(Q,t)#cfg1) \<in>  cptn_mod_nest_call"
  
- sorry
-
-lemma elim_cptn_mod_nest_seq_call_n_dec1:
+  sorry lemma elim_cptn_mod_nest_seq_call_n_dec1:
  assumes a0:"(n,\<Gamma>,cfg) \<in>  cptn_mod_nest_call" and
          a1:"cfg = (P,Normal s)#(Q,t)#cfg1" and
          a2:"(redex P = Call fn \<and> \<Gamma> fn = Some bdy \<and> P=Seq P0 P1 \<and> Q=Seq Q0 Q1 \<and>
@@ -8225,7 +8223,7 @@ lemma elim_cptn_mod_nest_catch_call_n_dec:
  using a0 a1 a3
  sorry
 
-
+*)
 
 lemma cptn_mod_nest_n_1:
   assumes a0:"(n,\<Gamma>,cfs) \<in>  cptn_mod_nest_call" and
@@ -8291,7 +8289,7 @@ proof -
 qed
 
 thm elim_cptn_mod_nest_call_n_dec
-lemma takecptn_leq_cptn_n [rule_format, elim!]:
+(*lemma takecptn_leq_cptn_n [rule_format, elim!]:
   "(n,\<Gamma>,c) \<in> cptn_mod_nest_call \<Longrightarrow> \<exists>m. (m,\<Gamma>, take (Suc j) c) \<in> cptn_mod_nest_call \<and> m\<le>n"
  proof (induct j arbitrary: n c)
   case 0 thus ?case
@@ -8349,7 +8347,7 @@ proof -
   then have "(n,\<Gamma>, take (Suc j) c) \<in> cptn_mod_nest_call"
     using cptn_mod_nest_mono by blast 
 } thus ?thesis by auto
-qed
+qed *)
 
 
 (* \<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>! *)

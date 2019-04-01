@@ -4065,13 +4065,63 @@ qed
 
 inductive_cases  CptnEmpty [cases set]:
 "(n, \<Gamma>,[]) \<in> cptn_mod_nest_call"
-thm CptnEmpty redex_call_cptn_mod_min_nest_call_gr_zero
 
-lemma not_val_zero:"c \<in> dom \<Gamma> \<Longrightarrow> \<Gamma> \<Turnstile>0\<^bsub>/F\<^esub> Call c sat [p,R, G, q,a]"
+inductive_cases  CptnModNest_elim_cases_Call_normal [cases set]:
+"(Suc n, \<Gamma>,((Call p), Normal s)#(bdy, Normal s)#ys) \<in> cptn_mod_nest_call"
+thm  CptnModNest_elim_cases_Call_normal
+
+lemma  no_comp_tran_no_final_comm:
+  assumes a0:"\<forall>i<length l. \<not> final (l!i)" and
+          a1:"\<forall>i<length l. fst (l!i) = C" and a2:"length l>0"
+        shows "(\<Gamma>,l)\<in>comm(G, (q,a)) F"
+proof-
+  have n_comp:"\<forall>i. Suc i < length l \<longrightarrow> \<not> (\<Gamma>\<turnstile>\<^sub>c (l!i) \<rightarrow> (l!Suc i))" using a1
+    by (metis Suc_lessD mod_env_not_component prod.collapse)
+  {assume a00:"snd (last l) \<notin> Fault ` F" 
+    {fix i
+      assume "Suc i< length(l)" and 
+             "\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i))"  
+      then have False using n_comp by auto
+    }
+    moreover {
+      assume "final (last l)"
+      then have False using a0 a2
+        using last_conv_nth by force
+      }
+      ultimately have ?thesis unfolding comm_def using a00 by auto
+  } thus ?thesis unfolding comm_def by auto   
+qed
+
+lemma events_p:
+  assumes  a0:"(\<Gamma>,cfg#l)\<in>cptn" and
+   a1:"(\<Gamma>,cfg#l) \<in> assum (p,R)" and
+   a2:"i<length (cfg#l)" and
+   a3:"\<forall>k\<le>i. fst ((cfg#l)!k) = fst cfg" and
+   a4:"Sta p R " 
+ shows "\<exists>t1. snd((cfg#l)!i)=Normal t1 \<and> t1 \<in> p" 
+  using a2 a3
+proof(induct i)
+  case 0
+  then show ?case using a1 a2 unfolding assum_def by auto
+next
+  case (Suc n)
+  then have "\<exists>t1. snd ((cfg # l) ! n) = Normal t1 \<and> t1 \<in> p" by auto 
+  moreover have "\<Gamma>\<turnstile>\<^sub>c ((cfg#l)!n) \<rightarrow>\<^sub>e ((cfg#l)!(Suc n))" using Suc a0
+    by (metis Env calculation less_Suc_eq_le less_not_refl nat_le_linear prod.collapse)
+  then have  "(snd ((cfg#l)!n),snd ((cfg#l)!(Suc n)))\<in>R" using a1 Suc(2) 
+    unfolding assum_def by auto
+  ultimately show ?case using a4 unfolding Sta_def by auto
+qed
+
+
+
+
+lemma not_val_zero:"c \<in> dom \<Gamma> \<Longrightarrow> Sta p R \<Longrightarrow> \<Gamma> \<Turnstile>0\<^bsub>/F\<^esub> Call c sat [p,R, G, q,a]"
 proof-
   assume a0:" c \<in> dom \<Gamma>"
+  assume a1:"Sta p R"
   {fix l s
-     assume a01:"(\<Gamma>,l) \<in> cpn 0 \<Gamma> (Call c) s \<and> (\<Gamma>,l)\<in> assum(p, R)"
+    assume a01:"(\<Gamma>,l) \<in> cpn 0 \<Gamma> (Call c) s \<and> (\<Gamma>,l)\<in> assum(p, R)"    
     then have "length l \<ge> 1" unfolding cpn_def using CptnEmpty
       by (metis (no_types, lifting) One_nat_def Product_Type.Collect_case_prodD Suc_leI length_greater_0_conv snd_conv)
     moreover {assume a02:"length l = 1"
@@ -4085,10 +4135,48 @@ proof-
       then have "(\<Gamma>,l) \<in> comm(G, (q,a)) F" unfolding comm_def final_def by auto
     }
     moreover {assume a02:"length l > 1"
-      then obtain a1 ls where "l =(Call c, s)#a1#ls" using a01 unfolding cpn_def
+      then obtain a1 ls where l:"l =(Call c, s)#a1#ls" using a01 unfolding cpn_def
         apply auto
-        by (metis (no_types, hide_lams) One_nat_def Suc_eq_plus1 less_not_refl list.exhaust list.size(3) list.size(4) not_less_zero nth_Cons_0 prod.collapse)
-      then have "(\<Gamma>,l) \<in> comm(G, (q,a)) F" sorry
+        by (metis (no_types, hide_lams) One_nat_def Suc_eq_plus1 less_not_refl list.exhaust list.size(3) list.size(4) not_less_zero nth_Cons_0 prod.collapse)   
+      have l_cptn:"(\<Gamma>,l)\<in>cptn" using a01 unfolding cpn_def
+        using cptn_eq_cptn_mod_nest by blast
+      then obtain m where min_call:"min_call m \<Gamma> l"
+          using cptn_eq_cptn_mod_set cptn_mod_cptn_mod_nest minimum_nest_call by blast
+      { assume a03:"\<forall>i<length l. fst (l!i) = Call c"        
+        then have "(\<Gamma>,l) \<in> comm(G, (q,a)) F" 
+          using no_comp_tran_no_final_comm[OF _ a03] a02 unfolding final_def
+          by fastforce 
+      }
+      moreover { assume a03:"\<not> (\<forall>i<length l. fst (l!i) = Call c)"
+        then obtain i where i:"(i<length l \<and> fst (l!i) \<noteq> Call c)"
+          by auto
+        then obtain j where cfg_j:"fst (l!j) \<noteq> Call c \<and> (\<forall>k<j. fst (l!k) = Call c)"                     
+          by (fast dest: exists_first_occ[of "\<lambda>i. fst (l!i) \<noteq> Call c" i])
+        moreover have j:"j>0 \<and> j<length l" using l i calculation
+          by (metis gr0I fstI leI le_less_trans nth_Cons') 
+        ultimately have step:"(\<Gamma>\<turnstile>\<^sub>c (l!(j-1)) \<rightarrow> (l!j))"
+          using l l_cptn
+          by (metis One_nat_def Suc_pred cptn_stepc_rtran diff_less not_eq_not_env prod.collapse 
+                   step_ce_elim_cases zero_less_one)
+        moreover obtain s' where j_1_cfg:"snd (l!(j-1)) = Normal s' \<and> s' \<in> p"
+          using cfg_j l a01[simplified l] j[simplified l] i a1 events_p[OF l_cptn[simplified l] _ _ _ a1, of "j-1"]
+          by force
+        then have j_cfg:"l!j = (the (\<Gamma> c), Normal s')" using cfg_j a0
+           stepc_Normal_elim_cases(9) calculation
+          by (metis diff_less domIff j option.sel prod.collapse zero_less_one)        
+        ultimately have False
+        proof-
+          have "(0,\<Gamma>, drop (j-1) l) \<in> cptn_mod_nest_call" 
+            using a01 unfolding cpn_def 
+            by (simp add: dropcptn_is_cptn1 j less_imp_diff_less)      
+          then show ?thesis 
+            using redex_call_cptn_mod_min_nest_call_gr_zero  j j_cfg j_1_cfg cfg_j step a0
+            by (metis Cons_nth_drop_Suc One_nat_def SmallStepCon.redex.simps(7) Suc_pred  
+                 diff_less domIff less_imp_diff_less min_call_def not_less_zero prod.collapse 
+                 stepc_Normal_elim_cases(9) zero_less_one)             
+        qed          
+      }
+      ultimately have "(\<Gamma>,l) \<in> comm(G, (q,a)) F" by auto
     }
     ultimately have "(\<Gamma>,l)\<in>comm(G, (q,a)) F" by fastforce
   } then show ?thesis unfolding com_validityn_def cpn_def by auto    
@@ -4122,6 +4210,13 @@ lemma cpn_rule:"(\<forall>s l. (\<Gamma>,l)\<in>cpn n \<Gamma> P s \<and> (\<Gam
   using cpn_rule1 cpn_rule2
   by metis
 
+lemma elim_cptn_mod_nest_call_n_dec:
+ assumes a0:"(n,\<Gamma>,(Call f,Normal s)#(the (\<Gamma> f),Normal s)#cfg1) \<in>  cptn_mod_nest_call" and
+         a1:"\<Gamma> f = Some Q " and a2:"Call f\<noteq>the (\<Gamma> f)"
+       shows "(n-1,\<Gamma>,(the (\<Gamma> f),Normal s)#cfg1) \<in>  cptn_mod_nest_call"
+  using elim_cptn_mod_nest_call_n_dec
+ using a0 a1 a2
+  by fastforce 
 
 lemma CallRec_sound1:
     "(c, p, R, G, q, a) \<in> Specs \<Longrightarrow>
@@ -4158,9 +4253,9 @@ proof -
     proof-
       {fix c p R G a d
         assume a00:"(c, p, R, G, a, d) \<in> Specs"
-        then have "c\<in>dom \<Gamma>" using a1 by auto
+        then have "c\<in>dom \<Gamma> \<and> Sta p R" using a1 by auto
         then have " \<Gamma> \<Turnstile>0\<^bsub>/F\<^esub> (LanguageCon.com.Call c) sat [p,R, G, a,d]"
-          using not_val_zero by fastforce
+          using not_val_zero  by fastforce
       } then show ?thesis by auto 
     qed       
   next
@@ -4170,71 +4265,107 @@ proof -
     have body:"\<forall>(c, p, R, G, q, a)\<in>\<Theta>.  \<Gamma> \<Turnstile>Suc n\<^bsub>/F\<^esub> Call c sat [p,R, G, q,a]" by fact
     then show ?case
     proof-
-      {
+      { fix c p R G q a
+        assume a000:"(c, p, R, G, q, a) \<in> Specs"
         have ctxt_m:"\<forall>(c, p, R, G, q, a)\<in>\<Theta>. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> Call c sat [p,R, G, q,a]"
           using body  cptn_mod_nest_mono  unfolding com_validityn_def cpn_def
           by (fastforce simp add: cpn_rule)
         then have valid_Proc:"\<forall>(c, p, R, G, q, a)\<in>Specs. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> Call c sat [p,R, G, q,a]"
           using hyp by auto
+        have Sta:"Sta p R" using a1 a000 by auto
+        have c_dom:" c \<in> dom \<Gamma>" using a1 a000 by auto
         let ?\<Theta>'= "\<Theta> \<union> Specs"
         from valid_Proc ctxt_m
         have "\<forall>(c, p, R, G, q, a)\<in>?\<Theta>'. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> Call c sat [p,R, G, q,a]"
           by fastforce
-       with valid_body
-       have valid_body_m: 
+        with valid_body
+        have valid_body_m: 
           "\<forall>(c, p, R, G, q, a)\<in>Specs. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> (the (\<Gamma> c)) sat [p,R, G, q,a]"
-         by (fastforce  simp:com_cvalidityn_def)        
-        then have ?case
-            sorry
-      } thus ?case by auto
+          by (fastforce  simp:com_cvalidityn_def)    
+        then have valid_body:"\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> (the (\<Gamma> c)) sat [p,R, G, q,a]" using a000 by auto
+        then have "\<Gamma> \<Turnstile>Suc n\<^bsub>/F\<^esub> Call c sat [p,R, G, q,a]"
+        proof-
+        { fix l s 
+          assume a01:"(\<Gamma>,l)\<in>cpn (Suc n) \<Gamma> (Call c) s \<and> (\<Gamma>,l)\<in> assum(p, R)"
+          then have "length l \<ge> 1" unfolding cpn_def using CptnEmpty
+            by (metis (no_types, lifting) One_nat_def Product_Type.Collect_case_prodD Suc_leI length_greater_0_conv snd_conv)
+          moreover {
+            assume a02:"length l = 1"
+            then have "l = [(Call c,s)]" 
+            proof -
+              have "l ! 0 = (LanguageCon.com.Call c, s)" using a01 unfolding cpn_def
+                by fastforce
+              then show ?thesis using a02
+                by (metis One_nat_def Suc_leI impossible_Cons 
+                     length_greater_0_conv list.size(3) neq_Nil_conv nth_Cons_0 zero_neq_one) 
+            qed 
+            then have "(\<Gamma>,l) \<in> comm(G, (q,a)) F" unfolding comm_def final_def by auto
+          }
+          moreover {assume a02:"length l > 1"
+            then obtain a1 ls where l:"l =(Call c, s)#a1#ls" using a01 unfolding cpn_def
+              apply auto
+              by (metis (no_types, hide_lams) One_nat_def Suc_eq_plus1 less_not_refl list.exhaust list.size(3) list.size(4) not_less_zero nth_Cons_0 prod.collapse)   
+            have l_cptn:"(\<Gamma>,l)\<in>cptn" using a01 unfolding cpn_def
+              using cptn_eq_cptn_mod_nest by blast
+            then obtain m where min_call:"min_call m \<Gamma> l"
+              using cptn_eq_cptn_mod_set cptn_mod_cptn_mod_nest minimum_nest_call by blast
+            { assume a03:"\<forall>i<length l. fst (l!i) = Call c"     
+              then have "(\<Gamma>,l) \<in> comm(G, (q,a)) F" 
+                using no_comp_tran_no_final_comm[OF _ a03] a02 unfolding final_def
+                by fastforce 
+            }                                     
+            moreover{
+              assume a03:"\<not>(\<forall>i<length l. fst (l!i) = Call c)"
+              then obtain i where i:"(i<length l \<and> fst (l!i) \<noteq> Call c)"
+                by auto
+              then obtain j where cfg_j:"fst (l!j) \<noteq> Call c \<and> (\<forall>k<j. fst (l!k) = Call c)"                     
+                by (fast dest: exists_first_occ[of "\<lambda>i. fst (l!i) \<noteq> Call c" i])
+              moreover have j:"j>0 \<and> j<length l" using l i calculation
+                by (metis gr0I fstI leI le_less_trans nth_Cons') 
+              ultimately have step:"(\<Gamma>\<turnstile>\<^sub>c (l!(j-1)) \<rightarrow> (l!j))"
+                using l l_cptn
+                by (metis One_nat_def Suc_pred cptn_stepc_rtran diff_less not_eq_not_env prod.collapse 
+                   step_ce_elim_cases zero_less_one)
+              then obtain s' where j_1_cfg:"snd (l!(j-1)) = Normal s' \<and> s' \<in> p"
+                using cfg_j l a01[simplified l] j[simplified l] i Sta events_p[OF l_cptn[simplified l] _ _ _ Sta, of "j-1"]
+                by force
+              then have j_cfg:"l!j = (the (\<Gamma> c), Normal s')" 
+                using cfg_j c_dom stepc_Normal_elim_cases(9) step
+                by (metis diff_less domIff j option.sel prod.collapse zero_less_one)  
+              then have suc_n_call:"(Suc n,\<Gamma>, drop (j-1) l) \<in> cptn_mod_nest_call" 
+                using a01 unfolding cpn_def
+                by (simp add: dropcptn_is_cptn1 j less_imp_diff_less)
+              have "(n,\<Gamma>, drop j l) \<in> cptn_mod_nest_call" 
+              proof-
+                have "\<not> (\<Gamma>\<turnstile>\<^sub>c (l!(j-1)) \<rightarrow>\<^sub>e (l!j))" using step
+                  by (metis etranE mod_env_not_component)
+                then have h1:"(Suc n,\<Gamma>, (Call c, Normal s')#(the (\<Gamma> c),Normal s')#(drop (j+1) l)) \<in> cptn_mod_nest_call"
+                  using a01 j step cfg_j j_cfg j_1_cfg  suc_n_call
+                  by (metis (no_types, lifting) Cons_nth_drop_Suc One_nat_def Suc_eq_plus1 
+                    Suc_less_eq Suc_pred diff_less less_SucI prod.collapse zero_less_one) 
+                moreover have h2:"Call c\<noteq> the(\<Gamma> c)" using step
+                  using cfg_j j_cfg by auto 
+                ultimately have "(n,\<Gamma>, (the (\<Gamma> c),Normal s')#(drop (j+1) l)) \<in> cptn_mod_nest_call"
+                  using cfg_j j_cfg  elim_cptn_mod_nest_call_n_dec[OF h1 _ h2] c_dom by auto
+                then show ?thesis
+                  by (metis Cons_nth_drop_Suc Suc_eq_plus1 j j_cfg)
+              qed
+              moreover have "(\<Gamma>, drop j l) \<in> assum(p,R)" using a01 sub_assum_r j_1_cfg j_cfg j l
+                sorry
+              moreover have "(drop j l)!0 = (the (\<Gamma> c), Normal s')" using j_cfg j
+                by auto
+              ultimately have "(\<Gamma>, drop j l)\<in> comm(G, (q,a)) F"
+                using valid_body j_cfg j unfolding com_validityn_def cpn_def 
+                by fastforce
+               then have "(\<Gamma>,l) \<in> comm(G, (q,a)) F" 
+                 sorry
+             } ultimately have "(\<Gamma>,l)\<in>comm(G, (q,a)) F" by auto
+           }ultimately  have "(\<Gamma>,l)\<in>comm(G, (q,a)) F" by fastforce         
+         } thus ?thesis unfolding com_validityn_def using cpn_rule2 by blast 
+       qed
+      } thus ?case by fastforce
     qed
-  qed
-  (* proof -
-    assume a00:"\<forall>(c, p, R, G, q, a)\<in>\<Theta>. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> Call c sat [p,R, G, q,a]"
-    { 
-       fix c1 p1 R1 G1 q1 a1
-       assume a001:"(c1, p1, R1, G1, q1, a1)\<in>Specs"       
-       then have "c1 \<in> dom \<Gamma> \<and> Sta p1 R1 \<and>  (\<forall>s. (Normal s,Normal s) \<in> G1)  \<and>  
-          \<Gamma>,\<Theta> \<union> Specs \<Turnstile>n\<^bsub>/F\<^esub> the (\<Gamma> c1) sat [p1,R1, G1, q1,a1]" 
-         using valid_body by fastforce       
-       {
-          fix s 
-          have "cpn n \<Gamma> (LanguageCon.com.Call c1) s \<inter> assum (p1, R1) \<subseteq> comm (G1, q1, a1) F"
-          proof -
-          { 
-            fix c
-            assume a10:"c \<in> cpn n \<Gamma> (Call c1) s" and a11:"c\<in> assum(p1,R1)"
-            obtain \<Gamma>1 l where c_prod:"c=(\<Gamma>1,l)" by fastforce
-            (* obtain n where h:"n_calls_cptn (\<Gamma>1,l) = n" by auto *)
-            obtain m where "(m,\<Gamma>,l) \<in>  cptn_mod_nest_call \<and> (\<Gamma>,l) \<in>  cptn \<and> 
-                            (\<forall>n<m. \<not>((n,\<Gamma>,l) \<in>  cptn_mod_nest_call))" 
-              using cptn_eq_cptn_mod_nest a10 c_prod minimum_nest_call 
-              unfolding cpn_def min_call_def  by fastforce
-            have "c \<in> comm(G1, (q1,a1)) F" 
-            proof-
-            {assume "snd (last (snd c)) \<notin> Fault ` F"
-              {fix i
-                assume "Suc i<length (snd c)" and
-                       "(fst c)\<turnstile>\<^sub>c((snd c)!i)  \<rightarrow> ((snd c)!(Suc i))"
-                have "(snd((snd c)!i), snd((snd c)!(Suc i))) \<in> G1"
-                  sorry
-              }
-              moreover {
-                assume "final (last (snd c))"
-                have "((fst (last (snd c)) = Skip \<and> 
-                        snd (last (snd c)) \<in> Normal ` q1)) \<or>
-                      (fst (last (snd c)) = Throw \<and> 
-                        snd (last (snd c)) \<in> Normal ` a1)" sorry
-              } 
-              ultimately have "c \<in> comm(G1, (q1,a1)) F" unfolding comm_def by auto             
-            } then show ?thesis unfolding comm_def by fastforce qed
-          } thus ?thesis by auto qed
-       }  
-       then have "\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> Call c1 sat [p1,R1, G1, q1,a1]"
-         unfolding com_validityn_def by auto
-          
-    } thus ?thesis by auto
-  qed *)
+  qed 
   then show ?thesis using a0 unfolding com_cvalidityn_def by auto     
 qed
 
