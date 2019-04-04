@@ -185,43 +185,6 @@ apply auto
 done
 
 
-(* lemma skip_fault_tran_false:
-assumes a0:"(\<Gamma>,l) \<in> cptn" and
-        a1:"Suc i<length l \<and> l!i=(Skip, t) \<and> (\<forall>t'. \<not>(t=Normal t'))" and
-        a2: "env_tran_right \<Gamma> l rely \<and> Norm rely" and 
-        a3: "\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow>\<^sub>c\<^sub>e (l!(Suc i))"
-shows "P"
-proof -
-  from a3 have "\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow>\<^sub>e (l!(Suc i)) \<or> \<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i))"
-  using step_ce_elim_cases by blast
-  thus ?thesis
-  proof
-    assume "\<Gamma>\<turnstile>\<^sub>c l ! i \<rightarrow>\<^sub>e (l ! Suc i)"
-    thus ?thesis using a2 a1 unfolding env_tran_right_def Norm_def by fastforce
-  next
-    assume "\<Gamma>\<turnstile>\<^sub>c l ! i \<rightarrow> (l ! Suc i)"
-    thus ?thesis using a1 by (metis (full_types) stepc_elim_cases(1)) 
-  qed 
-qed *)
-
-(* lemma skip_fault_last:
-assumes a0:"(\<Gamma>,l) \<in> cptn" and
-        a1:"(i< (length l)) \<and> (l!i)=(Skip, t) \<and> (\<forall>t'. \<not>(t=Normal t'))" and
-        a2: "env_tran_right \<Gamma> l rely \<and> Norm rely" 
-shows "i=((length l)-1)"
-proof (cases "i = ((length l)-1)")
-  case True thus ?thesis .
-next
-  case False 
-  have "0 < length l" using a1 by auto
-  then obtain x xs where l:"l=x#xs"
-    by (meson gr0_conv_Suc length_Suc_conv) 
-  then have suci:"Suc i < length l" using False a1 by fastforce
-  then have "\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow>\<^sub>c\<^sub>e (l!(Suc i))" 
-    using a0 a1 cptn_stepc_rtran l by blast
-  thus ?thesis using a0 a1 a2 skip_fault_tran_false suci by blast    
-qed *)
-
 lemma env_tran_normal:
 assumes a0:"env_tran_right \<Gamma> l rely \<and> Sta q rely \<and>  snd(l!i) = Normal s1 \<and> s1\<in>q" and
         a1:"Suc i < length l \<and>  \<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow>\<^sub>e (l!(Suc i))"
@@ -557,6 +520,28 @@ proof -
   } thus ?thesis unfolding comm_def by simp
 qed   
 
+lemma  no_comp_tran_no_final_comm:
+  assumes a0:"\<forall>i<length l. \<not> final (l!i)" and
+          a1:"\<forall>i<length l. fst (l!i) = C" and a2:"length l>0"
+        shows "(\<Gamma>,l)\<in>comm(G, (q,a)) F"
+proof-
+  have n_comp:"\<forall>i. Suc i < length l \<longrightarrow> \<not> (\<Gamma>\<turnstile>\<^sub>c (l!i) \<rightarrow> (l!Suc i))" using a1
+    by (metis Suc_lessD mod_env_not_component prod.collapse)
+  {assume a00:"snd (last l) \<notin> Fault ` F" 
+    {fix i
+      assume "Suc i< length(l)" and 
+             "\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i))"  
+      then have False using n_comp by auto
+    }
+    moreover {
+      assume "final (last l)"
+      then have False using a0 a2
+        using last_conv_nth by force
+      }
+      ultimately have ?thesis unfolding comm_def using a00 by auto
+  } thus ?thesis unfolding comm_def by auto   
+qed
+
 definition com_validity :: 
   "('s,'p,'f,'e) body \<Rightarrow>  'f set \<Rightarrow> ('s,'p,'f,'e) com \<Rightarrow> 
     's set \<Rightarrow> (('s,'f) tran) set \<Rightarrow>  (('s,'f) tran) set \<Rightarrow>  
@@ -801,6 +786,54 @@ proof -
    note res=conjI[OF concl concr]}
    thus ?thesis unfolding comm_def by auto 
 qed
+
+
+
+lemma cpn_rule1:"(\<forall>s. cpn n \<Gamma> P s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F) \<Longrightarrow>
+      (\<forall>s l. (\<Gamma>,l)\<in>cpn n \<Gamma> P s \<and> (\<Gamma>,l)\<in> assum (p, R) \<longrightarrow> (\<Gamma>,l) \<in> comm(G, (q,a)) F)"
+proof-
+  assume a0:"\<forall>s. cpn n \<Gamma> P s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F"
+  {fix s l    
+    assume a00:"(\<Gamma>,l)\<in>cpn n \<Gamma> P s \<and> (\<Gamma>,l)\<in> assum (p, R)"    
+    then have "cpn n \<Gamma> P s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F" using a0 by auto    
+    then have "(\<Gamma>,l) \<in> comm(G, (q,a)) F" using a00 unfolding cpn_def assum_def comm_def
+      by blast
+    } then show ?thesis by auto
+  qed
+
+lemma cpn_rule2:"(\<forall>s l. (\<Gamma>,l)\<in>cpn n \<Gamma> P s \<and> (\<Gamma>,l)\<in> assum (p, R) \<longrightarrow> (\<Gamma>,l) \<in> comm(G, (q,a)) F) \<Longrightarrow>
+                (\<forall>s. cpn n \<Gamma> P s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F)"
+proof-
+  assume a0:"\<forall>s l. (\<Gamma>,l)\<in>cpn n \<Gamma> P s \<and> (\<Gamma>,l)\<in> assum (p, R) \<longrightarrow> (\<Gamma>,l) \<in> comm(G, (q,a)) F"
+  {fix s l
+     assume a00:"(\<Gamma>,l)\<in> cpn n \<Gamma> P s \<and> (\<Gamma>,l)\<in>assum(p, R)"        
+    then have "(\<Gamma>,l) \<in> comm(G, (q,a)) F" using a0 unfolding cpn_def assum_def comm_def
+      by blast
+   } then show ?thesis  unfolding cpn_def by fastforce
+ qed
+
+lemma cpn_rule:"(\<forall>s l. (\<Gamma>,l)\<in>cpn n \<Gamma> P s \<and> (\<Gamma>,l)\<in> assum (p, R) \<longrightarrow> (\<Gamma>,l) \<in> comm(G, (q,a)) F) =
+                (\<forall>s. cpn n \<Gamma> P s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F)"
+  using cpn_rule1 cpn_rule2
+  by metis
+
+lemma split_list_i:"i<length l \<Longrightarrow>
+                    \<exists>l1 l2. l = l1@(l!i#l2)"
+proof(induct l arbitrary: i)
+  case Nil
+  then show ?case by auto
+next
+  case (Cons a l)
+  then show ?case
+    using id_take_nth_drop by blast
+qed
+
+lemma sub_assum1:
+  assumes a0: "(\<Gamma>,l0@l1) \<in> assum (p,R)" and a1:"l0\<noteq>[]"
+  shows "(\<Gamma>,l0) \<in> assum (p,R)"
+  by (metis a0 a1 append_self_conv2 id_take_nth_drop length_greater_0_conv sub_assum take_0)   
+ 
+
 
 (* text{* 
 @{text rel_safe} specifies that the relation leaves unmodifed any fragment out of the 
@@ -1239,23 +1272,6 @@ lemma only_one_component_tran_0:
    show ?thesis 
    using only_one_component_tran_j[OF a0 a1 a1' a2' a3 a4] by auto
 qed
-
-(* lemma only_one_component_tran_all_j_i:
-  assumes a0:"(\<Gamma>, l) \<in> cptn" and
-         a1: "fst (l!i) = Skip \<or> (fst (l!0) = Throw \<and> snd(l!0) = Normal s1)" and 
-         a2: "Suc i<length l" and
-         a3: "\<forall>j. j\<ge>i \<and> Suc j < length l \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))" and
-         a4: "env_tran_right \<Gamma> l rely \<and> Norm rely"      
-   shows "P" 
-using a0 a1 a2 a3 a4
-proof (induct i)
-  case 0 
-  have "(0::nat) \<le> 0" by fastforce  
-   thus ?thesis using only_one_component_tran_0 0 by metis
-next
-  case (Suc n) thus ?thesis
-    by (metis Suc_leI lessI only_one_component_tran_0 prod.collapse stepc_elim_cases(1))
-qed  *)
 
 lemma not_step_comp_step_env:
  assumes a0:  "(\<Gamma>, l) \<in> cptn" and
@@ -3675,626 +3691,6 @@ proof -
    } thus ?thesis unfolding com_cvalidityn_def by auto
 qed
 
-(* lemma Call_sound: 
-      "f \<in> dom \<Gamma> \<Longrightarrow>      
-       \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> (the (\<Gamma> f)) sat [p, R, G, q,a] \<Longrightarrow>         
-       Sta p R \<Longrightarrow> (\<forall>s. (Normal s,Normal s) \<in> G)  \<Longrightarrow>
-       \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> (Call f) sat [p, R, G, q,a]"
-proof -  
-  assume
-    a0:"f \<in> dom \<Gamma>" and
-    a2:"\<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> (the (\<Gamma> f)) sat [p, R, G, q,a]" and        
-    a3: "Sta p R" and
-    a4: "(\<forall>s. (Normal s, Normal s) \<in> G)"         
-  obtain bdy where a0:"\<Gamma> f = Some bdy" using a0 by auto
-  { 
-    fix s
-    assume all_call:"\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat [p,  R, G, q,a]"  
-    then have a2:"\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> bdy sat [p, R, G, q,a]" 
-      using a0 a2 com_cvalidity_def by fastforce
-    have "cp \<Gamma> (Call f)  s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F"
-    proof -
-    {   
-      fix c     
-      assume a10:"c \<in> cp \<Gamma> (Call f) s" and a11:"c \<in> assum(p, R)"
-      obtain \<Gamma>1 l where c_prod:"c=(\<Gamma>1,l)" by fastforce
-      have "c \<in> comm(G, (q,a)) F"      
-      proof - 
-      {assume l_f:"snd (last l) \<notin> Fault ` F"       
-        have cp:"l!0=((Call f),s) \<and> (\<Gamma>,l) \<in> cptn \<and> \<Gamma>=\<Gamma>1" using a10 cp_def c_prod by fastforce
-        have \<Gamma>1:"(\<Gamma>, l) = c" using c_prod cp by blast
-        have assum:"snd(l!0) \<in> Normal ` (p) \<and> (\<forall>i. Suc i<length l \<longrightarrow> 
-                 (\<Gamma>1)\<turnstile>\<^sub>c(l!i)  \<rightarrow>\<^sub>e (l!(Suc i)) \<longrightarrow>                 
-                   (snd(l!i), snd(l!(Suc i))) \<in> R)" 
-       using a11 c_prod unfolding assum_def by simp
-       then have env_tran:"env_tran \<Gamma> p l R" using env_tran_def cp by blast
-       then have env_tran_right: "env_tran_right \<Gamma> l R" 
-         using env_tran env_tran_right_def unfolding env_tran_def by auto
-       have concl:"(\<forall>i. Suc i<length l \<longrightarrow> 
-               \<Gamma>1\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)) \<longrightarrow>                              
-                 (snd(l!i), snd(l!(Suc i))) \<in> G)"
-       proof -
-       { fix k ns ns'
-         assume a00:"Suc k<length l" and
-                a21:"\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))"                                                      
-         obtain j where before_k_all_evnt:"j\<le>k \<and>  (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))) \<and> (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
-           using a00 a21 exist_first_comp_tran cp by blast
-         then obtain cj sj csj ssj where pair_j:"(\<Gamma>\<turnstile>\<^sub>c(cj,sj)  \<rightarrow> (csj,ssj)) \<and> cj = fst (l!j) \<and> sj = snd (l!j) \<and> csj = fst (l!(Suc j)) \<and> ssj = snd(l!(Suc j))"
-           by fastforce                                             
-         have k_basic:"cj = (Call f) \<and> sj \<in> Normal ` (p)" 
-           using  pair_j before_k_all_evnt cp env_tran_right a3 assum a00 stability[of p R l 0 j j \<Gamma>]
-           by force
-         then obtain s' where ss:"sj = Normal s' \<and> s'\<in> (p)" by auto 
-         then have ssj_normal_s:"ssj = Normal s'" 
-           using before_k_all_evnt k_basic pair_j a0 
-           by (metis not_None_eq snd_conv stepc_Normal_elim_cases(9))                     
-         have "(snd(l!k), snd(l!(Suc k))) \<in> G"
-           using ss a2 
-         proof (cases "k=j")   
-           case True                                  
-           have "(Normal s', Normal s') \<in> G" 
-             using a4 by fastforce 
-           thus "(snd (l ! k), snd (l ! Suc k)) \<in> G"
-             using pair_j k_basic True ss ssj_normal_s by auto
-         next
-           case False   
-           have j_k:"j<k" using  before_k_all_evnt False by fastforce                      
-           thus "(snd (l ! k), snd (l ! Suc k)) \<in>  G"
-           proof -
-             have j_length:"Suc j < length l" using a00 before_k_all_evnt by fastforce
-             have cj:"csj=bdy" using k_basic pair_j ss a0
-               by (metis fst_conv option.distinct(1) option.sel stepc_Normal_elim_cases(9))                
-             moreover have p1:"s'\<in>p" using ss by blast 
-             moreover then have "cp \<Gamma> csj ssj \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F"
-               using a2 com_validity_def cj by blast
-             moreover then have "l!(Suc j) = (csj, Normal s')" 
-               using before_k_all_evnt pair_j cj ssj_normal_s
-               by fastforce
-             ultimately have drop_comm:"((\<Gamma>, drop (Suc j) l))\<in> comm(G, (q,a)) F"
-               using  j_length a10 a11 \<Gamma>1  ssj_normal_s
-                     cptn_assum_induct[of \<Gamma> l "Call f" s p R  "Suc j" bdy s' p]
-               by blast                         
-             then show ?thesis 
-             using a00 a21 a10 \<Gamma>1  j_k j_length l_f
-             cptn_comm_induct[of \<Gamma> l "Call f" s _ "Suc j" G q a F k ]
-             unfolding Satis_def by fastforce                         
-          qed            
-       qed 
-       } thus ?thesis by (simp add: c_prod cp) qed
-       have concr:"(final (last l)  \<longrightarrow>                   
-                   ((fst (last l) = Skip \<and> 
-                    snd (last l) \<in> Normal ` q)) \<or>
-                    (fst (last l) = Throw \<and> 
-                    snd (last l) \<in> Normal ` (a)))"
-       proof-
-       { 
-         assume valid:"final (last l)"                       
-         have "\<exists>k. k\<ge>0 \<and> k<((length l) - 1) \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))) \<and> final (l!(Suc k))"
-         proof -             
-           have len_l:"length l > 0" using cp using cptn.simps by blast 
-           then obtain a1 l1 where l:"l=a1#l1" by (metis SmallStepCon.nth_tl length_greater_0_conv)
-           have last_l:"last l = l!(length l-1)"
-            using last_length [of a1 l1] l by fastforce         
-           have final_0:"\<not>final(l!0)" using cp unfolding final_def by auto
-           have "0\<le> (length l-1)" using len_l last_l by auto
-           moreover have "(length l-1) < length l" using len_l by auto
-           moreover have "final (l!(length l-1))" using valid last_l by auto
-           moreover have "fst (l!0) = Call f" using cp by auto
-           ultimately show ?thesis 
-             using  cp final_exist_component_tran_final env_tran_right final_0 
-             by blast 
-          qed
-          then obtain k where a21: "k\<ge>0 \<and> k<((length l) - 1) \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))) \<and> final (l!(Suc k))"
-            by auto
-          then have a00:"Suc k<length l" by fastforce
-          then obtain j where before_k_all_evnt:"j\<le>k \<and>  (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))) \<and> (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
-            using a00 a21 exist_first_comp_tran cp by blast
-          then obtain cj sj csj ssj where pair_j:"(\<Gamma>\<turnstile>\<^sub>c(cj,sj)  \<rightarrow> (csj,ssj)) \<and> cj = fst (l!j) \<and> sj = snd (l!j) \<and> csj = fst (l!(Suc j)) \<and> ssj = snd(l!(Suc j))"
-            by fastforce         
-          have "((fst (last l) = Skip \<and> 
-                    snd (last l) \<in> Normal ` q)) \<or>
-                    (fst (last l) = Throw \<and> 
-                    snd (last l) \<in> Normal ` (a))"
-          proof -
-            have j_length:"Suc j < length l" using a00 before_k_all_evnt by fastforce                                 
-            then have k_basic:"cj = (Call f) \<and> sj \<in> Normal ` (p)" 
-              using  pair_j before_k_all_evnt cp env_tran_right a3 assum a00 stability[of p R l 0 j j \<Gamma>]
-              by force
-            then obtain s' where ss:"sj = Normal s' \<and> s'\<in> (p)" by auto 
-            then have ssj_normal_s:"ssj = Normal s'" 
-              using before_k_all_evnt k_basic pair_j a0 
-              by (metis not_None_eq snd_conv stepc_Normal_elim_cases(9))
-            have cj:"csj=bdy" using k_basic pair_j ss a0
-              by (metis fst_conv option.distinct(1) option.sel stepc_Normal_elim_cases(9))                
-            moreover have p1:"s'\<in>p" using ss by blast 
-            moreover then have "cp \<Gamma> csj ssj \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F"
-              using a2 com_validity_def cj by blast
-            moreover then have "l!(Suc j) = (csj, Normal s')" 
-              using before_k_all_evnt pair_j cj ssj_normal_s
-              by fastforce
-            ultimately have drop_comm:"((\<Gamma>, drop (Suc j) l))\<in> comm(G, (q,a)) F"
-              using  j_length a10 a11 \<Gamma>1  ssj_normal_s
-              cptn_assum_induct[of \<Gamma> l "Call f" s p R "Suc j" bdy s' p]
-              by blast    
-            thus ?thesis       
-              using j_length l_f drop_comm a10 \<Gamma>1 cptn_comm_induct[of \<Gamma> l "Call f" s _ "Suc j" G q a F "Suc j"] valid  
-              by blast
-           qed
-         } thus ?thesis by auto 
-         qed
-       note res = conjI [OF concl concr]}               
-       thus ?thesis using  c_prod unfolding comm_def by force qed      
-    } thus ?thesis by auto qed 
-  } thus ?thesis by (simp add: com_validity_def[of \<Gamma>] com_cvalidity_def) 
-qed 
-
-fun n_calls_cptn:: "('s,'p,'f,'e) confs \<Rightarrow> nat"
-where
-"n_calls_cptn (\<Gamma>,[]) = 0"
-|"n_calls_cptn (\<Gamma>,[a0]) = 0"
-|"n_calls_cptn (\<Gamma>,[a0,a1]) = 0"
-|"n_calls_cptn (\<Gamma>,a0#a1#l) = (if (\<exists>p. redex (fst a0) = Call p \<and> 
-                                      redex (fst a1) = the (\<Gamma> p)) then
-                                (n_calls_cptn (\<Gamma>,(a1#l))) + 1
-                              else n_calls_cptn (\<Gamma>,(a1#l)))"
-
-definition cptns_sat::"('s,'p,'f,'e) body \<Rightarrow>  'f set \<Rightarrow> ('s,'p,'f,'e) com \<Rightarrow> 
-    's set \<Rightarrow> (('s,'f) tran) set \<Rightarrow>  (('s,'f) tran) set \<Rightarrow>  
-    's set \<Rightarrow>  's set \<Rightarrow> (('s,'p,'f,'e) confs) set"
-where 
-"cptns_sat \<Gamma> F Pr p R G q a \<equiv> 
-  {cf. \<exists>s. cf \<in> (cp \<Gamma> Pr s \<inter> assum(p, R)) \<and>
-       (cp \<Gamma> Pr s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F) 
-                               }"
-
-definition max_calls_cptn_sat::"('s,'p,'f,'e) body \<Rightarrow>  'f set \<Rightarrow> ('s,'p,'f,'e) com \<Rightarrow> 
-    's set \<Rightarrow> (('s,'f) tran) set \<Rightarrow>  (('s,'f) tran) set \<Rightarrow>  
-    's set \<Rightarrow>  's set \<Rightarrow> nat"
-where
-"max_calls_cptn_sat \<Gamma> F Pr p R G q a \<equiv> 
-  if (cptns_sat  \<Gamma> F Pr p R G q a) = {} then 0
-  else
-      (SOME n.
-          (\<forall>n1 \<in> (n_calls_cptn ` (cptns_sat  \<Gamma> F Pr p R G q a)). 
-            n1\<le>n))
-"
-
-definition calls_cptn_spec::
-   "('s,'p,'f,'e) body \<Rightarrow> 'f set \<Rightarrow> ('s,'p,'f,'e) sextuple set \<Rightarrow> nat set"
-where
-"calls_cptn_spec \<Gamma> F \<Theta> \<equiv> 
-  {n. \<forall>(Pr,p,R,G,q,a)\<in>\<Theta>. n \<in> (n_calls_cptn ` (cptns_sat  \<Gamma> F (Call Pr) p R G q a)) }
-"
-
-definition max_calls_cptn_spec::
-  "('s,'p,'f,'e) body \<Rightarrow>  'f set \<Rightarrow> ('s,'p,'f,'e) sextuple set \<Rightarrow> nat "
-where
-"max_calls_cptn_spec \<Gamma> F \<Theta> \<equiv> 
-  if (calls_cptn_spec  \<Gamma> F \<Theta>) = {} then 0
-  else
-    (SOME n. 
-      (\<forall>n1 \<in> (calls_cptn_spec  \<Gamma> F \<Theta>). 
-        n1\<le>n))
-"
-
-definition max_calls_cptn_spec_sat::
-"('s,'p,'f,'e) body \<Rightarrow>  'f set \<Rightarrow> ('s,'p,'f,'e) sextuple set \<Rightarrow>
- ('s,'p,'f,'e) com \<Rightarrow> 
-    's set \<Rightarrow> (('s,'f) tran) set \<Rightarrow>  (('s,'f) tran) set \<Rightarrow>  
-    's set \<Rightarrow>  's set \<Rightarrow> nat"
-where
-"max_calls_cptn_spec_sat  \<Gamma> F \<Theta>  Pr p R G q a \<equiv>
-    if (max_calls_cptn_sat \<Gamma> F Pr p R G q a) \<ge> (max_calls_cptn_spec \<Gamma> F \<Theta>) then
-       (max_calls_cptn_sat \<Gamma> F Pr p R G q a)
-    else (max_calls_cptn_spec \<Gamma> F \<Theta>)
-" *)
-
-lemma hoare_cnvalid: 
- assumes hoare: "\<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> P c Q,A"
- shows "\<And>n. \<Gamma>,\<Theta>\<Turnstile>n:\<^bsub>/F\<^esub> P c Q,A"
-using hoare
-proof (induct)
-  case (Skip \<Theta> F P A)
-  show "\<Gamma>,\<Theta> \<Turnstile>n:\<^bsub>/F\<^esub> P Language.Skip P,A"
-  proof (rule cnvalidI)
-    fix s t
-    assume "\<Gamma>\<turnstile>\<langle>Language.Skip,Normal s\<rangle> =n\<Rightarrow> t" "s \<in> P"
-    thus "t \<in> Normal ` P \<union> Abrupt ` A"
-      by cases auto
-  qed
-next
-  case (Basic \<Theta> F f P A)
-  show "\<Gamma>,\<Theta> \<Turnstile>n:\<^bsub>/F\<^esub> {s. f s \<in> P} (Language.Basic f) P,A"
-  proof (rule cnvalidI)
-    fix s t
-    assume "\<Gamma>\<turnstile>\<langle>Language.Basic f,Normal s\<rangle> =n\<Rightarrow> t" "s \<in> {s. f s \<in> P}"
-    thus "t \<in> Normal ` P \<union> Abrupt ` A"
-      by cases auto
-  qed
-next 
-  case (Spec \<Theta> F r Q A)
-  show "\<Gamma>,\<Theta>\<Turnstile>n:\<^bsub>/F\<^esub> {s. (\<forall>t. (s, t) \<in> r \<longrightarrow> t \<in> Q) \<and> (\<exists>t. (s, t) \<in> r)} Language.Spec r Q,A"
-  proof (rule cnvalidI)
-    fix s t
-    assume exec: "\<Gamma>\<turnstile>\<langle>Language.Spec r,Normal s\<rangle> =n\<Rightarrow> t"
-    assume P: "s \<in> {s. (\<forall>t. (s, t) \<in> r \<longrightarrow> t \<in> Q) \<and> (\<exists>t. (s, t) \<in> r)}"
-    from exec P
-    show "t \<in> Normal ` Q \<union> Abrupt ` A"
-      by cases auto
-  qed
-next
-  case (Seq \<Theta> F P c1 R A c2 Q)
-  have valid_c1: "\<And>n. \<Gamma>,\<Theta> \<Turnstile>n:\<^bsub>/F\<^esub> P c1 R,A" by fact
-  have valid_c2: "\<And>n. \<Gamma>,\<Theta> \<Turnstile>n:\<^bsub>/F\<^esub> R c2 Q,A" by fact
-  show "\<Gamma>,\<Theta> \<Turnstile>n:\<^bsub>/F\<^esub> P Language.Seq c1 c2 Q,A"
-  proof (rule cnvalidI)
-    fix s t
-    assume ctxt: "\<forall>(P, p, Q, A)\<in>\<Theta>. \<Gamma> \<Turnstile>n:\<^bsub>/F\<^esub> P (Language.Call p) Q,A"
-    assume exec: "\<Gamma>\<turnstile>\<langle>Language.Seq c1 c2,Normal s\<rangle> =n\<Rightarrow> t"
-    assume t_notin_F: "t \<notin> Fault ` F" 
-    assume P: "s \<in> P"
-    from exec P obtain r where
-      exec_c1: "\<Gamma>\<turnstile>\<langle>c1,Normal s\<rangle> =n\<Rightarrow> r" and exec_c2:  "\<Gamma>\<turnstile>\<langle>c2,r\<rangle> =n\<Rightarrow> t"
-      by cases auto
-    with t_notin_F have "r \<notin> Fault ` F"
-      by (auto dest: Semantic.execn_Fault_end)
-    with valid_c1 ctxt exec_c1 P
-    have r: "r\<in>Normal ` R \<union> Abrupt ` A"
-      by (rule cnvalidD)
-    show "t\<in>Normal ` Q \<union> Abrupt ` A"
-    proof (cases r)
-      case (Normal r')
-      with exec_c2 r
-      show "t\<in>Normal ` Q \<union> Abrupt ` A"
-        apply -
-        apply (rule cnvalidD [OF valid_c2 ctxt _ _ t_notin_F])
-        apply auto
-        done
-    next
-      case (Abrupt r')
-      with exec_c2 have "t=Abrupt r'"
-        by (auto elim: Semantic.execn_elim_cases)
-      with Abrupt r show ?thesis
-        by auto
-    next
-      case Fault with r show ?thesis by blast
-    next
-      case Stuck with r show ?thesis by blast
-    qed
-  qed
-next
-  case (Cond \<Theta> F P b c1 Q A c2)
-  have valid_c1: "\<And>n. \<Gamma>,\<Theta> \<Turnstile>n:\<^bsub>/F\<^esub> (P \<inter> b) c1 Q,A" by fact
-  have valid_c2: "\<And>n. \<Gamma>,\<Theta> \<Turnstile>n:\<^bsub>/F\<^esub> (P \<inter> - b) c2 Q,A" by fact
-  show "\<Gamma>,\<Theta> \<Turnstile>n:\<^bsub>/F\<^esub> P Language.Cond b c1 c2 Q,A"
-  proof (rule cnvalidI)
-    fix s t
-    assume ctxt: "\<forall>(P, p, Q, A)\<in>\<Theta>. \<Gamma> \<Turnstile>n:\<^bsub>/F\<^esub> P (Language.Call p) Q,A"
-    assume exec: "\<Gamma>\<turnstile>\<langle>Language.Cond b c1 c2,Normal s\<rangle> =n\<Rightarrow> t"
-    assume P: "s \<in> P"
-    assume t_notin_F: "t \<notin> Fault ` F" 
-    show "t \<in> Normal ` Q \<union> Abrupt ` A"
-    proof (cases "s\<in>b")
-      case True
-      with exec have "\<Gamma>\<turnstile>\<langle>c1,Normal s\<rangle> =n\<Rightarrow> t"
-        by cases auto
-      with P True 
-      show ?thesis
-        by - (rule cnvalidD [OF valid_c1 ctxt _ _ t_notin_F],auto)
-    next
-      case False
-      with exec P have "\<Gamma>\<turnstile>\<langle>c2,Normal s\<rangle> =n\<Rightarrow> t"
-        by cases auto
-      with P False 
-      show ?thesis
-        by - (rule cnvalidD [OF valid_c2 ctxt _ _ t_notin_F],auto)
-    qed
-  qed
-next
-  case (While \<Theta> F P b c A n)
-  have valid_c: "\<And>n. \<Gamma>,\<Theta> \<Turnstile>n:\<^bsub>/F\<^esub> (P \<inter> b) c P,A" by fact
-  show "\<Gamma>,\<Theta> \<Turnstile>n:\<^bsub>/F\<^esub> P Language.While b c (P \<inter> - b),A"
-  proof (rule cnvalidI)
-    fix s t
-    assume ctxt: "\<forall>(P, p, Q, A)\<in>\<Theta>. \<Gamma> \<Turnstile>n:\<^bsub>/F\<^esub> P (Language.Call p) Q,A"
-    assume exec: "\<Gamma>\<turnstile>\<langle>Language.While b c,Normal s\<rangle> =n\<Rightarrow> t"
-    assume P: "s \<in> P"
-    assume t_notin_F: "t \<notin> Fault ` F" 
-    show "t \<in> Normal ` (P \<inter> - b) \<union> Abrupt ` A"
-    proof (cases "s \<in> b")
-      case True
-      {
-        fix d::"('b,'a,'c) Language.com" fix s t 
-        assume exec: "\<Gamma>\<turnstile>\<langle>d,s\<rangle> =n\<Rightarrow> t"
-        assume d: "d=Language.While b c"
-        assume ctxt: "\<forall>(P, p, Q, A)\<in>\<Theta>. \<Gamma> \<Turnstile>n:\<^bsub>/F\<^esub> P (Language.Call p) Q,A"
-        from exec d ctxt
-        have "\<lbrakk>s \<in> Normal ` P; t \<notin> Fault ` F\<rbrakk>
-               \<Longrightarrow> t \<in> Normal ` (P \<inter> - b) \<union> Abrupt`A"
-        proof (induct)
-          case (WhileTrue s b' c' n r t)
-          have t_notin_F: "t \<notin> Fault ` F" by fact
-          have eqs: "Language.While b' c' = Language.While b c" by fact
-          note valid_c
-          moreover have ctxt: "\<forall>(P, p, Q, A)\<in>\<Theta>. \<Gamma> \<Turnstile>n:\<^bsub>/F\<^esub> P (Language.Call p) Q,A" by fact
-          moreover from WhileTrue
-          obtain "\<Gamma>\<turnstile>\<langle>c,Normal s\<rangle> =n\<Rightarrow> r" and
-            "\<Gamma>\<turnstile>\<langle>Language.While b c,r\<rangle> =n\<Rightarrow> t" and
-            "Normal s \<in> Normal `(P \<inter> b)" by auto
-          moreover with t_notin_F have "r \<notin> Fault ` F"
-            by (auto dest: Semantic.execn_Fault_end)
-          ultimately
-          have r: "r \<in> Normal ` P \<union> Abrupt ` A"
-            by - (rule cnvalidD,auto)
-          from this _ ctxt
-          show "t \<in> Normal ` (P \<inter> - b) \<union> Abrupt ` A "
-          proof (cases r)
-            case (Normal r')
-            with r ctxt eqs t_notin_F
-            show ?thesis
-              by - (rule WhileTrue.hyps,auto)
-          next
-            case (Abrupt r')
-            have "\<Gamma>\<turnstile>\<langle>Language.While b' c',r\<rangle> =n\<Rightarrow> t" by fact
-            with Abrupt have "t=r"
-              by (auto dest: Semantic.execn_Abrupt_end) 
-            with r Abrupt show ?thesis
-              by blast
-          next
-            case Fault with r show ?thesis by blast
-          next
-            case Stuck with r show ?thesis by blast
-          qed   
-        qed auto
-      }
-      with exec ctxt P t_notin_F
-      show ?thesis
-        by auto
-    next
-      case False
-      with exec P have "t=Normal s"
-        by cases auto
-      with P False
-      show ?thesis
-        by auto
-    qed
-  qed
-next
-  case (Guard \<Theta> F g P c Q A f)
-  have valid_c: "\<And>n. \<Gamma>,\<Theta> \<Turnstile>n:\<^bsub>/F\<^esub> (g \<inter> P) c Q,A" by fact
-  show "\<Gamma>,\<Theta> \<Turnstile>n:\<^bsub>/F\<^esub> (g \<inter> P) Language.Guard f g c  Q,A"
-  proof (rule cnvalidI)
-    fix s t
-    assume ctxt: "\<forall>(P, p, Q, A)\<in>\<Theta>. \<Gamma> \<Turnstile>n:\<^bsub>/F\<^esub> P (Language.Call p) Q,A"
-    assume exec: "\<Gamma>\<turnstile>\<langle>Language.Guard f g c,Normal s\<rangle> =n\<Rightarrow> t"
-    assume t_notin_F: "t \<notin> Fault ` F"
-    assume P:"s \<in> (g \<inter> P)"
-    from exec P have "\<Gamma>\<turnstile>\<langle>c,Normal s\<rangle> =n\<Rightarrow> t"
-      by cases auto
-    from valid_c ctxt this P t_notin_F
-    show "t \<in> Normal ` Q \<union> Abrupt ` A"
-      by (rule cnvalidD)
-  qed
-next
-  case (Guarantee f F \<Theta> g P c Q A)
-  have valid_c: "\<And>n. \<Gamma>,\<Theta> \<Turnstile>n:\<^bsub>/F\<^esub> (g \<inter> P) c Q,A" by fact
-  have f_F: "f \<in> F" by fact
-  show "\<Gamma>,\<Theta> \<Turnstile>n:\<^bsub>/F\<^esub> P Language.Guard f g c  Q,A"
-  proof (rule cnvalidI)
-    fix s t
-    assume ctxt: "\<forall>(P, p, Q, A)\<in>\<Theta>. \<Gamma> \<Turnstile>n:\<^bsub>/F\<^esub> P (Language.Call p) Q,A"
-    assume exec: "\<Gamma>\<turnstile>\<langle>Language.Guard f g c,Normal s\<rangle> =n\<Rightarrow> t"
-    assume t_notin_F: "t \<notin> Fault ` F"
-    assume P:"s \<in> P"
-    from exec f_F t_notin_F have g: "s \<in> g"
-      by cases auto
-    with P have P': "s \<in> g \<inter> P"
-      by blast
-    from exec P g have "\<Gamma>\<turnstile>\<langle>c,Normal s\<rangle> =n\<Rightarrow> t"
-      by cases auto
-    from valid_c ctxt this P' t_notin_F
-    show "t \<in> Normal ` Q \<union> Abrupt ` A"
-      by (rule cnvalidD)
-  qed
-next
-  case (CallRec P p Q A Specs \<Theta> F)
-  have p: "(P,p,Q,A) \<in> Specs" by fact
-  have valid_body:
-    "\<forall>(P,p,Q,A) \<in> Specs. p \<in> dom \<Gamma> \<and> (\<forall>n. \<Gamma>,\<Theta> \<union> Specs \<Turnstile>n:\<^bsub>/F\<^esub> P (the (\<Gamma> p)) Q,A)"
-    using CallRec.hyps by blast
-  show "\<Gamma>,\<Theta>\<Turnstile>n:\<^bsub>/F\<^esub> P Language.Call p Q,A"
-  proof -
-    {      
-      have "\<forall>(P, p, Q, A)\<in>\<Theta>. \<Gamma> \<Turnstile>n:\<^bsub>/F\<^esub> P (Language.Call p) Q,A
-        \<Longrightarrow> \<forall>(P,p,Q,A) \<in>Specs. \<Gamma>\<Turnstile>n:\<^bsub>/F\<^esub> P (Language.Call p) Q,A"
-      proof (induct n)
-        case 0
-        show "\<forall>(P,p,Q,A) \<in>Specs. \<Gamma>\<Turnstile>0:\<^bsub>/F\<^esub> P (Language.Call p) Q,A"
-          by (fastforce elim!: Semantic.execn_elim_cases simp add: nvalid_def)
-      next
-        case (Suc m)
-        have hyp: "\<forall>(P, p, Q, A)\<in>\<Theta>. \<Gamma> \<Turnstile>m:\<^bsub>/F\<^esub> P (Language.Call p) Q,A
-              \<Longrightarrow> \<forall>(P,p,Q,A) \<in>Specs. \<Gamma>\<Turnstile>m:\<^bsub>/F\<^esub> P (Language.Call p) Q,A" by fact
-        have "\<forall>(P, p, Q, A)\<in>\<Theta>. \<Gamma> \<Turnstile>Suc m:\<^bsub>/F\<^esub> P (Language.Call p) Q,A" by fact
-        hence ctxt_m: "\<forall>(P, p, Q, A)\<in>\<Theta>. \<Gamma> \<Turnstile>m:\<^bsub>/F\<^esub> P (Language.Call p) Q,A"
-          unfolding nvalid_def 
-          by (fastforce simp add: nvalid_def intro:  Semantic.execn_Suc)
-        hence valid_Proc:
-          "\<forall>(P,p,Q,A) \<in>Specs. \<Gamma>\<Turnstile>m:\<^bsub>/F\<^esub> P (Language.Call p) Q,A"
-          by (rule hyp)
-        let ?\<Theta>'= "\<Theta> \<union> Specs"
-        from valid_Proc ctxt_m
-        have "\<forall>(P, p, Q, A)\<in>?\<Theta>'. \<Gamma> \<Turnstile>m:\<^bsub>/F\<^esub> P (Language.Call p) Q,A"
-          by fastforce
-        
-        then have valid_body_m: 
-          "\<forall>(P,p,Q,A) \<in>Specs. \<Gamma> \<Turnstile>m:\<^bsub>/F\<^esub> P (the (\<Gamma> p)) Q,A" using valid_body
-          unfolding cnvalid_def
-          by blast
-        show "\<forall>(P,p,Q,A) \<in>Specs. \<Gamma> \<Turnstile>Suc m:\<^bsub>/F\<^esub> P (Language.Call p) Q,A"
-        proof (clarify)
-          fix P p Q A assume p: "(P,p,Q,A) \<in> Specs"
-          show "\<Gamma> \<Turnstile>Suc m:\<^bsub>/F\<^esub> P (Language.Call p) Q,A"
-          proof (rule nvalidI)
-            fix s t
-            assume exec_call: 
-              "\<Gamma>\<turnstile>\<langle>Language.Call p,Normal s\<rangle> =Suc m\<Rightarrow> t"
-            assume Pre: "s \<in> P"
-            assume t_notin_F: "t \<notin> Fault ` F"
-            from exec_call 
-            show "t \<in> Normal ` Q \<union> Abrupt ` A"
-            proof (cases)
-              fix bdy m' 
-              assume m: "Suc m = Suc m'"
-              assume bdy: "\<Gamma> p = Some bdy"
-              assume exec_body: "\<Gamma>\<turnstile>\<langle>bdy,Normal s\<rangle> =m'\<Rightarrow> t"
-              from Pre valid_body_m exec_body bdy m p t_notin_F
-              show ?thesis
-                by (fastforce simp add: nvalid_def)
-            next
-              assume "\<Gamma> p = None"
-              with valid_body p have False by auto
-              thus ?thesis ..
-            qed
-          qed
-        qed
-      qed
-    }
-    with p show ?thesis unfolding cnvalid_def
-      by (fastforce simp add: cnvalid_def)
-  qed
-next
-  case (DynCom P \<Theta> F c Q A)
-  hence valid_c: "\<forall>s\<in>P. (\<forall>n. \<Gamma>,\<Theta>\<Turnstile>n:\<^bsub>/F\<^esub> P (c s) Q,A)" by auto
-  show "\<Gamma>,\<Theta>\<Turnstile>n:\<^bsub>/F\<^esub> P Language.DynCom c Q,A"
-  proof (rule cnvalidI)
-    fix s t
-    assume ctxt: "\<forall>(P, p, Q, A)\<in>\<Theta>. \<Gamma> \<Turnstile>n:\<^bsub>/F\<^esub> P (Language.Call p) Q,A"
-    assume exec: "\<Gamma>\<turnstile>\<langle>Language.DynCom c,Normal s\<rangle> =n\<Rightarrow> t" 
-    assume P: "s \<in> P"
-    assume t_notin_Fault: "t \<notin> Fault ` F"
-    from exec show "t \<in> Normal ` Q \<union> Abrupt ` A"
-    proof (cases)
-      assume "\<Gamma>\<turnstile>\<langle>c s,Normal s\<rangle> =n\<Rightarrow> t"      
-      from cnvalidD [OF valid_c [rule_format, OF P] ctxt this P t_notin_Fault]
-      show ?thesis .
-    qed
-  qed
-next
-  case (Throw \<Theta> F A Q)
-  show "\<Gamma>,\<Theta> \<Turnstile>n:\<^bsub>/F\<^esub> A Language.Throw Q,A"
-  proof (rule cnvalidI)
-    fix s t
-    assume "\<Gamma>\<turnstile>\<langle>Language.Throw,Normal s\<rangle> =n\<Rightarrow> t" "s \<in> A"
-    then show "t \<in> Normal ` Q \<union> Abrupt ` A"
-      by cases simp
-  qed
-next
-  case (Catch \<Theta> F P c\<^sub>1 Q R c\<^sub>2 A)
-  have valid_c1: "\<And>n. \<Gamma>,\<Theta> \<Turnstile>n:\<^bsub>/F\<^esub> P c\<^sub>1 Q,R" by fact
-  have valid_c2: "\<And>n. \<Gamma>,\<Theta> \<Turnstile>n:\<^bsub>/F\<^esub> R c\<^sub>2 Q,A" by fact
-  show "\<Gamma>,\<Theta> \<Turnstile>n:\<^bsub>/F\<^esub> P Language.Catch c\<^sub>1 c\<^sub>2 Q,A"
-  proof (rule cnvalidI)
-    fix s t
-    assume ctxt: "\<forall>(P, p, Q, A)\<in>\<Theta>. \<Gamma> \<Turnstile>n:\<^bsub>/F\<^esub> P (Language.Call p) Q,A"
-    assume exec: "\<Gamma>\<turnstile>\<langle>Language.Catch c\<^sub>1 c\<^sub>2,Normal s\<rangle> =n\<Rightarrow> t" 
-    assume P: "s \<in> P"
-    assume t_notin_Fault: "t \<notin> Fault ` F"
-    from exec show "t \<in> Normal ` Q \<union> Abrupt ` A"
-    proof (cases)
-      fix s'
-      assume exec_c1: "\<Gamma>\<turnstile>\<langle>c\<^sub>1,Normal s\<rangle> =n\<Rightarrow> Abrupt s'" 
-      assume exec_c2: "\<Gamma>\<turnstile>\<langle>c\<^sub>2,Normal s'\<rangle> =n\<Rightarrow> t"
-      from cnvalidD [OF valid_c1 ctxt exec_c1 P ] 
-      have "Abrupt s' \<in> Abrupt ` R"
-        by auto
-      with cnvalidD [OF valid_c2 ctxt _ _ t_notin_Fault] exec_c2
-      show ?thesis
-        by fastforce
-    next
-      assume exec_c1: "\<Gamma>\<turnstile>\<langle>c\<^sub>1,Normal s\<rangle> =n\<Rightarrow> t" 
-      assume notAbr: "\<not> Semantic.isAbr t"
-      from cnvalidD [OF valid_c1 ctxt exec_c1 P t_notin_Fault] 
-      have "t \<in> Normal ` Q \<union> Abrupt ` R" .
-      with notAbr
-      show ?thesis
-        by auto
-    qed
-  qed
-next
-  case (Conseq P \<Theta> F c Q A)
-  hence adapt: "\<forall>s \<in> P. (\<exists>P' Q' A'. \<Gamma>,\<Theta> \<Turnstile>n:\<^bsub>/F\<^esub> P' c Q',A'  \<and>
-                          s \<in> P' \<and> Q' \<subseteq> Q \<and> A' \<subseteq> A)"
-    by blast
-  show "\<Gamma>,\<Theta> \<Turnstile>n:\<^bsub>/F\<^esub> P c Q,A"
-  proof (rule cnvalidI)
-    fix s t
-    assume ctxt:"\<forall>(P, p, Q, A)\<in>\<Theta>. \<Gamma>\<Turnstile>n:\<^bsub>/F\<^esub> P (Language.Call p) Q,A"
-    assume exec: "\<Gamma>\<turnstile>\<langle>c,Normal s\<rangle> =n\<Rightarrow> t"
-    assume P: "s \<in> P"
-    assume t_notin_F: "t \<notin> Fault ` F"
-    show "t \<in> Normal ` Q \<union> Abrupt ` A"
-    proof -
-      from P adapt obtain P' Q' A' Z  where
-        spec: "\<Gamma>,\<Theta>\<Turnstile>n:\<^bsub>/F\<^esub> P' c Q',A'" and
-        P': "s \<in> P'"  and  strengthen: "Q' \<subseteq> Q \<and> A' \<subseteq> A"
-        by auto
-      from spec [rule_format] ctxt exec P' t_notin_F  
-      have "t \<in> Normal ` Q' \<union> Abrupt ` A'"
-        by (rule cnvalidD)
-      with strengthen show ?thesis
-        by blast
-    qed
-  qed
-next
-  case (Asm P p Q A \<Theta> F)
-  have asm: "(P, p, Q, A) \<in> \<Theta>" by fact
-  show "\<Gamma>,\<Theta> \<Turnstile>n:\<^bsub>/F\<^esub> P (Language.Call p) Q,A"
-  proof (rule cnvalidI)
-    fix s t
-    assume ctxt: "\<forall>(P, p, Q, A)\<in>\<Theta>. \<Gamma> \<Turnstile>n:\<^bsub>/F\<^esub> P (Language.Call p) Q,A"
-    assume exec: "\<Gamma>\<turnstile>\<langle>Language.Call p,Normal s\<rangle> =n\<Rightarrow> t"
-    from asm ctxt have "\<Gamma> \<Turnstile>n:\<^bsub>/F\<^esub> P Language.Call p Q,A" by auto
-    moreover
-    assume "s \<in> P" "t \<notin> Fault ` F"
-    ultimately
-    show "t \<in> Normal ` Q \<union> Abrupt ` A"
-      using exec
-      by (auto simp add: nvalid_def)
-  qed
-next
-  case ExFalso thus ?case by iprover
-qed
-
-inductive_cases  CptnEmpty [cases set]:
-"(n, \<Gamma>,[]) \<in> cptn_mod_nest_call"
-
-inductive_cases  CptnModNest_elim_cases_Call_normal [cases set]:
-"(Suc n, \<Gamma>,((Call p), Normal s)#(bdy, Normal s)#ys) \<in> cptn_mod_nest_call"
-thm  CptnModNest_elim_cases_Call_normal
-
-lemma  no_comp_tran_no_final_comm:
-  assumes a0:"\<forall>i<length l. \<not> final (l!i)" and
-          a1:"\<forall>i<length l. fst (l!i) = C" and a2:"length l>0"
-        shows "(\<Gamma>,l)\<in>comm(G, (q,a)) F"
-proof-
-  have n_comp:"\<forall>i. Suc i < length l \<longrightarrow> \<not> (\<Gamma>\<turnstile>\<^sub>c (l!i) \<rightarrow> (l!Suc i))" using a1
-    by (metis Suc_lessD mod_env_not_component prod.collapse)
-  {assume a00:"snd (last l) \<notin> Fault ` F" 
-    {fix i
-      assume "Suc i< length(l)" and 
-             "\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i))"  
-      then have False using n_comp by auto
-    }
-    moreover {
-      assume "final (last l)"
-      then have False using a0 a2
-        using last_conv_nth by force
-      }
-      ultimately have ?thesis unfolding comm_def using a00 by auto
-  } thus ?thesis unfolding comm_def by auto   
-qed
-
 lemma events_p:
   assumes  a0:"(\<Gamma>,cfg#l)\<in>cptn" and
    a1:"(\<Gamma>,cfg#l) \<in> assum (p,R)" and
@@ -4315,8 +3711,6 @@ next
     unfolding assum_def by auto
   ultimately show ?case using a4 unfolding Sta_def by auto
 qed
-
-
 
 
 lemma not_val_zero:"c \<in> dom \<Gamma> \<Longrightarrow> Sta p R \<Longrightarrow> \<Gamma> \<Turnstile>0\<^bsub>/F\<^esub> Call c sat [p,R, G, q,a]"
@@ -4385,59 +3779,6 @@ proof-
   } then show ?thesis unfolding com_validityn_def cpn_def by auto    
 qed
            
-lemma cpn_rule1:"(\<forall>s. cpn n \<Gamma> P s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F) \<Longrightarrow>
-      (\<forall>s l. (\<Gamma>,l)\<in>cpn n \<Gamma> P s \<and> (\<Gamma>,l)\<in> assum (p, R) \<longrightarrow> (\<Gamma>,l) \<in> comm(G, (q,a)) F)"
-proof-
-  assume a0:"\<forall>s. cpn n \<Gamma> P s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F"
-  {fix s l    
-    assume a00:"(\<Gamma>,l)\<in>cpn n \<Gamma> P s \<and> (\<Gamma>,l)\<in> assum (p, R)"    
-    then have "cpn n \<Gamma> P s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F" using a0 by auto    
-    then have "(\<Gamma>,l) \<in> comm(G, (q,a)) F" using a00 unfolding cpn_def assum_def comm_def
-      by blast
-    } then show ?thesis by auto
-  qed
-
-lemma cpn_rule2:"(\<forall>s l. (\<Gamma>,l)\<in>cpn n \<Gamma> P s \<and> (\<Gamma>,l)\<in> assum (p, R) \<longrightarrow> (\<Gamma>,l) \<in> comm(G, (q,a)) F) \<Longrightarrow>
-                (\<forall>s. cpn n \<Gamma> P s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F)"
-proof-
-  assume a0:"\<forall>s l. (\<Gamma>,l)\<in>cpn n \<Gamma> P s \<and> (\<Gamma>,l)\<in> assum (p, R) \<longrightarrow> (\<Gamma>,l) \<in> comm(G, (q,a)) F"
-  {fix s l
-     assume a00:"(\<Gamma>,l)\<in> cpn n \<Gamma> P s \<and> (\<Gamma>,l)\<in>assum(p, R)"        
-    then have "(\<Gamma>,l) \<in> comm(G, (q,a)) F" using a0 unfolding cpn_def assum_def comm_def
-      by blast
-   } then show ?thesis  unfolding cpn_def by fastforce
- qed
-
-lemma cpn_rule:"(\<forall>s l. (\<Gamma>,l)\<in>cpn n \<Gamma> P s \<and> (\<Gamma>,l)\<in> assum (p, R) \<longrightarrow> (\<Gamma>,l) \<in> comm(G, (q,a)) F) =
-                (\<forall>s. cpn n \<Gamma> P s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F)"
-  using cpn_rule1 cpn_rule2
-  by metis
-
-lemma elim_cptn_mod_nest_call_n_dec:
- assumes a0:"(n,\<Gamma>,(Call f,Normal s)#(the (\<Gamma> f),Normal s)#cfg1) \<in>  cptn_mod_nest_call" and
-         a1:"\<Gamma> f = Some Q " and a2:"Call f\<noteq>the (\<Gamma> f)"
-       shows "(n-1,\<Gamma>,(the (\<Gamma> f),Normal s)#cfg1) \<in>  cptn_mod_nest_call"
-  using elim_cptn_mod_nest_call_n_dec
- using a0 a1 a2
-  by fastforce 
-
-lemma split_list_i:"i<length l \<Longrightarrow>
-                    \<exists>l1 l2. l = l1@(l!i#l2)"
-proof(induct l arbitrary: i)
-  case Nil
-  then show ?case by auto
-next
-  case (Cons a l)
-  then show ?case
-    using id_take_nth_drop by blast
-qed
-
-lemma sub_assum1:
-  assumes a0: "(\<Gamma>,l0@l1) \<in> assum (p,R)" and a1:"l0\<noteq>[]"
-  shows "(\<Gamma>,l0) \<in> assum (p,R)"
-  by (metis a0 a1 append_self_conv2 id_take_nth_drop length_greater_0_conv sub_assum take_0)   
- 
-
 lemma CallRec_sound:
     "(c, p, R, G, q, a) \<in> Specs \<Longrightarrow>
      \<forall>(c, p, R, G, q, a)\<in>Specs.
@@ -10022,7 +9363,7 @@ theorem
   \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> (ParallelCom Ps) SAT [p, R, G, q,a]"
 proof (induction rule:par_rghoare.induct)
   case (Parallel xs R G p q a \<Gamma> \<Theta> F)
-    thus ?case using localRG_sound parallel_sound[of xs R G p q a \<Gamma> \<Theta> F] 
+    thus ?case using localRG_sound com_cnvalid_to_cvalid parallel_sound[of xs R G p q a \<Gamma> \<Theta> F] 
       by fast
 qed
 lemma Conseq':"\<forall>s. s\<in>p \<longrightarrow>
