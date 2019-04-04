@@ -878,11 +878,11 @@ lemma not_local_comp:"\<Gamma>\<^sub>c\<turnstile>\<^sub>c(c,s) \<rightarrow>\<^
 lemma "\<Gamma>\<^sub>c\<turnstile>\<^sub>c\<^sub>e (c,s) \<rightarrow> (c1,Normal s1) \<Longrightarrow> \<exists>ns. s = Normal ns"
   using step_not_normal_s_eq_t stepce_stepc by blast
 
-method solve =
+(* method solve =
 (
 match premises in P[thin]:"\<And>a. ?P a"  \<Rightarrow>
   \<open>insert P\<close>
-)
+) *)
 
 primrec eq_f ::"('s,'f) xstate \<Rightarrow> ('s1,'f) xstate \<Rightarrow> bool"
 where
