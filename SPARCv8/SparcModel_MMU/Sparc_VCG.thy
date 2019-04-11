@@ -157,21 +157,26 @@ where "sethi_instr instr \<equiv>
       imm22 = get_operand_w22 (op_list!0); 
       rd = get_operand_w5 (op_list!1)
   in
-  if rd \<noteq> 0 then
-    do
+    do                  
       curr_win \<leftarrow> get_curr_win();
       write_reg (((ucast(imm22))::word32) << 10) curr_win rd;
       return ()
     od
-  else return ()
 "
+
+lemma sethi_wp:
+ "\<lbrace> (\<lambda>\<sigma>. Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (((ucast (get_operand_w22 (snd(instr)!0)))::word32)<<10) 
+                                  ((ucast (get_CWP (cpu_reg_val PSR \<sigma>)))) (get_operand_w5 (snd(instr)!1)) (user_reg \<sigma>) \<rparr>))\<rbrace>
+ ((sethi_instr instr)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+  unfolding sethi_instr_def Let_def 
+  by (wp add: write_reg_wp get_curr_win_wp)
 
 text {* Get operand2 based on the flag i, rs1, rs2, and simm13. 
         If i = 0 then operand2 = r[rs2],
         else operand2 = sign\_ext13(simm13). 
         op\_list should be [i,rs1,rs2,...] or [i,rs1,simm13,...]. *}
-definition get_operand2::"inst_operand list \<Rightarrow> ('a::len0) sparc_state
-  \<Rightarrow> virtua_address"
+definition get_operand2::"inst_operand list \<Rightarrow> ('a::len0) sparc_state \<Rightarrow> virtua_address"
 where "get_operand2 op_list s \<equiv>
   let flagi = get_operand_flag (op_list!0);
       curr_win = ucast (get_CWP (cpu_reg_val PSR s))
@@ -219,6 +224,27 @@ where "get_addr op_list s \<equiv>
 "
 
 text {* Operational semantics for JMPL *}
+
+
+abbreviation three_bin where "three_bin \<equiv> 0b00000000000000000000000000000011"
+
+
+lemma raisetrap_wp:
+ "\<lbrace> (\<lambda>\<sigma>. Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {t}\<rparr>) )\<rbrace>
+ ((raise_trap t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+  unfolding raise_trap_def add_trap_set_def Let_def 
+  by wp
+
+lemma jmpl_wp:
+ "\<lbrace> (\<lambda>\<sigma>. ((bitAND (get_addr (snd instr) \<sigma>) three_bin) \<noteq>0) \<and> 
+          Q () ((\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {mem_address_not_aligned}\<rparr>)))\<rbrace>
+ ((jmpl_instr instr)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+  unfolding jmpl_instr_def Let_def 
+  by (wp add: raisetrap_wp)+
+
+
 definition jmpl_instr::"instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"
 where "jmpl_instr instr \<equiv>
   let op_list = snd instr;
