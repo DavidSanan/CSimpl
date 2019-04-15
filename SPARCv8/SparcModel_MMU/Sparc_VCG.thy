@@ -100,7 +100,7 @@ lemma jmp_jmp_annul_wp:
                \<rparr>)))\<rbrace> 
    ((branch_instr instr)::(('a::len0) sparc_state, unit) nondet_monad) 
  \<lbrace> Q \<rbrace>"
-  unfolding branch_instr_def Let_def 
+  unfolding branch_instr_def Let_def
   apply (wp add: write_cpu_wp write_reg_wp set_annul_wp)
   by auto
 
@@ -151,18 +151,6 @@ lemma noop_wp:
 
 
 text {* Operational semantics for SETHI *}
-definition sethi_instr::"instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"
-where "sethi_instr instr \<equiv>
-  let op_list = snd instr;
-      imm22 = get_operand_w22 (op_list!0); 
-      rd = get_operand_w5 (op_list!1)
-  in
-    do                  
-      curr_win \<leftarrow> get_curr_win();
-      write_reg (((ucast(imm22))::word32) << 10) curr_win rd;
-      return ()
-    od
-"
 
 lemma sethi_wp:
  "\<lbrace> (\<lambda>\<sigma>. Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (((ucast (get_operand_w22 (snd(instr)!0)))::word32)<<10) 
@@ -171,57 +159,6 @@ lemma sethi_wp:
  \<lbrace> Q \<rbrace> "
   unfolding sethi_instr_def Let_def 
   by (wp add: write_reg_wp get_curr_win_wp)
-
-text {* Get operand2 based on the flag i, rs1, rs2, and simm13. 
-        If i = 0 then operand2 = r[rs2],
-        else operand2 = sign\_ext13(simm13). 
-        op\_list should be [i,rs1,rs2,...] or [i,rs1,simm13,...]. *}
-definition get_operand2::"inst_operand list \<Rightarrow> ('a::len0) sparc_state \<Rightarrow> virtua_address"
-where "get_operand2 op_list s \<equiv>
-  let flagi = get_operand_flag (op_list!0);
-      curr_win = ucast (get_CWP (cpu_reg_val PSR s))
-  in
-  if flagi = 0 then
-    let rs2 = get_operand_w5 (op_list!2);
-        rs2_val = user_reg_val curr_win rs2 s
-    in rs2_val
-  else
-    let ext_simm13 = sign_ext13 (get_operand_simm13 (op_list!2)) in
-    ext_simm13
-"
-
-text {* Get operand2\_val based on the flag i, rs1, rs2, and simm13. 
-        If i = 0 then operand2\_val = uint r[rs2],
-        else operand2\_val = sint sign\_ext13(simm13). 
-        op\_list should be [i,rs1,rs2,...] or [i,rs1,simm13,...].         
-*}
-definition get_operand2_val::"inst_operand list \<Rightarrow> ('a::len0) sparc_state \<Rightarrow> int"
-where "get_operand2_val op_list s \<equiv>
-  let flagi = get_operand_flag (op_list!0);
-      curr_win = ucast (get_CWP (cpu_reg_val PSR s))
-  in
-  if flagi = 0 then
-    let rs2 = get_operand_w5 (op_list!2);
-        rs2_val = user_reg_val curr_win rs2 s
-    in sint rs2_val
-  else
-    let ext_simm13 = sign_ext13 (get_operand_simm13 (op_list!2)) in
-    sint ext_simm13
-"
-
-text {* Get the address based on the flag i, rs1, rs2, and simm13. 
-        If i = 0 then addr = r[rs1] + r[rs2],
-        else addr = r[rs1] + sign\_ext13(simm13). 
-        op\_list should be [i,rs1,rs2,...] or [i,rs1,simm13,...]. *}
-definition get_addr::"inst_operand list \<Rightarrow> ('a::len0) sparc_state \<Rightarrow> virtua_address"
-where "get_addr op_list s \<equiv>
-  let rs1 = get_operand_w5 (op_list!1);
-      curr_win = ucast (get_CWP (cpu_reg_val PSR s));
-      rs1_val = user_reg_val curr_win rs1 s;
-      op2 = get_operand2 op_list s
-  in
-  (rs1_val + op2)
-"
 
 text {* Operational semantics for JMPL *}
 
@@ -236,41 +173,29 @@ lemma raisetrap_wp:
   unfolding raise_trap_def add_trap_set_def Let_def 
   by wp
 
-lemma jmpl_wp:
- "\<lbrace> (\<lambda>\<sigma>. ((bitAND (get_addr (snd instr) \<sigma>) three_bin) \<noteq>0) \<and> 
-          Q () ((\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {mem_address_not_aligned}\<rparr>)))\<rbrace>
+
+lemma jmpl_wp1:
+ "\<lbrace> (\<lambda>\<sigma>. (bitAND (get_addr (snd instr) \<sigma>) three_bin) \<noteq>0 \<and> 
+          Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {mem_address_not_aligned}\<rparr>))\<rbrace>
  ((jmpl_instr instr)::(('a::len0) sparc_state, unit) nondet_monad) 
  \<lbrace> Q \<rbrace> "
-  unfolding jmpl_instr_def Let_def 
-  by (wp add: raisetrap_wp)+
+  unfolding jmpl_instr_def Let_def    
+  apply (wp add: raisetrap_wp write_reg_wp write_cpu_wp get_curr_win_wp)
+  by auto
 
-
-definition jmpl_instr::"instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"
-where "jmpl_instr instr \<equiv>
-  let op_list = snd instr;
-      rd = get_operand_w5 (op_list!3)      
-  in
-  do
-    curr_win \<leftarrow> get_curr_win();
-    jmp_addr \<leftarrow> gets (\<lambda>s. (get_addr op_list s));
-    if (bitAND jmp_addr 0b00000000000000000000000000000011) \<noteq> 0 then
-      do
-        raise_trap mem_address_not_aligned;
-        return ()
-      od
-    else
-      do
-        rd_next_val \<leftarrow> gets (\<lambda>s. (if rd \<noteq> 0 then
-                                    (cpu_reg_val PC s)
-                                  else 
-                                    user_reg_val curr_win rd s));
-        write_reg rd_next_val curr_win rd;
-        npc_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val nPC s));
-        write_cpu npc_val PC;
-        write_cpu jmp_addr nPC;
-        return ()
-      od
-  od"
+lemma jmpl_wp2:
+ "\<lbrace> (\<lambda>\<sigma>. (bitAND (get_addr (snd instr) \<sigma>) three_bin) =0 \<and> 
+          Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (cpu_reg_val PC \<sigma>) (ucast (get_CWP (cpu_reg_val PSR \<sigma>))) 
+                            (get_operand_w5 ((snd instr)!3)) (user_reg \<sigma>),
+                  cpu_reg := ((cpu_reg \<sigma>)(PC := (cpu_reg_val nPC \<sigma>),
+                                        nPC :=(get_addr (snd instr) \<sigma>)))
+               \<rparr>))\<rbrace>
+ ((jmpl_instr instr)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+  unfolding jmpl_instr_def Let_def    
+  apply (wp add: raisetrap_wp write_reg_wp write_cpu_wp get_curr_win_wp)
+  by (auto simp add: cpu_reg_val_def)
+  
 
 text {* Operational semantics for RETT *}
 definition rett_instr :: "instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"

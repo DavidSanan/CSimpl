@@ -1269,13 +1269,11 @@ where "sethi_instr instr \<equiv>
       imm22 = get_operand_w22 (op_list!0); 
       rd = get_operand_w5 (op_list!1)
   in
-  if rd \<noteq> 0 then
-    do
+    do                  
       curr_win \<leftarrow> get_curr_win();
       write_reg (((ucast(imm22))::word32) << 10) curr_win rd;
       return ()
     od
-  else return ()
 "
 
 text {* Get operand2 based on the flag i, rs1, rs2, and simm13. 
@@ -1336,8 +1334,7 @@ where "jmpl_instr instr \<equiv>
   let op_list = snd instr;
       rd = get_operand_w5 (op_list!3)      
   in
-  do
-    curr_win \<leftarrow> get_curr_win();
+  do   
     jmp_addr \<leftarrow> gets (\<lambda>s. (get_addr op_list s));
     if (bitAND jmp_addr 0b00000000000000000000000000000011) \<noteq> 0 then
       do
@@ -1346,10 +1343,8 @@ where "jmpl_instr instr \<equiv>
       od
     else
       do
-        rd_next_val \<leftarrow> gets (\<lambda>s. (if rd \<noteq> 0 then
-                                    (cpu_reg_val PC s)
-                                  else 
-                                    user_reg_val curr_win rd s));
+        curr_win \<leftarrow> get_curr_win();
+        rd_next_val \<leftarrow> gets (cpu_reg_val PC);
         write_reg rd_next_val curr_win rd;
         npc_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val nPC s));
         write_cpu npc_val PC;
