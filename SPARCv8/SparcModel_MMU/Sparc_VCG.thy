@@ -195,9 +195,34 @@ lemma jmpl_wp2:
   unfolding jmpl_instr_def Let_def    
   apply (wp add: raisetrap_wp write_reg_wp write_cpu_wp get_curr_win_wp)
   by (auto simp add: cpu_reg_val_def)
-  
+
+
+lemma jmpl_wp:
+ "\<lbrace> (\<lambda>\<sigma>. ((bitAND (get_addr (snd instr) \<sigma>) three_bin) \<noteq>0 \<longrightarrow> 
+          Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {mem_address_not_aligned}\<rparr>)) \<and> 
+       ((bitAND (get_addr (snd instr) \<sigma>) three_bin) =0 \<longrightarrow> 
+          Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (cpu_reg_val PC \<sigma>) (ucast (get_CWP (cpu_reg_val PSR \<sigma>))) 
+                            (get_operand_w5 ((snd instr)!3)) (user_reg \<sigma>),
+                  cpu_reg := ((cpu_reg \<sigma>)(PC := (cpu_reg_val nPC \<sigma>),
+                                        nPC :=(get_addr (snd instr) \<sigma>)))
+               \<rparr>)))\<rbrace>
+ ((jmpl_instr instr)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+   unfolding jmpl_instr_def Let_def    
+  apply (wp add: raisetrap_wp write_reg_wp write_cpu_wp get_curr_win_wp)
+  by (auto simp add: cpu_reg_val_def)
 
 text {* Operational semantics for RETT *}
+
+lemma jmpl_wp:
+ "\<lbrace> (\<lambda>\<sigma>. (((ucast (get_ET (cpu_reg_val PSR \<sigma>)))::word1) =1 \<and>  ((ucast (get_S (cpu_reg_val PSR \<sigma>)))::word1) = 0 \<longrightarrow> 
+          Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {privileged_instruction}\<rparr>)))\<rbrace>
+ ((rett_instr instr)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+   unfolding rett_instr_def Let_def    
+  apply (wp add: raisetrap_wp write_reg_wp write_cpu_wp get_curr_win_wp)
+   apply auto
+
 definition rett_instr :: "instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"
 where "rett_instr instr \<equiv>
   let op_list = snd instr in
