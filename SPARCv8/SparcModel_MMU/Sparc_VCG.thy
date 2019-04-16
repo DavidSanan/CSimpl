@@ -174,29 +174,6 @@ lemma raisetrap_wp:
   by wp
 
 
-lemma jmpl_wp1:
- "\<lbrace> (\<lambda>\<sigma>. (bitAND (get_addr (snd instr) \<sigma>) three_bin) \<noteq>0 \<and> 
-          Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {mem_address_not_aligned}\<rparr>))\<rbrace>
- ((jmpl_instr instr)::(('a::len0) sparc_state, unit) nondet_monad) 
- \<lbrace> Q \<rbrace> "
-  unfolding jmpl_instr_def Let_def    
-  apply (wp add: raisetrap_wp write_reg_wp write_cpu_wp get_curr_win_wp)
-  by auto
-
-lemma jmpl_wp2:
- "\<lbrace> (\<lambda>\<sigma>. (bitAND (get_addr (snd instr) \<sigma>) three_bin) =0 \<and> 
-          Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (cpu_reg_val PC \<sigma>) (ucast (get_CWP (cpu_reg_val PSR \<sigma>))) 
-                            (get_operand_w5 ((snd instr)!3)) (user_reg \<sigma>),
-                  cpu_reg := ((cpu_reg \<sigma>)(PC := (cpu_reg_val nPC \<sigma>),
-                                        nPC :=(get_addr (snd instr) \<sigma>)))
-               \<rparr>))\<rbrace>
- ((jmpl_instr instr)::(('a::len0) sparc_state, unit) nondet_monad) 
- \<lbrace> Q \<rbrace> "
-  unfolding jmpl_instr_def Let_def    
-  apply (wp add: raisetrap_wp write_reg_wp write_cpu_wp get_curr_win_wp)
-  by (auto simp add: cpu_reg_val_def)
-
-
 lemma jmpl_wp:
  "\<lbrace> (\<lambda>\<sigma>. ((bitAND (get_addr (snd instr) \<sigma>) three_bin) \<noteq>0 \<longrightarrow> 
           Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {mem_address_not_aligned}\<rparr>)) \<and> 
@@ -214,70 +191,28 @@ lemma jmpl_wp:
 
 text {* Operational semantics for RETT *}
 
-lemma jmpl_wp:
- "\<lbrace> (\<lambda>\<sigma>. (((ucast (get_ET (cpu_reg_val PSR \<sigma>)))::word1) =1 \<and>  ((ucast (get_S (cpu_reg_val PSR \<sigma>)))::word1) = 0 \<longrightarrow> 
-          Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {privileged_instruction}\<rparr>)))\<rbrace>
+
+lemma ret_instr_wp:
+ "\<lbrace> (\<lambda>\<sigma>. (((ucast (get_ET (cpu_reg_val PSR \<sigma>)))::word1) =1 \<and>  ((ucast (get_S (cpu_reg_val PSR \<sigma>)))::word1) = 0 \<longrightarrow>
+          Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {privileged_instruction}\<rparr>)) \<and>
+         (((ucast (get_ET (cpu_reg_val PSR \<sigma>)))::word1) =1 \<and>  ((ucast (get_S (cpu_reg_val PSR \<sigma>)))::word1) = 1 \<longrightarrow> 
+          Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {illegal_instruction}\<rparr>)) \<and>
+
+         (((ucast (get_ET (cpu_reg_val PSR \<sigma>)))::word1) \<noteq> 1 \<and>  ((ucast (get_S (cpu_reg_val PSR \<sigma>)))::word1) \<noteq> 0 \<and>
+         (get_WIM_bit (nat (((uint (get_CWP (cpu_reg_val PSR \<sigma>))) + 1) mod NWINDOWS)) (cpu_reg_val WIM \<sigma>)) = 0 \<and>
+          (bitAND (get_addr (snd instr) \<sigma>) (0b00000000000000000000000000000011::word32)) = 0 \<longrightarrow>
+          Q () (\<sigma>\<lparr>cpu_reg := ((cpu_reg \<sigma>)(PC := (cpu_reg_val nPC \<sigma>),
+                                        nPC :=(get_addr (snd instr) \<sigma>),
+                                        PSR := (update_PSR_rett (word_of_int (((uint (get_CWP (cpu_reg_val PSR \<sigma>))) + 1) mod NWINDOWS)) 
+                                                                 1 
+                                                                 ((ucast (get_PS  (cpu_reg_val PSR \<sigma>)))::word1)  
+                                                                 (cpu_reg_val PSR \<sigma>))))
+               \<rparr>)))\<rbrace>
  ((rett_instr instr)::(('a::len0) sparc_state, unit) nondet_monad) 
  \<lbrace> Q \<rbrace> "
-   unfolding rett_instr_def Let_def    
+   unfolding rett_instr_def Let_def 
   apply (wp add: raisetrap_wp write_reg_wp write_cpu_wp get_curr_win_wp)
-   apply auto
-
-definition rett_instr :: "instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"
-where "rett_instr instr \<equiv>
-  let op_list = snd instr in
-  do
-    psr_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val PSR s));
-    curr_win \<leftarrow> gets (\<lambda>s. (get_CWP (cpu_reg_val PSR s)));
-    new_cwp \<leftarrow> gets (\<lambda>s. (word_of_int (((uint curr_win) + 1) mod NWINDOWS)));
-    new_cwp_int \<leftarrow> gets (\<lambda>s. ((uint curr_win) + 1) mod NWINDOWS);
-    addr \<leftarrow> gets (\<lambda>s. (get_addr op_list s));
-    et_val \<leftarrow> gets (\<lambda>s. ((ucast (get_ET psr_val))::word1));
-    s_val \<leftarrow> gets (\<lambda>s. ((ucast (get_S psr_val))::word1));
-    ps_val \<leftarrow> gets (\<lambda>s. ((ucast (get_PS psr_val))::word1));
-    wim_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val WIM s));
-    npc_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val nPC s));
-    if et_val = 1 then
-      if s_val = 0 then 
-        do
-          raise_trap privileged_instruction;
-          return ()
-        od
-      else
-        do
-          raise_trap illegal_instruction;
-          return ()
-        od
-    else if s_val = 0 then
-      do 
-        write_cpu_tt (0b00000011::word8);
-        set_exe_mode False;        
-        raise_trap privileged_instruction;
-        fail 
-      od
-    else if (get_WIM_bit (nat new_cwp_int) wim_val) \<noteq> 0 then
-      do
-        write_cpu_tt (0b00000110::word8);
-        set_exe_mode False;        
-        raise_trap window_underflow;
-        fail
-      od
-    else if (bitAND addr (0b00000000000000000000000000000011::word32)) \<noteq> 0 then
-      do
-        write_cpu_tt (0b00000111::word8);
-        set_exe_mode False;        
-        raise_trap mem_address_not_aligned;
-        fail
-      od
-    else
-      do
-        write_cpu npc_val PC;
-        write_cpu addr nPC;
-        new_psr_val \<leftarrow> gets (\<lambda>s. (update_PSR_rett new_cwp 1 ps_val psr_val));
-        write_cpu new_psr_val PSR;
-        return ()
-      od
-  od"
+   by (auto simp add:  get_S_def)
 
 definition save_retore_sub1 :: "word32 \<Rightarrow> word5 \<Rightarrow> word5 \<Rightarrow> ('a::len0,unit) sparc_state_monad"
 where "save_retore_sub1 result new_cwp rd \<equiv>
