@@ -175,9 +175,9 @@ lemma raisetrap_wp:
 
 
 lemma jmpl_wp:
- "\<lbrace> (\<lambda>\<sigma>. ((bitAND (get_addr (snd instr) \<sigma>) three_bin) \<noteq>0 \<longrightarrow> 
+ "\<lbrace> (\<lambda>\<sigma>. ((bitAND (get_addr (snd instr) \<sigma>) three_bin) \<noteq>0 \<and> 
           Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {mem_address_not_aligned}\<rparr>)) \<and> 
-       ((bitAND (get_addr (snd instr) \<sigma>) three_bin) =0 \<longrightarrow> 
+       ((bitAND (get_addr (snd instr) \<sigma>) three_bin) =0 \<and> 
           Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (cpu_reg_val PC \<sigma>) (ucast (get_CWP (cpu_reg_val PSR \<sigma>))) 
                             (get_operand_w5 ((snd instr)!3)) (user_reg \<sigma>),
                   cpu_reg := ((cpu_reg \<sigma>)(PC := (cpu_reg_val nPC \<sigma>),
@@ -193,14 +193,14 @@ text {* Operational semantics for RETT *}
 
 
 lemma ret_instr_wp:
- "\<lbrace> (\<lambda>\<sigma>. (((ucast (get_ET (cpu_reg_val PSR \<sigma>)))::word1) =1 \<and>  ((ucast (get_S (cpu_reg_val PSR \<sigma>)))::word1) = 0 \<longrightarrow>
+ "\<lbrace> (\<lambda>\<sigma>. (((ucast (get_ET (cpu_reg_val PSR \<sigma>)))::word1) =1 \<and>  ((ucast (get_S (cpu_reg_val PSR \<sigma>)))::word1) = 0 \<and>
           Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {privileged_instruction}\<rparr>)) \<and>
-         (((ucast (get_ET (cpu_reg_val PSR \<sigma>)))::word1) =1 \<and>  ((ucast (get_S (cpu_reg_val PSR \<sigma>)))::word1) = 1 \<longrightarrow> 
+         (((ucast (get_ET (cpu_reg_val PSR \<sigma>)))::word1) =1 \<and>  ((ucast (get_S (cpu_reg_val PSR \<sigma>)))::word1) = 1 \<and> 
           Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {illegal_instruction}\<rparr>)) \<and>
 
          (((ucast (get_ET (cpu_reg_val PSR \<sigma>)))::word1) \<noteq> 1 \<and>  ((ucast (get_S (cpu_reg_val PSR \<sigma>)))::word1) \<noteq> 0 \<and>
          (get_WIM_bit (nat (((uint (get_CWP (cpu_reg_val PSR \<sigma>))) + 1) mod NWINDOWS)) (cpu_reg_val WIM \<sigma>)) = 0 \<and>
-          (bitAND (get_addr (snd instr) \<sigma>) (0b00000000000000000000000000000011::word32)) = 0 \<longrightarrow>
+          (bitAND (get_addr (snd instr) \<sigma>) (0b00000000000000000000000000000011::word32)) = 0 \<and>
           Q () (\<sigma>\<lparr>cpu_reg := ((cpu_reg \<sigma>)(PC := (cpu_reg_val nPC \<sigma>),
                                         nPC :=(get_addr (snd instr) \<sigma>),
                                         PSR := (update_PSR_rett (word_of_int (((uint (get_CWP (cpu_reg_val PSR \<sigma>))) + 1) mod NWINDOWS)) 
@@ -214,17 +214,45 @@ lemma ret_instr_wp:
   apply (wp add: raisetrap_wp write_reg_wp write_cpu_wp get_curr_win_wp)
    by (auto simp add:  get_S_def)
 
-definition save_retore_sub1 :: "word32 \<Rightarrow> word5 \<Rightarrow> word5 \<Rightarrow> ('a::len0,unit) sparc_state_monad"
-where "save_retore_sub1 result new_cwp rd \<equiv>
-  do
-  psr_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val PSR s));
-  new_psr_val \<leftarrow> gets (\<lambda>s. (update_CWP new_cwp psr_val));
-  write_cpu new_psr_val PSR; (* Change CWP to the new window value. *)
-  write_reg result (ucast new_cwp) rd; (* Write result in rd of the new window. *)
-  return ()
-  od"
 
-text {* Operational semantics for SAVE and RESTORE. *}
+lemma save_retore_sub1_wp:
+ "\<lbrace> (\<lambda>\<sigma>. Q () (\<sigma>\<lparr>cpu_reg := ((cpu_reg \<sigma>)(PSR := ((update_CWP n_cwp (cpu_reg_val PSR \<sigma>))))),
+                  user_reg:= user_reg_mod r (ucast n_cwp) rd (user_reg \<sigma>)
+               \<rparr>))\<rbrace>
+ ((save_retore_sub1 r n_cwp rd)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace>"
+   unfolding save_retore_sub1_def Let_def 
+   apply (wp add:  write_reg_wp write_cpu_wp )
+   by auto
+
+ text {* Operational semantics for SAVE and RESTORE. *}
+(* declare[[show_types]] 
+declare[[show_sorts]]  
+ *)
+                  
+lemma "(unat ((word_of_int ((uint ((ucast (get_CWP (cpu_reg s PSR)))::(5 word)) - 1)))::('b::len0 word))) = 
+       (unat ((word_of_int ((uint ((ucast (get_CWP (cpu_reg s PSR)))::(5 word)) - 1)))::('b::len0 word)))"
+   by auto
+
+lemma 
+  fixes s
+  defines "f1 \<equiv> (unat ((word_of_int ((uint ((ucast (get_CWP (cpu_reg s PSR)))::(5 word)) - 1)))::('b::len0 word)))" 
+  assumes a0:"get_WIM_bit (unat (((word_of_int (((uint (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))) - 1) mod NWINDOWS)))::word5)) (cpu_reg_val WIM \<sigma>) \<noteq> 0" and
+              a1:"get_WIM_bit (unat (((word_of_int (((uint (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))) - 1) mod NWINDOWS)))::word5)) (cpu_reg_val WIM \<sigma>) = 0"
+            shows" False" using a0 a1 apply auto by auto
+  using h[OF a0] a1
+
+lemma save_restore_instr_wp:
+ "\<lbrace> (\<lambda>\<sigma>. ( fst instr = ctrl_type SAVE \<and> 
+           get_WIM_bit (unat (((word_of_int (((uint (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))) - 1) mod NWINDOWS)))::word5)) (cpu_reg_val WIM \<sigma>)  \<noteq> 0) \<and>           
+             Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {window_overflow}\<rparr>) )\<rbrace>
+ ((save_restore_instr instr)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "                   
+   unfolding save_restore_instr_def Let_def 
+   apply (wp add: raisetrap_wp  get_curr_win_wp save_retore_sub1_wp)
+   apply (auto simp add: cpu_reg_val_def) 
+   by (auto simp add:  get_S_def)
+
 definition save_restore_instr :: "instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"
 where "save_restore_instr instr \<equiv>
   let instr_name = fst instr;
