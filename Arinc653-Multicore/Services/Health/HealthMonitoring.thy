@@ -12,30 +12,35 @@ definition Rely_health_monitoring
         logs (hmlogs_' x1) = logs (hmlogs_' y1) \<and>
         (\<forall>j\<noteq>i. a_hmlog_aux ((locals_' x1)!j) = a_hmlog_aux ((locals_' y1)!j) \<and>
                r_hmlog_aux ((locals_' x1)!j) = r_hmlog_aux ((locals_' y1)!j))) \<and>
-    (\<forall>hm. logs (hmlogs_' x1) + {#hm#} = logs (hmlogs_' y1) \<longrightarrow>
-        (\<exists>j\<noteq>i. evnt ((locals_' x1)!j) = Raise_Hm_Event \<and>
-               part_type (the (partition_conf conf (current j (schedule ((locals_' x1)!j))))) = SYSTEM_PARTITION \<and>
-               evnt ((locals_' x1)!j) = evnt ((locals_' y1)!j) \<and>
-               eve ((locals_' x1)!j) = eve ((locals_' y1)!j) \<and>
-               logs_mutex (hmlogs_' x1) = j+1 \<and>
-               hm_pid hm = current j (schedule ((locals_' x1)!j)) \<and>
-               timestamp hm = timer_' x1 \<and>
-               hme hm = eve ((locals_' x1)!j) \<and>
-               hac hm = hm_action (the (hm_conf_action conf (eve ((locals_' x1)!j))
-                                                       (part_type (the (partition_conf conf (current j (schedule ((locals_' x1)!j)))))))) \<and>
-               a_hmlog_aux ((locals_' y1)!j) = a_hmlog_aux ((locals_' x1)!j) + {#hm#} \<and>
-               r_hmlog_aux ((locals_' x1)!j) = r_hmlog_aux ((locals_' y1)!j))) \<and>
-    (\<forall>hm. logs (hmlogs_' x1) = logs (hmlogs_' y1) + {#hm#} \<longrightarrow>
-        (\<exists>j\<noteq>i. evnt ((locals_' x1)!j) = Read_Hm_Event \<and>
-               part_type (the (partition_conf conf (current j (schedule ((locals_' x1)!j))))) = SYSTEM_PARTITION \<and>
-               evnt ((locals_' x1)!j) = evnt ((locals_' y1)!j) \<and>
-               logs_mutex (hmlogs_' x1) = j+1 \<and>
-               ret_hmlog ((locals_' y1)!j) = hm \<and>
-               a_hmlog_aux ((locals_' x1)!j) = a_hmlog_aux ((locals_' y1)!j) \<and>
-               r_hmlog_aux ((locals_' y1)!j) = r_hmlog_aux ((locals_' x1)!j) + {#hm#})) \<and>
+    (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
+        (\<exists>j<procs conf.
+            part_type (the (partition_conf conf (current j (schedule ((locals_' x1)!j))))) = SYSTEM_PARTITION \<and>
+            evnt ((locals_' x1)!j) = evnt ((locals_' y1)!j) \<and>
+            logs_mutex (hmlogs_' x1) = j+1 \<and>
+            (a_hmlog_aux ((locals_' x1)!j) \<noteq> a_hmlog_aux ((locals_' y1)!j) \<or>
+             r_hmlog_aux ((locals_' x1)!j) \<noteq> r_hmlog_aux ((locals_' y1)!j)) \<and>
+            (a_hmlog_aux ((locals_' x1)!j) \<noteq> a_hmlog_aux ((locals_' y1)!j) \<longrightarrow>
+                (\<exists>hm. logs (hmlogs_' x1) + {#hm#} = logs (hmlogs_' y1) \<and>
+                      evnt ((locals_' x1)!j) = Raise_Hm_Event \<and>
+                      eve ((locals_' x1)!j) = eve ((locals_' y1)!j) \<and>
+                      hm_pid hm = current j (schedule ((locals_' x1)!j)) \<and>
+                      timestamp hm = timer_' x1 \<and>
+                      hme hm = eve ((locals_' x1)!j) \<and>
+                      hac hm = hm_action (the (hm_conf_action conf (eve ((locals_' x1)!j))
+                                                              (part_type (the (partition_conf conf (current j (schedule ((locals_' x1)!j)))))))) \<and>
+                      a_hmlog_aux ((locals_' y1)!j) = a_hmlog_aux ((locals_' x1)!j) + {#hm#} \<and>
+                      r_hmlog_aux ((locals_' x1)!j) = r_hmlog_aux ((locals_' y1)!j))) \<and>
+            (r_hmlog_aux ((locals_' x1)!j) \<noteq> r_hmlog_aux ((locals_' y1)!j) \<longrightarrow>
+                (\<exists>hm. logs (hmlogs_' x1) = logs (hmlogs_' y1) + {#hm#} \<and>
+                      evnt ((locals_' x1)!j) = Read_Hm_Event \<and>
+                      ret_hmlog ((locals_' y1)!j) = hm \<and>
+                      a_hmlog_aux ((locals_' x1)!j) = a_hmlog_aux ((locals_' y1)!j) \<and>
+                      r_hmlog_aux ((locals_' y1)!j) = r_hmlog_aux ((locals_' x1)!j) + {#hm#})) \<and>
+            (\<forall>k\<noteq>j. a_hmlog_aux ((locals_' x1)!k) = a_hmlog_aux ((locals_' y1)!k) \<and>
+                   r_hmlog_aux ((locals_' x1)!k) = r_hmlog_aux ((locals_' y1)!k)))) \<and>
     (logs (hmlogs_' x1) = logs (hmlogs_' y1) \<longrightarrow>
         (\<forall>j\<noteq>i. a_hmlog_aux ((locals_' x1)!j) = a_hmlog_aux ((locals_' y1)!j) \<and>
-               r_hmlog_aux ((locals_' x1)!j) = r_hmlog_aux ((locals_' y1)!j))) \<and> 
+               r_hmlog_aux ((locals_' x1)!j) = r_hmlog_aux ((locals_' y1)!j))) \<and>
     (logs_mutex (hmlogs_' x1) \<noteq> i+1 \<longrightarrow>
         logs_mutex (hmlogs_' y1) \<noteq> i+1)"
 
@@ -46,34 +51,33 @@ definition Guarantee_health_monitoring
     (\<forall>j\<noteq>i. (locals_' x1)!j = (locals_' y1)!j) \<and>
     (\<forall>j\<noteq>i. (a_hmlog_aux ((locals_' x1)!j) = a_hmlog_aux ((locals_' y1)!j) \<and>
             r_hmlog_aux ((locals_' x1)!j) = r_hmlog_aux ((locals_' y1)!j))) \<and>
-    (\<forall>hm. logs (hmlogs_' x1) + {#hm#} = logs (hmlogs_' y1) \<longrightarrow>
-        (evnt ((locals_' x1)!i) = Raise_Hm_Event \<and>
-        part_type (the (partition_conf conf (current i (schedule ((locals_' x1)!i))))) = SYSTEM_PARTITION \<and>
-        size (logs (hmlogs_' x1)) \<noteq> noele (hmlogs_' x1) \<and>
-        eve ((locals_' x1)!i) = eve ((locals_' y1)!i) \<and>
-        logs_mutex (hmlogs_' x1) = i+1 \<and>
-        hm_pid hm = current i (schedule ((locals_' x1)!i)) \<and>
-        timestamp hm = timer_' x1 \<and>
-        hme hm = eve ((locals_' x1)!i) \<and>
-        hac hm = hm_action (the (hm_conf_action conf (eve ((locals_' x1)!i))
-                                                (part_type (the (partition_conf conf (current i (schedule ((locals_' x1)!i)))))))) \<and>
-        a_hmlog_aux ((locals_' y1)!i) = a_hmlog_aux ((locals_' x1)!i) + {#hm#} \<and>
-        r_hmlog_aux ((locals_' x1)!i) = r_hmlog_aux ((locals_' y1)!i))) \<and>
-    (\<forall>hm. logs (hmlogs_' x1) = logs (hmlogs_' y1) + {#hm#} \<longrightarrow>
-        (evnt ((locals_' x1)!i) = Read_Hm_Event \<and>
-        part_type (the (partition_conf conf (current i (schedule ((locals_' x1)!i))))) = SYSTEM_PARTITION \<and>
-        size (logs (hmlogs_' x1)) \<noteq> 0 \<and>
-        logs_mutex (hmlogs_' x1) = i+1 \<and>
-        ret_hmlog ((locals_' y1)!i) = hm \<and>
-        a_hmlog_aux ((locals_' x1)!i) = a_hmlog_aux ((locals_' y1)!i) \<and>
-        r_hmlog_aux ((locals_' y1)!i) = r_hmlog_aux ((locals_' x1)!i) + {#hm#})) \<and>
+    (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
+        (logs_mutex (hmlogs_' x1) = i+1 \<and>
+         part_type (the (partition_conf conf (current i (schedule ((locals_' x1)!i))))) = SYSTEM_PARTITION \<and>
+         (a_hmlog_aux ((locals_' x1)!i) \<noteq> a_hmlog_aux ((locals_' y1)!i) \<or>
+          r_hmlog_aux ((locals_' x1)!i) \<noteq> r_hmlog_aux ((locals_' y1)!i)) \<and>
+         (a_hmlog_aux ((locals_' x1)!i) \<noteq> a_hmlog_aux ((locals_' y1)!i) \<longrightarrow>
+            (\<exists>hm. logs (hmlogs_' x1) + {#hm#} = logs (hmlogs_' y1) \<and>
+                  evnt ((locals_' x1)!i) = Raise_Hm_Event \<and>
+                  size (logs (hmlogs_' x1)) \<noteq> noele (hmlogs_' x1) \<and>
+                  eve ((locals_' x1)!i) = eve ((locals_' y1)!i) \<and>
+                  hm_pid hm = current i (schedule ((locals_' x1)!i)) \<and>
+                  timestamp hm = timer_' x1 \<and>
+                  hme hm = eve ((locals_' x1)!i) \<and>
+                  hac hm = hm_action (the (hm_conf_action conf (eve ((locals_' x1)!i))
+                                                          (part_type (the (partition_conf conf (current i (schedule ((locals_' x1)!i)))))))) \<and>
+                  a_hmlog_aux ((locals_' y1)!i) = a_hmlog_aux ((locals_' x1)!i) + {#hm#} \<and>
+                  r_hmlog_aux ((locals_' x1)!i) = r_hmlog_aux ((locals_' y1)!i))) \<and>
+         (r_hmlog_aux ((locals_' x1)!i) \<noteq> r_hmlog_aux ((locals_' y1)!i) \<longrightarrow>
+            (\<exists>hm. logs (hmlogs_' x1) = logs (hmlogs_' y1) + {#hm#} \<and>
+                  evnt ((locals_' x1)!i) = Read_Hm_Event \<and>
+                  size (logs (hmlogs_' x1)) \<noteq> 0 \<and>
+                  ret_hmlog ((locals_' y1)!i) = hm \<and>
+                  a_hmlog_aux ((locals_' x1)!i) = a_hmlog_aux ((locals_' y1)!i) \<and>
+                  r_hmlog_aux ((locals_' y1)!i) = r_hmlog_aux ((locals_' x1)!i) + {#hm#})))) \<and>
     (logs (hmlogs_' x1) = logs (hmlogs_' y1) \<longrightarrow>
           (a_hmlog_aux ((locals_' x1)!i) = a_hmlog_aux ((locals_' y1)!i) \<and>
           r_hmlog_aux ((locals_' x1)!i) = r_hmlog_aux ((locals_' y1)!i))) \<and>
-    (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
-        (logs_mutex (hmlogs_' x1) = i+1 \<and>
-        (a_hmlog_aux ((locals_' x1)!i) \<noteq> a_hmlog_aux ((locals_' y1)!i) \<or>
-        r_hmlog_aux ((locals_' x1)!i) \<noteq> r_hmlog_aux ((locals_' y1)!i)))) \<and>
     (logs_mutex (hmlogs_' x1) \<noteq> logs_mutex (hmlogs_' y1) \<longrightarrow>
         (logs_mutex (hmlogs_' x1) = 0 \<and> logs_mutex (hmlogs_' y1) = i+1) \<or>
         (logs_mutex (hmlogs_' x1) = i+1 \<and> logs_mutex (hmlogs_' y1) = 0))"
@@ -117,10 +121,8 @@ lemma h1:
   apply(rule conjI)
    apply blast
   apply(rule conjI)
-   apply simp
-  apply(rule conjI)
-   apply auto[1]
-  by linarith
+   apply (metis (no_types))
+  by (metis (full_types) Suc_eq_plus1 nat.inject nat.simps(3))
 
 lemma h2:
   "i < Sys_Config.procs conf \<Longrightarrow>
@@ -146,10 +148,8 @@ lemma h2:
   apply(rule conjI)
    apply blast
   apply(rule conjI)
-   apply simp
-  apply(rule conjI)
-   apply auto[1]
-  by linarith
+   apply force
+  by (metis Suc_eq_plus1 add.commute add_left_cancel nat.simps(3))
 
 lemma h3:
   "i < Sys_Config.procs conf \<Longrightarrow>
@@ -175,10 +175,8 @@ lemma h3:
   apply(rule conjI)
    apply blast
   apply(rule conjI)
-   apply simp
-  apply(rule conjI)
-   apply auto[1]
-  by linarith
+   apply (metis (no_types))
+  by (metis Suc_eq_plus1 add.commute add_left_cancel nat.simps(3))
 
 lemma Guar_Imp_Rely:
   "i < n \<Longrightarrow>
@@ -292,60 +290,212 @@ definition hmlogmultiset :: "('a \<Rightarrow> hmlog multiset) \<Rightarrow> 'a 
   where "hmlogmultiset aux ls \<equiv>
         fold (\<lambda>h hs. hs + h) [(aux i). i <- ls] {#}"
 
+lemma union_fold: 
+  "fold (\<lambda>m ms. ms + m) ((l::'a multiset)#ls) s = (l::'a multiset) + (fold (\<lambda>m ms. ms + m) ls s)"
+  sorry
+
+lemma concat_fold1:
+  "fold (\<lambda>m ms. ms + m) ((l1::'a multiset list)@l2) s = fold (\<lambda>m ms. ms + m) l1 {#} + fold (\<lambda>m ms. ms + m) l2 s"
+proof (induct l1)
+  case Nil thus ?case by auto
+next
+  case (Cons l l1)
+  thus ?case
+    by (metis (full_types) append_Cons union_commute union_fold union_lcomm)
+qed
+
+lemma aux_list:
+ assumes a0: "i < length ls" and
+         a1: "length ls - (i + 1) = k"
+ shows "\<exists>ls1 ls2. ls = ls1@[ls!i]@ls2 \<and> length ls1 = i \<and> length ls2 = length ls - i - 1"
+using a0 a1  
+proof (induct k arbitrary: ls i)
+ case 0 thus ?case using take_Suc_conv_app_nth by force
+next
+ case (Suc k)      
+  then obtain i' where i': "i'=Suc i \<and> i' < length ls"
+    using Suc by (metis Suc_eq_plus1 Suc_lessI diff_self_eq_0 less_nat_zero_code zero_less_Suc)
+  moreover then have "length ls - (i' + 1) = k"
+    using Suc(3) by auto
+  ultimately obtain ls1 ls2 where "ls = ls1 @ [ls ! i'] @ ls2 \<and> length ls1 = i' \<and> length ls2 = length ls - i' - 1"  
+    using Suc(1) by fastforce    
+  moreover then obtain ls1' where "ls1 = ls1'@[ls!i]"
+    using i' Suc(2) by (metis append_eq_conv_conj hd_drop_conv_nth take_hd_drop) 
+  ultimately have "ls = ls1'@[ls!i]@([ls!i']@ls2) \<and> length ls1' = i \<and> 
+                   length ([ls!i']@ls2) = length ls - i - 1" using i' by auto
+  thus ?case by fastforce
+qed
+
+lemma eq_ls1_ls2:
+  assumes a0: "i < length (ls::'a multiset list)" and
+          a1: "length ls = length ls'" and
+          a2: "\<forall>i' < length ls. i' \<noteq> i \<longrightarrow> ls!i' = ls'!i'"
+  shows "\<exists>ls1 ls2. ls = ls1@[ls!i]@ls2 \<and> ls' = ls1@[ls'!i]@ ls2 \<and> 
+                   length ls1 = i \<and> length ls2 = length ls - i - 1"
+proof -
+obtain ls1 ls2 where 
+  ls1: "ls = ls1@[ls!i]@ls2 \<and> length ls1 = i \<and> length ls2 = length ls - i - 1" 
+  using a0 aux_list by metis
+  also obtain ls1' ls2' where
+  ls1': "ls' = ls1'@[ls'!i]@ ls2' \<and> length ls1' = i \<and> length ls2' = length ls' - i - 1"
+    using a0 a1 aux_list by metis
+  ultimately have "ls1=ls1' \<and> ls2=ls2'"
+  proof-
+    have ls1_eq_len: "length ls1 = length ls1'"
+      using a0 a1 ls1 ls1' by auto
+    have ls2_eq_len: "length ls2 = length ls2'"
+      using a0 a1 ls1 ls1' by auto 
+    have i_less_ls: "\<forall>i' < i. i'< length ls" using a0 by auto
+    have "ls1=ls1'"
+    proof -
+      have "\<forall>i'<i. ls1!i' = ls1'!i'" using ls1 ls1' i_less_ls a2
+        by (metis cancel_comm_monoid_add_class.diff_cancel not_less0 nth_append zero_less_diff)  
+      thus ?thesis using ls1_eq_len ls1 by (simp add: nth_equalityI)
+    qed
+    also have "ls2 = ls2'"
+    proof -
+      have "\<forall>i' < length ls - i - 1. ls2!i' = ls!(i+i'+1)"
+        using ls1 by (metis Suc_eq_plus1 add_Suc_right append_Cons append_Nil nth_Cons_Suc nth_append_length_plus)
+      also have "\<forall>i' < length ls - i - 1. ls2'!i' = ls'!(i+i'+1)" 
+        using ls1' by (metis Suc_eq_plus1 add_Suc_right append_Cons append_Nil nth_Cons_Suc nth_append_length_plus)
+      ultimately have "\<forall>i'<length ls - i - 1. ls2!i' = ls2'!i'" using a1 a2
+        by auto 
+      thus ?thesis using ls2_eq_len ls1' ls1 by (simp add: nth_equalityI)
+    qed
+    ultimately show ?thesis by auto
+  qed
+  thus ?thesis using ls1 ls1' by fastforce
+qed
+
+lemma add_hmlog:
+ assumes a0: "i < length ls" and
+         a1: "length ls = length ls'" and
+         a2: "\<forall>j. j \<noteq> i \<longrightarrow> aux_hm (ls ! j) = aux_hm (ls' ! j)" and
+         a3: "aux_hm (ls' ! i) = aux_hm (ls ! i) + hm" 
+ shows
+    "hmlogmultiset aux_hm ls' = hmlogmultiset aux_hm ls + hm"
+  unfolding hmlogmultiset_def
+proof-
+  let ?ls = "(map (\<lambda>i. aux_hm i) ls)"
+  let ?ls' = "(map (\<lambda>i. aux_hm i) ls')"
+  have a0: "i < length ?ls"
+    using a0 by auto
+  have a1: "length ?ls = length ?ls'"
+    using a1 by auto
+  have a2: "\<forall>j < length ?ls. j \<noteq> i \<longrightarrow> ?ls ! j = ?ls' ! j"
+    using a0 a1 a2 by auto
+  obtain ls1 ls2 where
+   ls: "?ls = ls1@(?ls!i#ls2) \<and>
+        ?ls' = ls1@(?ls'!i#ls2) \<and> 
+        length ls1 = i \<and>
+        length ls2 = length ?ls - i - 1"
+    using eq_ls1_ls2[OF a0 a1 a2] by auto
+  have ls_eq: "(fold (\<lambda>m ms. ms + m) ?ls {#}) = fold (\<lambda>m ms. ms + m) ls1 {#} + ?ls!i + fold (\<lambda>m ms. ms + m) ls2 {#}" and
+       ls'_eq: "(fold (\<lambda>m ms. ms + m) ?ls' {#}) = fold (\<lambda>m ms. ms + m) ls1 {#} + ?ls'!i + fold (\<lambda>m ms. ms + m) ls2 {#}"
+    by (metis ls concat_fold1 union_fold union_assoc)+
+  also have ls_map: "?ls!i = aux_hm (ls!i) \<and> ?ls'!i = aux_hm (ls'!i)"
+    using a2 a0 a1 by auto
+  ultimately show "fold (\<lambda>m ms. ms + m) ?ls' {#} = fold (\<lambda>m ms. ms + m) ?ls {#} + hm"
+    by (simp add: a3)
+qed
+
+lemma same_hmlog:
+  "(\<forall>i<length ls. (aux (ls'!i)) = (aux (ls!i))) \<and> length ls = length ls' \<Longrightarrow>
+  (hmlogmultiset aux ls) = (hmlogmultiset aux ls')"
+proof -
+  assume a0: "(\<forall>i<length ls. (aux (ls'!i)) = (aux (ls!i))) \<and> length ls = length ls'"
+  then have "[(aux i). i <-ls] = [(aux i). i <-ls']"
+   by (simp add: nth_Cons' nth_equalityI)
+  thus ?thesis unfolding hmlogmultiset_def by auto
+qed
+
 definition Invariant
   where "Invariant \<equiv> {s. procs conf = length (locals_' s) \<and>
-                         logs (hmlogs_' s) = hmlogmultiset a_hmlog_aux (locals_' s) - 
-                                             hmlogmultiset r_hmlog_aux (locals_' s)}"
+                         logs (hmlogs_' s) \<subseteq># hmlogmultiset a_hmlog_aux (locals_' s) \<and>
+                         logs (hmlogs_' s) \<subseteq># hmlogmultiset r_hmlog_aux (locals_' s)}"
 
-lemma Rely_hmlogmultiset:
+lemma Rely_hmlogmultiset1:
   assumes a0: "i < Sys_Config.procs conf"
       and a1: "procs conf = length (locals_' x)"
-      and a2: "logs (hmlogs_' x) = hmlogmultiset a_hmlog_aux (locals_' x) -
-                                   hmlogmultiset r_hmlog_aux (locals_' x)"
+      and a2: "logs (hmlogs_' x) \<subseteq># hmlogmultiset a_hmlog_aux (locals_' x)"
       and a3: "(Normal x, Normal y) \<in> Rely_part i"
-    shows "procs conf = length (locals_' y) \<and>
-           logs (hmlogs_' y) = hmlogmultiset a_hmlog_aux (locals_' y) -
-                               hmlogmultiset r_hmlog_aux (locals_' y)"
+    shows "logs (hmlogs_' y) \<subseteq># hmlogmultiset a_hmlog_aux (locals_' y)"
 proof-
   have rely_hm: "Rely_health_monitoring i x y"
     using a3 unfolding Rely_part_def Rely_health_monitoring_def by fastforce 
   have len: "procs conf = length (locals_' y)"
     using a1 rely_hm unfolding Rely_health_monitoring_def by auto
-  {assume not_equ: "logs (hmlogs_' x) \<noteq> logs (hmlogs_' y)"
+  {
+    assume not_equ: "logs (hmlogs_' x) \<noteq> logs (hmlogs_' y)"
     note b0 = rely_hm[simplified Rely_health_monitoring_def]
-    then obtain i where b0:
-      "a_hmlog_aux (locals_' x ! i) = a_hmlog_aux (locals_' y ! i) \<and>
-       r_hmlog_aux (locals_' x ! i) = r_hmlog_aux (locals_' y ! i) \<and>
-      (\<forall>hm. logs (hmlogs_' x) + {#hm#} = logs (hmlogs_' y) \<longrightarrow>
-            (\<exists>j. j \<noteq> i \<and>
-                 evnt (locals_' x ! j) = Raise_Hm_Event \<and>
-                 part_type (the (partition_conf conf (current j (schedule (locals_' x ! j))))) = SYSTEM_PARTITION \<and>
-                 evnt (locals_' x ! j) = evnt (locals_' y ! j) \<and>
-                 eve (locals_' x ! j) = eve (locals_' y ! j) \<and>
-                 logs_mutex (hmlogs_' x) = j + 1 \<and>
-                 hm_pid hm = current j (schedule (locals_' x ! j)) \<and>
-                 timestamp hm = timer_' x \<and>
-                 hme hm = eve (locals_' x ! j) \<and>
-                 hac hm = hm_action (the (hm_conf_action conf (eve (locals_' x ! j)) (part_type (the (partition_conf conf (current j (schedule (locals_' x ! j)))))))) \<and>
-                 a_hmlog_aux (locals_' y ! j) = a_hmlog_aux (locals_' x ! j) + {#hm#} \<and> r_hmlog_aux (locals_' x ! j) = r_hmlog_aux (locals_' y ! j))) \<and>
-      (\<forall>hm. logs (hmlogs_' x) = logs (hmlogs_' y) + {#hm#} \<longrightarrow>
-            (\<exists>j. j \<noteq> i \<and>
-                 evnt (locals_' x ! j) = Read_Hm_Event \<and>
-                 part_type (the (partition_conf conf (current j (schedule (locals_' x ! j))))) = SYSTEM_PARTITION \<and>
-                 evnt (locals_' x ! j) = evnt (locals_' y ! j) \<and>
-                 logs_mutex (hmlogs_' x) = j + 1 \<and>
-                 ret_hmlog (locals_' y ! j) = hm \<and>
-                 a_hmlog_aux (locals_' x ! j) = a_hmlog_aux (locals_' y ! j) \<and> r_hmlog_aux (locals_' y ! j) = r_hmlog_aux (locals_' x ! j) + {#hm#}))"
-      by auto
-    {assume case1: "\<forall>hm. logs (hmlogs_' x) + {#hm#} = logs (hmlogs_' y)"
-      then have ?thesis sorry
+    then obtain j where b0:
+      "a_hmlog_aux ((locals_' x)!i) = a_hmlog_aux ((locals_' y)!i) \<and>
+       r_hmlog_aux ((locals_' x)!i) = r_hmlog_aux ((locals_' y)!i) \<and>
+       j<procs conf \<and>
+          part_type (the (partition_conf conf (current j (schedule ((locals_' x)!j))))) = SYSTEM_PARTITION \<and>
+          evnt ((locals_' x)!j) = evnt ((locals_' y)!j) \<and>
+          logs_mutex (hmlogs_' x) = j+1 \<and>
+          (a_hmlog_aux ((locals_' x)!j) \<noteq> a_hmlog_aux ((locals_' y)!j) \<or>
+           r_hmlog_aux ((locals_' x)!j) \<noteq> r_hmlog_aux ((locals_' y)!j)) \<and>
+          (a_hmlog_aux ((locals_' x)!j) \<noteq> a_hmlog_aux ((locals_' y)!j) \<longrightarrow>
+              (\<exists>hm. logs (hmlogs_' x) + {#hm#} = logs (hmlogs_' y) \<and>
+                    evnt ((locals_' x)!j) = Raise_Hm_Event \<and>
+                    eve ((locals_' x)!j) = eve ((locals_' y)!j) \<and>
+                    hm_pid hm = current j (schedule ((locals_' x)!j)) \<and>
+                    timestamp hm = timer_' x \<and>
+                    hme hm = eve ((locals_' x)!j) \<and>
+                    hac hm = hm_action (the (hm_conf_action conf (eve ((locals_' x)!j))
+                                                            (part_type (the (partition_conf conf (current j (schedule ((locals_' x)!j)))))))) \<and>
+                    a_hmlog_aux ((locals_' y)!j) = a_hmlog_aux ((locals_' x)!j) + {#hm#} \<and>
+                    r_hmlog_aux ((locals_' x)!j) = r_hmlog_aux ((locals_' y)!j))) \<and>
+          (r_hmlog_aux ((locals_' x)!j) \<noteq> r_hmlog_aux ((locals_' y)!j) \<longrightarrow>
+              (\<exists>hm. logs (hmlogs_' x) = logs (hmlogs_' y) + {#hm#} \<and>
+                    evnt ((locals_' x)!j) = Read_Hm_Event \<and>
+                    ret_hmlog ((locals_' y)!j) = hm \<and>
+                    a_hmlog_aux ((locals_' x)!j) = a_hmlog_aux ((locals_' y)!j) \<and>
+                    r_hmlog_aux ((locals_' y)!j) = r_hmlog_aux ((locals_' x)!j) + {#hm#})) \<and>
+          (\<forall>k\<noteq>j. a_hmlog_aux ((locals_' x)!k) = a_hmlog_aux ((locals_' y)!k) \<and>
+                 r_hmlog_aux ((locals_' x)!k) = r_hmlog_aux ((locals_' y)!k))"
+      using not_equ by auto
+    {assume case1: "a_hmlog_aux ((locals_' x)!j) \<noteq> a_hmlog_aux ((locals_' y)!j)"
+      obtain hm where obt_case1: "logs (hmlogs_' x) + {#hm#} = logs (hmlogs_' y) \<and>
+                                  a_hmlog_aux ((locals_' y)!j) = a_hmlog_aux ((locals_' x)!j) + {#hm#} \<and>
+                                  r_hmlog_aux ((locals_' x)!j) = r_hmlog_aux ((locals_' y)!j) \<and>
+                                  (\<forall>k\<noteq>j. a_hmlog_aux ((locals_' x)!k) = a_hmlog_aux ((locals_' y)!k) \<and>
+                                         r_hmlog_aux ((locals_' x)!k) = r_hmlog_aux ((locals_' y)!k))"
+        using b0 case1 by blast
+      have "hmlogmultiset a_hmlog_aux (locals_' y) = hmlogmultiset a_hmlog_aux (locals_' x) + {#hm#}"
+        unfolding hmlogmultiset_def using b0 obt_case1 a0 a1 len
+        proof -
+          have f1: "((r_hmlog_aux (locals_' x ! j) \<noteq> r_hmlog_aux (locals_' y ! j) \<longrightarrow> (\<exists>h. logs (hmlogs_' x) = logs (hmlogs_' y) + {#h#} \<and> evnt (locals_' x ! j) = Read_Hm_Event \<and> ret_hmlog (locals_' y ! j) = h \<and> a_hmlog_aux (locals_' x ! j) = a_hmlog_aux (locals_' y ! j) \<and> r_hmlog_aux (locals_' y ! j) = r_hmlog_aux (locals_' x ! j) + {#h#})) \<and> (\<forall>n. n \<noteq> j \<longrightarrow> a_hmlog_aux (locals_' x ! n) = a_hmlog_aux (locals_' y ! n) \<and> r_hmlog_aux (locals_' x ! n) = r_hmlog_aux (locals_' y ! n))) = ((r_hmlog_aux (locals_' x ! j) = r_hmlog_aux (locals_' y ! j) \<or> (\<exists>h. logs (hmlogs_' x) = logs (hmlogs_' y) + {#h#} \<and> evnt (locals_' x ! j) = Read_Hm_Event \<and> ret_hmlog (locals_' y ! j) = h \<and> a_hmlog_aux (locals_' x ! j) = a_hmlog_aux (locals_' y ! j) \<and> r_hmlog_aux (locals_' y ! j) = r_hmlog_aux (locals_' x ! j) + {#h#})) \<and> (\<forall>n. n = j \<or> a_hmlog_aux (locals_' x ! n) = a_hmlog_aux (locals_' y ! n) \<and> r_hmlog_aux (locals_' x ! n) = r_hmlog_aux (locals_' y ! n)))"
+            by blast
+          have "(a_hmlog_aux (locals_' x ! j) \<noteq> a_hmlog_aux (locals_' y ! j) \<longrightarrow> (\<exists>v0. logs (hmlogs_' x) + {#v0#} = logs (hmlogs_' y) \<and> evnt (locals_' x ! j) = Raise_Hm_Event \<and> eve (locals_' x ! j) = eve (locals_' y ! j) \<and> hm_pid v0 = current j (schedule (locals_' x ! j)) \<and> timestamp v0 = timer_' x \<and> hme v0 = eve (locals_' x ! j) \<and> hac v0 = hm_action (the (hm_conf_action conf (eve (locals_' x ! j)) (part_type (the (partition_conf conf (current j (schedule (locals_' x ! j)))))))) \<and> a_hmlog_aux (locals_' y ! j) = a_hmlog_aux (locals_' x ! j) + {#v0#} \<and> r_hmlog_aux (locals_' x ! j) = r_hmlog_aux (locals_' y ! j))) = (a_hmlog_aux (locals_' x ! j) = a_hmlog_aux (locals_' y ! j) \<or> (\<exists>v0. logs (hmlogs_' x) + {#v0#} = logs (hmlogs_' y) \<and> evnt (locals_' x ! j) = Raise_Hm_Event \<and> eve (locals_' x ! j) = eve (locals_' y ! j) \<and> hm_pid v0 = current j (schedule (locals_' x ! j)) \<and> timestamp v0 = timer_' x \<and> hme v0 = eve (locals_' x ! j) \<and> hac v0 = hm_action (the (hm_conf_action conf (eve (locals_' x ! j)) (part_type (the (partition_conf conf (current j (schedule (locals_' x ! j)))))))) \<and> a_hmlog_aux (locals_' y ! j) = a_hmlog_aux (locals_' x ! j) + {#v0#} \<and> r_hmlog_aux (locals_' x ! j) = r_hmlog_aux (locals_' y ! j)))"
+            by auto
+          then have f2: "a_hmlog_aux (locals_' x ! i) = a_hmlog_aux (locals_' y ! i) \<and> r_hmlog_aux (locals_' x ! i) = r_hmlog_aux (locals_' y ! i) \<and> j < Sys_Config.procs conf \<and> part_type (the (partition_conf conf (current j (schedule (locals_' x ! j))))) = SYSTEM_PARTITION \<and> evnt (locals_' x ! j) = evnt (locals_' y ! j) \<and> logs_mutex (hmlogs_' x) = j + 1 \<and> (a_hmlog_aux (locals_' x ! j) = a_hmlog_aux (locals_' y ! j) \<or> (\<exists>h. logs (hmlogs_' x) + {#h#} = logs (hmlogs_' y) \<and> evnt (locals_' x ! j) = Raise_Hm_Event \<and> eve (locals_' x ! j) = eve (locals_' y ! j) \<and> hm_pid h = current j (schedule (locals_' x ! j)) \<and> timestamp h = timer_' x \<and> hme h = eve (locals_' x ! j) \<and> hac h = hm_action (the (hm_conf_action conf (eve (locals_' x ! j)) (part_type (the (partition_conf conf (current j (schedule (locals_' x ! j)))))))) \<and> a_hmlog_aux (locals_' y ! j) = a_hmlog_aux (locals_' x ! j) + {#h#} \<and> r_hmlog_aux (locals_' x ! j) = r_hmlog_aux (locals_' y ! j))) \<and> (r_hmlog_aux (locals_' x ! j) = r_hmlog_aux (locals_' y ! j) \<or> (\<exists>h. logs (hmlogs_' x) = logs (hmlogs_' y) + {#h#} \<and> evnt (locals_' x ! j) = Read_Hm_Event \<and> ret_hmlog (locals_' y ! j) = h \<and> a_hmlog_aux (locals_' x ! j) = a_hmlog_aux (locals_' y ! j) \<and> r_hmlog_aux (locals_' y ! j) = r_hmlog_aux (locals_' x ! j) + {#h#})) \<and> (\<forall>n. n = j \<or> a_hmlog_aux (locals_' x ! n) = a_hmlog_aux (locals_' y ! n) \<and> r_hmlog_aux (locals_' x ! n) = r_hmlog_aux (locals_' y ! n))"
+            using f1 b0 by force
+          have f3: "length (locals_' x) = length (locals_' y)"
+            by (metis a1 len)
+          have "j < length (locals_' x)"
+            using f2 by (metis a1)
+          then have ?thesis
+            using f3 by (meson add_hmlog obt_case1)
+          then show "fold (\<lambda>m ma. ma + m) (map a_hmlog_aux (locals_' y)) {#} = fold (\<lambda>m ma. ma + m) (map a_hmlog_aux (locals_' x)) {#} + {#hm#}"
+            by (simp add: hmlogmultiset_def)
+        qed
+      then have ?thesis using a2 obt_case1
+        by (metis add_mset_add_single mset_subset_eq_add_mset_cancel)
     }
     moreover
-    {assume case2: "\<forall>hm. logs (hmlogs_' x) = logs (hmlogs_' y) + {#hm#}"
-      then have ?thesis sorry
+    {assume case2: "a_hmlog_aux ((locals_' x)!j) = a_hmlog_aux ((locals_' y)!j)"
+      obtain hm where obt_case2: "logs (hmlogs_' x) = logs (hmlogs_' y) + {#hm#} \<and>
+                                  (\<forall>k. a_hmlog_aux ((locals_' x)!k) = a_hmlog_aux ((locals_' y)!k))"
+        using b0 case2 by fastforce
+      then have "hmlogmultiset a_hmlog_aux (locals_' y) = hmlogmultiset a_hmlog_aux (locals_' x)"
+        using a0 a1 len same_hmlog by metis
+      then have ?thesis using a2 obt_case2
+        by (metis mset_subset_eq_add_left subset_mset.order.trans) 
     }
-    ultimately have ?thesis using not_equ 
-    then have ?thesis sorry
+    ultimately have ?thesis by blast
   }
   moreover
   {assume equ: "logs (hmlogs_' x) = logs (hmlogs_' y)"
@@ -356,36 +506,9 @@ proof-
        (logs (hmlogs_' x) = logs (hmlogs_' y) \<longrightarrow>
        (\<forall>j. j \<noteq> i \<longrightarrow> a_hmlog_aux (locals_' x ! j) = a_hmlog_aux (locals_' y ! j) \<and> r_hmlog_aux (locals_' x ! j) = r_hmlog_aux (locals_' y ! j)))"
       by auto
-    have "logs (hmlogs_' y) = hmlogmultiset a_hmlog_aux (locals_' y) - hmlogmultiset r_hmlog_aux (locals_' y)"
-      using a0 a1 len a2 b1 equ unfolding hmlogmultiset_def
-      proof -
-        assume a1: "logs (hmlogs_' x) = fold (\<lambda>h hs. hs + h) (map a_hmlog_aux (locals_' x)) {#} - fold (\<lambda>h hs. hs + h) (map r_hmlog_aux (locals_' x)) {#}"
-        have "\<forall>ms msa. (length ms \<noteq> length msa \<or> (\<exists>n<length ms. (ms ! n::hmlog multiset) \<noteq> msa ! n)) \<or> ms = msa"
-          by (meson nth_equalityI)
-        then obtain nn :: "hmlog multiset list \<Rightarrow> hmlog multiset list \<Rightarrow> nat" where
-          f2: "\<forall>ms msa. length ms \<noteq> length msa \<or> nn msa ms < length ms \<and> ms ! nn msa ms \<noteq> msa ! nn msa ms \<or> ms = msa"
-          by (metis (no_types))
-        have f3: "length (map r_hmlog_aux (locals_' x)) = length (map r_hmlog_aux (locals_' y))"
-          using a1 len by (simp add: assms(2))
-        have "\<forall>n ls f. \<not> n < length ls \<or> map f ls ! n = (f (ls ! n::locals)::hmlog multiset)"
-          using nth_map by blast
-        then have f4: "map a_hmlog_aux (locals_' x) = map a_hmlog_aux (locals_' y)"
-          using f2 by (metis assms(2) b1 equ len length_map)
-        { assume "map r_hmlog_aux (locals_' x) ! nn (map r_hmlog_aux (locals_' y)) (map r_hmlog_aux (locals_' x)) \<noteq> map r_hmlog_aux (locals_' y) ! nn (map r_hmlog_aux (locals_' y)) (map r_hmlog_aux (locals_' x))"
-          { assume "map r_hmlog_aux (locals_' x) ! nn (map r_hmlog_aux (locals_' y)) (map r_hmlog_aux (locals_' x)) \<noteq> r_hmlog_aux (locals_' y ! nn (map r_hmlog_aux (locals_' y)) (map r_hmlog_aux (locals_' x)))"
-            have "nn (map r_hmlog_aux (locals_' y)) (map r_hmlog_aux (locals_' x)) < length (locals_' x) \<and> map r_hmlog_aux (locals_' y) ! nn (map r_hmlog_aux (locals_' y)) (map r_hmlog_aux (locals_' x)) = r_hmlog_aux (locals_' y ! nn (map r_hmlog_aux (locals_' y)) (map r_hmlog_aux (locals_' x))) \<longrightarrow> \<not> nn (map r_hmlog_aux (locals_' y)) (map r_hmlog_aux (locals_' x)) < length (map r_hmlog_aux (locals_' x)) \<or> map r_hmlog_aux (locals_' x) ! nn (map r_hmlog_aux (locals_' y)) (map r_hmlog_aux (locals_' x)) = map r_hmlog_aux (locals_' y) ! nn (map r_hmlog_aux (locals_' y)) (map r_hmlog_aux (locals_' x))"
-              using b1 equ by force
-            then have "map r_hmlog_aux (locals_' y) ! nn (map r_hmlog_aux (locals_' y)) (map r_hmlog_aux (locals_' x)) = r_hmlog_aux (locals_' y ! nn (map r_hmlog_aux (locals_' y)) (map r_hmlog_aux (locals_' x))) \<longrightarrow> \<not> nn (map r_hmlog_aux (locals_' y)) (map r_hmlog_aux (locals_' x)) < length (map r_hmlog_aux (locals_' x)) \<or> map r_hmlog_aux (locals_' x) ! nn (map r_hmlog_aux (locals_' y)) (map r_hmlog_aux (locals_' x)) = map r_hmlog_aux (locals_' y) ! nn (map r_hmlog_aux (locals_' y)) (map r_hmlog_aux (locals_' x))"
-              by force
-          }
-          then have "\<not> nn (map r_hmlog_aux (locals_' y)) (map r_hmlog_aux (locals_' x)) < length (map r_hmlog_aux (locals_' x)) \<or> map r_hmlog_aux (locals_' x) ! nn (map r_hmlog_aux (locals_' y)) (map r_hmlog_aux (locals_' x)) = map r_hmlog_aux (locals_' y) ! nn (map r_hmlog_aux (locals_' y)) (map r_hmlog_aux (locals_' x))"
-            using a1 len assms(2) by force
-        }
-        then have "map r_hmlog_aux (locals_' x) = map r_hmlog_aux (locals_' y)"
-          using f3 f2 by blast
-        then show "logs (hmlogs_' y) = fold (\<lambda>m ma. ma + m) (map a_hmlog_aux (locals_' y)) {#} - fold (\<lambda>m ma. ma + m) (map r_hmlog_aux (locals_' y)) {#}"
-          using f4 a1 equ by presburger
-      qed
+    have "hmlogmultiset a_hmlog_aux (locals_' y) = hmlogmultiset r_hmlog_aux (locals_' x)"
+      using a0 a1 len b1 equ unfolding hmlogmultiset_def
+      
     then have ?thesis using len by auto
   }
   ultimately show ?thesis by auto
@@ -414,7 +537,7 @@ proof clarify
     using a1 a3 y unfolding Rely_part_def Rely_health_monitoring_def by auto
   moreover have "y' \<in> \<lbrace>logs \<acute>hmlogs = hmlogmultiset a_hmlog_aux \<acute>locals -
                              hmlogmultiset r_hmlog_aux \<acute>locals\<rbrace>"
-    using Rely_hmlogmultiset a0 a2 a3 y by blast
+    using Rely_hmlogmultiset a2 a3 y 
   ultimately show "\<exists>y'. y = Normal y' \<and>
                         y' \<in> \<lbrace>procs conf = length \<acute>locals \<and>
                               logs \<acute>hmlogs = hmlogmultiset a_hmlog_aux \<acute>locals -
