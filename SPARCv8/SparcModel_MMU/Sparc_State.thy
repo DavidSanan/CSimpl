@@ -534,8 +534,7 @@ where
   if i = 0 then (* Write the value to the register immediately. *)
     cpu_reg_mod v cr s
   else (* Add to delayed write pool. *)
-    let curr_pool = get_delayed_pool s in
-    s\<lparr>dwrite := curr_pool@[dw]\<rparr>"
+    s\<lparr>dwrite := (dwrite s)@[dw]\<rparr>"
 
 text {* Remove a delayed-write from the pool. 
         Assume that the delayed-write to be removed has delay 0.

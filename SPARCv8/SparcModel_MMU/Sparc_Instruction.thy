@@ -1473,7 +1473,6 @@ definition flush_instr :: "instruction \<Rightarrow> ('a::len0,unit) sparc_state
 where "flush_instr instr \<equiv>
   let op_list = snd instr in
   do
-    addr \<leftarrow> gets (\<lambda>s. (get_addr op_list s));
     modify (\<lambda>s. (flush_cache_all s));
 (*    flush_cache_line(addr);*)
 (*    flush_Ibuf_and_pipeline(addr);*)
@@ -1505,7 +1504,7 @@ where "read_state_reg_instr instr \<equiv>
         raise_trap illegal_instruction;
         return ()
       od
-    else if rd \<noteq> 0 then
+    else 
       if instr_name = sreg_type RDY then
         do
           y_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val Y s));
@@ -1535,7 +1534,6 @@ where "read_state_reg_instr instr \<equiv>
           write_reg tbr_val curr_win rd;
           return ()
         od      
-    else return ()  
   od"
 
 text {* Operational semantics for write state register instructions. 

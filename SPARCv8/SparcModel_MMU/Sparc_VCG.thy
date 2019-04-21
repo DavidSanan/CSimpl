@@ -176,7 +176,7 @@ lemma raisetrap_wp:
 
 lemma jmpl_wp:
  "\<lbrace> (\<lambda>\<sigma>. ((bitAND (get_addr (snd instr) \<sigma>) three_bin) \<noteq>0 \<and> 
-          Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {mem_address_not_aligned}\<rparr>)) \<and> 
+          Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {mem_address_not_aligned}\<rparr>)) \<or>
        ((bitAND (get_addr (snd instr) \<sigma>) three_bin) =0 \<and> 
           Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (cpu_reg_val PC \<sigma>) (ucast (get_CWP (cpu_reg_val PSR \<sigma>))) 
                             (get_operand_w5 ((snd instr)!3)) (user_reg \<sigma>),
@@ -194,10 +194,9 @@ text {* Operational semantics for RETT *}
 
 lemma ret_instr_wp:
  "\<lbrace> (\<lambda>\<sigma>. (((ucast (get_ET (cpu_reg_val PSR \<sigma>)))::word1) =1 \<and>  ((ucast (get_S (cpu_reg_val PSR \<sigma>)))::word1) = 0 \<and>
-          Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {privileged_instruction}\<rparr>)) \<and>
+          Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {privileged_instruction}\<rparr>)) \<or>
          (((ucast (get_ET (cpu_reg_val PSR \<sigma>)))::word1) =1 \<and>  ((ucast (get_S (cpu_reg_val PSR \<sigma>)))::word1) = 1 \<and> 
-          Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {illegal_instruction}\<rparr>)) \<and>
-
+          Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {illegal_instruction}\<rparr>)) \<or>
          (((ucast (get_ET (cpu_reg_val PSR \<sigma>)))::word1) \<noteq> 1 \<and>  ((ucast (get_S (cpu_reg_val PSR \<sigma>)))::word1) \<noteq> 0 \<and>
          (get_WIM_bit (nat (((uint (get_CWP (cpu_reg_val PSR \<sigma>))) + 1) mod NWINDOWS)) (cpu_reg_val WIM \<sigma>)) = 0 \<and>
           (bitAND (get_addr (snd instr) \<sigma>) (0b00000000000000000000000000000011::word32)) = 0 \<and>
@@ -281,75 +280,165 @@ where "flush_Ibuf_and_pipeline \<equiv> undefined" *)
 
 text {* Operational semantics for FLUSH. 
         Flush the all the caches. *}
-definition flush_instr :: "instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"
-where "flush_instr instr \<equiv>
-  let op_list = snd instr in
-  do
-    addr \<leftarrow> gets (\<lambda>s. (get_addr op_list s));
-    modify (\<lambda>s. (flush_cache_all s));
-(*    flush_cache_line(addr);*)
-(*    flush_Ibuf_and_pipeline(addr);*)
-    return ()
-  od"
 
-text {* Operational semantics for read state register instructions. 
-        We do not consider RDASR here. *}
-definition read_state_reg_instr :: "instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"
-where "read_state_reg_instr instr \<equiv> 
-  let instr_name = fst instr;
-      op_list = snd instr;
-      rs1 = get_operand_w5 (op_list!0);
-      rd = get_operand_w5 (op_list!1)
-  in
-  do  
-    curr_win \<leftarrow> get_curr_win();
-    psr_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val PSR s));
-    s_val \<leftarrow> gets (\<lambda>s. (get_S psr_val));
-    if (instr_name \<in> {sreg_type RDPSR,sreg_type RDWIM,sreg_type RDTBR} \<or> 
+lemma flush_instr_wp:
+ "\<lbrace> (\<lambda>\<sigma>. Q () (\<sigma>\<lparr>cache := ((cache \<sigma>)\<lparr>icache := empty_cache, dcache := empty_cache\<rparr>)\<rparr>) )\<rbrace>
+ ((flush_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+  unfolding flush_instr_def Let_def flush_cache_all_def
+  by wp
+
+
+lemma read_state_reg_instr_wp1:
+ "\<lbrace> (\<lambda>\<sigma>. (fst t \<in> {sreg_type RDPSR,sreg_type RDWIM,sreg_type RDTBR} \<or> 
         (instr_name = sreg_type RDASR \<and> privileged_ASR rs1)) 
-       \<and> ((ucast s_val)::word1) = 0 then
-      do
-        raise_trap privileged_instruction;
-        return ()
-      od
-    else if illegal_instruction_ASR rs1 then 
-      do
-        raise_trap illegal_instruction;
-        return ()
-      od
-    else if rd \<noteq> 0 then
-      if instr_name = sreg_type RDY then
-        do
-          y_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val Y s));
-          write_reg y_val curr_win rd;
-          return ()
-        od
-      else if instr_name = sreg_type RDASR then
-        do
-          asr_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val (ASR rs1) s));
-          write_reg asr_val curr_win rd;
-          return ()
-        od
-      else if instr_name = sreg_type RDPSR then
-        do
-          write_reg psr_val curr_win rd;
-          return ()
-        od
-      else if instr_name = sreg_type RDWIM then
-        do
-          wim_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val WIM s));
-          write_reg wim_val curr_win rd;
-          return ()
-        od
-      else (* Must be RDTBR. *)
-        do
-          tbr_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val TBR s));
-          write_reg tbr_val curr_win rd;
-          return ()
-        od      
-    else return ()  
-  od"
+       \<and> ((ucast (get_S (cpu_reg_val PSR \<sigma>)))::word1) = 0 \<and> 
+       Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {privileged_instruction}\<rparr>) )\<rbrace>
+ ((read_state_reg_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+  unfolding read_state_reg_instr_def Let_def flush_cache_all_def privileged_ASR_def 
+  apply (wp add: raisetrap_wp write_reg_wp get_curr_win_wp)
+  by auto
 
+lemma read_state_reg_instr_wp2:
+ "\<lbrace> (\<lambda>\<sigma>. \<not>((fst t \<in> {sreg_type RDPSR,sreg_type RDWIM,sreg_type RDTBR} \<or> 
+        (fst t = sreg_type RDASR \<and> privileged_ASR rs1)) 
+       \<and> ((ucast (get_S (cpu_reg_val PSR \<sigma>)))::word1) = 0) \<and>
+       (fst t = sreg_type RDY) \<and>
+        Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (cpu_reg_val Y \<sigma>) ((ucast (get_CWP (cpu_reg_val PSR \<sigma>)))) (get_operand_w5 (snd t!1)) (user_reg \<sigma>) \<rparr>)) \<rbrace>
+ ((read_state_reg_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+  unfolding read_state_reg_instr_def Let_def flush_cache_all_def privileged_ASR_def illegal_instruction_ASR_def
+  apply (wp add: raisetrap_wp write_reg_wp get_curr_win_wp)
+  by auto
+
+
+lemma read_state_reg_instr_wp3:
+ "\<lbrace> (\<lambda>\<sigma>. \<not>((fst t \<in> {sreg_type RDPSR,sreg_type RDWIM,sreg_type RDTBR} \<or> 
+        (fst t = sreg_type RDASR \<and> privileged_ASR rs1)) 
+       \<and> ((ucast (get_S (cpu_reg_val PSR \<sigma>)))::word1) = 0) \<and>
+       (fst t = sreg_type RDASR) \<and>
+        Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (cpu_reg_val (ASR (get_operand_w5 (snd t!0))) \<sigma>) ((ucast (get_CWP (cpu_reg_val PSR \<sigma>)))) (get_operand_w5 (snd t!1)) (user_reg \<sigma>) \<rparr>)) \<rbrace>
+ ((read_state_reg_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+  unfolding read_state_reg_instr_def Let_def flush_cache_all_def privileged_ASR_def illegal_instruction_ASR_def
+  apply (wp add: raisetrap_wp write_reg_wp get_curr_win_wp)
+  by auto
+
+lemma read_state_reg_instr_wp4:
+ "\<lbrace> (\<lambda>\<sigma>. \<not>((fst t \<in> {sreg_type RDPSR,sreg_type RDWIM,sreg_type RDTBR} \<or> 
+        (fst t = sreg_type RDASR \<and> privileged_ASR rs1)) 
+       \<and> ((ucast (get_S (cpu_reg_val PSR \<sigma>)))::word1) = 0) \<and>
+       (fst t =sreg_type RDPSR) \<and>
+        Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (cpu_reg_val PSR \<sigma>) ((ucast (get_CWP (cpu_reg_val PSR \<sigma>)))) (get_operand_w5 (snd t!1)) (user_reg \<sigma>) \<rparr>)) \<rbrace>
+ ((read_state_reg_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+  unfolding read_state_reg_instr_def Let_def flush_cache_all_def privileged_ASR_def illegal_instruction_ASR_def
+  apply (wp add: raisetrap_wp write_reg_wp get_curr_win_wp)
+  by auto
+
+lemma read_state_reg_instr_wp5:
+ "\<lbrace> (\<lambda>\<sigma>. \<not>((fst t \<in> {sreg_type RDPSR,sreg_type RDWIM,sreg_type RDTBR} \<or> 
+        (fst t = sreg_type RDASR \<and> privileged_ASR rs1)) 
+       \<and> ((ucast (get_S (cpu_reg_val PSR \<sigma>)))::word1) = 0) \<and>
+       (fst t =sreg_type RDWIM) \<and>
+        Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (cpu_reg_val WIM \<sigma>) ((ucast (get_CWP (cpu_reg_val PSR \<sigma>)))) (get_operand_w5 (snd t!1)) (user_reg \<sigma>) \<rparr>)) \<rbrace>
+ ((read_state_reg_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+  unfolding read_state_reg_instr_def Let_def flush_cache_all_def privileged_ASR_def illegal_instruction_ASR_def
+  apply (wp add: raisetrap_wp write_reg_wp get_curr_win_wp)
+  by auto
+
+
+lemma read_state_reg_instr_wp6:
+ "\<lbrace> (\<lambda>\<sigma>. \<not>((fst t \<in> {sreg_type RDPSR,sreg_type RDWIM,sreg_type RDTBR} \<or> 
+        (fst t = sreg_type RDASR \<and> privileged_ASR rs1)) 
+       \<and> ((ucast (get_S (cpu_reg_val PSR \<sigma>)))::word1) = 0) \<and>
+       (fst t =sreg_type RDTBR) \<and>
+        Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (cpu_reg_val TBR \<sigma>) ((ucast (get_CWP (cpu_reg_val PSR \<sigma>)))) (get_operand_w5 (snd t!1)) (user_reg \<sigma>) \<rparr>)) \<rbrace>
+ ((read_state_reg_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+  unfolding read_state_reg_instr_def Let_def flush_cache_all_def privileged_ASR_def illegal_instruction_ASR_def
+  apply (wp add: raisetrap_wp write_reg_wp get_curr_win_wp)
+  by auto
+
+lemma write_state_reg_instr_WRY_wp1:
+ "\<lbrace> (\<lambda>\<sigma>. (fst t =sreg_type WRY \<and> DELAYNUM = 0) \<and>
+        Q () (\<sigma>\<lparr>cpu_reg := ((cpu_reg \<sigma>)(Y := (bitXOR (user_reg_val (ucast (get_CWP (cpu_reg_val PSR \<sigma>))) 
+              (get_operand_w5 (snd t!1)) \<sigma>) (get_operand2 (snd t) \<sigma>))))\<rparr>)) \<rbrace>
+ ((write_state_reg_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+  unfolding write_state_reg_instr_def Let_def delayed_pool_add_def privileged_ASR_def illegal_instruction_ASR_def cpu_reg_mod_def 
+  apply (wp add: raisetrap_wp write_reg_wp get_curr_win_wp write_cpu_wp) 
+  by auto
+
+lemma write_state_reg_instr_WRY_wp2:
+ "\<lbrace> (\<lambda>\<sigma>. (fst t =sreg_type WRY \<and> DELAYNUM \<noteq> 0) \<and>
+        Q () (\<sigma>\<lparr>dwrite := (dwrite \<sigma>)@[(DELAYNUM, (bitXOR (user_reg_val (ucast (get_CWP (cpu_reg_val PSR \<sigma>))) 
+              (get_operand_w5 (snd t!1)) \<sigma>) (get_operand2 (snd t) \<sigma>)), Y)]\<rparr> )) \<rbrace>
+ ((write_state_reg_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+  unfolding write_state_reg_instr_def Let_def get_delayed_pool_def 
+           delayed_pool_add_def privileged_ASR_def illegal_instruction_ASR_def cpu_reg_mod_def 
+  apply (wp add: raisetrap_wp write_reg_wp get_curr_win_wp write_cpu_wp) 
+  by auto
+
+lemma write_state_reg_instr_WRASR_wp1:
+ "\<lbrace> (\<lambda>\<sigma>. (fst t =sreg_type WRASR \<and> DELAYNUM = 0) \<and>
+        Q () (\<sigma>\<lparr>cpu_reg := ((cpu_reg \<sigma>)((ASR (get_operand_w5 (snd t!3))) := (bitXOR (user_reg_val (ucast (get_CWP (cpu_reg_val PSR \<sigma>))) 
+              (get_operand_w5 (snd t!1)) \<sigma>) (get_operand2 (snd t) \<sigma>))))\<rparr>)) \<rbrace>
+ ((write_state_reg_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+  unfolding write_state_reg_instr_def Let_def delayed_pool_add_def 
+          privileged_ASR_def illegal_instruction_ASR_def cpu_reg_mod_def 
+  apply (wp add: raisetrap_wp write_reg_wp get_curr_win_wp write_cpu_wp) 
+  by auto
+
+lemma write_state_reg_instr_WRASR_wp2:
+ "\<lbrace> (\<lambda>\<sigma>. (fst t =sreg_type WRASR \<and> DELAYNUM \<noteq> 0) \<and>
+        Q () (\<sigma>\<lparr>dwrite := (dwrite \<sigma>)@[(DELAYNUM, (bitXOR (user_reg_val (ucast (get_CWP (cpu_reg_val PSR \<sigma>))) 
+              (get_operand_w5 (snd t!1)) \<sigma>) (get_operand2 (snd t) \<sigma>)), (ASR (get_operand_w5 (snd t!3))))]\<rparr> )) \<rbrace>
+ ((write_state_reg_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+  unfolding write_state_reg_instr_def Let_def get_delayed_pool_def 
+           delayed_pool_add_def privileged_ASR_def illegal_instruction_ASR_def cpu_reg_mod_def 
+  apply (wp add: raisetrap_wp write_reg_wp get_curr_win_wp write_cpu_wp) 
+  by auto
+
+lemma write_state_reg_instr_WRPSR_wp1:
+ "\<lbrace> (\<lambda>\<sigma>. (fst t =sreg_type WRPSR \<and> (get_S ((cpu_reg \<sigma>) PSR)) = 0) \<and>
+        Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {privileged_instruction}\<rparr>))\<rbrace>
+ ((write_state_reg_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+  unfolding write_state_reg_instr_def Let_def get_delayed_pool_def cpu_reg_val_def
+           delayed_pool_add_def privileged_ASR_def illegal_instruction_ASR_def cpu_reg_mod_def 
+  apply (wp add: raisetrap_wp write_reg_wp get_curr_win_wp write_cpu_wp) 
+  by auto
+
+lemma write_state_reg_instr_WRPSR_wp2:
+ "\<lbrace> (\<lambda>\<sigma>. (fst t =sreg_type WRPSR \<and> \<not> ((get_S ((cpu_reg \<sigma>) PSR)) = 0) \<and> (uint ((ucast (bitXOR (user_reg_val (ucast (get_CWP (cpu_reg_val PSR \<sigma>))) 
+              (get_operand_w5 (snd t!1)) \<sigma>) (get_operand2 (snd t) \<sigma>)))::word5)) \<ge> NWINDOWS) \<and>
+        Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {illegal_instruction}\<rparr>))\<rbrace>
+ ((write_state_reg_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+  unfolding write_state_reg_instr_def Let_def get_delayed_pool_def  
+           delayed_pool_add_def privileged_ASR_def illegal_instruction_ASR_def cpu_reg_mod_def 
+  apply (wp add: raisetrap_wp write_reg_wp get_curr_win_wp write_cpu_wp) 
+  by (auto simp add: cpu_reg_val_def)
+ 
+lemma write_state_reg_instr_WRPSR_wp3:
+ "\<lbrace> (\<lambda>\<sigma>. (fst t =sreg_type WRPSR \<and> \<not> ((get_S ((cpu_reg \<sigma>) PSR)) = 0) \<and> \<not>(uint ((ucast (bitXOR (user_reg_val (ucast (get_CWP (cpu_reg_val PSR \<sigma>))) 
+              (get_operand_w5 (snd t!1)) \<sigma>) (get_operand2 (snd t) \<sigma>)))::word5)) \<ge> NWINDOWS) \<and> DELAYNUM = 0 \<and>
+        Q () (\<sigma>\<lparr>traps := (traps \<sigma>) \<union> {illegal_instruction}\<rparr>))\<rbrace>
+ ((write_state_reg_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+  unfolding write_state_reg_instr_def Let_def get_delayed_pool_def  
+           delayed_pool_add_def privileged_ASR_def illegal_instruction_ASR_def cpu_reg_mod_def 
+  apply (wp add: raisetrap_wp write_reg_wp get_curr_win_wp write_cpu_wp) 
+  by (auto simp add: cpu_reg_val_def)
+
+
+  
 text {* Operational semantics for write state register instructions. 
         We do not consider WRASR here. *}
 definition write_state_reg_instr :: "instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"
@@ -367,7 +456,7 @@ where "write_state_reg_instr instr \<equiv>
     rs1_val \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win rs1 s));
     result \<leftarrow> gets (\<lambda>s. (bitXOR rs1_val op2));
     if instr_name = sreg_type WRY then
-      do
+      do   
         modify (\<lambda>s. (delayed_pool_add (DELAYNUM, result, Y) s));
         return ()
       od 
@@ -376,7 +465,7 @@ where "write_state_reg_instr instr \<equiv>
           do
             raise_trap privileged_instruction;
             return ()
-          od
+          od               
         else if illegal_instruction_ASR rd then
           do
             raise_trap illegal_instruction;
