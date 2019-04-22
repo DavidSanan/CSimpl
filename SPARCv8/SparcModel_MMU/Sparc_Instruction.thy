@@ -1677,11 +1677,9 @@ where "logical_instr instr \<equiv>
   do
     operand2 \<leftarrow> gets (\<lambda>s. (get_operand2 op_list s));
     curr_win \<leftarrow> get_curr_win();
-    rs1_val \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win rs1 s));
-    rd_val \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win rd s));
-    result \<leftarrow> gets (\<lambda>s. (logical_result instr_name rs1_val operand2));
-    new_rd_val \<leftarrow> gets (\<lambda>s. (if rd \<noteq> 0 then result else rd_val));
-    write_reg new_rd_val curr_win rd;
+    rs1_val \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win rs1 s));    
+    result \<leftarrow> gets (\<lambda>s. (logical_result instr_name rs1_val operand2));    
+    write_reg result curr_win rd;
     logical_instr_sub1 instr_name result
   od"
 
