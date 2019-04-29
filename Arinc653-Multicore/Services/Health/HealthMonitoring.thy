@@ -616,6 +616,13 @@ lemma sta_event:
   apply simp
   by metis
 
+lemma sta_not_event:
+  "LocalRG_HoareDef.Sta (- \<lbrace>evnt (\<acute>locals ! i) = x\<rbrace>) (Rely_part i)"
+  unfolding Sta_def Rely_part_def Rely_health_monitoring_def
+  apply clarify
+  apply simp
+  by metis
+
 lemma sta_inv:
   "i < Sys_Config.procs conf \<Longrightarrow>
    LocalRG_HoareDef.Sta Invariant (Rely_part i)"
@@ -642,6 +649,12 @@ lemma sta_event_inv:
   "i < Sys_Config.procs conf \<Longrightarrow>
    LocalRG_HoareDef.Sta (Invariant \<inter> \<lbrace>evnt (\<acute>locals ! i) = x\<rbrace>) (Rely_part i)"
   using sta_event sta_inv
+  by(fastforce intro:Sta_intro)
+
+lemma sta_not_event_inv:
+  "i < Sys_Config.procs conf \<Longrightarrow>
+   LocalRG_HoareDef.Sta (Invariant \<inter> - \<lbrace>evnt (\<acute>locals ! i) = x\<rbrace>) (Rely_part i)"
+  using sta_not_event sta_inv
   by(fastforce intro:Sta_intro)
 
 lemma modify_ret_n_guarantee:
@@ -983,20 +996,21 @@ proof-
      and a1: "logs (hmlogs_' V) \<noteq> {#}"
      and a2: "Sys_Config.procs conf = length (locals_' V)"
      and a3: "hmlogmultiset a_hmlog_aux (locals_' V) = hmlogmultiset r_hmlog_aux (locals_' V) + logs (hmlogs_' V)"
+  let ?h = "SOME m. m \<in># logs (hmlogs_' V)"
   let ?V = "(locals_' V
             [i := (locals_' V ! i)
-               \<lparr>ret_hmlog := SOME m. m \<in># logs (hmlogs_' V),
-                r_hmlog_aux := add_mset (SOME m. m \<in># logs (hmlogs_' V)) (r_hmlog_aux (locals_' V ! i)),
+               \<lparr>ret_hmlog := ?h,
+                r_hmlog_aux := add_mset ?h (r_hmlog_aux (locals_' V ! i)),
                 ret_n := Suc 0\<rparr>])"
   have len_eq: "length (locals_' V) = length ?V"
     by auto
   have i_len: "i < length ?V"
     using a0 len_eq by linarith
-  have new_rhm1: "r_hmlog_aux (?V ! i) = r_hmlog_aux (locals_' V ! i) + {#SOME m. m \<in># logs (hmlogs_' V)#}"
+  have new_rhm1: "r_hmlog_aux (?V ! i) = r_hmlog_aux (locals_' V ! i) + {#?h#}"
     using i_len by auto
   have new_rhm2: "\<forall>j\<noteq>i. r_hmlog_aux (?V ! j) = r_hmlog_aux (locals_' V ! j)"
     using i_len by auto
-  have new_rhm: "hmlogmultiset r_hmlog_aux ?V = hmlogmultiset r_hmlog_aux (locals_' V) + {#SOME m. m \<in># logs (hmlogs_' V)#}"
+  have new_rhm: "hmlogmultiset r_hmlog_aux ?V = hmlogmultiset r_hmlog_aux (locals_' V) + {#?h#}"
     unfolding hmlogmultiset_def using new_rhm1 new_rhm2 len_eq a0 i_len
     proof -
       have f1: "\<forall>n ls lsa f m. (\<not> n < length ls \<or> length ls \<noteq> length lsa \<or> (\<exists>na. na \<noteq> n \<and> f (ls ! na::locals) \<noteq> f (lsa ! na)) \<or> f (lsa ! n) \<noteq> f (ls ! n) + m) \<or> hmlogmultiset f lsa = hmlogmultiset f ls + m"
@@ -1026,8 +1040,11 @@ proof-
   have new_ahm: "hmlogmultiset a_hmlog_aux ?V = hmlogmultiset a_hmlog_aux (locals_' V)"
     using new_ahm' len_eq
     by (metis same_hmlog)
-  have v_inv: "hmlogmultiset a_hmlog_aux ?V = hmlogmultiset r_hmlog_aux ?V + (logs (hmlogs_' V) - {#SOME m. m \<in># logs (hmlogs_' V)#})"
-    using a3 new_ahm new_rhm apply auto sorry
+  have v_inv': "hmlogmultiset a_hmlog_aux (locals_' V) = (hmlogmultiset r_hmlog_aux (locals_' V) + {#?h#}) + (logs (hmlogs_' V) - {#?h#})"
+    using a3 apply auto
+    by (meson a1 add_mset_remove_trivial_eq multiset_nonemptyE someI)
+  have v_inv: "hmlogmultiset a_hmlog_aux ?V = hmlogmultiset r_hmlog_aux ?V + (logs (hmlogs_' V) - {#?h#})"
+    using v_inv' new_ahm new_rhm by auto
   then show ?thesis by auto
 qed
 
@@ -1212,5 +1229,49 @@ lemma call_ctrl_correct:
   apply(rule Call)
   apply(auto simp add:body_ctrl_hm_log reflexive_Guarantee_Part ctrl_correct)
   by(simp add:sta_event_inv)
+
+lemma health_monitoring_execute_correct:
+  "i < procs conf \<Longrightarrow>
+  \<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub> execute_service i sat
+  [Invariant,
+  Rely_part i,
+  Guarantee_part i,
+  Invariant, UNIV]"
+  unfolding execute_service_def
+  apply(rule If, auto simp add:reflexive_Guarantee_Part sta_inv,
+        auto dest:call_write_correct)
+  apply(rule If, auto simp add:sta_not_event_inv reflexive_Guarantee_Part,
+        auto dest:call_write_correct call_read_correct intro:conseqPre)
+  apply(rule If, auto simp add:reflexive_Guarantee_Part,
+        auto dest:call_write_correct call_read_correct call_ctrl_correct intro:conseqPre)
+   apply(auto simp add:Sta_intro sta_not_event sta_not_event_inv)
+  apply(rule conseqPre, auto)
+  by(rule Skip, auto simp add:sta_inv reflexive_Guarantee_Part)
+
+lemma health_monitoring_execute_parallel:
+  "\<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub>
+    (COBEGIN SCHEME [0 \<le> i < procs conf]
+      (execute_service i,
+      Invariant,
+      Rely_part i,
+      Guarantee_part i,
+      Invariant,UNIV)
+    COEND)
+    SAT [Invariant,
+        Id, {(x,y). \<exists>x1 y1. x = Normal x1 \<and> y = Normal y1},
+        Invariant,UNIV]"
+  apply(subgoal_tac "procs conf > 0")
+   apply(rule Parallel)
+        apply(auto simp add:Id_def Rely_def Guar_def)[1]
+         apply(simp add:Rely_part_def Rely_health_monitoring_def)[1]
+        apply(simp add:Guar_Imp_Rely)[1]
+  apply(simp add:Guar_def)[1]
+       apply(auto simp add:Guarantee_part_def Guarantee_health_monitoring_def)[1]
+      apply(auto simp add:Pre_def)[1]
+     apply(auto simp add:Post_def)[1]
+    apply(auto simp add:Abr_def)[1]
+   apply(auto simp add:Pre_def Rely_def Com_def Guar_def Post_def Abr_def)[1]
+   apply(auto intro:conseqPrePost[OF health_monitoring_execute_correct])[1]
+  by(auto intro:n_n)
 
 end
