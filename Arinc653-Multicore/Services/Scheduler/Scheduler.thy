@@ -1,4 +1,4 @@
-theory Scheduler_TimeManagement
+theory Scheduler
   imports "../ArincMultiCoreState"
 begin
 
@@ -6,30 +6,16 @@ definition Rely_partition_schedule
   where "Rely_partition_schedule i x1 y1 \<equiv>
     length (locals_' x1) = length (locals_' y1) \<and>
     (locals_' x1)!i = (locals_' y1)!i \<and>
-        (\<forall>j. evnt ((locals_' x1)!j) = evnt ((locals_' y1)!j) \<and>
-        pt ((locals_' x1)!j) =  pt ((locals_' y1)!j) \<and>
-        a_que_aux ((locals_' x1)!j) = a_que_aux ((locals_' y1)!j) \<and>
-        r_que_aux ((locals_' x1)!j) = r_que_aux ((locals_' y1)!j) \<and>
-        core_timer ((locals_' x1)!j) = core_timer ((locals_' y1)!j) \<and>
-        port_name_' ((locals_' x1)!j) = port_name_' ((locals_' y1)!j) \<and>
-        in_p_mode ((locals_' x1)!j) = in_p_mode ((locals_' y1)!j) \<and>
-        in_r_mode ((locals_' x1)!j) = in_r_mode ((locals_' y1)!j) \<and>
-        i_partition ((locals_' x1)!j) = i_partition ((locals_' y1)!j)) \<and>
+    (\<forall>j\<noteq>i. evnt ((locals_' x1)!j) = evnt ((locals_' y1)!j) \<and>
+           core_timer ((locals_' x1)!j) = core_timer ((locals_' y1)!j)) \<and>
     timer_' x1  = timer_' y1"
 
 definition Guarantee_partition_schedule
   where "Guarantee_partition_schedule i x1 y1 \<equiv>
     length (locals_' x1) = length (locals_' y1) \<and>
     evnt ((locals_' x1)!i) = evnt ((locals_' y1)!i) \<and>
-    pt ((locals_' x1)!i) =  pt ((locals_' y1)!i) \<and>
-    a_que_aux ((locals_' x1)!i) = a_que_aux ((locals_' y1)!i) \<and>
-    r_que_aux ((locals_' x1)!i) = r_que_aux ((locals_' y1)!i) \<and>
     core_timer ((locals_' x1)!i) = core_timer ((locals_' y1)!i) \<and>
-    port_name_' ((locals_' x1)!i) = port_name_' ((locals_' y1)!i) \<and>
-    in_p_mode ((locals_' x1)!i) = in_p_mode ((locals_' y1)!i) \<and>
-    in_r_mode ((locals_' x1)!i) = in_r_mode ((locals_' y1)!i) \<and>
-    i_partition ((locals_' x1)!i) = i_partition ((locals_' y1)!i) \<and>
-        (\<forall>j. j\<noteq>i \<longrightarrow> (locals_' x1)!j = (locals_' y1)!j) \<and>
+    (\<forall>j\<noteq>i. (locals_' x1)!j = (locals_' y1)!j) \<and>
     timer_' x1 = timer_' y1"
 
 definition Guarantee_part
@@ -38,9 +24,7 @@ definition Guarantee_part
       (\<exists>x1 y1.
       x= Normal x1 \<and> y = Normal y1 \<and>
       (evnt ((locals_' x1) ! i) = Scheduler \<longrightarrow> Guarantee_partition_schedule i x1 y1) \<and>
-      (evnt ((locals_' x1) ! i) = Get_System_Time \<longrightarrow> Guarantee_partition_schedule i x1 y1) \<and>
-      (evnt ((locals_' x1) ! i) = Get_Partition_Time \<longrightarrow> Guarantee_partition_schedule i x1 y1) \<and>
-      (((evnt ((locals_' x1) ! i) \<noteq> Scheduler) \<and> (evnt ((locals_' x1) ! i) \<noteq> Get_System_Time) \<and> (evnt ((locals_' x1) ! i) \<noteq> Get_Partition_Time)) \<longrightarrow> x1 = y1)
+      ((evnt ((locals_' x1) ! i) \<noteq> Scheduler) \<longrightarrow> x1 = y1)
     )}"
 
 definition Rely_part
@@ -51,7 +35,7 @@ definition Rely_part
       Rely_partition_schedule i x1 y1 \<or> (x = y)
     )}"
 
-lemma h1:
+lemma Guar_Imp_Rely_schedule:
   "i < Sys_Config.procs conf \<Longrightarrow>
    x < Sys_Config.procs conf \<Longrightarrow>
    x \<noteq> i \<Longrightarrow>
@@ -66,37 +50,7 @@ lemma h1:
   apply clarify
   by metis
 
-lemma h2:
-  "i < Sys_Config.procs conf \<Longrightarrow>
-   x < Sys_Config.procs conf \<Longrightarrow>
-   x \<noteq> i \<Longrightarrow>
-   n = Sys_Config.procs conf \<Longrightarrow>
-   a = Normal x1 \<Longrightarrow>
-   b = Normal y1 \<Longrightarrow>       
-   Guarantee_partition_schedule x x1 y1 \<Longrightarrow>
-   x1 \<noteq> y1 \<Longrightarrow>
-   evnt ((locals_' x1) ! x) = Get_System_Time \<Longrightarrow> 
-   Rely_partition_schedule i x1 y1"
-  unfolding Guarantee_partition_schedule_def Rely_partition_schedule_def
-  apply clarify
-  by metis
-
-lemma h3:
-  "i < Sys_Config.procs conf \<Longrightarrow>
-   x < Sys_Config.procs conf \<Longrightarrow>
-   x \<noteq> i \<Longrightarrow>
-   n = Sys_Config.procs conf \<Longrightarrow>
-   a = Normal x1 \<Longrightarrow>
-   b = Normal y1 \<Longrightarrow>       
-   Guarantee_partition_schedule x x1 y1 \<Longrightarrow>
-   x1 \<noteq> y1 \<Longrightarrow>
-   evnt ((locals_' x1) ! x) = Get_Partition_Time \<Longrightarrow> 
-   Rely_partition_schedule i x1 y1"
-  unfolding Guarantee_partition_schedule_def Rely_partition_schedule_def
-  apply clarify
-  by metis
-
-lemma Guar_Rely_Send_ReceiveQ:
+lemma Guar_Imp_Rely:
   "i < n \<Longrightarrow>
    x < n \<Longrightarrow>
    x \<noteq> i \<Longrightarrow>
@@ -105,7 +59,7 @@ lemma Guar_Rely_Send_ReceiveQ:
    (a, b) \<in> Rely_part i"
   unfolding Guarantee_part_def Rely_part_def
   apply simp
-  by(metis h1 h2 h3)
+  by(metis Guar_Imp_Rely_schedule)
 
 definition get_offset_ptw:: "timer \<Rightarrow> (partition_id \<times> timer \<times> vid) list \<Rightarrow> ptw_id"
   where "get_offset_ptw ti li \<equiv>
@@ -184,7 +138,7 @@ next
   then show ?case by auto
 qed
 
-lemma e1:
+lemma unique_existence:
   "length (li:: (partition_id \<times> timer \<times> vid) list) > 0 \<Longrightarrow>
    \<forall>m < length li. \<forall>n < length li. m < n \<longrightarrow> fst(snd(li!m)) < fst(snd(li!n)) \<Longrightarrow>
    ti \<ge> fst (snd (li!0)) \<Longrightarrow>
@@ -249,7 +203,7 @@ next
   then show ?thesis using d0 d1 hd_conv_nth by force
 qed
 
-lemma e2:
+lemma offset_ptw_case1:
   "length (li:: (partition_id \<times> timer \<times> vid) list) > 0 \<Longrightarrow>
    \<forall>m < length li. \<forall>n < length li. m < n \<longrightarrow> fst(snd(li!m)) < fst(snd(li!n)) \<Longrightarrow>
    ti \<ge> fst (snd (li!(length li - 1))) \<Longrightarrow>
@@ -262,7 +216,7 @@ proof-
     by (metis One_nat_def Suc_lessI diff_less diff_self_eq_0 less_numeral_extra(1) less_or_eq_imp_le zero_less_diff)
   then have a3: "ti \<ge> fst(snd(li!0))" using a2 by auto
   have exist_n: "\<exists>!n. n < length li \<and> fst (snd (li ! n)) \<le> ti \<and> (1 < length li \<and> n < length li - 1 \<longrightarrow> ti < fst (snd (li ! Suc n)))"
-    using e1 a0 a1 a3 by auto
+    using unique_existence a0 a1 a3 by auto
   obtain n where obtain_n: "n < length li \<and> fst (snd (li ! n)) \<le> ti \<and> (1 < length li \<and> n < length li - 1 \<longrightarrow> ti < fst (snd (li ! Suc n)))"
     using exist_n by auto
   {assume len_gr_1: "length (li:: (partition_id \<times> timer \<times> vid) list) > 1"
@@ -299,7 +253,7 @@ proof-
   then show ?thesis by auto
 qed
 
-lemma e3:
+lemma offset_ptw_case2:
   "length (li:: (partition_id \<times> timer \<times> vid) list) > 1 \<Longrightarrow>
    \<forall>m < length li. \<forall>n < length li. m < n \<longrightarrow> fst(snd(li!m)) < fst(snd(li!n)) \<Longrightarrow>
    n < length li - 1 \<Longrightarrow>
@@ -352,29 +306,12 @@ definition partition_schedule:: "nat \<Rightarrow> (vars_vcpu,(Evnt\<times>nat),
          \<acute>locals :== \<acute>locals[i:=(\<acute>locals!i)\<lparr>schedule := next_ptw(\<acute>locals!i),
                                             ret_n := 1\<rparr>]"
 
-definition get_systime:: "nat \<Rightarrow> (vars_vcpu,(Evnt\<times>nat),Faults,Events) com"
-  where "get_systime i \<equiv>
-        \<acute>locals :== \<acute>locals[i:= (\<acute>locals!i)\<lparr>ret_t:= \<acute>timer,
-                                            ret_n:= 1\<rparr>]"
-
-definition get_exetime:: "nat \<Rightarrow> (vars_vcpu,(Evnt\<times>nat),Faults,Events) com"
-  where "get_exetime i \<equiv>
-         let cur_vcpu = (\<lambda>l. snd(snd((fst((schedule_order conf)!i))!(schedule l)))) in
-        \<acute>locals :== \<acute>locals[i:= (\<acute>locals!i)\<lparr>ret_t:= (vcpu_get_acc \<acute>vcpus (cur_vcpu (\<acute>locals!i))) + \<acute>timer - (vcpu_get_sched \<acute>vcpus (cur_vcpu (\<acute>locals!i))),
-                                            ret_n:= 1\<rparr>]"
-
 primrec events:: "Evnt \<Rightarrow> nat \<Rightarrow> (vars_vcpu,(Evnt\<times>nat),Faults,Events) com"
-  where "events Scheduler m = (partition_schedule m)" |
-        "events Get_System_Time m = (get_systime m)" |
-        "events Get_Partition_Time m = (get_exetime m)"
+  where "events Scheduler m = (partition_schedule m)"
 
 definition execute_service:: "nat \<Rightarrow> (vars_vcpu,(Evnt\<times>nat),Faults,Events) com"
   where "execute_service i \<equiv>
          IF evnt ((\<acute>locals)!i) = Scheduler THEN Call (Scheduler,i)
-            ELSE IF evnt ((\<acute>locals)!i) = Get_System_Time THEN Call (Get_System_Time,i)
-                    ELSE IF evnt ((\<acute>locals)!i) = Get_Partition_Time THEN Call (Get_Partition_Time,i)
-                    FI
-            FI
          FI"
 
 definition \<Gamma>:: "(Evnt\<times>nat) \<Rightarrow> ((vars_vcpu,(Evnt\<times>nat),Faults,Events) com) option"
@@ -385,18 +322,14 @@ named_theorems body
 lemma body_schedule[body]: "i < procs conf \<Longrightarrow>  \<Gamma> (Scheduler,i) = Some (partition_schedule i)"
   unfolding \<Gamma>_def by auto
 
-lemma body_get_systime[body]: "i < procs conf \<Longrightarrow>  \<Gamma> (Get_System_Time,i) = Some (get_systime i)"
-  unfolding \<Gamma>_def by auto
-
-lemma body_get_exetime[body]: "i < procs conf \<Longrightarrow>  \<Gamma> (Get_Partition_Time,i) = Some (get_exetime i)"
-  unfolding \<Gamma>_def by auto
-
 lemma reflexive_Guarantee_Part:
   "(Normal s, Normal s) \<in> Guarantee_part i"
   unfolding Guarantee_part_def Guarantee_partition_schedule_def
   by auto
 
-lemma m1:
+subsection {*property of next schedule ptw*}
+
+lemma schedule_order_length1:
   "i < length (locals_' x) \<Longrightarrow>
    fst (schedule_order conf ! i) \<noteq> [] \<Longrightarrow>
    evnt (locals_' x ! i) = Scheduler \<Longrightarrow>
@@ -420,7 +353,7 @@ proof-
   ultimately show ?thesis by auto
 qed
 
-lemma m2:
+lemma schedule_lastone:
   "i < length (locals_' x) \<Longrightarrow>
    fst (schedule_order conf ! i) \<noteq> [] \<Longrightarrow>
    \<forall>m<length (fst (schedule_order conf ! i)). \<forall>n<length (fst (schedule_order conf ! i)).
@@ -447,13 +380,13 @@ proof-
   have p3: "core_timer (locals_' x ! i) mod snd (schedule_order conf ! i) \<ge> fst (snd (fst (schedule_order conf ! i) ! (length (fst (schedule_order conf ! i)) - Suc 0)))"
     using a2 p0 by auto
   have p4: "get_offset_ptw (core_timer (locals_' x ! i) mod snd (schedule_order conf ! i)) (fst (schedule_order conf ! i)) = length (fst (schedule_order conf ! i)) - Suc 0"
-    using p2 a3 p3 e2 by auto
+    using p2 a3 p3 offset_ptw_case1 by auto
   have p5: "Suc (get_offset_ptw (core_timer (locals_' x ! i) mod snd (schedule_order conf ! i)) (fst (schedule_order conf ! i))) mod length (fst (schedule_order conf ! i)) = 0"
     using p0 p1 p4 by auto
   ultimately show ?thesis by auto
 qed
 
-lemma m3:
+lemma schedule_middleone:
   "i < length (locals_' x) \<Longrightarrow>
    evnt (locals_' x ! i) = Scheduler \<Longrightarrow>
    ptwid = schedule (locals_' x ! i) \<Longrightarrow>
@@ -489,11 +422,11 @@ proof-
   have p3: "schedule (locals_' x ! i) < length (fst (schedule_order conf ! i)) - 1" using p2 by auto
   moreover
   have p5: "(get_offset_ptw (core_timer (locals_' x ! i) mod snd (schedule_order conf ! i)) (fst (schedule_order conf ! i))) = schedule (locals_' x ! i)"
-    using e3 a3 a0 p3 a1 p0 by auto
+    using offset_ptw_case2 a3 a0 p3 a1 p0 by auto
   ultimately show ?thesis by auto
 qed
 
-lemma partition_schedule_next_ptw_1:
+lemma partition_schedule_setvcpu:
   "i < Sys_Config.procs conf \<Longrightarrow>
     \<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub> (\<acute>vcpus :== vcpu_set_sched
                    (vcpu_set_acc \<acute>vcpus 
@@ -530,7 +463,7 @@ lemma partition_schedule_next_ptw_1:
   apply clarify
   by simp
 
-lemma partition_schedule_next_ptw_2:
+lemma partition_schedule_setlocals:
   "i < Sys_Config.procs conf \<Longrightarrow>
     \<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub> (\<acute>locals ! i :== (\<acute>locals ! i)
                   \<lparr>schedule := Suc (get_offset_ptw (core_timer (\<acute>locals ! i) mod snd (schedule_order conf ! i)) (fst (schedule_order conf ! i))) mod length (fst (schedule_order conf ! i)),
@@ -556,11 +489,11 @@ lemma partition_schedule_next_ptw_2:
   apply simp
   apply(case_tac "Suc 0 < length (fst (schedule_order conf ! i))")
    prefer 2
-   apply(simp add: m1)[1]
+   apply(simp add: schedule_order_length1)[1]
   apply(case_tac "schedule (locals_' x ! i) < length (fst (schedule_order conf ! i)) - Suc 0")
   prefer 2
-   apply(simp add: m2)[1]
-  by(simp add: m3)
+   apply(simp add: schedule_lastone)[1]
+  by(simp add: schedule_middleone)
 
 lemma partition_schedule_next_ptw:
   "i < procs conf \<Longrightarrow>
@@ -595,10 +528,10 @@ lemma partition_schedule_next_ptw:
                                      \<longrightarrow> (core_timer (\<acute>locals!i)) mod (snd((schedule_order conf)!i)) < fst(snd((fst((schedule_order conf)!i))!(Suc (schedule (\<acute>locals!i)))))\<rbrace>)"])
       apply (auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[2]
     apply(auto simp add:reflexive_Guarantee_Part)[1]
-  using partition_schedule_next_ptw_1 apply auto[1]
-  using partition_schedule_next_ptw_2 by auto
+  using partition_schedule_setvcpu apply auto[1]
+  using partition_schedule_setlocals by auto
 
-lemma c1:
+lemma partition_schedule_correct:
   "j < Sys_Config.procs conf \<Longrightarrow>
     \<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub> partition_schedule
                   j sat [\<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace> \<inter>
@@ -641,61 +574,13 @@ lemma c1:
   apply simp
   apply(case_tac "Suc 0 < length (fst (schedule_order conf ! j))")
    prefer 2
-   apply(simp add: m1)[1]
+   apply(simp add: schedule_order_length1)[1]
   apply(case_tac "schedule (locals_' x ! j) < length (fst (schedule_order conf ! j)) - Suc 0")
   prefer 2
-   apply(simp add: m2)[2]
-  by(simp add: m3)
+   apply(simp add: schedule_lastone)[2]
+  by(simp add: schedule_middleone)
 
-lemma execute_service_partition_schedule_if:
-  "j < Sys_Config.procs conf \<Longrightarrow>
-    \<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub> IF evnt (\<acute>locals ! j) = Get_System_Time THEN LanguageCon.com.Call (Get_System_Time, j)
-                 ELSE IF evnt (\<acute>locals ! j) = Get_Partition_Time THEN LanguageCon.com.Call (Get_Partition_Time, j) FI
-                 FI sat [\<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace> \<inter>
-                         \<lbrace>evnt (\<acute>locals ! j) = Scheduler \<and>
-                          schedule (\<acute>locals ! j) = ptwid \<and>
-                          fst (schedule_order conf ! j) \<noteq> [] \<and>
-                          (\<forall>m<length (fst (schedule_order conf ! j)).
-                              \<forall>n<length (fst (schedule_order conf ! j)).
-                                 m < n \<longrightarrow> fst (snd (fst (schedule_order conf ! j) ! m)) < fst (snd (fst (schedule_order conf ! j) ! n))) \<and>
-                          schedule (\<acute>locals ! j) < length (fst (schedule_order conf ! j)) \<and>
-                          fst (snd (fst (schedule_order conf ! j) ! schedule (\<acute>locals ! j))) \<le> core_timer (\<acute>locals ! j) mod snd (schedule_order conf ! j) \<and>
-                          (Suc 0 < length (fst (schedule_order conf ! j)) \<and> schedule (\<acute>locals ! j) < length (fst (schedule_order conf ! j)) - Suc 0 \<longrightarrow>
-                           core_timer (\<acute>locals ! j) mod snd (schedule_order conf ! j) < fst (snd (fst (schedule_order conf ! j) ! Suc (schedule (\<acute>locals ! j)))))\<rbrace> \<inter>
-                         - \<lbrace>evnt (\<acute>locals ! j) = Scheduler\<rbrace>,
-                         Rely_part j, Guarantee_part j,
-                         \<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace> \<inter>
-                         \<lbrace>evnt (\<acute>locals ! j) = Scheduler \<and> schedule (\<acute>locals ! j) = Suc ptwid mod length (fst (schedule_order conf ! j))\<rbrace>,UNIV]"
-  apply(rule If)
-  apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-    apply(auto simp add:reflexive_Guarantee_Part)[1]
-   apply(rule Call)
-      apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-      apply(auto simp add:reflexive_Guarantee_Part)[1]
-    apply(auto simp add: body)[2]
-  unfolding get_systime_def Let_def
-   apply(rule Basic)
-      apply (auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[2]
-    apply(auto simp add:reflexive_Guarantee_Part)[1]
-   apply auto[1]
-  apply(rule If)
-     apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-    apply(auto simp add:reflexive_Guarantee_Part)[1]
-   apply(rule Call)
-      apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-      apply(auto simp add:reflexive_Guarantee_Part)[1]
-    apply(auto simp add: body)[2]
-  unfolding get_exetime_def Let_def
-   apply(rule Basic)
-      apply (auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[2]
-    apply(auto simp add:reflexive_Guarantee_Part)[1]
-   apply auto[1]
-  apply(rule conseqPre)
-   apply(rule Skip)
-    apply (auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-  by(auto simp add:reflexive_Guarantee_Part)
-
-lemma c2:
+lemma Sta_event:
   "i < Sys_Config.procs conf \<Longrightarrow>
     \<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub> partition_schedule
                   i sat [\<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace> \<inter>
@@ -713,28 +598,6 @@ lemma c2:
      apply (auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[2]
    apply(auto simp add:Guarantee_part_def Guarantee_partition_schedule_def)[1]
   by auto
-
-lemma c3:
-  "i < Sys_Config.procs conf \<Longrightarrow>
-    \<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub> get_systime
-                  i sat [\<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace> \<inter> - \<lbrace>evnt (\<acute>locals ! i) = Scheduler\<rbrace> \<inter>
-                         \<lbrace>evnt (\<acute>locals ! i) = Get_System_Time\<rbrace>, Rely_part i, Guarantee_part i, \<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace>,UNIV]"
-  unfolding get_systime_def Let_def
-  apply(rule Basic)
-     apply (auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[2]
-   apply auto
-  by(auto simp add: Guarantee_part_def Guarantee_partition_schedule_def)
-
-lemma c4:
-  "i < Sys_Config.procs conf \<Longrightarrow>
-    \<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub> get_exetime
-                  i sat [\<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace> \<inter> - \<lbrace>evnt (\<acute>locals ! i) = Scheduler\<rbrace> \<inter> - \<lbrace>evnt (\<acute>locals ! i) = Get_System_Time\<rbrace> \<inter>
-                         \<lbrace>evnt (\<acute>locals ! i) = Get_Partition_Time\<rbrace>, Rely_part i, Guarantee_part i, \<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace>,UNIV]"
-  unfolding get_exetime_def Let_def
-  apply(rule Basic)
-     apply (auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[2]
-   apply auto
-  by(auto simp add: Guarantee_part_def Guarantee_partition_schedule_def)
 
 lemma execute_service_partition_schedule:
   "j < Sys_Config.procs conf \<Longrightarrow>
@@ -767,39 +630,27 @@ lemma execute_service_partition_schedule:
        apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
       apply(auto simp add:reflexive_Guarantee_Part)[1]
      apply(auto simp add: body)[2]
-    apply(auto intro:conseqPrePost[OF c1])[1]
-   apply(auto intro:conseqPrePost[OF execute_service_partition_schedule_if])[1]
-  apply(rule If)
-     apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-    apply(auto simp add:reflexive_Guarantee_Part)[1]
-   apply(rule Call)
-      apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-     apply(auto simp add:reflexive_Guarantee_Part)[1]
-    apply(auto simp add: body)[2]
-   apply(auto intro:c2)[1]
-  apply(rule If)
-     apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-    apply(auto simp add:reflexive_Guarantee_Part)[1]
-   apply(rule Call)
-      apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-     apply(auto simp add:reflexive_Guarantee_Part)[1]
-    apply(auto simp add: body)[2]
-   apply(auto intro:c3)[1]
-  apply(rule If)
-     apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-    apply(auto simp add:reflexive_Guarantee_Part)[1]
-   apply(rule Call)
-      apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-     apply(auto simp add:reflexive_Guarantee_Part)[1]
-    apply(auto simp add: body)[2]
-   apply(auto intro:c4)[1]
+    apply(auto intro:conseqPrePost[OF partition_schedule_correct])[1]
    apply(rule conseqPre)
     apply(rule Skip)
      apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
     apply(auto simp add:reflexive_Guarantee_Part)[1]
+   apply auto[1]
+  apply(rule If)
+     apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
+    apply(auto simp add:reflexive_Guarantee_Part)[1]
+   apply(rule Call)
+      apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
+     apply(auto simp add:reflexive_Guarantee_Part)[1]
+    apply(auto simp add: body)[2]
+   apply(auto intro:Sta_event)[1]
+  apply(rule conseqPre)
+   apply(rule Skip)
+    apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
+   apply(auto simp add:reflexive_Guarantee_Part)[1]
   by auto
 
-lemma c5:
+lemma Sta_empty:
   "i < Sys_Config.procs conf \<Longrightarrow> \<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub> execute_service i sat [{}, Rely_part i, Guarantee_part i, {},UNIV]"
   unfolding execute_service_def Let_def
   apply(rule If)
@@ -820,30 +671,6 @@ lemma c5:
    apply(rule Basic)
       apply (auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[2]
      apply(auto simp add:Guarantee_part_def Guarantee_partition_schedule_def)[1]
-   apply auto[1]
-  apply(rule If)
-     apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-    apply(auto simp add:reflexive_Guarantee_Part)[1]
-   apply(rule Call)
-      apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-     apply(auto simp add:reflexive_Guarantee_Part)[1]
-    apply(auto simp add: body)[2]
-  unfolding get_systime_def Let_def
-   apply(rule Basic)
-      apply (auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[2]
-    apply(auto simp add:reflexive_Guarantee_Part)[1]
-   apply auto[1]
-  apply(rule If)
-     apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-    apply(auto simp add:reflexive_Guarantee_Part)[1]
-   apply(rule Call)
-      apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-     apply(auto simp add:reflexive_Guarantee_Part)[1]
-    apply(auto simp add: body)[2]
-  unfolding get_exetime_def Let_def
-   apply(rule Basic)
-      apply (auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[2]
-    apply(auto simp add:reflexive_Guarantee_Part)[1]
    apply auto[1]
   apply(rule conseqPre)
    apply(rule Skip)
@@ -891,7 +718,7 @@ lemma partition_schedule_next_ptw_parallel:
    apply(rule Parallel)
         apply(auto simp add:Id_def Rely_def Guar_def)[1]
   apply(simp add:Rely_part_def Rely_partition_schedule_def)[1]
-  apply(simp add:Guar_Rely_Send_ReceiveQ)[1]
+  apply(simp add:Guar_Imp_Rely)[1]
        apply(simp add:Guar_def)[1]
        apply(auto simp add:Guarantee_part_def Guarantee_partition_schedule_def)[1]
       apply(auto simp add:Pre_def)[1]
@@ -899,141 +726,12 @@ lemma partition_schedule_next_ptw_parallel:
     apply(auto simp add:Abr_def)[1]
    apply(auto simp add:Pre_def Rely_def Com_def Guar_def Post_def Abr_def)[1]
     apply(auto intro:conseqPrePost[OF execute_service_partition_schedule])[1]
-  apply(auto intro:c5)
+  apply(auto intro:Sta_empty)
   by(auto intro:n_n)
 
-lemma v1:
-  "i < length (locals_' x) \<Longrightarrow>
-   fst (schedule_order conf ! i) \<noteq> [] \<Longrightarrow>
-   evnt (locals_' x ! i) = Scheduler \<Longrightarrow>
-   ptwid = schedule (locals_' x ! i) \<Longrightarrow>
-   fst (snd (fst (schedule_order conf ! i) ! schedule (locals_' x ! i))) \<le> core_timer (locals_' x ! i) mod snd (schedule_order conf ! i) \<Longrightarrow>
-   Sys_Config.procs conf = length (locals_' x) \<Longrightarrow>
-   schedule (locals_' x ! i) < length (fst (schedule_order conf ! i)) \<Longrightarrow>
-   \<not> Suc 0 < length (fst (schedule_order conf ! i)) \<Longrightarrow>
-   snd (snd (fst (schedule_order conf ! i) ! (Suc (get_offset_ptw (core_timer (locals_' x ! i) mod snd (schedule_order conf ! i)) (fst (schedule_order conf ! i))) mod length (fst (schedule_order conf ! i))))) =
-   snd (snd (fst (schedule_order conf ! i) ! (Suc (schedule (locals_' x ! i)) mod length (fst (schedule_order conf ! i)))))"
-proof-
-  assume a0: "fst (schedule_order conf ! i) \<noteq> []"
-     and a1: "\<not> Suc 0 < length (fst (schedule_order conf ! i))"
-     and a2: "schedule (locals_' x ! i) < length (fst (schedule_order conf ! i))"
-  have p0: "length (fst (schedule_order conf ! i)) > 0" using a0 by auto
-  have p1: "length (fst (schedule_order conf ! i)) \<le> Suc 0" using a1 by auto
-  from p0 p1 have p2: "length (fst (schedule_order conf ! i)) = Suc 0" by linarith
-  moreover
-  have "schedule (locals_' x ! i) \<equiv> 0" using a2 p2 by auto
-  ultimately show ?thesis by auto
-qed
+subsection {*property of next vcpu*}
 
-lemma v2:
-  "i < length (locals_' x) \<Longrightarrow>
-   fst (schedule_order conf ! i) \<noteq> [] \<Longrightarrow>
-   \<forall>m<length (fst (schedule_order conf ! i)). \<forall>n<length (fst (schedule_order conf ! i)).
-    m < n \<longrightarrow> fst (snd (fst (schedule_order conf ! i) ! m)) < fst (snd (fst (schedule_order conf ! i) ! n)) \<Longrightarrow>
-   evnt (locals_' x ! i) = Scheduler \<Longrightarrow>
-   ptwid = schedule (locals_' x ! i) \<Longrightarrow>
-   fst (snd (fst (schedule_order conf ! i) ! schedule (locals_' x ! i))) \<le> core_timer (locals_' x ! i) mod snd (schedule_order conf ! i) \<Longrightarrow>
-   Sys_Config.procs conf = length (locals_' x) \<Longrightarrow>
-   schedule (locals_' x ! i) < length (fst (schedule_order conf ! i)) \<Longrightarrow>
-   \<not> schedule (locals_' x ! i) < length (fst (schedule_order conf ! i)) - Suc 0 \<Longrightarrow>
-   snd (snd (fst (schedule_order conf ! i) ! (Suc (get_offset_ptw (core_timer (locals_' x ! i) mod snd (schedule_order conf ! i)) (fst (schedule_order conf ! i))) mod length (fst (schedule_order conf ! i))))) =
-   snd (snd (fst (schedule_order conf ! i) ! (Suc (schedule (locals_' x ! i)) mod length (fst (schedule_order conf ! i)))))"
-proof-
-  assume a0: "schedule (locals_' x ! i) < length (fst (schedule_order conf ! i))"
-     and a1: "\<not> schedule (locals_' x ! i) < length (fst (schedule_order conf ! i)) - Suc 0"
-     and a2: "fst (snd (fst (schedule_order conf ! i) ! schedule (locals_' x ! i))) \<le> core_timer (locals_' x ! i) mod snd (schedule_order conf ! i)"
-     and a3: "\<forall>m<length (fst (schedule_order conf ! i)). \<forall>n<length (fst (schedule_order conf ! i)).
-               m < n \<longrightarrow> fst (snd (fst (schedule_order conf ! i) ! m)) < fst (snd (fst (schedule_order conf ! i) ! n))"
-  have p0: "schedule (locals_' x ! i) = length (fst (schedule_order conf ! i)) - Suc 0" using a0 a1 by auto
-  have p1: "Suc (schedule (locals_' x ! i)) mod length (fst (schedule_order conf ! i)) = 0" using a0 p0 mod_Suc by auto
-  moreover
-  have p2: "length (fst (schedule_order conf ! i)) > 0" using a0 by linarith 
-  have p3: "core_timer (locals_' x ! i) mod snd (schedule_order conf ! i) \<ge> fst (snd (fst (schedule_order conf ! i) ! (length (fst (schedule_order conf ! i)) - Suc 0)))"
-    using a2 p0 by auto
-  have p4: "get_offset_ptw (core_timer (locals_' x ! i) mod snd (schedule_order conf ! i)) (fst (schedule_order conf ! i)) = length (fst (schedule_order conf ! i)) - Suc 0"
-    using p2 a3 p3 e2 by auto
-  have p5: "Suc (get_offset_ptw (core_timer (locals_' x ! i) mod snd (schedule_order conf ! i)) (fst (schedule_order conf ! i))) mod length (fst (schedule_order conf ! i)) = 0"
-    using p0 p1 p4 by auto
-  ultimately show ?thesis by auto
-qed
-
-lemma v3:
-  "i < length (locals_' x) \<Longrightarrow>
-   evnt (locals_' x ! i) = Scheduler \<Longrightarrow>
-   ptwid = schedule (locals_' x ! i) \<Longrightarrow>
-   Suc 0 < length (fst (schedule_order conf ! i)) \<and> schedule (locals_' x ! i) < length (fst (schedule_order conf ! i)) - Suc 0 \<longrightarrow>
-   core_timer (locals_' x ! i) mod snd (schedule_order conf ! i) < fst (snd (fst (schedule_order conf ! i) ! Suc (schedule (locals_' x ! i)))) \<Longrightarrow>
-   fst (snd (fst (schedule_order conf ! i) ! schedule (locals_' x ! i))) \<le> core_timer (locals_' x ! i) mod snd (schedule_order conf ! i) \<Longrightarrow>
-   schedule (locals_' x ! i) < length (fst (schedule_order conf ! i)) \<Longrightarrow>
-   \<forall>m<length (fst (schedule_order conf ! i)). \<forall>n<length (fst (schedule_order conf ! i)).
-    m < n \<longrightarrow> fst (snd (fst (schedule_order conf ! i) ! m)) < fst (snd (fst (schedule_order conf ! i) ! n)) \<Longrightarrow>
-   Sys_Config.procs conf = length (locals_' x) \<Longrightarrow>
-   fst (schedule_order conf ! i) \<noteq> [] \<Longrightarrow>
-   Suc 0 < length (fst (schedule_order conf ! i)) \<Longrightarrow>
-   schedule (locals_' x ! i) < length (fst (schedule_order conf ! i)) - Suc 0 \<Longrightarrow>
-   snd (snd (fst (schedule_order conf ! i) ! (Suc (get_offset_ptw (core_timer (locals_' x ! i) mod snd (schedule_order conf ! i)) (fst (schedule_order conf ! i))) mod length (fst (schedule_order conf ! i))))) =
-   snd (snd (fst (schedule_order conf ! i) ! (Suc (schedule (locals_' x ! i)) mod length (fst (schedule_order conf ! i)))))"
-proof-
-  assume a0: "\<forall>m<length (fst (schedule_order conf ! i)). \<forall>n<length (fst (schedule_order conf ! i)).
-               m < n \<longrightarrow> fst (snd (fst (schedule_order conf ! i) ! m)) < fst (snd (fst (schedule_order conf ! i) ! n))"
-     and a1: "fst (snd (fst (schedule_order conf ! i) ! schedule (locals_' x ! i)))
-              \<le> core_timer (locals_' x ! i) mod snd (schedule_order conf ! i)"
-     and a2: "Suc 0 < length (fst (schedule_order conf ! i)) \<and> schedule (locals_' x ! i) < length (fst (schedule_order conf ! i)) - Suc 0 \<longrightarrow>
-              core_timer (locals_' x ! i) mod snd (schedule_order conf ! i) < fst (snd (fst (schedule_order conf ! i) ! Suc (schedule (locals_' x ! i))))"
-     and a3: "Suc 0 < length (fst (schedule_order conf ! i))"
-     and a4: "schedule (locals_' x ! i) < length (fst (schedule_order conf ! i)) - Suc 0"
-     and a5: "schedule (locals_' x ! i) < length (fst (schedule_order conf ! i))"
-  have p0: "core_timer (locals_' x ! i) mod snd (schedule_order conf ! i) < fst (snd (fst (schedule_order conf ! i) ! Suc (schedule (locals_' x ! i))))"
-    using a2 a3 a4 by auto
-  have p1: "length (fst (schedule_order conf ! i)) > 0"
-    using a3 by auto 
-  have p2: "Suc (schedule (locals_' x ! i)) < length (fst (schedule_order conf ! i))"
-    using a4 by auto
-  have p3: "schedule (locals_' x ! i) < length (fst (schedule_order conf ! i)) - 1" using p2 by auto
-  moreover
-  have p5: "(get_offset_ptw (core_timer (locals_' x ! i) mod snd (schedule_order conf ! i)) (fst (schedule_order conf ! i))) = schedule (locals_' x ! i)"
-    using e3 a3 a0 p3 a1 p0 by auto
-  ultimately show ?thesis by auto
-qed
-
-lemma partition_schedule_next_vcpu_1:
-  "i < Sys_Config.procs conf \<Longrightarrow>
-    \<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub> (\<acute>vcpus :== vcpu_set_sched
-                   (vcpu_set_acc \<acute>vcpus
-                                 (snd (snd (fst (schedule_order conf ! i) ! schedule (\<acute>locals ! i))))
-                                 (vcpu_get_acc \<acute>vcpus (snd (snd (fst (schedule_order conf ! i) ! schedule (\<acute>locals ! i)))) + \<acute>timer - vcpu_get_sched \<acute>vcpus (snd (snd (fst (schedule_order conf ! i) ! schedule (\<acute>locals ! i))))))
-                   (snd (snd (fst (schedule_order conf ! i) ! (Suc (get_offset_ptw (core_timer (\<acute>locals ! i) mod snd (schedule_order conf ! i)) (fst (schedule_order conf ! i))) mod length (fst (schedule_order conf ! i))))))
-                   \<acute>timer) 
-            sat [\<lbrace>evnt (\<acute>locals ! i) = Scheduler\<rbrace> \<inter> \<lbrace>schedule (\<acute>locals ! i) = ptwid\<rbrace> \<inter>
-                (\<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace> \<inter> \<lbrace>0 < length (fst (schedule_order conf ! i))\<rbrace> \<inter>
-                 \<lbrace>\<forall>m<length (fst (schedule_order conf ! i)).
-                     \<forall>n<length (fst (schedule_order conf ! i)).
-                        m < n \<longrightarrow> fst (snd (fst (schedule_order conf ! i) ! m)) < fst (snd (fst (schedule_order conf ! i) ! n))\<rbrace> \<inter>
-                 \<lbrace>schedule (\<acute>locals ! i) < length (fst (schedule_order conf ! i))\<rbrace> \<inter>
-                 \<lbrace>fst (snd (fst (schedule_order conf ! i) ! schedule (\<acute>locals ! i)))
-                  \<le> core_timer (\<acute>locals ! i) mod snd (schedule_order conf ! i)\<rbrace> \<inter>
-                 \<lbrace>Suc 0 < length (fst (schedule_order conf ! i)) \<and>
-                  schedule (\<acute>locals ! i) < length (fst (schedule_order conf ! i)) - Suc 0 \<longrightarrow>
-                  core_timer (\<acute>locals ! i) mod snd (schedule_order conf ! i)
-                  < fst (snd (fst (schedule_order conf ! i) ! Suc (schedule (\<acute>locals ! i))))\<rbrace>),
-                Rely_part i, Guarantee_part i,
-                \<lbrace>evnt (\<acute>locals ! i) = Scheduler\<rbrace> \<inter> \<lbrace>schedule (\<acute>locals ! i) = ptwid\<rbrace> \<inter>
-                (\<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace> \<inter> \<lbrace>0 < length (fst (schedule_order conf ! i))\<rbrace> \<inter>
-                 \<lbrace>\<forall>m<length (fst (schedule_order conf ! i)).
-                     \<forall>n<length (fst (schedule_order conf ! i)).
-                        m < n \<longrightarrow> fst (snd (fst (schedule_order conf ! i) ! m)) < fst (snd (fst (schedule_order conf ! i) ! n))\<rbrace> \<inter>
-                 \<lbrace>schedule (\<acute>locals ! i) < length (fst (schedule_order conf ! i))\<rbrace> \<inter>
-                 \<lbrace>fst (snd (fst (schedule_order conf ! i) ! schedule (\<acute>locals ! i)))
-                  \<le> core_timer (\<acute>locals ! i) mod snd (schedule_order conf ! i)\<rbrace> \<inter>
-                 \<lbrace>Suc 0 < length (fst (schedule_order conf ! i)) \<and> schedule (\<acute>locals ! i) < length (fst (schedule_order conf ! i)) - Suc 0 \<longrightarrow>
-                  core_timer (\<acute>locals ! i) mod snd (schedule_order conf ! i) < fst (snd (fst (schedule_order conf ! i) ! Suc (schedule (\<acute>locals ! i))))\<rbrace>),UNIV]"
-  apply(rule Basic)
-     apply (auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[2]
-   apply(auto simp add:Guarantee_part_def Guarantee_partition_schedule_def)[1]
-  apply clarify
-  by simp
-
-lemma partition_schedule_next_vcpu_2:
+lemma partition_schedule_setlocals2:
   "i < Sys_Config.procs conf \<Longrightarrow>
     \<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub> (\<acute>locals ! i :== (\<acute>locals ! i)
                   \<lparr>schedule := Suc (get_offset_ptw (core_timer (\<acute>locals ! i) mod snd (schedule_order conf ! i)) (fst (schedule_order conf ! i))) mod length (fst (schedule_order conf ! i)),
@@ -1059,11 +757,11 @@ lemma partition_schedule_next_vcpu_2:
   apply simp
   apply(case_tac "Suc 0 < length (fst (schedule_order conf ! i))")
   prefer 2         
-   apply(simp add:v1)[1]
+   apply(simp add:schedule_order_length1)[1]
   apply(case_tac "schedule (locals_' x ! i) < length (fst (schedule_order conf ! i)) - Suc 0")
    prefer 2
-   apply(simp add:v2)[1]
-  by(simp add:v3)
+   apply(simp add:schedule_lastone)[1]
+  by(simp add:schedule_middleone)
 
 lemma partition_schedule_next_vcpu:
   "i < procs conf \<Longrightarrow>
@@ -1098,10 +796,10 @@ lemma partition_schedule_next_vcpu:
                                      \<longrightarrow> (core_timer (\<acute>locals!i)) mod (snd((schedule_order conf)!i)) < fst(snd((fst((schedule_order conf)!i))!(Suc (schedule (\<acute>locals!i)))))\<rbrace>)"])
       apply (auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[2]
     apply(auto simp add:reflexive_Guarantee_Part)[1]
-  using partition_schedule_next_vcpu_1 apply auto[1]
-  using partition_schedule_next_vcpu_2 by auto
+  using partition_schedule_setvcpu apply auto[1]
+  using partition_schedule_setlocals2 by auto
 
-lemma x1:
+lemma partition_schedule_correct2:
   "j < Sys_Config.procs conf \<Longrightarrow>
     \<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub> partition_schedule
                   j sat [\<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace> \<inter>
@@ -1147,61 +845,11 @@ lemma x1:
   apply simp
   apply(case_tac "Suc 0 < length (fst (schedule_order conf ! j))")
    prefer 2
-   apply(simp add: v1)[1]
+   apply(simp add: schedule_order_length1)[1]
   apply(case_tac "schedule (locals_' x ! j) < length (fst (schedule_order conf ! j)) - Suc 0")
   prefer 2
-   apply(simp add: v2)[2]
-  by(simp add: v3)
-
-lemma execute_service_partition_schedule_vcpu_if:
-  "j < Sys_Config.procs conf \<Longrightarrow>
-    \<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub> IF evnt (\<acute>locals ! j) = Get_System_Time THEN LanguageCon.com.Call (Get_System_Time, j)
-                 ELSE IF evnt (\<acute>locals ! j) = Get_Partition_Time THEN LanguageCon.com.Call (Get_Partition_Time, j) FI
-                 FI sat [\<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace> \<inter>
-                         \<lbrace>evnt (\<acute>locals ! j) = Scheduler \<and>
-                          schedule (\<acute>locals ! j) = ptwid \<and>
-                          fst (schedule_order conf ! j) \<noteq> [] \<and>
-                          (\<forall>m<length (fst (schedule_order conf ! j)).
-                              \<forall>n<length (fst (schedule_order conf ! j)).
-                                 m < n \<longrightarrow> fst (snd (fst (schedule_order conf ! j) ! m)) < fst (snd (fst (schedule_order conf ! j) ! n))) \<and>
-                          schedule (\<acute>locals ! j) < length (fst (schedule_order conf ! j)) \<and>
-                          fst (snd (fst (schedule_order conf ! j) ! schedule (\<acute>locals ! j))) \<le> core_timer (\<acute>locals ! j) mod snd (schedule_order conf ! j) \<and>
-                          (Suc 0 < length (fst (schedule_order conf ! j)) \<and> schedule (\<acute>locals ! j) < length (fst (schedule_order conf ! j)) - Suc 0 \<longrightarrow>
-                           core_timer (\<acute>locals ! j) mod snd (schedule_order conf ! j) < fst (snd (fst (schedule_order conf ! j) ! Suc (schedule (\<acute>locals ! j)))))\<rbrace> \<inter>
-                         - \<lbrace>evnt (\<acute>locals ! j) = Scheduler\<rbrace>,
-                         Rely_part j, Guarantee_part j,
-                         \<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace> \<inter>
-                         \<lbrace>evnt (\<acute>locals ! j) = Scheduler \<and>
-                         snd (snd (fst (schedule_order conf ! j) ! schedule (\<acute>locals ! j))) =
-                         snd (snd (fst (schedule_order conf ! j) ! (Suc ptwid mod length (fst (schedule_order conf ! j)))))\<rbrace>,UNIV]"
-  apply(rule If)
-  apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-    apply(auto simp add:reflexive_Guarantee_Part)[1]
-   apply(rule Call)
-      apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-      apply(auto simp add:reflexive_Guarantee_Part)[1]
-    apply(auto simp add: body)[2]
-  unfolding get_systime_def Let_def
-   apply(rule Basic)
-      apply (auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[2]
-    apply(auto simp add:reflexive_Guarantee_Part)[1]
-   apply auto[1]
-  apply(rule If)
-     apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-    apply(auto simp add:reflexive_Guarantee_Part)[1]
-   apply(rule Call)
-      apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-      apply(auto simp add:reflexive_Guarantee_Part)[1]
-    apply(auto simp add: body)[2]
-  unfolding get_exetime_def Let_def
-   apply(rule Basic)
-      apply (auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[2]
-    apply(auto simp add:reflexive_Guarantee_Part)[1]
-   apply auto[1]
-  apply(rule conseqPre)
-   apply(rule Skip)
-    apply (auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-  by(auto simp add:reflexive_Guarantee_Part)
+   apply(simp add: schedule_lastone)[2]
+  by(simp add: schedule_middleone)
 
 lemma execute_service_partition_schedule_vcpu:
   "j < Sys_Config.procs conf \<Longrightarrow>
@@ -1234,36 +882,24 @@ lemma execute_service_partition_schedule_vcpu:
        apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
       apply(auto simp add:reflexive_Guarantee_Part)[1]
      apply(auto simp add: body)[2]
-    apply(auto intro:conseqPrePost[OF x1])[1]
-   apply(auto intro:conseqPrePost[OF execute_service_partition_schedule_vcpu_if])[1]
-  apply(rule If)
-     apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-    apply(auto simp add:reflexive_Guarantee_Part)[1]
-   apply(rule Call)
-      apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-     apply(auto simp add:reflexive_Guarantee_Part)[1]
-    apply(auto simp add: body)[2]
-   apply(auto intro:c2)[1]
-  apply(rule If)
-     apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-    apply(auto simp add:reflexive_Guarantee_Part)[1]
-   apply(rule Call)
-      apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-     apply(auto simp add:reflexive_Guarantee_Part)[1]
-    apply(auto simp add: body)[2]
-   apply(auto intro:c3)[1]
-  apply(rule If)
-     apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-    apply(auto simp add:reflexive_Guarantee_Part)[1]
-   apply(rule Call)
-      apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
-     apply(auto simp add:reflexive_Guarantee_Part)[1]
-    apply(auto simp add: body)[2]
-   apply(auto intro:c4)[1]
+    apply(auto intro:conseqPrePost[OF partition_schedule_correct2])[1]
    apply(rule conseqPre)
     apply(rule Skip)
      apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
     apply(auto simp add:reflexive_Guarantee_Part)[1]
+   apply auto[1]
+  apply(rule If)
+     apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
+    apply(auto simp add:reflexive_Guarantee_Part)[1]
+   apply(rule Call)
+      apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
+     apply(auto simp add:reflexive_Guarantee_Part)[1]
+  apply(auto simp add: body)[2]
+   apply(auto intro:Sta_event)[1]
+  apply(rule conseqPre)
+   apply(rule Skip)
+    apply(auto simp add:Sta_def Rely_part_def Rely_partition_schedule_def)[1]
+   apply(auto simp add:reflexive_Guarantee_Part)[1]
   by auto
 
 lemma partition_schedule_next_vcpu_parallel:
@@ -1307,7 +943,7 @@ lemma partition_schedule_next_vcpu_parallel:
    apply(rule Parallel)
         apply(auto simp add:Id_def Rely_def Guar_def)[1]
          apply(simp add:Rely_part_def Rely_partition_schedule_def)[1]
-        apply(simp add:Guar_Rely_Send_ReceiveQ)[1]
+        apply(simp add:Guar_Imp_Rely)[1]
        apply(simp add:Guar_def)[1]
        apply(auto simp add:Guarantee_part_def Guarantee_partition_schedule_def)[1]
       apply(auto simp add:Pre_def)[1]
@@ -1315,7 +951,7 @@ lemma partition_schedule_next_vcpu_parallel:
     apply(auto simp add:Abr_def)[1]
    apply(auto simp add:Pre_def Rely_def Com_def Guar_def Post_def Abr_def)[1]
     apply(auto intro:conseqPrePost[OF execute_service_partition_schedule_vcpu])[1]
-   apply(auto intro:c5)
+   apply(auto intro:Sta_empty)
   by(auto intro:n_n)
 
 end

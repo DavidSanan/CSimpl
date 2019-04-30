@@ -816,7 +816,7 @@ specification (conf)
   vcpu_core_vid: "\<forall>i<procs conf. \<forall>n<length (fst ((schedule_order conf)!i)).
                  \<exists>v \<in> (vcpuconf conf). snd(snd(fst((schedule_order conf)!i)!n)) = vcpu_id v"
   vcpu_id_diff: "\<forall>v1 v2. v1 \<noteq> v2 \<and> v1 \<in> vcpuconf conf \<and> v2 \<in> vcpuconf conf \<longrightarrow>
-                   vcpu_id v1 \<noteq> vcpu_id v2"
+                   (vcpu_id v1 \<noteq> vcpu_id v2 \<and> vcpu_partid v1 \<noteq> vcpu_partid v2)"
   hm_diff: "\<nexists>h1 h2. h1 \<in> hmconf conf \<and> h2 \<in> hmconf conf \<and> h1 \<noteq> h2 \<and>
                     hm_event h1 = hm_event h2 \<and> hm_par h1 = hm_par h2 \<and> hm_action h1 = hm_action h2"
   apply (rule exI[of _ conf_wit])   
