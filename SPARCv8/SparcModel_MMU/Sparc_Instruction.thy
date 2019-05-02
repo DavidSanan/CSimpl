@@ -1699,19 +1699,19 @@ where "shift_instr instr \<equiv>
                                 ucast (user_reg_val curr_win rs2_shcnt s) 
                               else rs2_shcnt));
     rs1_val \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win rs1 s));
-    if (instr_name = shift_type SLL) \<and> (rd \<noteq> 0) then 
+    if (instr_name = shift_type SLL) then 
       do
         rd_val \<leftarrow> gets (\<lambda>s. (rs1_val << (unat shift_count)));
         write_reg rd_val curr_win rd;
         return ()
       od
-    else if (instr_name = shift_type SRL) \<and> (rd \<noteq> 0) then
+    else if (instr_name = shift_type SRL) then
       do
         rd_val \<leftarrow> gets (\<lambda>s. (rs1_val >> (unat shift_count)));
         write_reg rd_val curr_win rd;
         return ()
       od
-    else if (instr_name = shift_type SRA) \<and> (rd \<noteq> 0) then
+    else if (instr_name = shift_type SRA) then
       do
         rd_val \<leftarrow> gets (\<lambda>s. (rs1_val >>> (unat shift_count)));
         write_reg rd_val curr_win rd;
@@ -1771,11 +1771,9 @@ where "add_instr instr \<equiv>
                             (instr_name = arith_type ADDcc) then
                           rs1_val + operand2
                          else (* Must be ADDX or ADDXcc *) 
-                          rs1_val + operand2 + (ucast c_val)));
-    rd_val \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win rd s));
-    new_rd_val \<leftarrow> gets (\<lambda>s. (if rd \<noteq> 0 then result else rd_val));
-    write_reg new_rd_val curr_win rd;
-    add_instr_sub1 instr_name result rs1_val operand2
+                          rs1_val + operand2 + (ucast c_val)));    
+    write_reg result curr_win rd;
+   add_instr_sub1 instr_name result rs1_val operand2
   od"
 
 definition sub_instr_sub1 :: "sparc_operation \<Rightarrow> word32 \<Rightarrow> word32 \<Rightarrow> word32
@@ -1829,10 +1827,8 @@ where "sub_instr instr \<equiv>
                             (instr_name = arith_type SUBcc) then
                           rs1_val - operand2
                          else (* Must be SUBX or SUBXcc *) 
-                          rs1_val - operand2 - (ucast c_val)));
-    rd_val \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win rd s));
-    new_rd_val \<leftarrow> gets (\<lambda>s. (if rd \<noteq> 0 then result else rd_val));
-    write_reg new_rd_val curr_win rd;
+                          rs1_val - operand2 - (ucast c_val)));   
+    write_reg result curr_win rd;
     sub_instr_sub1 instr_name result rs1_val operand2
   od"
 
