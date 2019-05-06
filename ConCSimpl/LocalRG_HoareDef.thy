@@ -69,19 +69,19 @@ subsection \<open>Validity for Component Programs.\<close>
 
 type_synonym ('s,'f) tran = "('s,'f) xstate \<times> ('s,'f) xstate"
 type_synonym ('s,'p,'f,'e) rgformula =  
-   "(('s,'p,'f,'e) com \<times>      (* c *)
-    ('s set) \<times>     (* P *)    
-    (('s,'f) tran) set \<times> (* R *)
-    (('s,'f) tran) set \<times> (* G *)
-    ('s set) \<times> (* Q *)
+   "(('s,'p,'f,'e) com \<times>      
+    ('s set) \<times>         
+    (('s,'f) tran) set \<times>
+    (('s,'f) tran) set \<times>
+    ('s set) \<times> 
     ('s set))" (* A *)
     
 type_synonym ('s,'p,'f,'e) sextuple =  
-   "('p \<times>      (* c *)
-    ('s set) \<times>     (* P *)    
-    (('s,'f) tran) set \<times> (* R *)
-    (('s,'f) tran) set \<times> (* G *)
-    ('s set) \<times> (* Q *)
+   "('p \<times>     
+    ('s set) \<times>         
+    (('s,'f) tran) set \<times> 
+    (('s,'f) tran) set \<times> 
+    ('s set) \<times>
     ('s set))" (* A *)    
 
 definition Sta :: "'s set \<Rightarrow> (('s,'f) tran) set \<Rightarrow> bool" where

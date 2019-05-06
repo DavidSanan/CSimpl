@@ -8796,7 +8796,7 @@ proof -
   then have "(map (\<lambda>x. (fst x, s)#snd x) 
                (zip (map (\<lambda>x. fst (hd (snd x))) clist) 
                     (map (\<lambda>x. tl (snd x)) clist))) =  ?clist"     
-    using map_clist by (auto intro: nth_equalityI)
+    using map_clist  by (auto intro: nth_equalityI) 
   then have "\<forall>i<length clist. clist!i =  (\<Gamma>,(map (\<lambda>x. (fst x, s)#snd x) 
                (zip xs 
                    (map (\<lambda>x. tl (snd x)) clist)))!i)" 

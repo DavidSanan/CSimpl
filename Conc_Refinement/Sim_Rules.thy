@@ -2394,12 +2394,12 @@ qed
   unfolding RGSim_pre_def by auto 
    
 type_synonym ('sc,'ss,'p,'f,'e) parallel_sim_formula =  
-   "(('sc,'p,'f,'e) com \<times>     (* c\<^sub>c *)
-     ('sc,'f) rel \<times> (* R\<^sub>c *)
-     ('sc,'f) rel \<times> (* G\<^sub>c *)
-     ('ss,'p,'f,'e) com \<times>     (* c\<^sub>s *)            
-     ('ss,'f) rel \<times> (* R\<^sub>s *)
-     ('ss,'f) rel \<times> (* G\<^sub>s *)
+   "(('sc,'p,'f,'e) com \<times>     
+     ('sc,'f) rel \<times> 
+     ('sc,'f) rel \<times> 
+     ('ss,'p,'f,'e) com \<times> 
+     ('ss,'f) rel \<times>
+     ('ss,'f) rel \<times>
      ('sc,'ss) invs \<times>
      ('sc,'ss) invs \<times>
      ('sc,'ss) invs
