@@ -3,3 +3,7 @@
 *.THY~
 *.ML~
 
+
+SPARCv8/SparcModel_MMU/word1\.thy
+
+SPARCv8/SparcModel_MMU/word_aux\.thy
