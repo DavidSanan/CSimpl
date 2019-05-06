@@ -5,8 +5,8 @@ session ConCSimpl = EmbSimpl +
   "HOL-Library"
   "HOL-Statespace"
   "HOL-Eisbach"
-  "Sep_Algebra"
-  "Actions"
+  (* "Sep_Algebra"
+  "Actions" *)
   theories
     LocalRG_HoareDef XVcgCon 
   document_files

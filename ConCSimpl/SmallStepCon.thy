@@ -296,17 +296,15 @@ inductive_cases stepc_Normal_elim_cases [cases set]:
  "\<Gamma>\<turnstile>\<^sub>c(Catch c1 c2,Normal s) \<rightarrow> u"
 
 
-text {* The final configuration is either of the form @{text "(Skip,_)"} for normal
+text \<open> The final configuration is either of the form @{text "(Skip,_)"} for normal
 termination, or @{term "(Throw,Normal s)"} in case the program was started in 
 a @{term "Normal"} state and terminated abruptly. The @{const "Abrupt"} state is not used to
 model abrupt termination, in contrast to the big-step semantics. Only if the
 program starts in an @{const "Abrupt"} states it ends in the same @{term "Abrupt"}
-state.*}
+state.\<close>
 
 definition final:: "('s,'p,'f,'e) config \<Rightarrow> bool" where
-"final cfg \<equiv> (fst cfg=Skip \<or> ((fst cfg=Throw) \<and> (\<exists>s. snd cfg=Normal s)))
-             (* ((fst cfg=Skip \<or> fst cfg=Throw) \<and> (\<exists>s. snd cfg=Normal s)) \<or> *) 
-             (*\<or> (\<exists>b c. (redex (fst cfg) = Await b c) \<and> (\<exists>s. snd cfg=Normal s \<and> s\<notin>b)) *)" 
+"final cfg \<equiv> (fst cfg=Skip \<or> ((fst cfg=Throw) \<and> (\<exists>s. snd cfg=Normal s)))"
 
 definition final_valid::"('s,'p,'f,'e) config \<Rightarrow> bool" where
 "final_valid cfg = ((fst cfg=Skip \<or> fst cfg=Throw) \<and> (\<exists>s. snd cfg=Normal s))"
@@ -8797,8 +8795,8 @@ proof -
    by auto   
   then have "(map (\<lambda>x. (fst x, s)#snd x) 
                (zip (map (\<lambda>x. fst (hd (snd x))) clist) 
-                    (map (\<lambda>x. tl (snd x)) clist))) =  ?clist" 
-    using map_clist  by (simp add: nth_equalityI)
+                    (map (\<lambda>x. tl (snd x)) clist))) =  ?clist"     
+    using map_clist by (auto intro: nth_equalityI)
   then have "\<forall>i<length clist. clist!i =  (\<Gamma>,(map (\<lambda>x. (fst x, s)#snd x) 
                (zip xs 
                    (map (\<lambda>x. tl (snd x)) clist)))!i)" 
