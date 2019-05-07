@@ -1871,21 +1871,17 @@ where "mul_instr instr \<equiv>
                           else (* Must be SMUL or SMULcc *)
                             (word_of_int ((sint rs1_val) * 
                                           (sint operand2)))::word64));
-    (* whether to use ucast or scast does not matter below. *)
-    y_val \<leftarrow> gets (\<lambda>s. ((ucast (result0 >> 32))::word32));
-    write_cpu y_val Y;
-    result \<leftarrow> gets (\<lambda>s. ((ucast result0)::word32));
-    rd_val \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win rd s));
-    new_rd_val \<leftarrow> gets (\<lambda>s. (if rd \<noteq> 0 then result else rd_val));
-    write_reg new_rd_val curr_win rd;
-    mul_instr_sub1 instr_name result
+    (* whether to use ucast or scast does not matter below. *)    
+    write_cpu (ucast (result0 >> 32)) Y;    
+    write_reg (ucast result0) curr_win rd;
+    mul_instr_sub1 instr_name (ucast result0)
   od"
 
 definition div_comp_temp_64bit :: "instruction \<Rightarrow> word64 \<Rightarrow> 
   virtua_address \<Rightarrow> word64"
 where "div_comp_temp_64bit i y_rs1 operand2 \<equiv> 
   if ((fst i) = arith_type UDIV) \<or> ((fst i) = arith_type UDIVcc) then 
-    (word_of_int ((uint y_rs1) div (uint operand2)))::word64
+    (word_of_int ((uint y_rs1) div (uint operand2)))
   else (* Must be SDIV or SDIVcc. *) 
     (* Due to Isabelle's rounding method is not nearest to zero, 
        we have to implement division in a different way. *)
@@ -1950,16 +1946,14 @@ where "div_comp instr rs1 rd operand2 \<equiv>
     rs1_val \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win rs1 s));
     
     y_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val Y s));
-    y_rs1 \<leftarrow> gets (\<lambda>s. ((word_cat y_val rs1_val)::word64));
+    y_rs1 \<leftarrow> gets (\<lambda>s. ((word_cat y_val rs1_val)));
     temp_64bit \<leftarrow> gets (\<lambda>s. (div_comp_temp_64bit instr y_rs1 operand2));
     (*result \<leftarrow>  gets (\<lambda>s. ((ucast temp_64bit)::word32));*)
-    temp_high32 \<leftarrow> gets (\<lambda>s. ((ucast (temp_64bit >> 32))::word32));
-    temp_high33 \<leftarrow> gets (\<lambda>s. ((ucast (temp_64bit >> 31))::word33));
+    temp_high32 \<leftarrow> gets (\<lambda>s. ((ucast (temp_64bit >> 32))));
+    temp_high33 \<leftarrow> gets (\<lambda>s. ((ucast (temp_64bit >> 31))));
     temp_V \<leftarrow> gets (\<lambda>s. (div_comp_temp_V instr temp_high32 temp_high33));
     result \<leftarrow> gets (\<lambda>s. (div_comp_result instr temp_V temp_64bit));
-    rd_val \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win rd s));
-    new_rd_val \<leftarrow> gets (\<lambda>s. (if rd \<noteq> 0 then result else rd_val));
-    write_reg new_rd_val curr_win rd;
+    write_reg result curr_win rd;
     div_write_new_val instr result temp_V 
   od"
 
