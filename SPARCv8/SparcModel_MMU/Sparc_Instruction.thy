@@ -1877,6 +1877,7 @@ where "mul_instr instr \<equiv>
     mul_instr_sub1 instr_name (ucast result0)
   od"
 
+
 definition div_comp_temp_64bit :: "instruction \<Rightarrow> word64 \<Rightarrow> 
   virtua_address \<Rightarrow> word64"
 where "div_comp_temp_64bit i y_rs1 operand2 \<equiv> 
@@ -1884,20 +1885,11 @@ where "div_comp_temp_64bit i y_rs1 operand2 \<equiv>
     (word_of_int ((uint y_rs1) div (uint operand2)))
   else (* Must be SDIV or SDIVcc. *) 
     (* Due to Isabelle's rounding method is not nearest to zero, 
-       we have to implement division in a different way. *)
-    let sop1 = sint y_rs1;
-        sop2 = sint operand2;
-        pop1 = abs sop1;
-        pop2 = abs sop2
-    in
-    if sop1 > 0 \<and> sop2 > 0 then 
-      (word_of_int (sop1 div sop2))
-    else if sop1 > 0 \<and> sop2 < 0 then
-      (word_of_int (- (sop1 div pop2)))
-    else if sop1 < 0 \<and> sop2 > 0 then
-      (word_of_int (- (pop1 div sop2)))
+       we have to implement division in a different way. *)   
+    if sgn  (sint y_rs1) \<noteq> sgn (sint operand2) then 
+      word_of_int (- (\<bar>sint y_rs1\<bar> div \<bar>sint operand2\<bar>))
     else (* sop1 < 0 \<and> sop2 < 0 *)
-      (word_of_int (pop1 div pop2))"
+      (word_of_int (uint y_rs1 div uint operand2))"
 
 definition div_comp_temp_V :: "instruction \<Rightarrow> word32 \<Rightarrow> word33 \<Rightarrow> word1"
 where "div_comp_temp_V i w32 w33 \<equiv> 
