@@ -1935,8 +1935,7 @@ definition div_comp :: "instruction \<Rightarrow> word5 \<Rightarrow> word5 \<Ri
 where "div_comp instr rs1 rd operand2 \<equiv>
   do
     curr_win \<leftarrow> get_curr_win();
-    rs1_val \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win rs1 s));
-    
+    rs1_val \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win rs1 s));    
     y_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val Y s));
     y_rs1 \<leftarrow> gets (\<lambda>s. ((word_cat y_val rs1_val)));
     temp_64bit \<leftarrow> gets (\<lambda>s. (div_comp_temp_64bit instr y_rs1 operand2));
@@ -1966,7 +1965,7 @@ where "div_instr instr \<equiv>
       od
     else
       div_comp instr rs1 rd operand2
-  od"
+  od"    
 
 definition ld_word0 :: "instruction \<Rightarrow> word32 \<Rightarrow> virtua_address \<Rightarrow>  word32"
 where "ld_word0 instr data_word address \<equiv>

@@ -1944,7 +1944,6 @@ lemma div_comp_udiv_div_y_0_wp:
   defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
   defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint op2)))"   
   defines "result \<sigma> \<equiv> ((ucast (temp_64bit \<sigma>))::word32)"
-defines "shift_31 v \<equiv> (ucast ((v::word32) >> 31))::word1" 
 shows  "\<lbrace> (\<lambda>\<sigma>. (fst t = arith_type UDIV \<and> ((ucast (((temp_64bit \<sigma>)::word64) >> 32))::word32) = 0 \<and>
                 Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>) \<rparr>))) \<rbrace>
  ((div_comp t rs1 rd op2)::(('a::len0) sparc_state, unit) nondet_monad) 
@@ -1960,7 +1959,6 @@ lemma div_comp_udiv_div_y_1_wp:
   defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
   defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint op2)))"   
   defines "result \<sigma> \<equiv> (0b11111111111111111111111111111111::word32)"
-defines "shift_31 v \<equiv> (ucast ((v::word32) >> 31))::word1" 
 shows  "\<lbrace> (\<lambda>\<sigma>. (fst t = arith_type UDIV \<and> ((ucast (((temp_64bit \<sigma>)::word64) >> 32))::word32)= 1 \<and>
                 Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>) \<rparr>))) \<rbrace>
  ((div_comp t rs1 rd op2)::(('a::len0) sparc_state, unit) nondet_monad) 
@@ -1970,13 +1968,87 @@ unfolding  CWP_def y_rs1_def Let_def   temp_64bit_def result_def div_comp_temp_6
   apply (wp add:  write_reg_wp get_curr_win_wp write_cpu_wp)     
   by  (auto simp add: cpu_reg_val_def)
 
+lemma div_comp_sdiv_div_y_0_dif_sign_wp:
+  fixes t rs1 rd op2
+  defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
+  defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
+  defines  "temp_64bit \<sigma> \<equiv> word_of_int (- (\<bar>sint  (y_rs1 \<sigma>)\<bar> div \<bar>sint op2\<bar>))"   
+  defines "result \<sigma> \<equiv> ((ucast (temp_64bit \<sigma>))::word32)"
+shows  "\<lbrace> (\<lambda>\<sigma>. fst t = arith_type SDIV \<and> (sgn (sint (y_rs1 \<sigma>)) \<noteq> sgn (sint op2)) \<and>
+                                      ((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and>
+                Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>) \<rparr>)) \<rbrace>
+ ((div_comp t rs1 rd op2)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+unfolding  CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def
+            div_comp_def  div_write_new_val_def  cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add:  write_reg_wp get_curr_win_wp write_cpu_wp)   
+  by  (auto simp add: cpu_reg_val_def)
+
+lemma div_comp_sdiv_div_y_1_dif_sign_wp:
+  fixes t rs1 rd op2
+  defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
+  defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
+  defines  "temp_64bit \<sigma> \<equiv> word_of_int (- (\<bar>sint  (y_rs1 \<sigma>)\<bar> div \<bar>sint op2\<bar>))"   
+  defines "result \<sigma> \<equiv> 0b01111111111111111111111111111111::word32"
+shows  "\<lbrace> (\<lambda>\<sigma>. fst t = arith_type SDIV \<and> (sgn (sint (y_rs1 \<sigma>)) \<noteq> sgn (sint op2)) \<and>
+                                      \<not>((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and>                                        
+                Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>) \<rparr>)) \<rbrace>
+ ((div_comp t rs1 rd op2)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+unfolding  CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def
+            div_comp_def  div_write_new_val_def  cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add:  write_reg_wp get_curr_win_wp write_cpu_wp)   
+  apply  (auto simp add: cpu_reg_val_def)
+  by (metis shiftr_0 ucast_0 word_neq_0_conv)
+
+lemma div_comp_sdiv_div_y_0_eq_sign_wp:
+  fixes t rs1 rd op2
+  defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
+  defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
+  defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint op2)))"   
+  defines "result \<sigma> \<equiv> ((ucast (temp_64bit \<sigma>))::word32)"
+shows  "\<lbrace> (\<lambda>\<sigma>. fst t = arith_type SDIV \<and> (sgn (sint (y_rs1 \<sigma>)) = sgn (sint op2)) \<and>
+                                      ((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and>
+                Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>) \<rparr>)) \<rbrace>
+ ((div_comp t rs1 rd op2)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+unfolding  CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def
+            div_comp_def  div_write_new_val_def  cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add:  write_reg_wp get_curr_win_wp write_cpu_wp)   
+  by  (auto simp add: cpu_reg_val_def)
+
+lemma div_comp_sdiv_div_y_1_eq_sign_wp:
+  fixes t rs1 rd op2
+  defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
+  defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
+  defines  "temp_64bit \<sigma> \<equiv>  (word_of_int ((uint (y_rs1 \<sigma>)) div (uint op2)))"   
+  defines "result \<sigma> \<equiv> 0b01111111111111111111111111111111::word32"
+shows  "\<lbrace> (\<lambda>\<sigma>. fst t = arith_type SDIV \<and> (sgn (sint (y_rs1 \<sigma>)) = sgn (sint op2)) \<and>
+                                      \<not>((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and> 
+                Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>) \<rparr>)) \<rbrace>
+ ((div_comp t rs1 rd op2)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+unfolding  CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def
+            div_comp_def  div_write_new_val_def  cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add:  write_reg_wp get_curr_win_wp write_cpu_wp)   
+  apply  (auto simp add: cpu_reg_val_def)
+  by (metis shiftr_0 ucast_0 word_neq_0_conv)
+
+
 lemma div_comp_udivcc_div_y_0_wp:
   fixes t rs1 rd op2
   defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
   defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
   defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint op2)))"   
   defines "result \<sigma> \<equiv> ((ucast (temp_64bit \<sigma>))::word32)"
-  defines "shift_31 v \<equiv> (ucast ((v::word32) >> 31))::word1" 
 defines "new_psr \<sigma>  \<equiv> (update_PSR_icc (ucast (result \<sigma> >> 31)) 
                                       (ucast (((((result \<sigma> + (NOT 0)) AND (NOT (result \<sigma>))))) >> ((size (result \<sigma>)) -1))) 
                                        0 0 ((cpu_reg \<sigma>) PSR))"
@@ -2010,6 +2082,96 @@ unfolding  CWP_def y_rs1_def Let_def   temp_64bit_def result_def div_comp_temp_6
   apply (wp add:  write_reg_wp get_curr_win_wp write_cpu_wp div_write_wp)     
   by  (auto simp add: cpu_reg_val_def)
 
+lemma div_comp_sdivcc_div_y_0_dif_sign_wp:
+  fixes t rs1 rd op2
+  defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
+  defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
+  defines  "temp_64bit \<sigma> \<equiv> word_of_int (- (\<bar>sint  (y_rs1 \<sigma>)\<bar> div \<bar>sint op2\<bar>))"   
+  defines "result \<sigma> \<equiv> ((ucast (temp_64bit \<sigma>))::word32)"
+defines "new_psr \<sigma>  \<equiv> (update_PSR_icc (ucast (result \<sigma> >> 31)) 
+                                      (ucast (((((result \<sigma> + (NOT 0)) AND (NOT (result \<sigma>))))) >> ((size (result \<sigma>)) -1))) 
+                                       0 0 ((cpu_reg \<sigma>) PSR))"
+shows  "\<lbrace> (\<lambda>\<sigma>. fst t = arith_type SDIVcc \<and> (sgn (sint (y_rs1 \<sigma>)) \<noteq> sgn (sint op2)) \<and>
+                                      ((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and>
+                Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>),
+                       cpu_reg:= (cpu_reg \<sigma>)(PSR:=(new_psr \<sigma>)) \<rparr>)) \<rbrace>
+ ((div_comp t rs1 rd op2)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+unfolding  CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def new_psr_def
+            div_comp_def    cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add:  write_reg_wp get_curr_win_wp write_cpu_wp div_write_wp)   
+  by  (auto simp add: cpu_reg_val_def)
+
+lemma div_comp_sdivcc_div_y_1_dif_sign_wp:
+  fixes t rs1 rd op2
+  defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
+  defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
+  defines  "temp_64bit \<sigma> \<equiv> word_of_int (- (\<bar>sint  (y_rs1 \<sigma>)\<bar> div \<bar>sint op2\<bar>))"   
+  defines "result \<sigma> \<equiv> 0b01111111111111111111111111111111::word32"
+defines "new_psr \<sigma>  \<equiv> (update_PSR_icc (ucast (result \<sigma> >> 31)) 
+                                      (ucast (((((result \<sigma> + (NOT 0)) AND (NOT (result \<sigma>))))) >> ((size (result \<sigma>)) -1))) 
+                                       1 0 ((cpu_reg \<sigma>) PSR))"
+shows  "\<lbrace> (\<lambda>\<sigma>. fst t = arith_type SDIVcc \<and> (sgn (sint (y_rs1 \<sigma>)) \<noteq> sgn (sint op2)) \<and>
+                                      \<not>((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and>                                        
+                Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>),
+                       cpu_reg:= (cpu_reg \<sigma>)(PSR:=(new_psr \<sigma>)) \<rparr>)) \<rbrace>
+ ((div_comp t rs1 rd op2)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+unfolding  CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def new_psr_def
+            div_comp_def    cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add:  write_reg_wp get_curr_win_wp write_cpu_wp div_write_wp)   
+  apply  (auto simp add: cpu_reg_val_def )
+  by (metis shiftr_0 ucast_def uint_eq_0 word_0_wi word_neq_0_conv)
+
+lemma div_comp_sdivcc_div_y_0_eq_sign_wp:
+  fixes t rs1 rd op2
+  defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
+  defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
+  defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint op2)))"   
+  defines "result \<sigma> \<equiv> ((ucast (temp_64bit \<sigma>))::word32)"
+  defines "new_psr \<sigma>  \<equiv> (update_PSR_icc (ucast (result \<sigma> >> 31)) 
+                                      (ucast (((((result \<sigma> + (NOT 0)) AND (NOT (result \<sigma>))))) >> ((size (result \<sigma>)) -1))) 
+                                       0 0 ((cpu_reg \<sigma>) PSR))"
+shows  "\<lbrace> (\<lambda>\<sigma>. fst t = arith_type SDIVcc \<and> (sgn (sint (y_rs1 \<sigma>)) = sgn (sint op2)) \<and>
+                                      ((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and>
+               Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>),
+                       cpu_reg:= (cpu_reg \<sigma>)(PSR:=(new_psr \<sigma>)) \<rparr>)) \<rbrace>
+ ((div_comp t rs1 rd op2)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+unfolding  CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def new_psr_def
+            div_comp_def    cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add:  write_reg_wp get_curr_win_wp write_cpu_wp div_write_wp)   
+  by  (auto simp add: cpu_reg_val_def)
+
+lemma div_comp_sdivcc_div_y_1_eq_sign_wp:
+  fixes t rs1 rd op2
+  defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
+  defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
+  defines  "temp_64bit \<sigma> \<equiv>  (word_of_int ((uint (y_rs1 \<sigma>)) div (uint op2)))"   
+  defines "result \<sigma> \<equiv> 0b01111111111111111111111111111111::word32"
+ defines "new_psr \<sigma>  \<equiv> (update_PSR_icc (ucast (result \<sigma> >> 31)) 
+                                      (ucast (((((result \<sigma> + (NOT 0)) AND (NOT (result \<sigma>))))) >> ((size (result \<sigma>)) -1))) 
+                                       1 0 ((cpu_reg \<sigma>) PSR))"
+shows  "\<lbrace> (\<lambda>\<sigma>. fst t = arith_type SDIVcc \<and> (sgn (sint (y_rs1 \<sigma>)) = sgn (sint op2)) \<and>
+                                      \<not>((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and> 
+               Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>),
+                       cpu_reg:= (cpu_reg \<sigma>)(PSR:=(new_psr \<sigma>)) \<rparr>)) \<rbrace>
+ ((div_comp t rs1 rd op2)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+unfolding  CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def new_psr_def
+            div_comp_def    cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add:  write_reg_wp get_curr_win_wp write_cpu_wp div_write_wp)   
+  apply  (auto simp add: cpu_reg_val_def )
+  by (metis shiftr_0 ucast_def uint_eq_0 word_0_wi word_neq_0_conv)
+
 lemma div_udiv_y_1_flag_0_wp:
   fixes t
   defines "rs1 \<equiv> get_operand_w5 ((snd t)!1)" and
@@ -2039,8 +2201,7 @@ lemma div_udiv_y_0_flag_0_wp:
   defines "op2 \<sigma> \<equiv> user_reg_val (CWP \<sigma>) (get_operand_w5 ((snd t)!2)) \<sigma>" 
   defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
   defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint (op2 \<sigma>))))"  
-  defines "result \<sigma> \<equiv>  ((ucast (temp_64bit \<sigma>))::word32)"
-defines "shift_31 v \<equiv> (ucast ((v::word32) >> 31))::word1" 
+  defines "result \<sigma> \<equiv>  ((ucast (temp_64bit \<sigma>))::word32)" 
 shows  "\<lbrace> (\<lambda>\<sigma>. (flag = 0 \<and> op2 \<sigma> \<noteq> 0 \<and> fst t = arith_type UDIV \<and> ((ucast (((temp_64bit \<sigma>)::word64) >> 32))::word32)= 0 \<and>
                 Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>) \<rparr>))) \<rbrace>
  ((div_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
@@ -2059,8 +2220,7 @@ lemma div_udiv_y_1_flag_1_wp:
   defines "op2 \<equiv> sign_ext13 (get_operand_simm13 (snd t!2))" 
   defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
   defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint op2)))" 
-  defines "result \<sigma> \<equiv> (0b11111111111111111111111111111111::word32)"
-defines "shift_31 v \<equiv> (ucast ((v::word32) >> 31))::word1" 
+  defines "result \<sigma> \<equiv> (0b11111111111111111111111111111111::word32)" 
 shows  "\<lbrace> (\<lambda>\<sigma>. (flag = 1 \<and> op2  \<noteq> 0 \<and> fst t = arith_type UDIV \<and> ((ucast (((temp_64bit \<sigma>)::word64) >> 32))::word32)= 1 \<and>
                 Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>) \<rparr>))) \<rbrace>
  ((div_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
@@ -2079,8 +2239,7 @@ lemma div_udiv_y_0_flag_1_wp:
   defines "op2 \<equiv> sign_ext13 (get_operand_simm13 (snd t!2))"  
   defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
   defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint op2)))"  
-  defines "result \<sigma> \<equiv>  ((ucast (temp_64bit \<sigma>))::word32)"
-defines "shift_31 v \<equiv> (ucast ((v::word32) >> 31))::word1" 
+  defines "result \<sigma> \<equiv>  ((ucast (temp_64bit \<sigma>))::word32)" 
 shows  "\<lbrace> (\<lambda>\<sigma>. (flag = 1 \<and> op2 \<noteq> 0 \<and> fst t = arith_type UDIV \<and> ((ucast (((temp_64bit \<sigma>)::word64) >> 32))::word32)= 0 \<and>
                 Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>) \<rparr>))) \<rbrace>
  ((div_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
@@ -2099,8 +2258,7 @@ lemma div_udivcc_y_1_flag_0_wp:
   defines "op2 \<sigma> \<equiv> user_reg_val (CWP \<sigma>) (get_operand_w5 ((snd t)!2)) \<sigma>" 
   defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
   defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint (op2 \<sigma>))))" 
-  defines "result \<sigma> \<equiv> (0b11111111111111111111111111111111::word32)"
-  defines "shift_31 v \<equiv> (ucast ((v::word32) >> 31))::word1" 
+  defines "result \<sigma> \<equiv> (0b11111111111111111111111111111111::word32)" 
 defines "new_psr \<sigma>  \<equiv> (update_PSR_icc (ucast (result \<sigma> >> 31)) 
                                       (ucast (((((result \<sigma> + (NOT 0)) AND (NOT (result \<sigma>))))) >> ((size (result \<sigma>)) -1))) 
                                        1 0 ((cpu_reg \<sigma>) PSR))"
@@ -2123,8 +2281,7 @@ lemma div_udivcc_y_0_flag_0_wp:
   defines "op2 \<sigma> \<equiv> user_reg_val (CWP \<sigma>) (get_operand_w5 ((snd t)!2)) \<sigma>" 
   defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
   defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint (op2 \<sigma>))))"  
-  defines "result \<sigma> \<equiv>  ((ucast (temp_64bit \<sigma>))::word32)"
-  defines "shift_31 v \<equiv> (ucast ((v::word32) >> 31))::word1" 
+  defines "result \<sigma> \<equiv>  ((ucast (temp_64bit \<sigma>))::word32)" 
 defines "new_psr \<sigma>  \<equiv> (update_PSR_icc (ucast (result \<sigma> >> 31)) 
                                       (ucast (((((result \<sigma> + (NOT 0)) AND (NOT (result \<sigma>))))) >> ((size (result \<sigma>)) -1))) 
                                        0 0 ((cpu_reg \<sigma>) PSR))"
@@ -2147,8 +2304,7 @@ lemma div_udivcc_y_1_flag_1_wp:
   defines "op2 \<equiv> sign_ext13 (get_operand_simm13 (snd t!2))" 
   defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
   defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint op2)))" 
-  defines "result \<sigma> \<equiv> (0b11111111111111111111111111111111::word32)"
-  defines "shift_31 v \<equiv> (ucast ((v::word32) >> 31))::word1" 
+  defines "result \<sigma> \<equiv> (0b11111111111111111111111111111111::word32)" 
 defines "new_psr \<sigma>  \<equiv> (update_PSR_icc (ucast (result \<sigma> >> 31)) 
                                       (ucast (((((result \<sigma> + (NOT 0)) AND (NOT (result \<sigma>))))) >> ((size (result \<sigma>)) -1))) 
                                        1 0 ((cpu_reg \<sigma>) PSR))"
@@ -2171,8 +2327,7 @@ lemma div_udivcc_y_0_flag_1_wp:
   defines "op2 \<equiv> sign_ext13 (get_operand_simm13 (snd t!2))"  
   defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
   defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint op2)))"  
-  defines "result \<sigma> \<equiv>  ((ucast (temp_64bit \<sigma>))::word32)"
-  defines "shift_31 v \<equiv> (ucast ((v::word32) >> 31))::word1" 
+  defines "result \<sigma> \<equiv>  ((ucast (temp_64bit \<sigma>))::word32)" 
 defines "new_psr \<sigma>  \<equiv> (update_PSR_icc (ucast (result \<sigma> >> 31)) 
                                       (ucast (((((result \<sigma> + (NOT 0)) AND (NOT (result \<sigma>))))) >> ((size (result \<sigma>)) -1))) 
                                        0 0 ((cpu_reg \<sigma>) PSR))"
@@ -2185,282 +2340,396 @@ unfolding  new_psr_def get_operand2_def rd_def flag_def CWP_def y_rs1_def Let_de
               div_write_new_val_def  cpu_reg_val_def div_instr_def    div_comp_temp_V_def div_comp_result_def rs1_def
   apply (wp add:  div_comp_udivcc_div_y_0_wp write_reg_wp raisetrap_wp get_curr_win_wp write_cpu_wp)     
   by  (auto simp add: cpu_reg_val_def uint_0_iff)
-value "(word_of_int ((uint (8::word4)) * (uint (8::word4))))::word8"
-lemma div_sdiv_y_1_flag_0_wp:
-  fixes t
-  defines "rs1 \<equiv> get_operand_w5 ((snd t)!1)" and
-          "rd \<equiv> get_operand_w5 ((snd t)!3)" and
-          "flag \<equiv> get_operand_flag (snd t!0)" 
-  defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
-  defines "op2 \<sigma> \<equiv> user_reg_val (CWP \<sigma>) (get_operand_w5 ((snd t)!2)) \<sigma>" 
-  defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
-  defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint (op2 \<sigma>))))" 
-  defines "result \<sigma> \<equiv> (0b11111111111111111111111111111111::word32)"
-defines "shift_31 v \<equiv> (ucast ((v::word32) >> 31))::word1" 
-shows  "\<lbrace> (\<lambda>\<sigma>. (flag = 0 \<and> op2 \<sigma> \<noteq> 0 \<and> fst t = arith_type SDIV \<and> ((ucast (((temp_64bit \<sigma>)::word64) >> 32))::word32)= 1 \<and>
-                Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>) \<rparr>))) \<rbrace>
- ((div_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
- \<lbrace> Q \<rbrace> "
-unfolding  get_operand2_def rd_def flag_def CWP_def y_rs1_def Let_def   temp_64bit_def result_def div_comp_temp_64bit_def op2_def
-              div_write_new_val_def  cpu_reg_val_def div_instr_def    div_comp_temp_V_def div_comp_result_def rs1_def
-  apply (wp add:  div_comp_udiv_div_y_1_wp write_reg_wp raisetrap_wp get_curr_win_wp write_cpu_wp)     
-  by  (auto simp add: cpu_reg_val_def)
 
-lemma div_sdiv_y_0_flag_0_wp:
-  fixes t
+
+lemma div_sdiv_div_y_0_dif_sign_flag_0_wp:
+  fixes t 
   defines "rs1 \<equiv> get_operand_w5 ((snd t)!1)" and
           "rd \<equiv> get_operand_w5 ((snd t)!3)" and
           "flag \<equiv> get_operand_flag (snd t!0)" 
   defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
-  defines "op2 \<sigma> \<equiv> user_reg_val (CWP \<sigma>) (get_operand_w5 ((snd t)!2)) \<sigma>" 
+  defines "op2 \<sigma>\<equiv> user_reg_val (CWP \<sigma>) (get_operand_w5 ((snd t)!2)) \<sigma>"
   defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
-  defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint (op2 \<sigma>))))"  
-  defines "result \<sigma> \<equiv>  ((ucast (temp_64bit \<sigma>))::word32)"
-defines "shift_31 v \<equiv> (ucast ((v::word32) >> 31))::word1" 
-shows  "\<lbrace> (\<lambda>\<sigma>. (flag = 0 \<and> op2 \<sigma> \<noteq> 0 \<and> fst t = arith_type SDIV \<and> ((ucast (((temp_64bit \<sigma>)::word64) >> 32))::word32)= 0 \<and>
-                Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>) \<rparr>))) \<rbrace>
+  defines  "temp_64bit \<sigma> \<equiv> word_of_int (- (\<bar>sint  (y_rs1 \<sigma>)\<bar> div \<bar>sint (op2 \<sigma>)\<bar>))"   
+  defines "result \<sigma> \<equiv> ((ucast (temp_64bit \<sigma>))::word32)"
+shows  "\<lbrace> (\<lambda>\<sigma>. flag = 0 \<and> op2 \<sigma> \<noteq> 0  \<and> fst t = arith_type SDIV \<and> (sgn (sint (y_rs1 \<sigma>)) \<noteq> sgn (sint (op2 \<sigma>))) \<and>
+                                      ((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and>
+                Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>) \<rparr>)) \<rbrace>
  ((div_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
  \<lbrace> Q \<rbrace> "
-unfolding  get_operand2_def rd_def flag_def CWP_def y_rs1_def Let_def   temp_64bit_def result_def div_comp_temp_64bit_def op2_def
-              div_write_new_val_def  cpu_reg_val_def div_instr_def    div_comp_temp_V_def div_comp_result_def rs1_def
-  apply (wp add:  div_comp_udiv_div_y_0_wp write_reg_wp raisetrap_wp get_curr_win_wp write_cpu_wp)     
+unfolding   op2_def get_operand2_def rd_def flag_def rs1_def CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def
+            div_instr_def  div_write_new_val_def  cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add: div_comp_sdiv_div_y_0_dif_sign_wp write_reg_wp get_curr_win_wp write_cpu_wp raisetrap_wp)   
   by  (auto simp add: cpu_reg_val_def uint_0_iff)
   
-lemma div_sdiv_y_1_flag_1_wp:
-  fixes t
-  defines "rs1 \<equiv> get_operand_w5 ((snd t)!1)" and
-          "rd \<equiv> get_operand_w5 ((snd t)!3)" and
-          "flag \<equiv> get_operand_flag (snd t!0)" 
-  defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
-  defines "op2 \<equiv> sign_ext13 (get_operand_simm13 (snd t!2))" 
-  defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
-  defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint op2)))" 
-  defines "result \<sigma> \<equiv> (0b11111111111111111111111111111111::word32)"
-defines "shift_31 v \<equiv> (ucast ((v::word32) >> 31))::word1" 
-shows  "\<lbrace> (\<lambda>\<sigma>. (flag = 1 \<and> op2  \<noteq> 0 \<and> fst t = arith_type SDIV \<and> ((ucast (((temp_64bit \<sigma>)::word64) >> 32))::word32)= 1 \<and>
-                Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>) \<rparr>))) \<rbrace>
- ((div_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
- \<lbrace> Q \<rbrace> "
-unfolding  get_operand2_def rd_def flag_def CWP_def y_rs1_def Let_def   temp_64bit_def result_def div_comp_temp_64bit_def op2_def
-              div_write_new_val_def  cpu_reg_val_def div_instr_def    div_comp_temp_V_def div_comp_result_def rs1_def
-  apply (wp add:  div_comp_udiv_div_y_1_wp write_reg_wp raisetrap_wp get_curr_win_wp write_cpu_wp)     
-  by  (auto simp add: cpu_reg_val_def)
 
-lemma div_sdiv_y_0_flag_1_wp:
-  fixes t
+lemma div_sdiv_div_y_1_dif_sign_flag_0_wp:
+   fixes t 
   defines "rs1 \<equiv> get_operand_w5 ((snd t)!1)" and
           "rd \<equiv> get_operand_w5 ((snd t)!3)" and
           "flag \<equiv> get_operand_flag (snd t!0)" 
   defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
-  defines "op2 \<equiv> sign_ext13 (get_operand_simm13 (snd t!2))"  
+  defines "op2 \<sigma>\<equiv> user_reg_val (CWP \<sigma>) (get_operand_w5 ((snd t)!2)) \<sigma>"
   defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
-  defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint op2)))"  
-  defines "result \<sigma> \<equiv>  ((ucast (temp_64bit \<sigma>))::word32)"
-defines "shift_31 v \<equiv> (ucast ((v::word32) >> 31))::word1" 
-shows  "\<lbrace> (\<lambda>\<sigma>. (flag = 1 \<and> op2 \<noteq> 0 \<and> fst t = arith_type SDIV \<and> ((ucast (((temp_64bit \<sigma>)::word64) >> 32))::word32)= 0 \<and>
-                Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>) \<rparr>))) \<rbrace>
- ((div_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+  defines  "temp_64bit \<sigma> \<equiv> word_of_int (- (\<bar>sint  (y_rs1 \<sigma>)\<bar> div \<bar>sint (op2 \<sigma>)\<bar>))"   
+  defines "result \<sigma> \<equiv> 0b01111111111111111111111111111111::word32"
+shows  "\<lbrace> (\<lambda>\<sigma>. flag = 0 \<and> op2 \<sigma> \<noteq> 0  \<and> fst t = arith_type SDIV \<and> (sgn (sint (y_rs1 \<sigma>)) \<noteq> sgn (sint (op2 \<sigma>))) \<and>
+                                      \<not>((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and>                                        
+                Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>) \<rparr>)) \<rbrace>
+  ((div_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
  \<lbrace> Q \<rbrace> "
-unfolding  get_operand2_def rd_def flag_def CWP_def y_rs1_def Let_def   temp_64bit_def result_def div_comp_temp_64bit_def op2_def
-              div_write_new_val_def  cpu_reg_val_def div_instr_def    div_comp_temp_V_def div_comp_result_def rs1_def
-  apply (wp add:  div_comp_udiv_div_y_0_wp write_reg_wp raisetrap_wp get_curr_win_wp write_cpu_wp)     
+unfolding   op2_def get_operand2_def rd_def flag_def rs1_def CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def
+            div_instr_def  div_write_new_val_def  cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add: div_comp_sdiv_div_y_1_dif_sign_wp write_reg_wp get_curr_win_wp write_cpu_wp raisetrap_wp)   
   by  (auto simp add: cpu_reg_val_def uint_0_iff)
 
-lemma div_sdivcc_y_1_flag_0_wp:
-  fixes t
+lemma div_sdiv_div_y_0_eq_sign_flag_0_wp:
+ fixes t 
   defines "rs1 \<equiv> get_operand_w5 ((snd t)!1)" and
           "rd \<equiv> get_operand_w5 ((snd t)!3)" and
           "flag \<equiv> get_operand_flag (snd t!0)" 
   defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
-  defines "op2 \<sigma> \<equiv> user_reg_val (CWP \<sigma>) (get_operand_w5 ((snd t)!2)) \<sigma>" 
+  defines "op2 \<sigma>\<equiv> user_reg_val (CWP \<sigma>) (get_operand_w5 ((snd t)!2)) \<sigma>"
   defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
-  defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint (op2 \<sigma>))))" 
-  defines "result \<sigma> \<equiv> (0b11111111111111111111111111111111::word32)"
-  defines "shift_31 v \<equiv> (ucast ((v::word32) >> 31))::word1" 
-defines "new_psr \<sigma>  \<equiv> (update_PSR_icc (ucast (result \<sigma> >> 31)) 
-                                      (ucast (((((result \<sigma> + (NOT 0)) AND (NOT (result \<sigma>))))) >> ((size (result \<sigma>)) -1))) 
-                                       1 0 ((cpu_reg \<sigma>) PSR))"
-shows  "\<lbrace> (\<lambda>\<sigma>. (flag = 0 \<and> op2 \<sigma> \<noteq> 0 \<and> fst t = arith_type SDIVcc \<and> ((ucast (((temp_64bit \<sigma>)::word64) >> 32))::word32)= 1 \<and>
-                Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>),
-                       cpu_reg:= (cpu_reg \<sigma>)(PSR:=(new_psr \<sigma>))  \<rparr>))) \<rbrace>
+  defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint (op2 \<sigma>))))"   
+  defines "result \<sigma> \<equiv> ((ucast (temp_64bit \<sigma>))::word32)"
+shows  "\<lbrace> (\<lambda>\<sigma>. flag = 0 \<and> op2 \<sigma> \<noteq> 0  \<and> fst t = arith_type SDIV \<and> (sgn (sint (y_rs1 \<sigma>)) = sgn (sint (op2 \<sigma>))) \<and>
+                                      ((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and>
+                Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>) \<rparr>)) \<rbrace>
  ((div_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
  \<lbrace> Q \<rbrace> "
-unfolding  get_operand2_def rd_def flag_def CWP_def y_rs1_def Let_def   temp_64bit_def result_def div_comp_temp_64bit_def op2_def
-              div_write_new_val_def  cpu_reg_val_def div_instr_def    div_comp_temp_V_def div_comp_result_def rs1_def new_psr_def
-  apply (wp add:   write_reg_wp raisetrap_wp get_curr_win_wp write_cpu_wp div_comp_udivcc_div_y_1_wp)     
-  by  (auto simp add: cpu_reg_val_def)
+unfolding   op2_def get_operand2_def rd_def flag_def rs1_def CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def
+            div_instr_def  div_write_new_val_def  cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add: div_comp_sdiv_div_y_0_eq_sign_wp write_reg_wp get_curr_win_wp write_cpu_wp raisetrap_wp)   
+  by  (auto simp add: cpu_reg_val_def uint_0_iff)
 
-lemma div_sdivcc_y_0_flag_0_wp:
-  fixes t
+lemma div_sdiv_div_y_1_eq_sign_flag_0_wp:
+  fixes t 
   defines "rs1 \<equiv> get_operand_w5 ((snd t)!1)" and
           "rd \<equiv> get_operand_w5 ((snd t)!3)" and
           "flag \<equiv> get_operand_flag (snd t!0)" 
   defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
-  defines "op2 \<sigma> \<equiv> user_reg_val (CWP \<sigma>) (get_operand_w5 ((snd t)!2)) \<sigma>" 
+  defines "op2 \<sigma>\<equiv> user_reg_val (CWP \<sigma>) (get_operand_w5 ((snd t)!2)) \<sigma>"
   defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
-  defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint (op2 \<sigma>))))"  
-  defines "result \<sigma> \<equiv>  ((ucast (temp_64bit \<sigma>))::word32)"
-  defines "shift_31 v \<equiv> (ucast ((v::word32) >> 31))::word1" 
+  defines  "temp_64bit \<sigma> \<equiv>  (word_of_int ((uint (y_rs1 \<sigma>)) div (uint (op2 \<sigma>))))"   
+  defines "result \<sigma> \<equiv> 0b01111111111111111111111111111111::word32"
+shows  "\<lbrace> (\<lambda>\<sigma>. flag = 0 \<and> op2 \<sigma> \<noteq> 0  \<and> fst t = arith_type SDIV \<and> (sgn (sint (y_rs1 \<sigma>)) = sgn (sint (op2 \<sigma>))) \<and>
+                                      \<not>((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and> 
+                Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>) \<rparr>)) \<rbrace>
+ ((div_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+unfolding   op2_def get_operand2_def rd_def flag_def rs1_def CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def
+            div_instr_def  div_write_new_val_def  cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add: div_comp_sdiv_div_y_1_eq_sign_wp write_reg_wp get_curr_win_wp write_cpu_wp raisetrap_wp)   
+  by  (auto simp add: cpu_reg_val_def uint_0_iff)
+
+
+lemma div_sdiv_div_y_0_dif_sign_flag_1_wp:
+  fixes t 
+  defines "rs1 \<equiv> get_operand_w5 ((snd t)!1)" and
+          "rd \<equiv> get_operand_w5 ((snd t)!3)" and
+          "flag \<equiv> get_operand_flag (snd t!0)" 
+  defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
+  defines "op2 \<equiv> sign_ext13 (get_operand_simm13 (snd t!2))"
+  defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
+  defines  "temp_64bit \<sigma> \<equiv> word_of_int (- (\<bar>sint  (y_rs1 \<sigma>)\<bar> div \<bar>sint op2\<bar>))"   
+  defines "result \<sigma> \<equiv> ((ucast (temp_64bit \<sigma>))::word32)"
+shows  "\<lbrace> (\<lambda>\<sigma>. flag = 1 \<and> op2  \<noteq> 0  \<and> fst t = arith_type SDIV \<and> (sgn (sint (y_rs1 \<sigma>)) \<noteq> sgn (sint op2)) \<and>
+                                      ((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and>
+                Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>) \<rparr>)) \<rbrace>
+ ((div_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+unfolding   op2_def get_operand2_def rd_def flag_def rs1_def CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def
+            div_instr_def  div_write_new_val_def  cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add: div_comp_sdiv_div_y_0_dif_sign_wp write_reg_wp get_curr_win_wp write_cpu_wp raisetrap_wp)   
+  by  (auto simp add: cpu_reg_val_def uint_0_iff)
+  
+
+lemma div_sdiv_div_y_1_dif_sign_flag_1_wp:
+   fixes t 
+  defines "rs1 \<equiv> get_operand_w5 ((snd t)!1)" and
+          "rd \<equiv> get_operand_w5 ((snd t)!3)" and
+          "flag \<equiv> get_operand_flag (snd t!0)" 
+  defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
+  defines "op2 \<equiv> sign_ext13 (get_operand_simm13 (snd t!2))"
+  defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
+  defines  "temp_64bit \<sigma> \<equiv> word_of_int (- (\<bar>sint  (y_rs1 \<sigma>)\<bar> div \<bar>sint op2\<bar>))"   
+  defines "result \<sigma> \<equiv> 0b01111111111111111111111111111111::word32"
+shows  "\<lbrace> (\<lambda>\<sigma>. flag = 1 \<and> op2 \<noteq> 0  \<and> fst t = arith_type SDIV \<and> (sgn (sint (y_rs1 \<sigma>)) \<noteq> sgn (sint op2)) \<and>
+                                      \<not>((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and>                                        
+                Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>) \<rparr>)) \<rbrace>
+  ((div_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+unfolding   op2_def get_operand2_def rd_def flag_def rs1_def CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def
+            div_instr_def  div_write_new_val_def  cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add: div_comp_sdiv_div_y_1_dif_sign_wp write_reg_wp get_curr_win_wp write_cpu_wp raisetrap_wp)   
+  by  (auto simp add: cpu_reg_val_def uint_0_iff)
+
+lemma div_sdiv_div_y_0_eq_sign_flag_1_wp:
+ fixes t 
+  defines "rs1 \<equiv> get_operand_w5 ((snd t)!1)" and
+          "rd \<equiv> get_operand_w5 ((snd t)!3)" and
+          "flag \<equiv> get_operand_flag (snd t!0)" 
+  defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
+  defines "op2 \<equiv> sign_ext13 (get_operand_simm13 (snd t!2))"
+  defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
+  defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint op2 )))"   
+  defines "result \<sigma> \<equiv> ((ucast (temp_64bit \<sigma>))::word32)"
+shows  "\<lbrace> (\<lambda>\<sigma>. flag = 1 \<and> op2  \<noteq> 0  \<and> fst t = arith_type SDIV \<and> (sgn (sint (y_rs1 \<sigma>)) = sgn (sint op2)) \<and>
+                                      ((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and>
+                Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>) \<rparr>)) \<rbrace>
+ ((div_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+unfolding   op2_def get_operand2_def rd_def flag_def rs1_def CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def
+            div_instr_def  div_write_new_val_def  cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add: div_comp_sdiv_div_y_0_eq_sign_wp write_reg_wp get_curr_win_wp write_cpu_wp raisetrap_wp)   
+  by  (auto simp add: cpu_reg_val_def uint_0_iff)
+
+lemma div_sdiv_div_y_1_eq_sign_flag_1_wp:
+  fixes t 
+  defines "rs1 \<equiv> get_operand_w5 ((snd t)!1)" and
+          "rd \<equiv> get_operand_w5 ((snd t)!3)" and
+          "flag \<equiv> get_operand_flag (snd t!0)" 
+  defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
+  defines "op2 \<equiv> sign_ext13 (get_operand_simm13 (snd t!2))"
+  defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
+  defines  "temp_64bit \<sigma> \<equiv>  (word_of_int ((uint (y_rs1 \<sigma>)) div (uint op2 )))"   
+  defines "result \<sigma> \<equiv> 0b01111111111111111111111111111111::word32"
+shows  "\<lbrace> (\<lambda>\<sigma>. flag = 1 \<and> op2  \<noteq> 0  \<and> fst t = arith_type SDIV \<and> (sgn (sint (y_rs1 \<sigma>)) = sgn (sint op2 )) \<and>
+                                      \<not>((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and> 
+                Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>) \<rparr>)) \<rbrace>
+ ((div_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+unfolding   op2_def get_operand2_def rd_def flag_def rs1_def CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def
+            div_instr_def  div_write_new_val_def  cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add: div_comp_sdiv_div_y_1_eq_sign_wp write_reg_wp get_curr_win_wp write_cpu_wp raisetrap_wp)   
+  by  (auto simp add: cpu_reg_val_def uint_0_iff)
+
+lemma div_sdivcc_div_y_0_dif_sign_flag_0_wp:
+  fixes t 
+  defines "rs1 \<equiv> get_operand_w5 ((snd t)!1)" and
+          "rd \<equiv> get_operand_w5 ((snd t)!3)" and
+          "flag \<equiv> get_operand_flag (snd t!0)" 
+  defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
+  defines "op2 \<sigma>\<equiv> user_reg_val (CWP \<sigma>) (get_operand_w5 ((snd t)!2)) \<sigma>"
+  defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
+  defines  "temp_64bit \<sigma> \<equiv> word_of_int (- (\<bar>sint  (y_rs1 \<sigma>)\<bar> div \<bar>sint (op2 \<sigma>)\<bar>))"   
+  defines "result \<sigma> \<equiv> ((ucast (temp_64bit \<sigma>))::word32)"
 defines "new_psr \<sigma>  \<equiv> (update_PSR_icc (ucast (result \<sigma> >> 31)) 
                                       (ucast (((((result \<sigma> + (NOT 0)) AND (NOT (result \<sigma>))))) >> ((size (result \<sigma>)) -1))) 
                                        0 0 ((cpu_reg \<sigma>) PSR))"
-shows  "\<lbrace> (\<lambda>\<sigma>. (flag = 0 \<and> op2 \<sigma> \<noteq> 0 \<and> fst t = arith_type SDIVcc \<and> ((ucast (((temp_64bit \<sigma>)::word64) >> 32))::word32)= 0 \<and>
+shows  "\<lbrace> (\<lambda>\<sigma>. flag = 0 \<and> op2 \<sigma> \<noteq> 0  \<and> fst t = arith_type SDIVcc \<and> (sgn (sint (y_rs1 \<sigma>)) \<noteq> sgn (sint (op2 \<sigma>))) \<and>
+                                      ((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and>
                 Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>),
-                       cpu_reg:= (cpu_reg \<sigma>)(PSR:=(new_psr \<sigma>))   \<rparr>))) \<rbrace>
+                       cpu_reg:= (cpu_reg \<sigma>)(PSR:=(new_psr \<sigma>)) \<rparr>)) \<rbrace>
  ((div_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
  \<lbrace> Q \<rbrace> "
-unfolding  new_psr_def get_operand2_def rd_def flag_def CWP_def y_rs1_def Let_def   temp_64bit_def result_def div_comp_temp_64bit_def op2_def
-              div_write_new_val_def  cpu_reg_val_def div_instr_def    div_comp_temp_V_def div_comp_result_def rs1_def
-  apply (wp add:  div_comp_udivcc_div_y_0_wp write_reg_wp raisetrap_wp get_curr_win_wp write_cpu_wp)     
+unfolding  new_psr_def op2_def get_operand2_def rd_def flag_def rs1_def CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def
+            div_instr_def  div_write_new_val_def  cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add: div_comp_sdivcc_div_y_0_dif_sign_wp write_reg_wp get_curr_win_wp write_cpu_wp raisetrap_wp)   
   by  (auto simp add: cpu_reg_val_def uint_0_iff)
   
-lemma div_sdivcc_y_1_flag_1_wp:
-  fixes t
+
+lemma div_sdivc_div_y_1_dif_sign_flag_0_wp:
+   fixes t 
   defines "rs1 \<equiv> get_operand_w5 ((snd t)!1)" and
           "rd \<equiv> get_operand_w5 ((snd t)!3)" and
           "flag \<equiv> get_operand_flag (snd t!0)" 
   defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
-  defines "op2 \<equiv> sign_ext13 (get_operand_simm13 (snd t!2))" 
+  defines "op2 \<sigma>\<equiv> user_reg_val (CWP \<sigma>) (get_operand_w5 ((snd t)!2)) \<sigma>"
   defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
-  defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint op2)))" 
-  defines "result \<sigma> \<equiv> (0b11111111111111111111111111111111::word32)"
-  defines "shift_31 v \<equiv> (ucast ((v::word32) >> 31))::word1" 
+  defines  "temp_64bit \<sigma> \<equiv> word_of_int (- (\<bar>sint  (y_rs1 \<sigma>)\<bar> div \<bar>sint (op2 \<sigma>)\<bar>))"   
+  defines "result \<sigma> \<equiv> 0b01111111111111111111111111111111::word32"
 defines "new_psr \<sigma>  \<equiv> (update_PSR_icc (ucast (result \<sigma> >> 31)) 
                                       (ucast (((((result \<sigma> + (NOT 0)) AND (NOT (result \<sigma>))))) >> ((size (result \<sigma>)) -1))) 
                                        1 0 ((cpu_reg \<sigma>) PSR))"
-shows  "\<lbrace> (\<lambda>\<sigma>. (flag = 1 \<and> op2  \<noteq> 0 \<and> fst t = arith_type SDIVcc \<and> ((ucast (((temp_64bit \<sigma>)::word64) >> 32))::word32)= 1 \<and>
+shows  "\<lbrace> (\<lambda>\<sigma>. flag = 0 \<and> op2 \<sigma> \<noteq> 0  \<and> fst t = arith_type SDIVcc \<and> (sgn (sint (y_rs1 \<sigma>)) \<noteq> sgn (sint (op2 \<sigma>))) \<and>
+                                      \<not>((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and>                                        
                 Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>),
-                       cpu_reg:= (cpu_reg \<sigma>)(PSR:=(new_psr \<sigma>))  \<rparr>))) \<rbrace>
+                       cpu_reg:= (cpu_reg \<sigma>)(PSR:=(new_psr \<sigma>)) \<rparr>)) \<rbrace>
  ((div_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
  \<lbrace> Q \<rbrace> "
-unfolding  new_psr_def get_operand2_def rd_def flag_def CWP_def y_rs1_def Let_def   temp_64bit_def result_def div_comp_temp_64bit_def op2_def
-              div_write_new_val_def  cpu_reg_val_def div_instr_def    div_comp_temp_V_def div_comp_result_def rs1_def
-  apply (wp add:  div_comp_udivcc_div_y_1_wp write_reg_wp raisetrap_wp get_curr_win_wp write_cpu_wp)     
-  by  (auto simp add: cpu_reg_val_def)
+unfolding  new_psr_def op2_def get_operand2_def rd_def flag_def rs1_def CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def
+            div_instr_def  div_write_new_val_def  cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add: div_comp_sdivcc_div_y_1_dif_sign_wp write_reg_wp get_curr_win_wp write_cpu_wp raisetrap_wp)   
+  by  (auto simp add: cpu_reg_val_def uint_0_iff)
 
-lemma div_sdivcc_y_0_flag_1_wp:
-  fixes t
+lemma div_sdivcc_div_y_0_eq_sign_flag_0_wp:
+ fixes t 
   defines "rs1 \<equiv> get_operand_w5 ((snd t)!1)" and
           "rd \<equiv> get_operand_w5 ((snd t)!3)" and
           "flag \<equiv> get_operand_flag (snd t!0)" 
   defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
-  defines "op2 \<equiv> sign_ext13 (get_operand_simm13 (snd t!2))"  
+  defines "op2 \<sigma>\<equiv> user_reg_val (CWP \<sigma>) (get_operand_w5 ((snd t)!2)) \<sigma>"
   defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
-  defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint op2)))"  
-  defines "result \<sigma> \<equiv>  ((ucast (temp_64bit \<sigma>))::word32)"
-  defines "shift_31 v \<equiv> (ucast ((v::word32) >> 31))::word1" 
+  defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint (op2 \<sigma>))))"   
+  defines "result \<sigma> \<equiv> ((ucast (temp_64bit \<sigma>))::word32)"
+  defines "new_psr \<sigma>  \<equiv> (update_PSR_icc (ucast (result \<sigma> >> 31)) 
+                                      (ucast (((((result \<sigma> + (NOT 0)) AND (NOT (result \<sigma>))))) >> ((size (result \<sigma>)) -1))) 
+                                       0 0 ((cpu_reg \<sigma>) PSR))"
+shows  "\<lbrace> (\<lambda>\<sigma>. flag = 0 \<and> op2 \<sigma> \<noteq> 0  \<and> fst t = arith_type SDIVcc \<and> (sgn (sint (y_rs1 \<sigma>)) = sgn (sint (op2 \<sigma>))) \<and>
+                                      ((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and>
+                Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>),
+                       cpu_reg:= (cpu_reg \<sigma>)(PSR:=(new_psr \<sigma>)) \<rparr>)) \<rbrace>
+ ((div_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+unfolding  new_psr_def op2_def get_operand2_def rd_def flag_def rs1_def CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def
+            div_instr_def  div_write_new_val_def  cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add: div_comp_sdivcc_div_y_0_eq_sign_wp write_reg_wp get_curr_win_wp write_cpu_wp raisetrap_wp)   
+  by  (auto simp add: cpu_reg_val_def uint_0_iff)
+
+lemma div_sdivcc_div_y_1_eq_sign_flag_0_wp:
+  fixes t 
+  defines "rs1 \<equiv> get_operand_w5 ((snd t)!1)" and
+          "rd \<equiv> get_operand_w5 ((snd t)!3)" and
+          "flag \<equiv> get_operand_flag (snd t!0)" 
+  defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
+  defines "op2 \<sigma>\<equiv> user_reg_val (CWP \<sigma>) (get_operand_w5 ((snd t)!2)) \<sigma>"
+  defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
+  defines  "temp_64bit \<sigma> \<equiv>  (word_of_int ((uint (y_rs1 \<sigma>)) div (uint (op2 \<sigma>))))"   
+  defines "result \<sigma> \<equiv> 0b01111111111111111111111111111111::word32"
+ defines "new_psr \<sigma>  \<equiv> (update_PSR_icc (ucast (result \<sigma> >> 31)) 
+                                      (ucast (((((result \<sigma> + (NOT 0)) AND (NOT (result \<sigma>))))) >> ((size (result \<sigma>)) -1))) 
+                                       1 0 ((cpu_reg \<sigma>) PSR))"
+shows  "\<lbrace> (\<lambda>\<sigma>. flag = 0 \<and> op2 \<sigma> \<noteq> 0  \<and> fst t = arith_type SDIVcc \<and> (sgn (sint (y_rs1 \<sigma>)) = sgn (sint (op2 \<sigma>))) \<and>
+                                      \<not>((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and> 
+              Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>),
+                       cpu_reg:= (cpu_reg \<sigma>)(PSR:=(new_psr \<sigma>)) \<rparr>)) \<rbrace>
+ ((div_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+unfolding  new_psr_def op2_def get_operand2_def rd_def flag_def rs1_def CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def
+            div_instr_def  div_write_new_val_def  cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add: div_comp_sdivcc_div_y_1_eq_sign_wp write_reg_wp get_curr_win_wp write_cpu_wp raisetrap_wp)   
+  by  (auto simp add: cpu_reg_val_def uint_0_iff)
+
+lemma div_sdivcc_div_y_0_dif_sign_flag_1_wp:
+  fixes t 
+  defines "rs1 \<equiv> get_operand_w5 ((snd t)!1)" and
+          "rd \<equiv> get_operand_w5 ((snd t)!3)" and
+          "flag \<equiv> get_operand_flag (snd t!0)" 
+  defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
+  defines "op2 \<equiv> sign_ext13 (get_operand_simm13 (snd t!2))"
+  defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
+  defines  "temp_64bit \<sigma> \<equiv> word_of_int (- (\<bar>sint  (y_rs1 \<sigma>)\<bar> div \<bar>sint op2\<bar>))"   
+  defines "result \<sigma> \<equiv> ((ucast (temp_64bit \<sigma>))::word32)"
 defines "new_psr \<sigma>  \<equiv> (update_PSR_icc (ucast (result \<sigma> >> 31)) 
                                       (ucast (((((result \<sigma> + (NOT 0)) AND (NOT (result \<sigma>))))) >> ((size (result \<sigma>)) -1))) 
                                        0 0 ((cpu_reg \<sigma>) PSR))"
-shows  "\<lbrace> (\<lambda>\<sigma>. (flag = 1 \<and> op2 \<noteq> 0 \<and> fst t = arith_type SDIVcc \<and> ((ucast (((temp_64bit \<sigma>)::word64) >> 32))::word32)= 0 \<and>
+shows  "\<lbrace> (\<lambda>\<sigma>. flag = 1 \<and> op2  \<noteq> 0  \<and> fst t = arith_type SDIVcc \<and> (sgn (sint (y_rs1 \<sigma>)) \<noteq> sgn (sint op2)) \<and>
+                                      ((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and>
                 Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>),
-                       cpu_reg:= (cpu_reg \<sigma>)(PSR:=(new_psr \<sigma>))  \<rparr>))) \<rbrace>
+                       cpu_reg:= (cpu_reg \<sigma>)(PSR:=(new_psr \<sigma>)) \<rparr>)) \<rbrace>
  ((div_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
  \<lbrace> Q \<rbrace> "
-unfolding  new_psr_def get_operand2_def rd_def flag_def CWP_def y_rs1_def Let_def   temp_64bit_def result_def div_comp_temp_64bit_def op2_def
-              div_write_new_val_def  cpu_reg_val_def div_instr_def    div_comp_temp_V_def div_comp_result_def rs1_def
-  apply (wp add:  div_comp_udivcc_div_y_0_wp write_reg_wp raisetrap_wp get_curr_win_wp write_cpu_wp)     
+unfolding  new_psr_def op2_def get_operand2_def rd_def flag_def rs1_def CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def
+            div_instr_def  div_write_new_val_def  cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add: div_comp_sdivcc_div_y_0_dif_sign_wp write_reg_wp get_curr_win_wp write_cpu_wp raisetrap_wp)   
+  by  (auto simp add: cpu_reg_val_def uint_0_iff)
+  
+
+lemma div_sdivc_div_y_1_dif_sign_flag_1_wp:
+   fixes t 
+  defines "rs1 \<equiv> get_operand_w5 ((snd t)!1)" and
+          "rd \<equiv> get_operand_w5 ((snd t)!3)" and
+          "flag \<equiv> get_operand_flag (snd t!0)" 
+  defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
+  defines "op2 \<equiv> sign_ext13 (get_operand_simm13 (snd t!2))"
+  defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
+  defines  "temp_64bit \<sigma> \<equiv> word_of_int (- (\<bar>sint  (y_rs1 \<sigma>)\<bar> div \<bar>sint op2\<bar>))"   
+  defines "result \<sigma> \<equiv> 0b01111111111111111111111111111111::word32"
+defines "new_psr \<sigma>  \<equiv> (update_PSR_icc (ucast (result \<sigma> >> 31)) 
+                                      (ucast (((((result \<sigma> + (NOT 0)) AND (NOT (result \<sigma>))))) >> ((size (result \<sigma>)) -1))) 
+                                       1 0 ((cpu_reg \<sigma>) PSR))"
+shows  "\<lbrace> (\<lambda>\<sigma>. flag = 1 \<and> op2 \<noteq> 0  \<and> fst t = arith_type SDIVcc \<and> (sgn (sint (y_rs1 \<sigma>)) \<noteq> sgn (sint op2)) \<and>
+                                      \<not>((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and>                                        
+                Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>),
+                       cpu_reg:= (cpu_reg \<sigma>)(PSR:=(new_psr \<sigma>)) \<rparr>)) \<rbrace>
+ ((div_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+unfolding  new_psr_def op2_def get_operand2_def rd_def flag_def rs1_def CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def
+            div_instr_def  div_write_new_val_def  cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add: div_comp_sdivcc_div_y_1_dif_sign_wp write_reg_wp get_curr_win_wp write_cpu_wp raisetrap_wp)   
   by  (auto simp add: cpu_reg_val_def uint_0_iff)
 
+lemma div_sdivcc_div_y_0_eq_sign_flag_1_wp:
+ fixes t 
+  defines "rs1 \<equiv> get_operand_w5 ((snd t)!1)" and
+          "rd \<equiv> get_operand_w5 ((snd t)!3)" and
+          "flag \<equiv> get_operand_flag (snd t!0)" 
+  defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
+  defines "op2 \<equiv> sign_ext13 (get_operand_simm13 (snd t!2))"
+  defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
+  defines  "temp_64bit \<sigma> \<equiv> (word_of_int ((uint (y_rs1 \<sigma>)) div (uint op2)))"   
+  defines "result \<sigma> \<equiv> ((ucast (temp_64bit \<sigma>))::word32)"
+  defines "new_psr \<sigma>  \<equiv> (update_PSR_icc (ucast (result \<sigma> >> 31)) 
+                                      (ucast (((((result \<sigma> + (NOT 0)) AND (NOT (result \<sigma>))))) >> ((size (result \<sigma>)) -1))) 
+                                       0 0 ((cpu_reg \<sigma>) PSR))"
+shows  "\<lbrace> (\<lambda>\<sigma>. flag = 1 \<and> op2  \<noteq> 0  \<and> fst t = arith_type SDIVcc \<and> (sgn (sint (y_rs1 \<sigma>)) = sgn (sint op2)) \<and>
+                                      ((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and>
+                Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>),
+                       cpu_reg:= (cpu_reg \<sigma>)(PSR:=(new_psr \<sigma>)) \<rparr>)) \<rbrace>
+ ((div_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+unfolding  new_psr_def op2_def get_operand2_def rd_def flag_def rs1_def CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def
+            div_instr_def  div_write_new_val_def  cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add: div_comp_sdivcc_div_y_0_eq_sign_wp write_reg_wp get_curr_win_wp write_cpu_wp raisetrap_wp)   
+  by  (auto simp add: cpu_reg_val_def uint_0_iff)
 
-definition div_comp_temp_64bit :: "instruction \<Rightarrow> word64 \<Rightarrow> 
-  virtua_address \<Rightarrow> word64"
-where "div_comp_temp_64bit i y_rs1 operand2 \<equiv> 
-  if ((fst i) = arith_type UDIV) \<or> ((fst i) = arith_type UDIVcc) then 
-    (word_of_int ((uint y_rs1) div (uint operand2)))::word64
-  else (* Must be SDIV or SDIVcc. *) 
-    (* Due to Isabelle's rounding method is not nearest to zero, 
-       we have to implement division in a different way. *)
-    let sop1 = sint y_rs1;
-        sop2 = sint operand2;
-        pop1 = abs sop1;
-        pop2 = abs sop2
-    in
-    if sop1 > 0 \<and> sop2 > 0 then 
-      (word_of_int (sop1 div sop2))
-    else if sop1 > 0 \<and> sop2 < 0 then
-      (word_of_int (- (sop1 div pop2)))
-    else if sop1 < 0 \<and> sop2 > 0 then
-      (word_of_int (- (pop1 div sop2)))
-    else (* sop1 < 0 \<and> sop2 < 0 *)
-      (word_of_int (pop1 div pop2))"
-
-definition div_comp_temp_V :: "instruction \<Rightarrow> word32 \<Rightarrow> word33 \<Rightarrow> word1"
-where "div_comp_temp_V i w32 w33 \<equiv> 
-  if ((fst i) = arith_type UDIV) \<or> ((fst i) = arith_type UDIVcc) then
-    if w32 = 0 then 0 else 1
-  else (* Must be SDIV or SDIVcc. *) 
-    if (w33 = 0) \<or> (w33 = (0b111111111111111111111111111111111::word33)) 
-    then 0 else 1"
-
-definition div_comp_result :: "instruction \<Rightarrow> word1 \<Rightarrow> word64 \<Rightarrow> word32"
-where "div_comp_result i temp_V temp_64bit \<equiv>
-  if temp_V = 1 then
-    if ((fst i) = arith_type UDIV) \<or> ((fst i) = arith_type UDIVcc) then
-      (0b11111111111111111111111111111111::word32)
-    else if (fst i) \<in> {arith_type SDIV,arith_type SDIVcc} then  
-      if temp_64bit > 0 then 
-        (0b01111111111111111111111111111111::word32)
-      else ((word_of_int (0 - (uint (0b10000000000000000000000000000000::word32))))::word32)
-    else ((ucast temp_64bit)::word32)
-  else ((ucast temp_64bit)::word32)"
-
-definition div_write_new_val :: "instruction \<Rightarrow> word32 \<Rightarrow> word1 \<Rightarrow> 
-  ('a::len0,unit) sparc_state_monad"
-where "div_write_new_val i result temp_V \<equiv>
-  if (fst i) \<in> {arith_type UDIVcc,arith_type SDIVcc} then
-  do
-    psr_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val PSR s));
-    new_n_val \<leftarrow> gets (\<lambda>s. ((ucast (result >> 31))::word1));
-    new_z_val \<leftarrow> gets (\<lambda>s. (if result = 0 then 1 else 0));
-    new_v_val \<leftarrow> gets (\<lambda>s. temp_V);
-    new_c_val \<leftarrow> gets (\<lambda>s. 0);
-    new_psr_val \<leftarrow> gets (\<lambda>s. (update_PSR_icc new_n_val 
-                                             new_z_val 
-                                             new_v_val 
-                                             new_c_val psr_val));
-    write_cpu new_psr_val PSR;
-    return ()
-  od
-  else return ()"
-
-definition div_comp :: "instruction \<Rightarrow> word5 \<Rightarrow> word5 \<Rightarrow> virtua_address \<Rightarrow>
-  ('a::len0,unit) sparc_state_monad"
-where "div_comp instr rs1 rd operand2 \<equiv>
-  do
-    curr_win \<leftarrow> get_curr_win();
-    rs1_val \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win rs1 s));
-    
-    y_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val Y s));
-    y_rs1 \<leftarrow> gets (\<lambda>s. ((word_cat y_val rs1_val)));
-    temp_64bit \<leftarrow> gets (\<lambda>s. (div_comp_temp_64bit instr y_rs1 operand2));
-    \<comment> \<open> result \<leftarrow>  gets (\<lambda>s. ((ucast temp_64bit)::word32));\<close>
-    temp_high32 \<leftarrow> gets (\<lambda>s. ((ucast (temp_64bit >> 32))));
-    temp_high33 \<leftarrow> gets (\<lambda>s. ((ucast (temp_64bit >> 31))));
-    temp_V \<leftarrow> gets (\<lambda>s. (div_comp_temp_V instr temp_high32 temp_high33));
-    result \<leftarrow> gets (\<lambda>s. (div_comp_result instr temp_V temp_64bit));    
-    write_reg result curr_win rd;
-    div_write_new_val instr result temp_V 
-  od"
-
-text {* Operational semantics for divide instructions. *}
-definition div_instr :: "instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"
-where "div_instr instr \<equiv>
-  let instr_name = fst instr;
-      op_list = snd instr;
-      rs1 = get_operand_w5 (op_list!1);
-      rd = get_operand_w5 (op_list!3)
-  in
-  do
-    operand2 \<leftarrow> gets (\<lambda>s. (get_operand2 op_list s));
-    if (uint operand2) = 0 then 
-      do
-        raise_trap division_by_zero;
-        return ()
-      od
-    else
-      div_comp instr rs1 rd operand2
-  od"
+lemma div_sdivcc_div_y_1_eq_sign_flag_1_wp:
+  fixes t 
+  defines "rs1 \<equiv> get_operand_w5 ((snd t)!1)" and
+          "rd \<equiv> get_operand_w5 ((snd t)!3)" and
+          "flag \<equiv> get_operand_flag (snd t!0)" 
+  defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
+  defines "op2 \<equiv> sign_ext13 (get_operand_simm13 (snd t!2))"
+  defines "y_rs1 \<sigma> \<equiv> (word_cat ((cpu_reg \<sigma>) Y) (user_reg_val (CWP \<sigma>)rs1 \<sigma>))::word64"  
+  defines  "temp_64bit \<sigma> \<equiv>  (word_of_int ((uint (y_rs1 \<sigma>)) div (uint op2)))"   
+  defines "result \<sigma> \<equiv> 0b01111111111111111111111111111111::word32"
+ defines "new_psr \<sigma>  \<equiv> (update_PSR_icc (ucast (result \<sigma> >> 31)) 
+                                      (ucast (((((result \<sigma> + (NOT 0)) AND (NOT (result \<sigma>))))) >> ((size (result \<sigma>)) -1))) 
+                                       1 0 ((cpu_reg \<sigma>) PSR))"
+shows  "\<lbrace> (\<lambda>\<sigma>. flag = 1 \<and> op2  \<noteq> 0  \<and> fst t = arith_type SDIVcc \<and> (sgn (sint (y_rs1 \<sigma>)) = sgn (sint op2)) \<and>
+                                      \<not>((((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 0) \<or> 
+                                             ((ucast (((temp_64bit \<sigma>)::word64) >> 31))::word33) = 
+                                                  (0b111111111111111111111111111111111::word33)) \<and> 
+              Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (result \<sigma>) (CWP \<sigma>) rd (user_reg \<sigma>),
+                       cpu_reg:= (cpu_reg \<sigma>)(PSR:=(new_psr \<sigma>)) \<rparr>)) \<rbrace>
+ ((div_instr t)::(('a::len0) sparc_state, unit) nondet_monad) 
+ \<lbrace> Q \<rbrace> "
+unfolding  new_psr_def op2_def get_operand2_def rd_def flag_def rs1_def CWP_def y_rs1_def Let_def  temp_64bit_def result_def div_comp_temp_64bit_def
+            div_instr_def  div_write_new_val_def  cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
+  apply (wp add: div_comp_sdivcc_div_y_1_eq_sign_wp write_reg_wp get_curr_win_wp write_cpu_wp raisetrap_wp)   
+  by  (auto simp add: cpu_reg_val_def uint_0_iff)
 
 definition ld_word0 :: "instruction \<Rightarrow> word32 \<Rightarrow> virtua_address \<Rightarrow>  word32"
 where "ld_word0 instr data_word address \<equiv>
