@@ -80,6 +80,12 @@ where
                     )
 "
 
+definition parallel_env::"('s,'p,'f) Semantic.body \<Rightarrow>('s,'p,'f,'e') body "
+  where
+"parallel_env \<Gamma> = (\<lambda>x. case (\<Gamma> x) of (Some t) \<Rightarrow> Some (parallel t)
+                                      | None \<Rightarrow> None)"
+
+
 lemma in_gamma_in_noawait_gamma:
     "\<forall>p. p\<in>dom (\<Gamma>\<^sub>\<not>\<^sub>a) \<longrightarrow> p\<in> dom \<Gamma>"
  by (simp add: domIff no_await_body_def option.case_eq_if) 
@@ -236,6 +242,22 @@ inductive_cases exec_Normal_elim_cases [cases set]:
 
 text{*Relation between Concurrent Semantics and Sequential semantics*}
 
+lemma exec_seq_parallel: 
+  assumes a0:"\<Gamma>\<turnstile>\<langle>bdy,s\<rangle> \<Rightarrow>  t"
+  shows "(parallel_env \<Gamma>)\<turnstile>\<^sub>p \<langle>parallel bdy,s\<rangle> \<Rightarrow>  t"
+  using a0
+proof(induct) 
+case (Call p bdy s t)
+  then show ?case by (simp add: SemanticCon.exec.Call parallel_env_def) 
+next
+  case (CallUndefined p s)
+  then show ?case
+    by (simp add: SemanticCon.exec.CallUndefined parallel_env_def)
+next
+  case (CatchMiss c\<^sub>1 s t c\<^sub>2)
+  then show ?case
+    using Semantic.isAbr_def SemanticCon.exec.CatchMiss SemanticCon.isAbrE by fastforce 
+qed(fastforce intro: exec.intros)+
 
 lemma exec_block: 
   "\<lbrakk>\<Gamma>\<turnstile>\<^sub>p\<langle>bdy,Normal (init s)\<rangle> \<Rightarrow>  Normal t; \<Gamma>\<turnstile>\<^sub>p\<langle>c s t,Normal (return s t)\<rangle> \<Rightarrow>  u\<rbrakk>
