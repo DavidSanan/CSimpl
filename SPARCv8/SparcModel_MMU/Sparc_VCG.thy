@@ -2705,6 +2705,7 @@ unfolding  new_psr_def op2_def get_operand2_def rd_def flag_def rs1_def CWP_def 
   apply (wp add: div_comp_sdivcc_div_y_0_eq_sign_wp write_reg_wp get_curr_win_wp write_cpu_wp raisetrap_wp)   
   by  (auto simp add: cpu_reg_val_def uint_0_iff)
 
+
 lemma div_sdivcc_div_y_1_eq_sign_flag_1_wp:
   fixes t 
   defines "rs1 \<equiv> get_operand_w5 ((snd t)!1)" and
