@@ -1013,13 +1013,13 @@ where
         \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> (Catch c1 c2) sat [p, R, G, q,a]"
 
 | Conseq: "\<forall>s \<in> p. 
-             (\<exists>p' R' G' q' a'.  
+             (\<exists>p' R' G' q' a' \<Theta>'.  
              (s\<in> p') \<and>
               R \<subseteq> R' \<and>            
              G' \<subseteq> G \<and>             
              q' \<subseteq> q \<and>
-             a' \<subseteq> a \<and>                        
-            (\<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> P sat [p', R', G', q',a']) ) 
+             a' \<subseteq> a \<and> \<Theta>' \<subseteq> \<Theta> \<and>                       
+            (\<Gamma>,\<Theta>'\<turnstile>\<^bsub>/F\<^esub> P sat [p', R', G', q',a']) ) 
             \<Longrightarrow> \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> P sat [p, R, G, q,a]"
 
 | Conj_post: " \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> P sat [p, R, G, q,a] \<Longrightarrow>
@@ -8390,26 +8390,26 @@ qed
 
 lemma Conseq_sound:
   "(\<forall>s\<in> p.
-       \<exists>p' R' G' q' a' I'.
+       \<exists>p' R' G' q' a' I' \<Theta>'.
           s \<in> p' \<and>
           R \<subseteq> R' \<and>            
           G' \<subseteq> G \<and>             
           q' \<subseteq> q \<and>
-          a' \<subseteq> a \<and>
-          \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> P sat [p',R', G', q',a'] \<and> 
-          (\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> P sat [p', R', G', q',a'])) \<Longrightarrow>
+          a' \<subseteq> a \<and> \<Theta>' \<subseteq> \<Theta> \<and>
+          \<Gamma>,\<Theta>' \<turnstile>\<^bsub>/F\<^esub> P sat [p',R', G', q',a'] \<and> 
+          (\<forall>n. \<Gamma>,\<Theta>' \<Turnstile>n\<^bsub>/F\<^esub> P sat [p', R', G', q',a'])) \<Longrightarrow>
   \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> P sat [p,R, G, q,a]" 
 proof -
   assume 
   a0: "(\<forall>s\<in> p.
-       \<exists>p' R' G' q' a' I'.
+       \<exists>p' R' G' q' a' I' \<Theta>'.
           s \<in> p' \<and>
           R \<subseteq> R' \<and>            
           G' \<subseteq> G \<and>             
           q' \<subseteq> q \<and>
-          a' \<subseteq> a \<and>
-          \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> P sat [p',R', G', q',a'] \<and> 
-          (\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> P sat [p', R', G', q',a']))"
+          a' \<subseteq> a \<and> \<Theta>' \<subseteq> \<Theta> \<and>
+          \<Gamma>,\<Theta>' \<turnstile>\<^bsub>/F\<^esub> P sat [p',R', G', q',a'] \<and> 
+          (\<forall>n. \<Gamma>,\<Theta>' \<Turnstile>n\<^bsub>/F\<^esub> P sat [p', R', G', q',a']))"
   {
     fix s
     assume all_call:"\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a]"
@@ -8435,29 +8435,29 @@ proof -
       then have "ns \<in> p" using a10 a11 unfolding assum_def cpn_def by fastforce
       then have ns:"ns\<in>p" by auto
       then have
-      "\<forall>s. s \<in> p \<longrightarrow> (\<exists>p' R' G' q' a' . (s\<in>p') \<and>
+      "\<forall>s. s \<in> p \<longrightarrow> (\<exists>p' R' G' q' a' \<Theta>'. (s\<in>p') \<and>
         R \<subseteq> R' \<and>            
         G' \<subseteq> G \<and>             
         q' \<subseteq> q \<and>
-        a' \<subseteq> a \<and>
-        (\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> P sat [p',R', G', q',a']) \<and> 
-        (\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> P sat [p', R', G', q',a']))" using a0 by auto
+        a' \<subseteq> a \<and> \<Theta>' \<subseteq> \<Theta> \<and>
+        (\<Gamma>,\<Theta>' \<turnstile>\<^bsub>/F\<^esub> P sat [p',R', G', q',a']) \<and> 
+        (\<forall>n. \<Gamma>,\<Theta>' \<Turnstile>n\<^bsub>/F\<^esub> P sat [p', R', G', q',a']))" using a0 by auto
       then have 
-       "ns \<in> p \<longrightarrow> (\<exists>p' R' G' q' a'. (ns \<in> p' ) \<and>
+       "ns \<in> p \<longrightarrow> (\<exists>p' R' G' q' a' \<Theta>'. (ns \<in> p' ) \<and>
         R \<subseteq> R' \<and>            
         G' \<subseteq> G \<and>             
         q' \<subseteq> q \<and>
-        a' \<subseteq> a \<and>
-        (\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> P sat [p',R', G', q',a']) \<and> 
-        (\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> P sat [p', R', G', q',a']))" apply (rule allE) by auto     
-     then obtain p' R' G' q' a' where
+        a' \<subseteq> a \<and> \<Theta>' \<subseteq> \<Theta> \<and>
+        (\<Gamma>,\<Theta>' \<turnstile>\<^bsub>/F\<^esub> P sat [p',R', G', q',a']) \<and> 
+        (\<forall>n. \<Gamma>,\<Theta>' \<Turnstile>n\<^bsub>/F\<^esub> P sat [p', R', G', q',a']))" apply (rule allE) by auto     
+     then obtain p' R' G' q' a' \<Theta>'   where
      rels:
        "ns \<in> p' \<and>
         R \<subseteq> R' \<and>            
         G' \<subseteq> G \<and>             
         q' \<subseteq> q \<and>
-        a' \<subseteq> a \<and>        
-        (\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> P sat [p', R', G', q',a'])" using ns by auto
+        a' \<subseteq> a \<and> \<Theta>' \<subseteq> \<Theta> \<and>       
+        (\<forall>n. \<Gamma>,\<Theta>' \<Turnstile>n\<^bsub>/F\<^esub> P sat [p', R', G', q',a'])" using ns by auto
       then have "s \<in>  Normal ` p'" using s by fastforce
       then have "(\<Gamma>,l) \<in> assum(p', R')"
         using a11 rels cp a11 c_prod assum_R_R'[of \<Gamma> l p R p' R'] 
@@ -9526,18 +9526,19 @@ lemma Conseq':"\<forall>s. s\<in>p \<longrightarrow>
                    (\<exists> Z. s\<in>p' Z \<and> (q' Z \<subseteq> q) \<and> (a' Z \<subseteq> a) \<and> (G' Z \<subseteq> G) \<and> (R \<subseteq> R' Z)))
               \<Longrightarrow>
               \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> P sat [p, R, G, q,a]"
-by (rule Conseq) meson
+  apply (rule Conseq)
+  by (meson order_refl)
 
-lemma conseq:"\<lbrakk>\<forall>Z. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> P sat [(p' Z), (R' Z), (G' Z), (q' Z),(a' Z)];
+lemma conseq:"\<lbrakk>\<forall>Z. \<Gamma>,\<Theta>'\<turnstile>\<^bsub>/F\<^esub> P sat [(p' Z), (R' Z), (G' Z), (q' Z),(a' Z)]; \<Theta>' \<subseteq> \<Theta> ;
               \<forall>s. s \<in> p \<longrightarrow> (\<exists> Z. s\<in>p' Z \<and> (q' Z \<subseteq> q) \<and> (a' Z \<subseteq> a) \<and> (G' Z \<subseteq> G) \<and> (R \<subseteq> R' Z))\<rbrakk>
               \<Longrightarrow>
                \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> P sat [p, R, G, q,a]"
-by (rule Conseq) meson
+by (rule Conseq) (meson order_refl)
 
 lemma conseqPrePost[trans]:
- "\<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> P sat [p', R', G', q',a'] \<Longrightarrow>
-  p\<subseteq>p' \<Longrightarrow> q' \<subseteq> q \<Longrightarrow> a' \<subseteq> a \<Longrightarrow> G' \<subseteq> G \<Longrightarrow> R \<subseteq> R' \<Longrightarrow>
-  \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> P sat [p, R, G, q,a]"
+ "\<Gamma>,\<Theta>'\<turnstile>\<^bsub>/F\<^esub> P sat [p', R', G', q',a'] \<Longrightarrow> \<Theta>' \<subseteq> \<Theta> \<Longrightarrow>
+  p\<subseteq>p' \<Longrightarrow> q' \<subseteq> q \<Longrightarrow> a' \<subseteq> a \<Longrightarrow> G' \<subseteq> G \<Longrightarrow> R \<subseteq> R' \<Longrightarrow> 
+  \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> P sat [p, R, G, q,a]"  
 by (rule conseq) auto
 
 lemma conseqPre[trans]:
