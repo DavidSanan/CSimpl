@@ -1,5 +1,5 @@
 theory ArincQueuing
-  imports "../../ArincMultiCoreState"
+  imports "../../ArincMultiCoreState" "Sep_Algebra.Separation_Algebra"
 begin
 subsection {* channel messages *}
 text {*

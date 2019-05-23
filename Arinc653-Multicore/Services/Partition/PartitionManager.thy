@@ -981,7 +981,7 @@ lemma set_partition_mode_exists_cold_warm_p:
             part_type ((the o partition_conf conf o current o schedule) (\<acute>locals!j)) = SYSTEM_PARTITION) \<and>
           part_mode (the (i_partition (\<acute>locals ! i)\<rightarrow>\<acute>partitions)) = in_p_mode (\<acute>locals ! j)))\<rbrace>,UNIV]"
   apply (rule conseqPrePost[OF 
-              inter_pre_post1[OF set_partition_mode_exists_cold_warm' set_partition_mode_eq_i_partition], of _ _ p p])
+              inter_pre_post1[OF set_partition_mode_exists_cold_warm' set_partition_mode_eq_i_partition], of _ _ _ p p])
   by auto                                                                          
 
 lemma exec_ivalid:"i < Sys_Config.procs conf \<Longrightarrow>
@@ -1600,7 +1600,7 @@ lemma set_partition_mode_i_not_cold_p:
   
   
 
-lemma execute_service:" i < Sys_Config.procs conf \<Longrightarrow>
+lemma execute_service':" i < Sys_Config.procs conf \<Longrightarrow>
   Sta P' R \<Longrightarrow> 
   \<forall>s. (Normal s, Normal s) \<in> G \<Longrightarrow>
   \<forall>n. Sta \<lbrace>evnt (\<acute>locals ! i) = n\<rbrace> R \<Longrightarrow>
@@ -1609,11 +1609,11 @@ lemma execute_service:" i < Sys_Config.procs conf \<Longrightarrow>
    P  \<subseteq> P' \<Longrightarrow> m = Get_Partition_Status \<or> m = Set_Partition_Mode \<Longrightarrow>
    P' \<inter> \<lbrace>evnt (\<acute>locals ! i) \<noteq> m\<rbrace> = {} \<Longrightarrow>
    \<Gamma> (m,i) = Some (f i) \<Longrightarrow>
-   \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> (f i) sat [P', R, G, Q, A] \<Longrightarrow>      
+   \<Gamma>,\<Theta>  \<turnstile>\<^bsub>/F\<^esub> (f i) sat [P', R, G, Q, A] \<Longrightarrow>      
     \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> execute_service i sat [P , R, G, Q, A]" 
 apply (rule conseqPre[of _ _ _ _ "P'"], auto)
   unfolding execute_service_def
-  apply (rule If, auto)
+   apply (rule If, auto)   
    apply (rule Call, auto intro: body )
     apply (rule Sta_intro,auto)                   
     apply (fastforce intro: conseqPre[of _ _ _ _ "P'"])
@@ -1627,6 +1627,36 @@ apply (rule conseqPre[of _ _ _ _ "P'"], auto)
    apply (cases m,auto)  apply (rule Call, auto intro: body ) 
     apply (simp add: LocalRG_HoareDef.Sta_def, fastforce)   
  apply (fastforce intro:  conseqPre[of _ _ _ _ "P'"] )   
+  by (fastforce intro: conseqPre[OF False_sat])
+
+lemma execute_service:" i < Sys_Config.procs conf \<Longrightarrow>
+  Sta P' R \<Longrightarrow> 
+  \<forall>s. (Normal s, Normal s) \<in> G \<Longrightarrow>
+  \<forall>n. Sta \<lbrace>evnt (\<acute>locals ! i) = n\<rbrace> R \<Longrightarrow>
+   \<forall>n. Sta (-\<lbrace>evnt (\<acute>locals ! i) = n\<rbrace>) R \<Longrightarrow>
+   Sta \<lbrace>False\<rbrace> R \<Longrightarrow>
+   P  \<subseteq> P' \<Longrightarrow> m = Get_Partition_Status \<or> m = Set_Partition_Mode \<Longrightarrow>
+   P' \<inter> \<lbrace>evnt (\<acute>locals ! i) \<noteq> m\<rbrace> = {} \<Longrightarrow>
+   \<Gamma> (m,i) = Some (f i) \<Longrightarrow>
+   \<Gamma>,\<Theta>  \<turnstile>\<^bsub>/F\<^esub> (f i) sat [P', R, G, Q, A] \<Longrightarrow>      
+    \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> execute_service i sat [P , R, G, Q, A]" 
+apply (rule conseqPre[of _ _ _ _ "P'"], auto)
+  unfolding execute_service_def
+   apply (rule If, auto)   
+apply (rule conseqPre[of _ _ _ _ "P'"], auto)
+    apply (rule CallRec, auto intro: body )    
+     apply (rule conseqPrePost[of _ _ _ _ "P'"], auto)
+          apply (fastforce intro: conseqPre[OF False_sat])         
+  apply (rule If, auto)  
+   apply (rule CallRec, auto intro: body )
+    apply (simp add: LocalRG_HoareDef.Sta_def, fastforce)                           
+    apply (fastforce intro: conseqPre[OF False_sat] conseqPre[of _ _ _ _ "P'"])
+   apply (rule Sta_intro,auto)
+           apply (rule If, auto)  
+    apply (simp add: LocalRG_HoareDef.Sta_def, fastforce)     
+apply (rule conseqPre[of _ _ _ _ "P'"], auto)
+   apply (cases m,auto)  apply (rule CallRec, auto intro: body )      
+     apply (rule conseqPrePost[of _ _ _ _ "P'"], auto)
   by (fastforce intro: conseqPre[OF False_sat])
 
 lemma cold_start_comp4:
@@ -1666,7 +1696,7 @@ lemma cold_start_comp4:
       \<lbrace>evnt (\<acute>locals ! i) = Set_Partition_Mode\<rbrace> \<inter>
         \<lbrace>part_exists \<acute>partitions p \<and> (i_partition (\<acute>locals ! i) = schedule (\<acute>locals ! i) \<or>
          part_type (the (partition_conf conf (schedule (\<acute>locals ! i)))) = SYSTEM_PARTITION) \<rbrace> \<inter>
-        \<lbrace>in_p_mode (\<acute>locals ! i) \<noteq> WARM_START\<rbrace>"], auto)     
+        \<lbrace>in_p_mode (\<acute>locals ! i) \<noteq> WARM_START\<rbrace>"], auto)                          
   apply (rule conseqPrePost[OF execute_service[OF _ _ _ _ _ _ _ _ _ _ set_partition_mode_i_exists_cold_warm[where p="p"], 
           where  m="Set_Partition_Mode" and P="Collect part_state_conf \<inter> 
       \<lbrace>i_partition (\<acute>locals ! i) = p \<and> (part_mode (the (p\<rightarrow>\<acute>partitions)) = COLD_START \<or>
