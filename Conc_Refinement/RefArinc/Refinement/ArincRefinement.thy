@@ -1,5 +1,5 @@
 theory ArincRefinement
-  imports "../Communication/Spec/ArincSpecQueue" "../Communication/Impl/ArincImp" "Conc_Refinement.Sim_Rules"
+  imports "../Communication/Spec/ArincSpecQueue" "../Communication/Impl/ArincImp" "CSim.Sim_Rules"
 begin
 
 lemma id_R_rtrancl_trancl:"\<forall>a. (a,a)\<in>R \<Longrightarrow> R\<^sup>*=R\<^sup>+"

@@ -1,4 +1,4 @@
-session ConCSimpl = EmbSimpl +
+session CSimpl = EmbSimpl +
   options [timeout=600]  
   sessions
   "EmbSimpl"

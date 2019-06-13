@@ -1,7 +1,7 @@
-session Conc_Refinement = ConCSimpl +
+session CSim = CSimpl +
   options [timeout=600]
   sessions
-    ConCSimpl
+    CSimpl
     EmbSimpl
   theories
     Sim_Rules (* "Case-Study/ArincImp" "Case-Study/ArincSpec" *)
@@ -10,7 +10,7 @@ session Conc_Refinement = ConCSimpl +
     "root.bib"
     "root.tex"	
 
-session ArincRef = Conc_Refinement +
+session ArincRef = CSim +
  options [timeout=600]
   sessions
     "HOL-Eisbach"
