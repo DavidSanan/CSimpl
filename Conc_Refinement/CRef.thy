@@ -936,7 +936,7 @@ where
               (\<exists>\<Sigma>' c\<^sub>s'. (\<sigma>',\<Sigma>')\<in>\<alpha>\<^sub>x \<and> (\<Gamma>\<^sub>s\<turnstile>\<^sub>c (c\<^sub>s,\<Sigma>) \<rightarrow>\<^sub>\<tau>\<^sup>* (c\<^sub>s', \<Sigma>')  \<or> (\<exists>v. e = Some v \<and>  \<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>v (c\<^sub>s, \<Sigma>) \<rightarrow>\<^sup>+ (c\<^sub>s',\<Sigma>') )) \<and>
                         (\<sigma>, \<sigma>')\<in>G\<^sub>c \<and>
                         (\<Gamma>\<^sub>c,(c\<^sub>c', \<sigma>'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s',  \<Sigma>'),R\<^sub>s,G\<^sub>s));
-           (* Program finished in not normal *)
+           (* Program finished in not normal *) 
             (\<forall>\<sigma>n. \<sigma> \<noteq> Normal \<sigma>n) \<and> c\<^sub>c = Skip \<longrightarrow> 
               (\<exists>\<Sigma>'. \<Gamma>\<^sub>s\<turnstile>\<^sub>c (c\<^sub>s,\<Sigma>) \<rightarrow>\<^sub>\<tau>\<^sup>* (Skip, \<Sigma>') \<and> (\<sigma>,\<Sigma>')\<in>\<alpha>\<^sub>x)                       
           \<rbrakk> \<Longrightarrow> (\<Gamma>\<^sub>c,(c\<^sub>c,\<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s,\<Sigma>),R\<^sub>s,G\<^sub>s)"
@@ -1231,8 +1231,8 @@ where
               (\<sigma>n', \<Sigma>n')\<in>\<alpha> \<and> (((\<sigma>,Normal \<sigma>n'),(\<Sigma>, Normal \<Sigma>n')) \<in> (G\<^sub>c,G\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and>  
                 (\<Gamma>\<^sub>c,(c\<^sub>c',Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s',Normal \<Sigma>n'),R\<^sub>s,G\<^sub>s));           
            (* Environment transition *)
-           (\<forall>\<sigma>' \<Sigma>'. (((\<sigma>,\<sigma>'),(\<Sigma>,\<Sigma>')) \<in> (R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and> (\<sigma>',\<Sigma>')\<in>\<alpha>\<^sub>x \<longrightarrow> 
-               (\<Gamma>\<^sub>c,(c\<^sub>c,\<sigma>'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s,\<Sigma>'),R\<^sub>s,G\<^sub>s));
+           (\<forall>\<sigma>'. (\<sigma>,\<sigma>')\<in>R\<^sub>c \<longrightarrow> (\<exists>\<Sigma>'. (((\<sigma>,\<sigma>'),(\<Sigma>,\<Sigma>')) \<in> (R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and> (\<sigma>',\<Sigma>')\<in>\<alpha>\<^sub>x \<and> 
+               (\<Gamma>\<^sub>c,(c\<^sub>c,\<sigma>'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s,\<Sigma>'),R\<^sub>s,G\<^sub>s)));
            (* Program finished in normal termination*)
              \<forall>\<sigma>n. \<sigma> = Normal \<sigma>n \<and>  (\<forall>i<length c\<^sub>c. c\<^sub>c!i = Skip) \<and> 0 < length c\<^sub>c \<longrightarrow> 
               (\<exists>\<Sigma>n' c\<^sub>s'. (((\<sigma>, \<sigma>),(\<Sigma>, Normal \<Sigma>n')) \<in> (G\<^sub>c,G\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and> 
@@ -1279,12 +1279,29 @@ lemma dest_SIM_tau_step:
               (((\<sigma>,Normal \<sigma>n'),(\<Sigma>, Normal \<Sigma>n')) \<in> (G\<^sub>c,G\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and>
              (\<Gamma>\<^sub>c,(c\<^sub>c',Normal \<sigma>n'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s',Normal \<Sigma>n'),R\<^sub>s,G\<^sub>s)"
   by (erule par_sim_elim_cases,auto)
-        
+
+definition in_rel :: "('b, 'f) rel \<Rightarrow> ('a, 'b) invs \<Rightarrow> ('a,'f) rel"
+  where "in_rel r \<alpha> = {(\<sigma>, \<sigma>'). (\<forall>\<sigma>n \<sigma>n'. \<sigma> = Normal \<sigma>n \<and> \<sigma>' = Normal \<sigma>n' \<longrightarrow> (\<forall>\<Sigma>n. (\<sigma>n, \<Sigma>n)\<in>\<alpha> \<longrightarrow> (\<exists>\<Sigma>n'.  (\<sigma>n',\<Sigma>n')\<in>\<alpha> \<and> (Normal \<Sigma>n, Normal \<Sigma>n')\<in>r))) \<and> 
+                                   (\<forall>\<sigma>n \<sigma>n'. \<not>(\<sigma> = Normal \<sigma>n \<and> \<sigma>' = Normal \<sigma>n') \<longrightarrow> True)}"
+
+lemma in_rel_env:"(\<sigma>,\<sigma>')\<in>R\<^sub>c \<Longrightarrow> R\<^sub>c \<subseteq> \<alpha>\<^sub>x \<Longrightarrow>
+       R\<^sub>c \<subseteq>  in_rel (R\<^sub>s\<^sup>*) \<alpha> \<Longrightarrow> 
+       (\<sigma>,\<Sigma>)\<in>\<alpha>\<^sub>x \<Longrightarrow>  R\<^sub>s \<subseteq> \<alpha>\<^sub>x \<Longrightarrow>
+       (\<forall>\<sigma>n. \<sigma> = Normal \<sigma>n  \<longrightarrow> (\<exists>\<Sigma>n. \<Sigma> = Normal \<Sigma>n \<and> (\<sigma>n,\<Sigma>n) \<in> \<alpha>)) \<Longrightarrow> 
+       \<exists>\<Sigma>'. (((\<sigma>,\<sigma>'),(\<Sigma>,\<Sigma>')) \<in> (R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and> (\<sigma>',\<Sigma>')\<in>\<alpha>\<^sub>x"
+unfolding in_rel_def related_transitions_def
+  apply (cases "\<exists>\<sigma>n. \<sigma> = Normal \<sigma>n", auto)
+  apply (smt Normal_alpha Pair_inject alpha_x_assoc alpha_x_tran_clos case_prodE mem_Collect_eq set_rev_mp xstate.inject(1))
+  by (metis (no_types, lifting) Normal_alpha2 alpha_x_assoc rtrancl.rtrancl_refl subsetCE)
+  
+  
+
 lemma dest_SIM_env_step:  
   "(\<Gamma>\<^sub>c,(c\<^sub>c,\<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s,\<Sigma>),R\<^sub>s,G\<^sub>s) \<Longrightarrow>
-   (((\<sigma>,\<sigma>'),(\<Sigma>,\<Sigma>')) \<in> (R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and> (\<sigma>',\<Sigma>')\<in>\<alpha>\<^sub>x \<Longrightarrow>
-   (\<Gamma>\<^sub>c,(c\<^sub>c,\<sigma>'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s,\<Sigma>'),R\<^sub>s,G\<^sub>s)"
+   (\<sigma>,\<sigma>')\<in>R\<^sub>c \<Longrightarrow> (\<exists>\<Sigma>'. (((\<sigma>,\<sigma>'),(\<Sigma>,\<Sigma>')) \<in> (R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and> (\<sigma>',\<Sigma>')\<in>\<alpha>\<^sub>x \<and> 
+                  (\<Gamma>\<^sub>c,(c\<^sub>c,\<sigma>'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s,\<Sigma>'),R\<^sub>s,G\<^sub>s))"
   by (erule par_sim_elim_cases,auto)
+
     
  lemma dest_SIM_skip_term:
   "(\<Gamma>\<^sub>c,(c\<^sub>c,\<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s,\<Sigma>),R\<^sub>s,G\<^sub>s) \<Longrightarrow>
@@ -1663,9 +1680,6 @@ next
 qed
   
 
-
-
-   
 lemma l_append:
   assumes 
       a0:"i<length l" 
@@ -2326,15 +2340,12 @@ next case Stuck
     unfolding alpha_xstate_def related_transitions_def by blast
 qed
 
-definition in_rel :: "('b, 'f) rel \<Rightarrow> ('a, 'b) invs \<Rightarrow> ('a,'f) rel"
-  where "in_rel r \<alpha> = {(\<sigma>, \<sigma>'). (\<forall>\<sigma>n \<sigma>n'. \<sigma> = Normal \<sigma>n \<and> \<sigma>' = Normal \<sigma>n' \<longrightarrow> (\<forall>\<Sigma>n. (\<sigma>n, \<Sigma>n)\<in>\<alpha> \<longrightarrow> (\<exists>\<Sigma>n'.  (\<sigma>n',\<Sigma>n')\<in>\<alpha> \<and> (Normal \<Sigma>n, Normal \<Sigma>n')\<in>r))) \<and> 
-                                   (\<forall>\<sigma>n \<sigma>n'. \<not>(\<sigma> = Normal \<sigma>n \<and> \<sigma>' = Normal \<sigma>n') \<longrightarrow> True)}"
 
 
 lemma SIM_env:  
   assumes 
   a0:"(\<Gamma>\<^sub>c,(c\<^sub>c,\<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s,\<Sigma>),R\<^sub>s,G\<^sub>s)" and
-  a1:"(\<sigma>,\<sigma>') \<in> R\<^sub>c" and a1':"R\<^sub>c \<subseteq>  in_rel (R\<^sub>s\<^sup>*) \<alpha>" and
+  a1:"(\<sigma>,\<sigma>') \<in> R\<^sub>c" and 
   a2:"\<Gamma>\<turnstile>\<^sub>p (c\<^sub>c, \<sigma>) \<rightarrow>\<^sub>e (c'\<^sub>c, \<sigma>')"
 shows "\<exists>\<Sigma>' l\<^sub>s. (\<Gamma>\<^sub>c,(c\<^sub>c,\<sigma>'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s,\<Sigma>'),R\<^sub>s,G\<^sub>s) \<and> (\<Gamma>\<^sub>s,l\<^sub>s) \<in>par_cp\<^sub>e \<Gamma>\<^sub>s c\<^sub>s \<Sigma> \<and> last l\<^sub>s = (c\<^sub>s,\<Sigma>') "
 proof- 
@@ -2344,11 +2355,13 @@ proof-
   moreover obtain \<sigma>n \<sigma>n' where \<sigma>n:"\<sigma>=Normal \<sigma>n \<and> \<sigma>' = Normal \<sigma>n' " using a2
     by (meson step_pe_elim_cases)
   then obtain \<Sigma>n where \<Sigma>n:"\<Sigma>=Normal \<Sigma>n \<and> (\<sigma>n,\<Sigma>n)\<in>\<alpha>" using a0
-    using dest_SIM_alpha by blast 
-  moreover obtain \<Sigma>n' where "(\<sigma>n', \<Sigma>n') \<in> \<alpha> \<and> (Normal \<Sigma>n, Normal \<Sigma>n') \<in> R\<^sub>s\<^sup>*"
-  using \<sigma>n a1' a1 \<Sigma>n unfolding in_rel_def by fastforce     
-  then have "(\<Gamma>\<^sub>c,(c\<^sub>c,\<sigma>'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s,Normal \<Sigma>n'),R\<^sub>s,G\<^sub>s)" 
-    using \<sigma>n \<Sigma>n a1 a0 dest_SIM_env_step[OF a0] unfolding related_transitions_def alpha_xstate_def by auto
+    using dest_SIM_alpha by blast   
+  then obtain \<Sigma>' where "(((\<sigma>,\<sigma>'),(\<Sigma>,\<Sigma>')) \<in> (R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and> (\<sigma>',\<Sigma>')\<in>\<alpha>\<^sub>x \<and> 
+                  (\<Gamma>\<^sub>c,(c\<^sub>c,\<sigma>'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s,\<Sigma>'),R\<^sub>s,G\<^sub>s)" 
+    using \<sigma>n \<Sigma>n a1 a0 dest_SIM_env_step[OF a0] 
+    by blast
+  moreover obtain \<Sigma>n' where "\<Sigma>' = Normal \<Sigma>n'"
+    using \<sigma>n calculation(2) dest_SIM_alpha by blast
   moreover have "\<exists>l\<^sub>s. (\<Gamma>\<^sub>s,l\<^sub>s) \<in>par_cp\<^sub>e \<Gamma>\<^sub>s c\<^sub>s \<Sigma> \<and> last l\<^sub>s = (c\<^sub>s,Normal \<Sigma>n')"    
   proof-
     have x: "\<Gamma>\<^sub>s\<turnstile>\<^sub>p (c\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>e\<^sup>* (c\<^sub>s, Normal \<Sigma>n')"
@@ -2362,7 +2375,7 @@ qed
 lemma SIM_env1:  
   assumes 
   a0:"(\<Gamma>\<^sub>c,(c\<^sub>c,\<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s,\<Sigma>),R\<^sub>s,G\<^sub>s)" and
-  a1:"(\<sigma>,\<sigma>') \<in> R\<^sub>c" and a1':"R\<^sub>c \<subseteq>  in_rel (R\<^sub>s\<^sup>*) \<alpha>" and
+  a1:"(\<sigma>,\<sigma>') \<in> R\<^sub>c" and 
   a2:"\<Gamma>\<turnstile>\<^sub>p (c\<^sub>c, \<sigma>) \<rightarrow>\<^sub>e (c'\<^sub>c, \<sigma>')" and a3:"\<forall>\<Sigma>. (\<Sigma>,\<Sigma>)\<in>R\<^sub>s" and a4:"R\<^sub>s\<subseteq>\<alpha>\<^sub>x"
 shows "\<exists>\<Sigma>' l\<^sub>s. (\<Gamma>\<^sub>c,(c\<^sub>c,\<sigma>'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s,\<Sigma>'),R\<^sub>s,G\<^sub>s) \<and>
                (\<forall>i. Suc i<length l\<^sub>s \<longrightarrow> 
@@ -2378,10 +2391,16 @@ proof-
     by (meson step_pe_elim_cases)
   then obtain \<Sigma>n where \<Sigma>n:"\<Sigma>=Normal \<Sigma>n \<and> (\<sigma>n,\<Sigma>n)\<in>\<alpha>" using a0
     using dest_SIM_alpha by blast 
-  moreover obtain \<Sigma>n' where "(\<sigma>n', \<Sigma>n') \<in> \<alpha>" and \<Sigma>:"(Normal \<Sigma>n, Normal \<Sigma>n') \<in> R\<^sub>s\<^sup>*"
-  using \<sigma>n a1' a1 \<Sigma>n unfolding in_rel_def by fastforce     
-  then have "(\<Gamma>\<^sub>c,(c\<^sub>c,\<sigma>'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s,Normal \<Sigma>n'),R\<^sub>s,G\<^sub>s)" 
-    using \<sigma>n \<Sigma>n a1 a0 dest_SIM_env_step[OF a0] unfolding related_transitions_def alpha_xstate_def by auto
+  moreover obtain \<Sigma>' where "(((\<sigma>,\<sigma>'),(\<Sigma>,\<Sigma>')) \<in> (R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<and> (\<sigma>',\<Sigma>')\<in>\<alpha>\<^sub>x \<and> 
+                  (\<Gamma>\<^sub>c,(c\<^sub>c,\<sigma>'),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s,\<Sigma>'),R\<^sub>s,G\<^sub>s)" 
+    using \<sigma>n \<Sigma>n a1 a0 dest_SIM_env_step[OF a0] 
+    by blast
+  moreover obtain \<Sigma>n' where "\<Sigma>' = Normal \<Sigma>n'"
+    using \<sigma>n calculation dest_SIM_alpha by blast
+  moreover have "(\<sigma>n', \<Sigma>n') \<in> \<alpha>" and \<Sigma>:"(Normal \<Sigma>n, Normal \<Sigma>n') \<in> R\<^sub>s\<^sup>*"
+    using calculation  \<sigma>n
+    apply (meson SIM_alpha) using calculation unfolding related_transitions_def
+    by (simp add: \<Sigma>n) 
   moreover have "\<exists>l\<^sub>s. (\<Gamma>\<^sub>s,l\<^sub>s) \<in>par_cp\<^sub>e \<Gamma>\<^sub>s c\<^sub>s \<Sigma> \<and> last l\<^sub>s = (c\<^sub>s,Normal \<Sigma>n')"    
   proof-
     have x: "\<Gamma>\<^sub>s\<turnstile>\<^sub>p (c\<^sub>s, Normal \<Sigma>n) \<rightarrow>\<^sub>e\<^sup>* (c\<^sub>s, Normal \<Sigma>n')"
@@ -2392,8 +2411,6 @@ proof-
   ultimately  show ?thesis using a1 a0 R_cptn[OF a3 a4 \<Sigma>]
     unfolding related_transitions_def Id_def par_cp\<^sub>e_def by fastforce
 qed    
-  
-
   
 lemma cptn_e:
   assumes a0:"(\<Gamma>, l') \<in> par_cp\<^sub>e \<Gamma> c' s'" and
@@ -2469,7 +2486,7 @@ assumes
      (\<forall>i. Suc i<length l\<^sub>c \<longrightarrow> 
           \<Gamma>\<^sub>c\<turnstile>\<^sub>p(l\<^sub>c!i)  \<rightarrow>\<^sub>e (l\<^sub>c!(Suc i)) \<longrightarrow>        
           (snd(l\<^sub>c!i), snd(l\<^sub>c!(Suc i))) \<in> R\<^sub>c)" and 
-a1:"R\<^sub>s \<subseteq> \<alpha>\<^sub>x" and a2:"R\<^sub>c \<subseteq>  in_rel (R\<^sub>s\<^sup>*) \<alpha>" and a3:"\<forall>\<Sigma>. (\<Sigma>,\<Sigma>)\<in>R\<^sub>s" and
+a1:"R\<^sub>s \<subseteq> \<alpha>\<^sub>x" and a3:"\<forall>\<Sigma>. (\<Sigma>,\<Sigma>)\<in>R\<^sub>s" and
  a4:"(\<Gamma>\<^sub>c,(c\<^sub>c,s\<^sub>c),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s,s\<^sub>s),R\<^sub>s,G\<^sub>s)" 
 shows "\<exists>l\<^sub>s. (\<Gamma>\<^sub>s,l\<^sub>s)\<in> par_cp\<^sub>e \<Gamma>\<^sub>s c\<^sub>s s\<^sub>s \<and>
             (\<forall>i. Suc i<length l\<^sub>s \<longrightarrow> 
@@ -2512,7 +2529,7 @@ shows "\<exists>l\<^sub>s. (\<Gamma>\<^sub>s,l\<^sub>s)\<in> par_cp\<^sub>e \<Ga
                             \<Gamma>\<^sub>s\<turnstile>\<^sub>p(l\<^sub>s!i)  \<rightarrow>\<^sub>e (l\<^sub>s!(Suc i)) \<longrightarrow>        
                             (snd(l\<^sub>s!i), snd(l\<^sub>s!(Suc i))) \<in> R\<^sub>s) \<and>
                             last l\<^sub>s = (c'\<^sub>s, s'\<^sub>s)"
-         using SIM_env1[OF Cons(3) _ a2 _ a3 a1] SIM_guarantee[OF Cons(3)] Cons(2) tran_c 
+         using SIM_env1[OF Cons(3) _ _ a3 a1] SIM_guarantee[OF Cons(3)] Cons(2) tran_c 
          by (metis (no_types, lifting) Suc_less_eq l length_Cons nth_Cons_0 nth_Cons_Suc par_cp_l_dest snd_conv step_pe_elim_cases zero_less_Suc) 
        moreover then  obtain c'\<^sub>s s'\<^sub>s l\<^sub>s where 
          sim:"(\<Gamma>\<^sub>c,(c'\<^sub>c, s'\<^sub>c),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c'\<^sub>s,s'\<^sub>s),R\<^sub>s,G\<^sub>s) \<and> 
@@ -2595,7 +2612,7 @@ assumes
           \<Gamma>\<^sub>c\<turnstile>\<^sub>p(l\<^sub>c!i)  \<rightarrow>\<^sub>e (l\<^sub>c!(Suc i)) \<longrightarrow>        
           (snd(l\<^sub>c!i), snd(l\<^sub>c!(Suc i))) \<in> R\<^sub>c)" and     
  a1:"(\<Gamma>\<^sub>c,(c\<^sub>c,s\<^sub>c),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s,s\<^sub>s),R\<^sub>s,G\<^sub>s)"  and
- a2:"snd (last l\<^sub>c) \<notin> Fault ` F" and a3:"R\<^sub>s \<subseteq> \<alpha>\<^sub>x" and a4:"R\<^sub>c \<subseteq>  in_rel (R\<^sub>s\<^sup>*) \<alpha>" and a5:"\<forall>\<Sigma>. (\<Sigma>,\<Sigma>)\<in>R\<^sub>s" 
+ a2:"snd (last l\<^sub>c) \<notin> Fault ` F" and a3:"R\<^sub>s \<subseteq> \<alpha>\<^sub>x"  and a5:"\<forall>\<Sigma>. (\<Sigma>,\<Sigma>)\<in>R\<^sub>s" 
 shows "\<exists>l\<^sub>s. (\<Gamma>\<^sub>s,l\<^sub>s)\<in> par_cp\<^sub>e \<Gamma>\<^sub>s c\<^sub>s s\<^sub>s \<and>
             (\<forall>i. Suc i<length l\<^sub>s \<longrightarrow> 
                  \<Gamma>\<^sub>s\<turnstile>\<^sub>p(l\<^sub>s!i)  \<rightarrow>\<^sub>e (l\<^sub>s!(Suc i)) \<longrightarrow>        
@@ -2640,7 +2657,7 @@ shows "\<exists>l\<^sub>s. (\<Gamma>\<^sub>s,l\<^sub>s)\<in> par_cp\<^sub>e \<Ga
                             \<Gamma>\<^sub>s\<turnstile>\<^sub>p(l\<^sub>s!i)  \<rightarrow>\<^sub>e (l\<^sub>s!(Suc i)) \<longrightarrow>        
                             (snd(l\<^sub>s!i), snd(l\<^sub>s!(Suc i))) \<in> R\<^sub>s) \<and>
                             last l\<^sub>s = (c'\<^sub>s, s'\<^sub>s)"         
-         using SIM_env1[OF Cons(3) _ a4 _ a5 a3] SIM_guarantee[OF Cons(3)] Cons(2) tran_c
+         using SIM_env1[OF Cons(3) _  _ a5 a3] SIM_guarantee[OF Cons(3)] Cons(2) tran_c
          by (metis (no_types, lifting) Suc_less_eq l length_Cons nth_Cons_0 nth_Cons_Suc par_cp_l_dest snd_conv step_pe_elim_cases zero_less_Suc)  
        moreover then  obtain c'\<^sub>s s'\<^sub>s l\<^sub>s where 
          sim:"(\<Gamma>\<^sub>c,(c'\<^sub>c, s'\<^sub>c),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c'\<^sub>s,s'\<^sub>s),R\<^sub>s,G\<^sub>s) \<and> 
@@ -2734,7 +2751,7 @@ assumes
           \<Gamma>\<^sub>c\<turnstile>\<^sub>p(l\<^sub>c!i)  \<rightarrow>\<^sub>e (l\<^sub>c!(Suc i)) \<longrightarrow>        
           (snd(l\<^sub>c!i), snd(l\<^sub>c!(Suc i))) \<in> R\<^sub>c)" and     
  a1:"(\<Gamma>\<^sub>c,(c\<^sub>c,s\<^sub>c),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s,s\<^sub>s),R\<^sub>s,G\<^sub>s)"  and
- a2:"All_End (last l\<^sub>c)" and a3:"R\<^sub>s \<subseteq> \<alpha>\<^sub>x" and a4:"R\<^sub>c \<subseteq>  in_rel (R\<^sub>s\<^sup>*) \<alpha>" and a5:"\<forall>\<Sigma>. (\<Sigma>,\<Sigma>)\<in>R\<^sub>s"
+ a2:"All_End (last l\<^sub>c)" and a3:"R\<^sub>s \<subseteq> \<alpha>\<^sub>x"  and a5:"\<forall>\<Sigma>. (\<Sigma>,\<Sigma>)\<in>R\<^sub>s"
 shows "\<exists>l\<^sub>s. (\<Gamma>\<^sub>s,l\<^sub>s)\<in> par_cp\<^sub>e \<Gamma>\<^sub>s c\<^sub>s s\<^sub>s \<and>
             (\<forall>i. Suc i<length l\<^sub>s \<longrightarrow> 
                  \<Gamma>\<^sub>s\<turnstile>\<^sub>p(l\<^sub>s!i)  \<rightarrow>\<^sub>e (l\<^sub>s!(Suc i)) \<longrightarrow>        
@@ -2747,7 +2764,7 @@ proof -
                  (snd(l\<^sub>s!i), snd(l\<^sub>s!(Suc i))) \<in> R\<^sub>s) \<and>              
              (\<forall>i<length l\<^sub>c. (\<exists>i\<^sub>s<length l\<^sub>s. 
                (\<Gamma>\<^sub>c,l\<^sub>c !i ,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,l\<^sub>s!i\<^sub>s,R\<^sub>s,G\<^sub>s) ))"  
-    using RG_SIM_cp_all_sim_l\<^sub>s[OF a0 a3 a4 a5 a1] by auto
+    using RG_SIM_cp_all_sim_l\<^sub>s[OF a0 a3 a5 a1] by auto
   then obtain i\<^sub>s where iss: "i\<^sub>s<length l\<^sub>s \<and> (\<Gamma>\<^sub>c,(last l\<^sub>c) ,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,l\<^sub>s!i\<^sub>s,R\<^sub>s,G\<^sub>s)"
     by (metis a0 last_length length_Cons lessI par_cp_l_dest)
     
@@ -3009,7 +3026,7 @@ lemma RG_SIM_fst_env_par_comm_ref:
    a2:"(\<Gamma>\<^sub>c,l\<^sub>c)\<in>par_cp\<^sub>e \<Gamma>\<^sub>c c\<^sub>c s\<^sub>c \<and> (\<Gamma>\<^sub>c,l\<^sub>c) \<in> par_assum(p\<^sub>c,R\<^sub>c)" and
    a3:"s\<^sub>s \<in> Normal ` p\<^sub>s"  and
    a4:"\<Gamma>\<^sub>s \<Turnstile>\<^sub>e\<^bsub>/F\<^esub> c\<^sub>s SAT [p\<^sub>s, R\<^sub>s, G\<^sub>s, q\<^sub>s,a\<^sub>s]" and 
-   a6:"R\<^sub>s \<subseteq> \<alpha>\<^sub>x" and a7:"R\<^sub>c \<subseteq>  in_rel (R\<^sub>s\<^sup>*) \<alpha>" and a8:"\<forall>\<Sigma>. (\<Sigma>,\<Sigma>)\<in>R\<^sub>s"
+   a6:"R\<^sub>s \<subseteq> \<alpha>\<^sub>x" and a8:"\<forall>\<Sigma>. (\<Sigma>,\<Sigma>)\<in>R\<^sub>s"
  shows "(\<Gamma>\<^sub>c,l\<^sub>c) \<in> par_comm\<^sub>e (G\<^sub>c, (q\<^sub>c,a\<^sub>c)) F"
 proof-      
   {assume a01:"snd (last l\<^sub>c) \<notin> Fault ` F"
@@ -3024,7 +3041,7 @@ proof-
                        (\<forall>i<length l\<^sub>c. (\<exists>i\<^sub>s<length l\<^sub>s. 
                           (\<Gamma>\<^sub>c,l\<^sub>c !i ,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,l\<^sub>s!i\<^sub>s,R\<^sub>s,G\<^sub>s) )) \<and>                       
                        snd (last l\<^sub>s) \<notin> Fault ` F" 
-      using RG_SIM_cp_all_sim_l\<^sub>s_fault[OF _ a0 a01 a6 a7 a8] a2 a3 unfolding par_assum_def par_cp\<^sub>e_def
+      using RG_SIM_cp_all_sim_l\<^sub>s_fault[OF _ a0 a01 a6 a8] a2 a3 unfolding par_assum_def par_cp\<^sub>e_def
       by auto
     moreover have ass:"(\<Gamma>\<^sub>s,l\<^sub>s)\<in>par_assum(p\<^sub>s,R\<^sub>s)" 
       using calculation a3 unfolding par_assum_def par_cp\<^sub>e_def by auto   
@@ -3047,7 +3064,7 @@ proof-
              \<Gamma>\<^sub>s\<turnstile>\<^sub>p(l\<^sub>s!i)  \<rightarrow>\<^sub>e (l\<^sub>s!(Suc i)) \<longrightarrow>        
              (snd(l\<^sub>s!i), snd(l\<^sub>s!(Suc i))) \<in> R\<^sub>s) \<and> 
          All_End (last l\<^sub>s) \<and> sim_final_state (fst (last l\<^sub>c)) (snd (last l\<^sub>c)) (fst (last l\<^sub>s)) (snd (last l\<^sub>s)) \<gamma>\<^sub>q \<gamma>\<^sub>a"
-       using a2 a3 RG_SIM_cp_all_sim_l\<^sub>s_All_End[OF _ a0 a00 a6 a7 a8]
+       using a2 a3 RG_SIM_cp_all_sim_l\<^sub>s_All_End[OF _ a0 a00 a6 a8]
        unfolding par_assum_def par_cp\<^sub>e_def by auto
      moreover then have "(\<Gamma>\<^sub>s,l\<^sub>s)\<in>par_assum(p\<^sub>s,R\<^sub>s)" using a3 unfolding par_assum_def par_cp\<^sub>e_def by auto  
      ultimately moreover have "(\<Gamma>\<^sub>s,l\<^sub>s) \<in> par_comm\<^sub>e(G\<^sub>s, (q\<^sub>s,a\<^sub>s)) F"
@@ -3105,14 +3122,14 @@ lemma RG_SIM_RG_pre: "(\<Gamma>\<^sub>c,c\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>
                 p\<^sub>c \<subseteq> Domain \<xi> \<and>  ( \<xi> `` p\<^sub>c \<subseteq> p\<^sub>s) \<and> 
                \<gamma>qn = \<Down>\<^sub>i\<gamma>\<^sub>q \<and> q\<^sub>s \<subseteq> Domain \<gamma>qn \<and> ((\<gamma>qn `` q\<^sub>s) \<subseteq> q\<^sub>c) \<and>
                 \<gamma>an = \<Down>\<^sub>i\<gamma>\<^sub>a \<and> a\<^sub>s \<subseteq> Domain \<gamma>an \<and> ((\<gamma>an `` a\<^sub>s) \<subseteq> a\<^sub>c)  \<Longrightarrow>  R\<^sub>s \<subseteq> \<alpha>\<^sub>x \<Longrightarrow> 
-                R\<^sub>c \<subseteq>  in_rel (R\<^sub>s\<^sup>*) \<alpha> \<Longrightarrow> \<forall>\<Sigma>. (\<Sigma>,\<Sigma>)\<in>R\<^sub>s \<Longrightarrow>
+                 \<forall>\<Sigma>. (\<Sigma>,\<Sigma>)\<in>R\<^sub>s \<Longrightarrow>
                (\<Gamma>\<^sub>s \<Turnstile>\<^bsub>/F\<^esub> c\<^sub>s SAT [p\<^sub>s, R\<^sub>s, G\<^sub>s, q\<^sub>s,a\<^sub>s]) \<longrightarrow> (\<Gamma>\<^sub>c \<Turnstile>\<^bsub>/F\<^esub> c\<^sub>c SAT [p\<^sub>c, R\<^sub>c, G\<^sub>c, q\<^sub>c,a\<^sub>c])"  
 proof -
   assume a0: "(\<Gamma>\<^sub>c,c\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,c\<^sub>s,R\<^sub>s,G\<^sub>s)" and         
          a1: " p\<^sub>c \<subseteq> Domain \<xi> \<and>  ( \<xi> `` p\<^sub>c \<subseteq> p\<^sub>s) \<and> 
                \<gamma>qn = \<Down>\<^sub>i\<gamma>\<^sub>q \<and> q\<^sub>s \<subseteq> Domain \<gamma>qn \<and> ((\<gamma>qn `` q\<^sub>s) \<subseteq> q\<^sub>c) \<and>
                \<gamma>an = \<Down>\<^sub>i\<gamma>\<^sub>a \<and> a\<^sub>s \<subseteq> Domain \<gamma>an \<and> ((\<gamma>an `` a\<^sub>s) \<subseteq> a\<^sub>c) " and
- a4:"R\<^sub>s \<subseteq> \<alpha>\<^sub>x" and a5:"R\<^sub>c \<subseteq>  in_rel (R\<^sub>s\<^sup>*) \<alpha>" and a6:"\<forall>\<Sigma>. (\<Sigma>,\<Sigma>)\<in>R\<^sub>s"
+ a4:"R\<^sub>s \<subseteq> \<alpha>\<^sub>x" and  a6:"\<forall>\<Sigma>. (\<Sigma>,\<Sigma>)\<in>R\<^sub>s"
   {
     assume b0:"\<Gamma>\<^sub>s \<Turnstile>\<^bsub>/F\<^esub> c\<^sub>s SAT [p\<^sub>s, R\<^sub>s, G\<^sub>s, q\<^sub>s,a\<^sub>s]" 
     then have "\<Gamma>\<^sub>c \<Turnstile>\<^bsub>/F\<^esub> c\<^sub>c SAT [p\<^sub>c, R\<^sub>c, G\<^sub>c, q\<^sub>c,a\<^sub>c]"
@@ -3127,7 +3144,7 @@ proof -
         have sim:"(\<Gamma>\<^sub>c,(c\<^sub>c,s\<^sub>c),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>q\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s,Normal s\<^sub>sn),R\<^sub>s,G\<^sub>s)" 
           using a0 sa_sa'_xi sa_normal unfolding RGSIM_p_pre_def by auto                               
         have "l\<in>par_comm(G\<^sub>c, (q\<^sub>c,a\<^sub>c)) F" 
-          using RG_SIM_fst_env_par_comm_ref[OF sim _  _ _ _ a4 a5 a6, of \<gamma>qn q\<^sub>s q\<^sub>c \<gamma>an a\<^sub>s a\<^sub>c]  c0 a1 
+          using RG_SIM_fst_env_par_comm_ref[OF sim _  _ _ _ a4 a6, of \<gamma>qn q\<^sub>s q\<^sub>c \<gamma>an a\<^sub>s a\<^sub>c]  c0 a1 
             b0 SAT_e_eq par_comm_eq_par_comm\<^sub>e eq_par_cp\<^sub>e_par_cp sa'_normal
           unfolding par_cp_def  by fast
       } thus ?thesis unfolding LocalRG_HoareDef.par_com_validity_def by auto
