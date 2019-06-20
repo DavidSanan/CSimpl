@@ -3,6 +3,7 @@ session CSim = CSimpl +
   sessions
     CSimpl
     EmbSimpl
+    "Sep_Algebra"
   theories
     Sim_Rules (* "Case-Study/ArincImp" "Case-Study/ArincSpec" *)
   document_files
