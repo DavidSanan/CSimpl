@@ -80,23 +80,23 @@ translations
  "(_switchcasesSingle b)" => "[b]"
  "(_switchcasesCons b bs)" => "CONST Cons b bs"
 
-parse_ast_translation {*
+parse_ast_translation \<open>
   let
     fun tr c asts = Ast.mk_appl (Ast.Constant c) (map Ast.strip_positions asts)
   in
    [(@{syntax_const "_antiquoteCur0"}, K (tr @{syntax_const "_antiquoteCur"})),
     (@{syntax_const "_antiquoteOld0"}, K (tr @{syntax_const "_antiquoteOld"}))]
   end
-*}
+\<close>
 
-print_ast_translation {*
+print_ast_translation \<open>
   let
     fun tr c asts = Ast.mk_appl (Ast.Constant c) asts
   in
    [(@{syntax_const "_antiquoteCur"}, K (tr @{syntax_const "_antiquoteCur0"})),
     (@{syntax_const "_antiquoteOld"}, K (tr @{syntax_const "_antiquoteOld0"}))]
   end
-*}
+\<close>
 
 nonterminal par and pars and actuals
 
@@ -142,7 +142,7 @@ axiomatization NoBody::"('s,'p,'f) com"
 ML_file "hoare.ML"
 ML_file "hoare_syntax.ML" 
 
-parse_translation {*
+parse_translation \<open>
   let
     val argsC = @{syntax_const "_modifyargs"};
     val globalsN = "globals";
@@ -178,10 +178,10 @@ parse_translation {*
   in
    [(@{syntax_const "_may_modify"}, may_modify_tr),
     (@{syntax_const "_may_not_modify"}, may_not_modify_tr)]
-  end;
-*}
+  end
+\<close>
 
-print_translation {*
+print_translation \<open>
   let
     val argsC = @{syntax_const "_modifyargs"};
     val chop = Hoare_Con.chopsfx Hoare_Con.deco;
@@ -215,8 +215,8 @@ print_translation {*
   in
     [(@{const_syntax mex}, K may_modify_tr'),
      (@{const_syntax meq}, K may_not_modify_tr')]
-  end;
-*}
+  end
+\<close>
 
 syntax
 "_Measure":: "('a \<Rightarrow> nat) \<Rightarrow> ('a \<times> 'a) set"
@@ -235,7 +235,7 @@ translations
  "quot P"       => "(_quote P)"
  "antiquot P" =>  "(_antiquoteCur P)"
 
-print_translation {*
+print_translation \<open>
   let
     fun selector (Const (c,T)) = Hoare_Con.is_state_var c  
       | selector _ = false;
@@ -256,24 +256,24 @@ print_translation {*
    [(@{const_syntax measure}, measure_tr'),
     (@{const_syntax mlex_prod}, mlex_tr')]
   end
-*}
+\<close>
 
 
-parse_translation {*
+parse_translation \<open>
   let
     fun quote_tr1 ctxt [t] = Hoare_Syntax_Common.quote_tr ctxt @{syntax_const "_antiquoteCur"} t
       | quote_tr1 ctxt ts = raise TERM ("quote_tr1", ts);
   in [(@{syntax_const "_quote"}, quote_tr1)] end
-*}
+\<close>
 
-parse_translation {*
+parse_translation \<open>
  [(@{syntax_const "_antiquoteCur"},
     K (Hoare_Syntax_Common.antiquote_varname_tr @{syntax_const "_antiquoteCur"}))]
-*}
+\<close>
 
-parse_translation {*
+parse_translation \<open>
  [(@{syntax_const "_antiquoteOld"}, Hoare_Syntax_Common.antiquoteOld_tr),
   (@{syntax_const "_BasicBlock"}, Hoare_Syntax_Common.basic_assigns_tr)]
-*}
+\<close>  
 
 end

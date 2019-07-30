@@ -86,6 +86,7 @@ definition parallel_env::"('s,'p,'f) Semantic.body \<Rightarrow>('s,'p,'f,'e') b
                                       | None \<Rightarrow> None)"
 
 
+
 lemma in_gamma_in_noawait_gamma:
     "\<forall>p. p\<in>dom (\<Gamma>\<^sub>\<not>\<^sub>a) \<longrightarrow> p\<in> dom \<Gamma>"
  by (simp add: domIff no_await_body_def option.case_eq_if) 
@@ -258,6 +259,7 @@ next
   then show ?case
     using Semantic.isAbr_def SemanticCon.exec.CatchMiss SemanticCon.isAbrE by fastforce 
 qed(fastforce intro: exec.intros)+
+
 
 lemma exec_block: 
   "\<lbrakk>\<Gamma>\<turnstile>\<^sub>p\<langle>bdy,Normal (init s)\<rangle> \<Rightarrow>  Normal t; \<Gamma>\<turnstile>\<^sub>p\<langle>c s t,Normal (return s t)\<rangle> \<Rightarrow>  u\<rbrakk>

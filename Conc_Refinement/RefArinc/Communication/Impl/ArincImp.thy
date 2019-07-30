@@ -111,8 +111,7 @@ where
        mut (the (chans (communication_' y) pch_id)) = i + 1)) \<and> 
    (mut (the (chans (communication_' x) pch_id)) \<noteq> mut (the (chans (communication_' y) pch_id)) \<longrightarrow>
       (mut (the (chans (communication_' x) pch_id)) = 0 \<or> 
-      mut (the (chans (communication_' y) pch_id)) = 0)) \<and>   
-   (* in the rely: preserves changes of shared variables when the mutex is zero or becomes zero*)    
+      mut (the (chans (communication_' y) pch_id)) = 0)) \<and>       
    Guarantee_mod_chan  x y i   
    }         
 "
@@ -175,8 +174,7 @@ where
       chans (communication_' x) pch_id = chans (communication_' y) pch_id                         
    ) \<and>    
    (\<forall>ch_id. 
-      (\<nexists>j. j<procs conf \<and> ch_id = port_channel conf (communication_' x) (pt (locals_' x !j))  (* \<and> 
-           port_open (communication_' x) (pt (locals_' x ! j)) *) ) \<longrightarrow> 
+      (\<nexists>j. j<procs conf \<and> ch_id = port_channel conf (communication_' x) (pt (locals_' x !j)))\<longrightarrow> 
           chans (communication_' x) ch_id = chans (communication_' y) ch_id) \<and>       
    (mut (the (chans (communication_' x) pch_id)) \<noteq> i + 1 \<longrightarrow>
       mut (the (chans (communication_' y) pch_id)) \<noteq> i + 1)    
@@ -317,7 +315,7 @@ proof-
 a3a:"a = Normal x1" and
  a3b:"b = Normal y1" and
   a30:"length (locals_' x1) = length (locals_' y1)" and   
-  a3':"evnt (locals_' x1 !x) = evnt (locals_' y1 !x) \<and> (* partitions_' x1 = partitions_' y1 \<and> *)
+  a3':"evnt (locals_' x1 !x) = evnt (locals_' y1 !x) \<and> 
        pt (locals_' x1 !x) =  pt (locals_' y1 !x) \<and>
        state_conf x1 = state_conf y1" and
   a3c: "(\<forall>j. (j\<noteq>x) \<longrightarrow> (locals_' x1)!j = (locals_' y1)!j)"

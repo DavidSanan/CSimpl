@@ -237,8 +237,7 @@ definition alpha_ArincG::"(vars, vars) invs" ("\<alpha>\<^sub>A\<^sub>g")
               (mut (the (chans (communication_' \<sigma>) 
                 (port_channel conf (communication_' \<sigma>) (pt (locals_' \<sigma> !i))))) \<noteq> i+1 \<longrightarrow>
                   ret_n ((locals_' \<sigma>)!i) = ret_n ((locals_' \<Sigma>)!i)) \<and>              
-                  (\<forall>ch_id. 
-                 (* (\<exists>ch. (chans (communication_' \<sigma>) ch_id) = Some ch) \<and> *)
+                  (\<forall>ch_id.                  
                     mut (the (chans (communication_' \<sigma>) ch_id)) \<noteq> i+1 \<longrightarrow> 
                         a_que_aux ((locals_' \<sigma>)!i) ch_id = a_que_aux ((locals_' \<Sigma>)!i) ch_id \<and>
                         r_que_aux ((locals_' \<sigma>)!i) ch_id = r_que_aux ((locals_' \<Sigma>)!i) ch_id)                
@@ -251,7 +250,7 @@ definition alpha_ArincG::"(vars, vars) invs" ("\<alpha>\<^sub>A\<^sub>g")
            (\<forall>ch_id.             
               (mut (the (chans (communication_' \<sigma>) ch_id)) = 
                 mut (the (chans (communication_' \<Sigma>) ch_id))) \<and>
-              ( (* (\<exists>ch. (chans (communication_' \<sigma>) ch_id) = Some ch) \<and> *)
+              ( 
                 mut (the (chans (communication_' \<Sigma>) ch_id)) = 0 \<longrightarrow>
                  data (the (chans (communication_' \<sigma>) ch_id)) =                            
                      data (the (chans (communication_' \<Sigma>) ch_id))))
@@ -1452,13 +1451,10 @@ lemma basic_ret_0_sim:
                             (\<sigma>n', \<Sigma>n') \<in> \<gamma>\<^sub>a\<^sub>A\<^sub>i i \<and>
                             (Normal \<sigma>, Normal \<sigma>n') \<in> ArincImp.Guarantee_Send_Receive i \<and>
                             (Normal \<Sigma>, Normal \<Sigma>n') \<in> ArincQueuing.Guarantee_Send_Receive i))"
-proof-
-  
-  (* from a5 have "\<sigma>' \<in> (Normal ` \<lbrace>(ret_n (\<acute>locals ! i) = 0) \<rbrace> )" using a9 a0
-    by auto *)
-  obtain \<sigma>n where \<sigma>':"\<sigma>' = Normal \<sigma>n" and \<sigma>n:"\<sigma>n = \<sigma>\<lparr>locals_' := locals_' \<sigma>[i := (locals_' \<sigma> ! i)\<lparr>ret_n := 0\<rparr>]\<rparr>"
+proof- 
+  obtain \<sigma>n where \<sigma>':"\<sigma>' = Normal \<sigma>n" and \<sigma>n:"\<sigma>n = \<sigma>\<lparr>locals_' := (locals_' \<sigma>)[i := (locals_' \<sigma> ! i)\<lparr>ret_n := 0\<rparr>]\<rparr>"
     using a5 a9 a0 by auto
-  let ?\<Sigma>n' = "\<Sigma>\<lparr>locals_' := locals_' \<Sigma>[i := (locals_' \<Sigma> ! i)\<lparr>ret_n := 0\<rparr>]\<rparr>"
+  let ?\<Sigma>n' = "\<Sigma>\<lparr>locals_' := (locals_' \<Sigma>)[i := (locals_' \<Sigma> ! i)\<lparr>ret_n := 0\<rparr>]\<rparr>"
   let ?\<Sigma>' = "Normal ?\<Sigma>n'"
   have a9':"length (locals_' \<Sigma>) = Sys_Config.procs conf" 
     using a9 a8 unfolding alpha_ArincG_def by auto
@@ -1890,7 +1886,7 @@ lemma if_b1_alpha:
          a6:"(\<sigma>, \<Sigma>) \<in> \<lbrace>port_get_mutex conf \<acute>communication (pt (\<acute>locals ! i)) = Suc i\<rbrace> \<odot> 
            \<lbrace>port_get_mutex conf \<acute>communication (pt (\<acute>locals ! i)) = Suc i\<rbrace>" and
          a7:"(\<sigma>, \<Sigma>) \<in> \<lbrace>port_full conf \<acute>communication (pt (\<acute>locals ! i))\<rbrace> \<odot>  UNIV" 
-       shows "(\<sigma>\<lparr>locals_' := locals_' \<sigma>[i := (locals_' \<sigma> ! i)\<lparr>ret_n := Suc 0\<rparr>]\<rparr>, \<Sigma>) \<in> \<alpha>\<^sub>A\<^sub>g"
+       shows "(\<sigma>\<lparr>locals_' := (locals_' \<sigma>)[i := (locals_' \<sigma> ! i)\<lparr>ret_n := Suc 0\<rparr>]\<rparr>, \<Sigma>) \<in> \<alpha>\<^sub>A\<^sub>g"
 proof- 
   show ?thesis using a0' a0'' a0 a6   
     apply (simp add: alpha_ArincG_def )
@@ -2357,7 +2353,7 @@ lemma guarantee_insert_aux:"
   state_conf \<sigma>  \<Longrightarrow>  
     (Normal \<sigma>,
      Normal
-      (\<sigma>\<lparr>locals_' := locals_' \<sigma>
+      (\<sigma>\<lparr>locals_' := (locals_' \<sigma>)
          [i := (locals_' \<sigma> ! i)
             \<lparr>a_que_aux :=
                set_que_aux conf (communication_' \<sigma>) (pt (locals_' \<sigma> ! i))
@@ -2375,7 +2371,7 @@ lemma insert_aux_rel:
           a1:"(\<sigma>, \<Sigma>) \<in> \<alpha>\<^sub>A\<^sub>g" and
           a2:" state_conf \<sigma>" and                                        
           a7:"port_get_mutex conf (communication_' \<sigma>) (pt (locals_' \<sigma> ! i)) = Suc i"  
-  shows "(\<sigma>\<lparr>locals_' := locals_' \<sigma>
+  shows "(\<sigma>\<lparr>locals_' := (locals_' \<sigma>)
          [i := (locals_' \<sigma> ! i)
             \<lparr>a_que_aux :=
                set_que_aux conf (communication_' \<sigma>) (pt (locals_' \<sigma> ! i))
@@ -2485,7 +2481,7 @@ lemma guarantee_insert_ret:"
   state_conf \<sigma>  \<Longrightarrow>  
     (Normal \<sigma>,
      Normal
-      (\<sigma>\<lparr>locals_' := locals_' \<sigma>[i := (locals_' \<sigma> ! i)\<lparr>ret_n := Suc 0\<rparr>]\<rparr>))
+      (\<sigma>\<lparr>locals_' := (locals_' \<sigma>)[i := (locals_' \<sigma> ! i)\<lparr>ret_n := Suc 0\<rparr>]\<rparr>))
     \<in> ArincImp.Guarantee_Send_Receive i"
  unfolding Guarantee_Send_Receive_def    Guarantee_Send_Receive'_def
            set_que_aux_def get_que_aux_def state_conf_def Guarantee_mod_chan_def  
@@ -2496,7 +2492,7 @@ lemma insert_rel_rel:
           a1:"(\<sigma>, \<Sigma>) \<in> \<alpha>\<^sub>A\<^sub>g" and
           a2:" state_conf \<sigma>" and                                        
           a7:"port_get_mutex conf (communication_' \<sigma>) (pt (locals_' \<sigma> ! i)) = Suc i"  
-  shows "(\<sigma>\<lparr>locals_' := locals_' \<sigma>[i := (locals_' \<sigma> ! i)\<lparr>ret_n := Suc 0\<rparr>]\<rparr>, \<Sigma>)  \<in> \<alpha>\<^sub>A\<^sub>g"
+  shows "(\<sigma>\<lparr>locals_' := (locals_' \<sigma>)[i := (locals_' \<sigma> ! i)\<lparr>ret_n := Suc 0\<rparr>]\<rparr>, \<Sigma>)  \<in> \<alpha>\<^sub>A\<^sub>g"
   using a0 a1 a2 a7
   unfolding alpha_ArincG_def 
   apply clarify
