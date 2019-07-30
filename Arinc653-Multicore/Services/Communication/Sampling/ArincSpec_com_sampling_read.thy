@@ -255,38 +255,38 @@ lemma modify_inv_not_i:"i < Sys_Config.procs conf \<Longrightarrow>
          V \<in> Invariant_samp_spec_not_i ch_id \<Longrightarrow>
          port_get_mutex conf (communication_' V) (pt (locals_' V ! i)) = Suc i \<Longrightarrow>                           
          p_sampling conf (communication_' V) (pt (locals_' V ! i)) \<Longrightarrow>         
-         V\<lparr>locals_' := locals_' V
-             [i := (locals_' V
+         V\<lparr>locals_' := (locals_' V)
+             [i := ((locals_' V)
                     [i := (locals_' V ! i)
                        \<lparr>ret_msg := port_get_message conf (communication_' V) (pt (locals_' V ! i))\<rparr>] !
                     i)
                 \<lparr>ret_msg :=
                    Some (fst (the (ret_msg
-                                    (locals_' V
+                                    ((locals_' V)
                                      [i := (locals_' V ! i)
                                         \<lparr>ret_msg :=
                                            port_get_message conf (communication_' V) (pt (locals_' V ! i))\<rparr>] !
                                      i))),
-                         ret_n (locals_' V
+                         ret_n ((locals_' V)
                                 [i := (locals_' V ! i)
                                    \<lparr>ret_msg := port_get_message conf (communication_' V) (pt (locals_' V ! i))\<rparr>] !
                                 i))\<rparr>],
              communication_' :=
                port_set_mutex conf (communication_' V)
-                (pt (locals_' V
-                     [i := (locals_' V
+                (pt ((locals_' V)
+                     [i := ((locals_' V)
                             [i := (locals_' V ! i)
                                \<lparr>ret_msg := port_get_message conf (communication_' V) (pt (locals_' V ! i))\<rparr>] !
                             i)
                         \<lparr>ret_msg :=
                            Some (fst (the (ret_msg
-                                            (locals_' V
+                                            ((locals_' V)
                                              [i := (locals_' V ! i)
                                                 \<lparr>ret_msg :=
                                                    port_get_message conf (communication_' V)
                                                     (pt (locals_' V ! i))\<rparr>] !
                                              i))),
-                                 ret_n (locals_' V
+                                 ret_n ((locals_' V)
                                         [i := (locals_' V ! i)
                                            \<lparr>ret_msg :=
                                               port_get_message conf (communication_' V) (pt (locals_' V ! i))\<rparr>] !
@@ -303,11 +303,11 @@ lemma modify_inv_not_i':"i < Sys_Config.procs conf \<Longrightarrow>
          V \<in> Invariant_samp_spec_not_i ch_id \<Longrightarrow>
          port_get_mutex conf (communication_' V) (pt (locals_' V ! i)) = Suc i \<Longrightarrow>
          p_sampling conf (communication_' V) (pt (locals_' V ! i)) \<Longrightarrow>         
-         V\<lparr>locals_' := locals_' V
+         V\<lparr>locals_' := (locals_' V)
              [i := (locals_' V ! i)\<lparr>ret_msg := port_get_message conf (communication_' V) (pt (locals_' V ! i))\<rparr>],
              communication_' :=
                port_set_mutex conf (communication_' V)
-                (pt (locals_' V
+                (pt ((locals_' V)
                      [i := (locals_' V ! i)
                         \<lparr>ret_msg := port_get_message conf (communication_' V) (pt (locals_' V ! i))\<rparr>] !
                      i))
@@ -322,7 +322,7 @@ lemma modify_inv_not_i':"i < Sys_Config.procs conf \<Longrightarrow>
        "i < Sys_Config.procs conf \<Longrightarrow>
         x \<in> Invariant_samp_spec_not_i ch_id \<Longrightarrow>
         evnt (locals_' x ! i) = ev \<Longrightarrow>
-        x\<lparr>locals_' := locals_' x[i := ret_msg_update Map.empty (locals_' x ! i)]\<rparr> \<in> 
+        x\<lparr>locals_' := (locals_' x)[i := ret_msg_update Map.empty (locals_' x ! i)]\<rparr> \<in> 
            Invariant_samp_spec_not_i ch_id"
   unfolding state_conf_def Invariant_samp_spec_not_i_def samp_spec_def 
     apply clarsimp

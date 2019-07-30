@@ -4197,6 +4197,7 @@ next
    } thus ?thesis using l ass by auto
 qed
 
+
 lemma not_func_redex_cptn_mod_nest_n': 
 assumes a0:"\<Gamma>\<turnstile>\<^sub>c (P,s) \<rightarrow> (Q, t)" and
         a1:"(n,\<Gamma>,(Q,t)#xs) \<in>  cptn_mod_nest_call" and 
@@ -7465,6 +7466,7 @@ proof -
  by (metis a0 a1 cptn_mod_nest_mono2 leI)
 qed
 
+
 lemma dropcptn_is_cptn1 [rule_format,elim!]:
   "\<forall>j<length c. (n,\<Gamma>,c) \<in> cptn_mod_nest_call \<longrightarrow> (n,\<Gamma>, drop j c) \<in> cptn_mod_nest_call"
 proof -
@@ -7538,8 +7540,9 @@ lemma compat_label_tran_0:
  shows  "((fst c)\<turnstile>\<^sub>p((snd c)!0)  \<rightarrow> ((snd c)!(Suc 0))) \<or> 
       ((fst c)\<turnstile>\<^sub>p((snd c)!0)  \<rightarrow>\<^sub>e ((snd c)!(Suc 0)))"    
   using assm1 unfolding compat_label_def
- by blast  
-
+ by blast
+  
+  
 definition conjoin :: "(('s,'p,'f,'e) par_confs) \<Rightarrow> (('s,'p,'f,'e) confs) list \<Rightarrow> bool"  ("_ \<propto> _" [65,65] 64) where
   "c \<propto> clist \<equiv> (same_length c clist) \<and> (same_state c clist) \<and> (same_program c clist) \<and> 
                 (compat_label c clist) \<and> (same_functions c clist)"
@@ -8224,7 +8227,7 @@ proof -
   then have "(map (\<lambda>x. (fst x, s)#snd x) 
                (zip (map (\<lambda>x. fst (hd (snd x))) clist) 
                     (map (\<lambda>x. tl (snd x)) clist))) =  ?clist"     
-    using map_clist by (auto intro: nth_equalityI)
+    using map_clist  by (auto intro: nth_equalityI) 
   then have "\<forall>i<length clist. clist!i =  (\<Gamma>,(map (\<lambda>x. (fst x, s)#snd x) 
                (zip xs 
                    (map (\<lambda>x. tl (snd x)) clist)))!i)" 

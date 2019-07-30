@@ -71,10 +71,9 @@ lemma call_write_correct:
                            Invariant_samp_spec i \<inter> \<lbrace>evnt (\<acute>locals ! i) = Write_Message_S\<rbrace>,  
                           Rely_sampling i, 
                           Guarantee_sampling  i, Invariant_samp_spec i,UNIV]"      
-apply (rule Call,(auto simp add: body_write reflexive_Guarantee_Send 
-                                 write_not_empty_port_i 
-                                 ))
-  by (simp add: Sta_inv_ev)  
+apply (rule CallRec,(auto simp add: body_write reflexive_Guarantee_Send))
+    apply (simp_all add: Sta_inv_ev)  
+  using write_not_empty_port_i  by (rule conseqPrePost, auto)
 
      
  lemma call_write_correct':
@@ -85,11 +84,10 @@ apply (rule Call,(auto simp add: body_write reflexive_Guarantee_Send
                            Invariant_samp_spec_not_i ch_id \<inter> \<lbrace>evnt (\<acute>locals ! i) = Write_Message_S\<rbrace>,  
                           Rely_sampling i, 
                           Guarantee_sampling  i, Invariant_samp_spec_not_i ch_id,UNIV]"
-apply (rule Call,(auto simp add: body_write reflexive_Guarantee_Send 
-                                 write_not_empty_port_not_i 
-                                 ))  
-   by (simp add:Sta_inv_not_i_ev) 
-     
+apply (rule CallRec,(auto simp add: body_write reflexive_Guarantee_Send ))  
+   apply (simp_all add:Sta_inv_not_i_ev) 
+   using write_not_empty_port_not_i by (rule conseqPrePost, auto)
+                                 
      
 lemma call_read_correct:
   "i < procs conf \<Longrightarrow>
@@ -98,10 +96,9 @@ lemma call_read_correct:
                           Invariant_samp_spec i \<inter> \<lbrace>evnt (\<acute>locals ! i) = Read_Message_S\<rbrace> ,  
                           Rely_sampling i, 
                           Guarantee_sampling  i, Invariant_samp_spec i,UNIV]"      
-apply (rule Call,(auto simp add: body_read reflexive_Guarantee_Send 
-                                 read_not_empty_port_i 
-                                 ))  
- by (simp add: Sta_inv_ev)  
+apply (rule CallRec,(auto simp add: body_read reflexive_Guarantee_Send))  
+   apply (simp_all add: Sta_inv_ev)  
+  using read_not_empty_port_i  by (rule conseqPrePost, auto)
      
  lemma call_read_correct':
   " i < Sys_Config.procs conf \<Longrightarrow>
@@ -111,11 +108,9 @@ apply (rule Call,(auto simp add: body_read reflexive_Guarantee_Send
                           (Invariant_samp_spec_not_i  ch_id) \<inter> \<lbrace>evnt (\<acute>locals ! i) = Read_Message_S\<rbrace>,  
                           Rely_sampling i, 
                           Guarantee_sampling  i, Invariant_samp_spec_not_i ch_id,UNIV]"   
-apply (rule Call,(auto simp add: body_read reflexive_Guarantee_Send 
-                                 read_not_empty_port_not_i
-                                 ))  
-  by (simp add:Sta_inv_not_i_ev)     
-     
+apply (rule CallRec,(auto simp add: body_read reflexive_Guarantee_Send))  
+   apply (simp_all add:Sta_inv_not_i_ev)     
+   using read_not_empty_port_not_i by (rule conseqPrePost, auto)
 
 lemma execute'':
    "i < procs conf \<Longrightarrow>

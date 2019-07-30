@@ -21,7 +21,8 @@ where
 lemma union_fold: 
   "fold (\<lambda>m ms. ms + m)  ((l::'a multiset)#ls) s = (l::'a multiset) + (fold (\<lambda>m ms. ms + m)  ls s)"
 proof -
-  have "\<forall>ms m ma. foldl (+) ((ma::'a multiset) + m) ms = foldl (+) ma ms + m"    
+  have "\<forall>ms m ma. foldl (+) ((ma::'a multiset) + m) ms = foldl (+) ma ms + m"  
+    using union_commute
     by (auto simp add: add.foldl_assoc union_commute)
   then have "foldl (+) s (l # ls) = foldl (+) s ls + l"
     by simp
@@ -50,7 +51,7 @@ proof -
                (aux (ls'!i)) ch_id = (aux (ls!i)) ch_id)" and
         a1:"length ls = length ls'" 
  then have  " [((aux i) ch_id). i <-ls] =  [((aux i) ch_id). i <-ls']"    
-   by (simp add: nth_Cons' nth_equalityI)
+   by (auto intro: nth_Cons' nth_equalityI)
  thus ?thesis unfolding channel_messages_def by auto
 qed
 
@@ -264,7 +265,7 @@ proof -
   let ?ls' = "(map (\<lambda>i. aux_msg i ch) ls')"  
   have a1:"length ?ls = length ?ls'" using a1 by auto
   moreover have a2:"\<forall>i'<length ?ls. ?ls!i' = ?ls'!i'" using  a1 a2 a3 by auto
-  ultimately have "?ls = ?ls'" by (simp add: nth_equalityI) 
+  ultimately have "?ls = ?ls'" by (auto intro: nth_equalityI) 
   thus ?thesis unfolding channel_messages_def by auto   
 qed
 
@@ -329,12 +330,7 @@ where
     channel_messages ch_id rems [0..<length (locals_' x)] \<subseteq># 
     channel_messages  ch_id r_que_aux (locals_' x) \<and>
     channel_messages ch_id adds [0..<length (locals_' x)] \<subseteq># 
-    channel_messages  ch_id a_que_aux (locals_' x)
-   (* \<and>
-  channel_received_messages  ch_id  (locals_' x)  \<subseteq>#
-   (B ch_id + channel_sent_messages  ch_id  (locals_' x)) \<and>
-(size (channel_get_messages ch) \<le> 
-   channel_size (get_channel conf ch_id))*)"
+    channel_messages  ch_id a_que_aux (locals_' x)"
                         (*x s :==(f s1 s2 s3 s4) s *)
     
 lemma "Q s = True \<Longrightarrow> card ({|s.  Q s|}) = 1" 
@@ -1430,8 +1426,7 @@ where
             chans (communication_' x) ch_id = chans (communication_' y) ch_id) \<and>       
    (\<forall>ch_id. (ch_id \<noteq> pch_id \<longrightarrow>
                (a_que_aux (locals_' x !i) ch_id = a_que_aux (locals_' y !i) ch_id) \<and> 
-               (r_que_aux (locals_' x !i) ch_id = r_que_aux (locals_' y !i) ch_id))) \<and>
-     (* in the rely: no one changes the share variable with the mutex *)
+               (r_que_aux (locals_' x !i) ch_id = r_que_aux (locals_' y !i) ch_id))) \<and>     
     ((a_que_aux (locals_' x !i) \<noteq> a_que_aux (locals_' y !i) \<or> 
      (r_que_aux (locals_' x !i) \<noteq> r_que_aux (locals_' y !i))) \<longrightarrow>
        (mut (the (chans (communication_' x) pch_id)) = i + 1)
@@ -1441,8 +1436,7 @@ where
        mut (the (chans (communication_' y) pch_id)) = i + 1)) \<and> 
    (mut (the (chans (communication_' x) pch_id)) \<noteq> mut (the (chans (communication_' y) pch_id)) \<longrightarrow>
       (mut (the (chans (communication_' x) pch_id)) = 0 \<or> 
-      mut (the (chans (communication_' y) pch_id)) = 0)) \<and>   
-   (* in the rely: preserves changes of shared variables when the mutex is zero or becomes zero*)    
+      mut (the (chans (communication_' y) pch_id)) = 0)) \<and>      
    Guarantee_mod_chan  x y i   
    }         
 "
@@ -1520,8 +1514,7 @@ where
            (r_que_aux (locals_' x !j) pch_id) = (r_que_aux(locals_' y !j)) pch_id)                         
    ) \<and>    
    (\<forall>ch_id. 
-      (\<nexists>j. j<procs conf \<and> ch_id = port_channel conf (communication_' x) (pt (locals_' x !j))  (* \<and> 
-           port_open (communication_' x) (pt (locals_' x ! j)) *) ) \<longrightarrow> 
+      (\<nexists>j. j<procs conf \<and> ch_id = port_channel conf (communication_' x) (pt (locals_' x !j))) \<longrightarrow> 
       chans (communication_' x) ch_id = chans (communication_' y) ch_id \<and>
        (\<forall>i.(a_que_aux (locals_' x !i) ch_id = a_que_aux (locals_' y !i) ch_id) \<and> 
            (r_que_aux (locals_' x !i) ch_id = r_que_aux (locals_' y !i) ch_id) )) \<and>       

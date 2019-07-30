@@ -69,19 +69,19 @@ subsection \<open>Validity for Component Programs.\<close>
 
 type_synonym ('s,'f) tran = "('s,'f) xstate \<times> ('s,'f) xstate"
 type_synonym ('s,'p,'f,'e) rgformula =  
-   "(('s,'p,'f,'e) com \<times>      (* c *)
-    ('s set) \<times>     (* P *)    
-    (('s,'f) tran) set \<times> (* R *)
-    (('s,'f) tran) set \<times> (* G *)
-    ('s set) \<times> (* Q *)
+   "(('s,'p,'f,'e) com \<times>      
+    ('s set) \<times>         
+    (('s,'f) tran) set \<times>
+    (('s,'f) tran) set \<times>
+    ('s set) \<times> 
     ('s set))" (* A *)
     
 type_synonym ('s,'p,'f,'e) sextuple =  
-   "('p \<times>      (* c *)
-    ('s set) \<times>     (* P *)    
-    (('s,'f) tran) set \<times> (* R *)
-    (('s,'f) tran) set \<times> (* G *)
-    ('s set) \<times> (* Q *)
+   "('p \<times>     
+    ('s set) \<times>         
+    (('s,'f) tran) set \<times> 
+    (('s,'f) tran) set \<times> 
+    ('s set) \<times>
     ('s set))" (* A *)    
 
 definition Sta :: "'s set \<Rightarrow> (('s,'f) tran) set \<Rightarrow> bool" where
@@ -997,7 +997,7 @@ where
 | Call: "\<lbrakk>
          Sta p R; (\<forall>s. (Normal s, Normal s) \<in> G);c \<in> dom \<Gamma>; 
          \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> (the (\<Gamma> c)) sat [p, R, G, q,a]\<rbrakk>  \<Longrightarrow>
-        \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a]"
+        \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a]" 
 
 | DynCom: "\<lbrakk>(Sta p R) \<and> (Sta q R) \<and> (Sta a R) \<and>
             (\<forall>s. (Normal s,Normal s) \<in> G);
@@ -3931,7 +3931,6 @@ proof -
     } thus ?thesis by auto qed 
   } thus ?thesis by (simp add: com_validityn_def[of \<Gamma>] com_cvalidityn_def) 
 qed
-
            
 lemma CallRec_sound:
     "(c, p, R, G, q, a) \<in> Specs \<Longrightarrow>
@@ -9640,3 +9639,4 @@ inductive_cases hoare_elim_skip_cases [cases set]:
 
 
 end
+

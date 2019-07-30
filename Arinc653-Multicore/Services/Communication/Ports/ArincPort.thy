@@ -22,8 +22,7 @@ where
     port_name_' (locals_' x1 !i) = port_name_' (locals_' y1 !i) \<and>
     a_que_aux (locals_' x1 !i) = a_que_aux (locals_' y1 !i) \<and> 
     r_que_aux (locals_' x1 !i) = r_que_aux (locals_' y1 !i) \<and>
-    schedule (locals_' x1 !i) =  schedule (locals_' y1 !i) \<and>    
-    (* partitions_' x1 = partitions_' y1 \<and> *)
+    schedule (locals_' x1 !i) =  schedule (locals_' y1 !i) \<and>       
     state_conf x1 = state_conf y1 \<and> 
     timer_' x1 = timer_' y1 \<and>
     (\<forall>j. j\<noteq>i \<longrightarrow> (locals_' x1)!j = (locals_' y1)!j) \<and>
@@ -48,8 +47,7 @@ definition Rely_port
 "Rely_port i \<equiv> {(x,y). (\<exists>x1 y1. 
     x=Normal x1 \<and> y = Normal y1 \<and>
     (locals_' x1)!i = (locals_' y1)!i \<and> 
-     length (locals_' x1) = length (locals_' y1) \<and>
-     (* partitions_' x1 = partitions_' y1 \<and> *)
+     length (locals_' x1) = length (locals_' y1) \<and>   
      (\<forall>j.  (evnt (locals_' x1 !j) = evnt (locals_' y1 !j)) \<and>
             (pt (locals_' x1 !j) = pt (locals_' y1 !j)) \<and> 
             port_name_' (locals_' x1 !j) = port_name_' (locals_' y1 !j) \<and>
@@ -94,7 +92,7 @@ lemma Guar_Rely_Send_ReceiveP:
  a3b:"b = Normal y1" and
   a30:"length (locals_' x1) = length (locals_' y1)" and   
   a3':"evnt (locals_' x1 !x) = evnt (locals_' y1 !x) \<and> 
-       pt (locals_' x1 !x) =  pt (locals_' y1 !x) \<and> (* partitions_' x1 = partitions_' y1 \<and>  *)
+       pt (locals_' x1 !x) =  pt (locals_' y1 !x) \<and>
        a_que_aux (locals_' x1 !x) = a_que_aux (locals_' y1 !x) \<and> 
        r_que_aux (locals_' x1 !x) = r_que_aux (locals_' y1 !x) \<and>
        schedule (locals_' x1 !x) =  schedule (locals_' y1 !x) \<and>  
@@ -120,7 +118,7 @@ lemma Guar_Rely_Send_ReceiveP:
     using a3 a3a a3b unfolding Guarantee_port_def by auto    
   then have r1: "
     (locals_' x1)!i = (locals_' y1)!i \<and> 
-     length (locals_' x1) = length (locals_' y1) \<and> (* partitions_' x1 = partitions_' y1 \<and>*)
+     length (locals_' x1) = length (locals_' y1) \<and>
      (\<forall>j.  (evnt (locals_' x1 !j) = evnt (locals_' y1 !j)) \<and>
             (pt (locals_' x1 !j) = pt (locals_' y1 !j)) \<and>
             port_name_' (locals_' x1 !j) = port_name_' (locals_' y1 !j) \<and>

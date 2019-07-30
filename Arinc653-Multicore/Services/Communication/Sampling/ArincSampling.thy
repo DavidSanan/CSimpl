@@ -128,18 +128,15 @@ where
    ((\<exists>ch. chans (communication_' x) pch_id =  Some ch \<and> chan_queuing ch) \<longrightarrow>
      (\<exists>ch. chans (communication_' y) pch_id =  Some ch \<and> chan_queuing ch)) \<and>     
    (\<forall>ch_id. ch_id\<noteq>pch_id \<longrightarrow>
-            chans (communication_' x) ch_id = chans (communication_' y) ch_id) \<and>       
-     (* in the rely: no one changes the share variable with the mutex *)    
+            chans (communication_' x) ch_id = chans (communication_' y) ch_id) \<and>                
     (chans (communication_' x) pch_id\<noteq> chans (communication_' y) pch_id \<longrightarrow>
       (mut (the (chans (communication_' x) pch_id)) = i + 1 \<or> 
        mut (the (chans (communication_' y) pch_id)) = i + 1) \<and>
-       p_sampling conf (communication_' x) (pt (locals_' x !i)) (* \<and>
-       port_open (communication_' x) (pt (locals_' x !i)) *)) \<and> 
+       p_sampling conf (communication_' x) (pt (locals_' x !i))) \<and> 
    (mut (the (chans (communication_' x) pch_id)) \<noteq> 
      mut (the (chans (communication_' y) pch_id)) \<longrightarrow>
       (mut (the (chans (communication_' x) pch_id)) = 0 \<or> 
-      mut (the (chans (communication_' y) pch_id)) = 0)) \<and>   
-   (* in the rely: preserves changes of shared variables when the mutex is zero or becomes zero*)    
+      mut (the (chans (communication_' y) pch_id)) = 0)) \<and>          
    Guarantee_sampling_chan  x y i   
    }         
 "
@@ -149,8 +146,7 @@ where
 "Guarantee_sampling i   \<equiv> 
  {(x,y). (\<exists>x1 y1.      
     x=Normal x1 \<and> y=Normal y1 \<and> 
-    length (locals_' x1) = length (locals_' y1) \<and>   
-    (* partitions_' x1 = partitions_' y1 \<and> *)
+    length (locals_' x1) = length (locals_' y1) \<and>       
     evnt (locals_' x1 !i) = evnt (locals_' y1 !i) \<and> 
     pt (locals_' x1 !i) =  pt (locals_' y1 !i) \<and>
     a_que_aux (locals_' x1 !i) = a_que_aux (locals_' y1 !i) \<and> 
@@ -214,8 +210,7 @@ where
 "Rely_sampling i   \<equiv>
   {(x,y). ((\<exists>x1 y1. 
            x=Normal x1 \<and> y = Normal y1 \<and>
-           (locals_' x1)!i = (locals_' y1)!i \<and> 
-           (* (partitions_' x1) = (partitions_' y1) \<and> *)
+           (locals_' x1)!i = (locals_' y1)!i \<and>           
            length (locals_' x1) = length (locals_' y1) \<and>
            (\<forall>j.  (evnt (locals_' x1 !j) = evnt (locals_' y1 !j)) \<and>
                   (pt (locals_' x1 !j) = pt (locals_' y1 !j)) \<and>
@@ -423,7 +418,7 @@ a3a:"a = Normal x1" and
   a30:"length (locals_' x1) = length (locals_' y1)" and   
   a3':"evnt (locals_' x1 !x) = evnt (locals_' y1 !x) \<and> 
        pt (locals_' x1 !x) =  pt (locals_' y1 !x) \<and>
-       timer_' x1 = timer_' y1  \<and> (* partitions_' x1 = partitions_' y1 \<and> *)
+       timer_' x1 = timer_' y1  \<and>
        a_que_aux (locals_' x1 !i) = a_que_aux (locals_' y1 !i) \<and> 
        r_que_aux (locals_' x1 !i) = r_que_aux (locals_' y1 !i) \<and>
        schedule (locals_' x1 !i) =  schedule (locals_' y1 !i) \<and>
@@ -442,8 +437,7 @@ a3a:"a = Normal x1" and
     (chans (communication_' x1) ?pch_id\<noteq> chans (communication_' y1) ?pch_id \<longrightarrow>
       (mut (the (chans (communication_' x1) ?pch_id)) = x + 1 \<or> 
        mut (the (chans (communication_' y1) ?pch_id)) = x + 1) \<and>
-       p_sampling conf (communication_' x1) (pt (locals_' x1 !x)) (* \<and>
-       port_open (communication_' x1) (pt (locals_' x1 !x))*)) \<and> 
+       p_sampling conf (communication_' x1) (pt (locals_' x1 !x))) \<and> 
    (mut (the (chans (communication_' x1) ?pch_id)) \<noteq> 
      mut (the (chans (communication_' y1) ?pch_id)) \<longrightarrow>
       (mut (the (chans (communication_' x1) ?pch_id)) = 0 \<or> 
@@ -473,8 +467,7 @@ a3a:"a = Normal x1" and
    " using g1 g2 a2 a3c
     by (metis (no_types, lifting) add_right_cancel zero_eq_add_iff_both_eq_0 zero_neq_one)
   moreover have "(\<forall>ch_id. 
-      (\<nexists>j. j<procs conf \<and> ch_id = port_channel conf (communication_' x1) (pt (locals_' x1 !j))  (* \<and> 
-           port_open (communication_' x) (pt (locals_' x ! j)) *) ) \<or>
+      (\<nexists>j. j<procs conf \<and> ch_id = port_channel conf (communication_' x1) (pt (locals_' x1 !j))) \<or>
       ch_id_queuing conf ch_id \<longrightarrow> 
       chans (communication_' x1) ch_id = chans (communication_' y1) ch_id)"
     unfolding Guarantee_sampling_com_def Let_def  

@@ -50,8 +50,11 @@ session Lib (lib) = Word_Lib +
     Apply_Debug
     MonadicRewrite
     HaskellLemmaBucket
+    "ml-helpers/MkTermAntiquote"
     "ml-helpers/TermPatternAntiquote"
     "ml-helpers/TacticAntiquotation"
+    "ml-helpers/MLUtils"
+    FP_Eval
     "subgoal_focus/Subgoal_Methods"
     Insulin
     ExtraCorres
@@ -70,9 +73,11 @@ session Lib (lib) = Word_Lib +
     SplitRule
     DataMap
     FastMap
+    RangeMap
     Corres_Method
     Conjuncts
     DetWPLib
+    Guess_ExI
 
     (* should really be a separate session, but too entangled atm: *)
     NonDetMonadLemmaBucket
@@ -120,23 +125,14 @@ session CLib (lib) in clib = CParser +
     BitFieldProofsLib
     XPres
 
-
-session CorresK = Lib +
-  sessions
-    CLib
-  theories
-    CorresK_Lemmas
-
-(* 
-we move CorresK_Lemmas to CLib
-  session CorresK = Lib +
+(* session CorresK = Lib +
   sessions
     ASpec
     ExecSpec
   theories
     CorresK_Lemmas
 
- session LibTest (lib) = Refine +
+session LibTest (lib) = Refine +
   sessions
     Lib
     CLib
@@ -155,14 +151,20 @@ we move CorresK_Lemmas to CLib
     ShowTypes_Test
     Time_Methods_Cmd_Test
     FastMap_Test
+    RangeMap_Test
+    FP_Eval_Tests
     Trace_Schematic_Insts_Test
     Local_Method_Tests
     Qualify_Test
     Locale_Abbrev_Test
+    "ml-helpers/TacticTutorial"
+    "ml-helpers/MkTermAntiquote_Tests"
     "ml-helpers/TacticAntiquotation_Test"
-  use virtual memory function as an example, only makes sense on ARM: 
+    "ml-helpers/TermPatternAntiquote_Tests"
+  (* use virtual memory function as an example, only makes sense on ARM: *)
   theories [condition = "L4V_ARCH_IS_ARM"]
-    Corres_Test *)
+    Corres_Test
+*)
 
 session SepTactics (lib) in Hoare_Sep_Tactics = Sep_Algebra +
   theories
@@ -176,7 +178,7 @@ session AutoLevity (lib) = HOL +
     AutoLevity_Theory_Report
 *)
 
-session TLSFConcurrency (lib) in concurrency = HOL +
+session Concurrency (lib) in concurrency = HOL +
   sessions
     Lib
   theories
