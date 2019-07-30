@@ -1,5 +1,5 @@
 theory Sim_Rules
-imports CRef "ConCSimpl.SmallStepCon"
+imports CRef "CSimpl.SmallStepCon"
 begin
 section \<open>Operational rules for CSimpRGSim\<close>
 
@@ -4630,44 +4630,6 @@ qed
   by auto
  
 
-    
-lemma strenrel_sound_normal:
-assumes a0:"length C\<^sub>s > 0" and a0':"length C\<^sub>c = length C\<^sub>s" and
-   a1:"(\<Gamma>\<^sub>c,(C\<^sub>c,Normal \<sigma>n),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(C\<^sub>s,Normal \<Sigma>n),R\<^sub>s,G\<^sub>s)" and
-   a2:"(\<sigma>n,\<Sigma>n)\<in>\<alpha>\<^sub>'" and
-   a3:"(\<gamma>\<^sub>n \<union> \<gamma>\<^sub>a) \<subseteq> \<alpha>\<^sub>' \<and> \<alpha>\<^sub>' \<subseteq> \<alpha>" and
-   a4:"Sta\<^sub>s \<alpha>\<^sub>' (G\<^sub>c,G\<^sub>s\<^sup>*)\<^sub>\<alpha>" and  a6:"R\<^sub>c\<subseteq>1\<alpha>\<^sub>x" and a8:"\<forall>\<sigma>.(\<sigma>,\<sigma>)\<in>G\<^sub>c"
- shows "(\<Gamma>\<^sub>c,(C\<^sub>c,s\<^sub>c),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>'\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(C\<^sub>s,s\<^sub>s),R\<^sub>s,G\<^sub>s)"   
- sorry
- 
-  
-lemma par_strenrel_sound:
-assumes a0:"length C > 0" and
-   a1:"(\<Gamma>\<^sub>c,(PCom\<^sub>c C,Normal \<sigma>n),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(PCom\<^sub>s C, Normal \<Sigma>n),R\<^sub>s,G\<^sub>s)" and
-   a2:"(\<gamma>\<^sub>n \<union> \<gamma>\<^sub>a) \<subseteq> \<alpha>\<^sub>' \<and> \<alpha>\<^sub>' \<subseteq> \<alpha>" and 
-   a3:"(\<sigma>n,\<Sigma>n)\<in>\<alpha>\<^sub>'" and a8:"\<forall>\<sigma>.(\<sigma>,\<sigma>)\<in>G\<^sub>c" and
-   a4:"Sta\<^sub>s \<alpha>\<^sub>' (G\<^sub>c,G\<^sub>s\<^sup>*)\<^sub>\<alpha>" and a6:"R\<^sub>c\<subseteq>1\<alpha>\<^sub>x" 
- shows "(\<Gamma>\<^sub>c,(PCom\<^sub>c C,Normal \<sigma>n),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>'\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(PCom\<^sub>s C,Normal \<Sigma>n),R\<^sub>s,G\<^sub>s)"
-   proof -
-  let ?Coms\<^sub>c = "par_sim_list Com\<^sub>c C" and
-      ?Coms\<^sub>s = "par_sim_list Com\<^sub>s C"
-  have a0:"length ?Coms\<^sub>s > 0" using a0 unfolding par_sim_list_def by auto
-  have a0':"length ?Coms\<^sub>c = length ?Coms\<^sub>s"  unfolding par_sim_list_def by auto
-  have a1:"(\<Gamma>\<^sub>c,(?Coms\<^sub>c,Normal \<sigma>n),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(?Coms\<^sub>s,Normal \<Sigma>n),R\<^sub>s,G\<^sub>s)"  
-    using a1 unfolding par_sim_list_def PCom\<^sub>c_def PCom\<^sub>s_def by auto
-  show ?thesis using strenrel_sound_normal[OF a0 a0' a1 a3 a2 a4  a6 a8] 
-    unfolding PCom\<^sub>c_def PCom\<^sub>s_def par_sim_list_def by auto
-qed
-  
-lemma par_strenrel:
-  "length C > 0 \<Longrightarrow>   
-   (\<Gamma>\<^sub>c,PCom\<^sub>c C,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,PCom\<^sub>s C,R\<^sub>s,G\<^sub>s) \<Longrightarrow>
-  (\<xi> \<union> \<gamma>\<^sub>n \<union> \<gamma>\<^sub>a) \<subseteq> \<alpha>\<^sub>' \<and> \<alpha>\<^sub>' \<subseteq> \<alpha> \<Longrightarrow>
-  Sta\<^sub>s \<alpha>\<^sub>' (G\<^sub>c,G\<^sub>s\<^sup>*)\<^sub>\<alpha> \<Longrightarrow>  R\<^sub>c\<subseteq>1\<alpha>\<^sub>x \<Longrightarrow> \<forall>\<sigma>.(\<sigma>,\<sigma>)\<in>G\<^sub>c \<Longrightarrow>
-   (\<Gamma>\<^sub>c,PCom\<^sub>c C,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>p\<^sub>(\<^sub>\<alpha>\<^sub>'\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,PCom\<^sub>s C,R\<^sub>s,G\<^sub>s)"
-  unfolding RGSIM_p_pre_def apply (rule, rule, rule) apply (rule par_strenrel_sound)   
-  by auto 
-
 primrec state_mod :: "('s,'p,'f,'e) com \<Rightarrow> bool"
   where 
 "state_mod (Basic _ _)  = True"
@@ -6058,29 +6020,6 @@ proof-
 } thus ?thesis unfolding RGSim_pre_def by auto
 qed
 
-lemma Impl_Seq_Skip_sim1: assumes a0:"\<xi> \<subseteq> \<alpha>" and 
- a3:"Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>)" and
- a6:"\<forall>sn. ( sn,  sn)\<in>G\<^sub>c" and
- a7:"R\<^sub>c\<subseteq>1\<alpha>\<^sub>x" and a8: "(\<Gamma>\<^sub>c,Seq C Skip,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,S,R\<^sub>s,G\<^sub>s)" 
-shows "(\<Gamma>\<^sub>c,C,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,S,R\<^sub>s,G\<^sub>s)" sorry
-(*proof-
-{fix \<sigma> \<Sigma> 
- assume a11: "(\<sigma>, \<Sigma>) \<in> \<xi>"    
- then have "(\<Gamma>\<^sub>c,(C, Normal \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(S, Normal \<Sigma>),R\<^sub>s,G\<^sub>s)"
-   apply (coinduction arbitrary: \<sigma> \<Sigma>)
-   apply simp
-   apply (rule conjId)+
-        apply (rule, rule, rule, rule)       
-        apply (frule Impl_Skip_sim1, fast+)
-       apply (blast dest: sim_env[OF _ a3 a6 a7])
-      apply (meson stepc_elim_cases1(1) stepc_elim_cases_Seq_skip_ev(1))
-     apply (rule, rule, rule)
-     apply (frule Impl_Skip_sim2[OF a6  a8], fast+)
-   using a0 apply auto[1] 
-   unfolding alpha_xstate_def by auto
-} thus ?thesis unfolding RGSim_pre_def by auto
-qed
-*)
 
 lemma Impl_Seq_Throw_sim1:
   assumes 
@@ -7602,47 +7541,17 @@ lemma If_branch_imp_sound:
   (\<Gamma>\<^sub>c,c1\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>1\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,C\<^sub>s,R\<^sub>s,G\<^sub>s) \<Longrightarrow> 
   (\<Gamma>\<^sub>c,c2\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>2\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,C\<^sub>s,R\<^sub>s,G\<^sub>s) \<Longrightarrow> 
   (\<Gamma>\<^sub>c,Cond b\<^sub>c c1\<^sub>c c2\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,C\<^sub>s,R\<^sub>s,G\<^sub>s)"
-  (* unfolding RGSim_pre_def apply (auto,rule If_sim, auto)
-  unfolding RGSim_pre_def by blast+ *) sorry
+  unfolding RGSim_pre_def apply (auto,rule If_branch_sim, auto)
+  unfolding RGSim_pre_def by blast+ 
 
 lemma If_branch1_imp_sound:
   "\<xi> \<subseteq> \<alpha> \<and> \<gamma>\<^sub>n\<subseteq>\<alpha> \<Longrightarrow> Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<Longrightarrow> \<forall>s. ( s, s)\<in>G\<^sub>c  \<Longrightarrow> R\<^sub>c\<subseteq>1\<alpha>\<^sub>x \<Longrightarrow>
    \<xi> \<subseteq> (b\<^sub>c \<odot> {s. True}) \<Longrightarrow>
   (\<Gamma>\<^sub>c,c1\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,C\<^sub>s,R\<^sub>s,G\<^sub>s) \<Longrightarrow>  
   (\<Gamma>\<^sub>c,Cond b\<^sub>c c1\<^sub>c c2\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,C\<^sub>s,R\<^sub>s,G\<^sub>s)"
-  (* unfolding RGSim_pre_def apply (auto,rule If_sim, auto)
-  unfolding RGSim_pre_def by blast+ *) sorry
-lemma If_branch2_imp_sound:
-  "\<xi> \<subseteq> \<alpha> \<and> \<gamma>\<^sub>n\<subseteq>\<alpha> \<Longrightarrow> Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<Longrightarrow> \<forall>s. ( s, s)\<in>G\<^sub>c  \<Longrightarrow> R\<^sub>c\<subseteq>1\<alpha>\<^sub>x \<Longrightarrow> 
-   \<xi> = \<xi> \<inter> (-(b\<^sub>c) \<odot> {s. True} ) \<Longrightarrow> 
-  (\<Gamma>\<^sub>c,c2\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,C\<^sub>s,R\<^sub>s,G\<^sub>s) \<Longrightarrow> 
-  (\<Gamma>\<^sub>c,Cond b\<^sub>c c1\<^sub>c c2\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,C\<^sub>s,R\<^sub>s,G\<^sub>s)"
-(* unfolding RGSim_pre_def apply (auto,rule If_sim, auto)
-  unfolding RGSim_pre_def by blast+ *) sorry
-lemma If_branch_spec_sound:
-  "\<xi> \<subseteq> \<alpha> \<and> \<gamma>\<^sub>n\<subseteq>\<alpha> \<Longrightarrow> Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<Longrightarrow> \<forall>s. ( s, s)\<in>G\<^sub>c  \<Longrightarrow> R\<^sub>c\<subseteq>1\<alpha>\<^sub>x \<Longrightarrow> 
-   \<xi>\<^sub>1= \<xi> \<inter> ({s. True} \<odot> b\<^sub>s) \<Longrightarrow> \<xi>\<^sub>2= \<xi> \<inter> ({s. True} \<odot> (-b\<^sub>s) ) \<Longrightarrow>
-  (\<Gamma>\<^sub>c,C\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>1\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,c1\<^sub>s,R\<^sub>s,G\<^sub>s) \<Longrightarrow> 
-  (\<Gamma>\<^sub>c,C\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>2\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,c2\<^sub>s,R\<^sub>s,G\<^sub>s) \<Longrightarrow> 
-  (\<Gamma>\<^sub>c,C\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,Cond b\<^sub>s c1\<^sub>s c2\<^sub>s,R\<^sub>s,G\<^sub>s)"
-(* unfolding RGSim_pre_def apply (auto,rule If_sim, auto)
-  unfolding RGSim_pre_def by blast+ *) sorry
+  unfolding RGSim_pre_def apply (auto,rule If_branch_sim, auto)
+  unfolding RGSim_pre_def by blast+
 
-lemma If_branch1_spec_sound:
-  "\<xi> \<subseteq> \<alpha> \<and> \<gamma>\<^sub>n\<subseteq>\<alpha> \<Longrightarrow> Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<Longrightarrow> \<forall>s. (Normal s,Normal s)\<in>G\<^sub>c  \<Longrightarrow> R\<^sub>c\<subseteq>1\<alpha>\<^sub>x \<Longrightarrow> 
-   \<xi> = \<xi> \<inter> ({s. True} \<odot> b\<^sub>s) \<Longrightarrow>
-  (\<Gamma>\<^sub>c,C\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,c1\<^sub>s,R\<^sub>s,G\<^sub>s) \<Longrightarrow> 
-  (\<Gamma>\<^sub>c,C\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,Cond b\<^sub>s c1\<^sub>s c2\<^sub>s,R\<^sub>s,G\<^sub>s)"
-(* unfolding RGSim_pre_def apply (auto,rule If_sim, auto)
-  unfolding RGSim_pre_def by blast+ *) sorry
-
-lemma If_branch2_spec_sound:
-  "\<xi> \<subseteq> \<alpha> \<and> \<gamma>\<^sub>n\<subseteq>\<alpha> \<Longrightarrow> Sta\<^sub>s \<xi> ((R\<^sub>c,R\<^sub>s\<^sup>*)\<^sub>\<alpha>) \<Longrightarrow> \<forall>s. (Normal s,Normal s)\<in>G\<^sub>c  \<Longrightarrow> R\<^sub>c\<subseteq>1\<alpha>\<^sub>x \<Longrightarrow> 
-   \<xi> = \<xi> \<inter> ({s. True} \<odot> (-b\<^sub>s) ) \<Longrightarrow> 
-  (\<Gamma>\<^sub>c,C\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,c2\<^sub>s,R\<^sub>s,G\<^sub>s) \<Longrightarrow> 
-  (\<Gamma>\<^sub>c,C\<^sub>c,R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<xi>\<^sub>\<rhd>\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,Cond b\<^sub>s c1\<^sub>s c2\<^sub>s,R\<^sub>s,G\<^sub>s)"
-(* unfolding RGSim_pre_def apply (auto,rule If_sim, auto)
-  unfolding RGSim_pre_def by blast+ *) sorry
 
 end
     

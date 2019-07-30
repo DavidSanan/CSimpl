@@ -1,5 +1,5 @@
 theory ArincQueuing
-  imports "../../ArincMultiCoreState"
+  imports "../../ArincMultiCoreState" Sep_Algebra.Separation_Algebra
 begin
 subsection {* channel messages *}
 text {*
@@ -49,8 +49,8 @@ proof -
  assume a0: "(\<forall>i<length ls.         
                (aux (ls'!i)) ch_id = (aux (ls!i)) ch_id) \<and>
               length ls = length ls'" 
- then have  " [((aux i) ch_id). i <-ls] =  [((aux i) ch_id). i <-ls']"    
-   by (simp add: nth_Cons' nth_equalityI)
+ then have  " [((aux i) ch_id). i <-ls] =  [((aux i) ch_id). i <-ls']"
+   by (metis (mono_tags, lifting) length_map nth_equalityI nth_map)       
  thus ?thesis unfolding channel_messages_def by auto
 qed
 
@@ -264,7 +264,8 @@ proof -
   let ?ls' = "(map (\<lambda>i. aux_msg i ch) ls')"  
   have a1:"length ?ls = length ?ls'" using a1 by auto
   moreover have a2:"\<forall>i'<length ?ls. ?ls!i' = ?ls'!i'" using  a1 a2 a3 by auto
-  ultimately have "?ls = ?ls'" by (simp add: nth_equalityI) 
+  ultimately have "?ls = ?ls'"
+    using nth_equalityI by blast  
   thus ?thesis unfolding channel_messages_def by auto   
 qed
 
@@ -325,12 +326,7 @@ where
   channel_received_messages  ch_id rems (locals_' x) \<subseteq># 
     (B ch_id + channel_sent_messages ch_id adds  (locals_' x)) \<and>
 (size (channel_get_messages ch) \<le> 
-   channel_size (get_channel conf ch_id))
-   (* \<and>
-  channel_received_messages  ch_id  (locals_' x)  \<subseteq>#
-   (B ch_id + channel_sent_messages  ch_id  (locals_' x)) \<and>
-(size (channel_get_messages ch) \<le> 
-   channel_size (get_channel conf ch_id))*)"
+   channel_size (get_channel conf ch_id))"
                         (*x s :==(f s1 s2 s3 s4) s *)
     
 lemma "Q s = True \<Longrightarrow> card ({|s.  Q s|}) = 1" 
@@ -1422,8 +1418,7 @@ where
             chans (communication_' x) ch_id = chans (communication_' y) ch_id) \<and>       
    (\<forall>ch_id. (ch_id \<noteq> pch_id \<longrightarrow>
                (a_que_aux (locals_' x !i) ch_id = a_que_aux (locals_' y !i) ch_id) \<and> 
-               (r_que_aux (locals_' x !i) ch_id = r_que_aux (locals_' y !i) ch_id))) \<and>
-     (* in the rely: no one changes the share variable with the mutex *)
+               (r_que_aux (locals_' x !i) ch_id = r_que_aux (locals_' y !i) ch_id))) \<and>    
     ((a_que_aux (locals_' x !i) \<noteq> a_que_aux (locals_' y !i) \<or> 
      (r_que_aux (locals_' x !i) \<noteq> r_que_aux (locals_' y !i))) \<longrightarrow>
        (mut (the (chans (communication_' x) pch_id)) = i + 1)
@@ -1433,8 +1428,7 @@ where
        mut (the (chans (communication_' y) pch_id)) = i + 1)) \<and> 
    (mut (the (chans (communication_' x) pch_id)) \<noteq> mut (the (chans (communication_' y) pch_id)) \<longrightarrow>
       (mut (the (chans (communication_' x) pch_id)) = 0 \<or> 
-      mut (the (chans (communication_' y) pch_id)) = 0)) \<and>   
-   (* in the rely: preserves changes of shared variables when the mutex is zero or becomes zero*)    
+      mut (the (chans (communication_' y) pch_id)) = 0)) \<and>          
    Guarantee_mod_chan  x y i   
    }         
 "
@@ -1446,7 +1440,7 @@ where
     x=Normal x1 \<and> y=Normal y1 \<and> 
     length (locals_' x1) = length (locals_' y1) \<and>   
     evnt (locals_' x1 !i) = evnt (locals_' y1 !i) \<and> 
-    pt (locals_' x1 !i) =  pt (locals_' y1 !i) \<and> (* partitions_' x1 = partitions_' y1 \<and> *)
+    pt (locals_' x1 !i) =  pt (locals_' y1 !i) \<and> 
     (\<forall>j. (j\<noteq>i) \<longrightarrow> (locals_' x1)!j = (locals_' y1)!j) \<and>      
     state_conf x1 = state_conf y1 \<and>                                 
     (x1,y1)\<in> Guarantee_Send_Receive' i    
@@ -1512,8 +1506,7 @@ where
            (r_que_aux (locals_' x !j) pch_id) = (r_que_aux(locals_' y !j)) pch_id)                         
    ) \<and>    
    (\<forall>ch_id. 
-      (\<nexists>j. j<procs conf \<and> ch_id = port_channel conf (communication_' x) (pt (locals_' x !j))  (* \<and> 
-           port_open (communication_' x) (pt (locals_' x ! j)) *) ) \<longrightarrow> 
+      (\<nexists>j. j<procs conf \<and> ch_id = port_channel conf (communication_' x) (pt (locals_' x !j))) \<longrightarrow> 
       chans (communication_' x) ch_id = chans (communication_' y) ch_id \<and>
        (\<forall>i.(a_que_aux (locals_' x !i) ch_id = a_que_aux (locals_' y !i) ch_id) \<and> 
            (r_que_aux (locals_' x !i) ch_id = r_que_aux (locals_' y !i) ch_id) )) \<and>       
@@ -1534,7 +1527,7 @@ where
   {(x,y). ((\<exists>x1 y1. 
            x=Normal x1 \<and> y = Normal y1 \<and>
            (locals_' x1)!i = (locals_' y1)!i \<and> 
-           length (locals_' x1) = length (locals_' y1) \<and> (* partitions_' x1 = partitions_' y1 \<and> *)
+           length (locals_' x1) = length (locals_' y1) \<and>
            (\<forall>j.  (evnt (locals_' x1 !j) = evnt (locals_' y1 !j)) \<and>
                     (pt (locals_' x1 !j) = pt (locals_' y1 !j))) \<and>   
             state_conf x1 = state_conf y1 \<and>                   
@@ -2643,7 +2636,7 @@ lemma Guar_Rely_Send_ReceiveQ:
 a3a:"a = Normal x1" and
  a3b:"b = Normal y1" and
   a30:"length (locals_' x1) = length (locals_' y1)" and   
-  a3':"evnt (locals_' x1 !x) = evnt (locals_' y1 !x) \<and> (* partitions_' x1 = partitions_' y1 \<and> *)
+  a3':"evnt (locals_' x1 !x) = evnt (locals_' y1 !x) \<and>
        pt (locals_' x1 !x) =  pt (locals_' y1 !x) \<and>
        state_conf x1 = state_conf y1" and
   a3c: "(\<forall>j. (j\<noteq>x) \<longrightarrow> (locals_' x1)!j = (locals_' y1)!j)"

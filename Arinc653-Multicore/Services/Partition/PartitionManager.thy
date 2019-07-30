@@ -35,9 +35,7 @@ where
     r_que_aux (locals_' x1 !i) = r_que_aux (locals_' y1 !i) \<and>
     schedule (locals_' x1 !i) =  schedule (locals_' y1 !i) \<and>                  
     (\<forall>j. j\<noteq>i \<longrightarrow> (locals_' x1)!j = (locals_' y1)!j) \<and>
-    timer_' x1 = timer_' y1 \<and>
-    (* state_conf x1 = state_conf y1 \<and>   *)
-    (* (communication_' x1) = (communication_' y1) \<and> *)               
+    timer_' x1 = timer_' y1 \<and>                
     (part_get_mutex (partitions_' x1) (i_partition (locals_' x1!i)) \<noteq> 
      part_get_mutex (partitions_' y1) (i_partition (locals_' x1!i)) \<longrightarrow>
       (part_get_mutex (partitions_' x1) (i_partition (locals_' x1!i)) = 0 \<or> 
@@ -78,10 +76,8 @@ where
     r_que_aux (locals_' x1 !i) = r_que_aux (locals_' y1 !i) \<and>
     schedule (locals_' x1 !i) =  schedule (locals_' y1 !i) \<and>                  
     (\<forall>j. j\<noteq>i \<longrightarrow> (locals_' x1)!j = (locals_' y1)!j) \<and>
-    timer_' x1 = timer_' y1 \<and>
-    (* state_conf x1 = state_conf y1 \<and>   *)
-    (* (communication_' x1) = (communication_' y1) \<and> *)                    
-       (partitions_' x1) = (partitions_' y1) 
+    timer_' x1 = timer_' y1 \<and>                      
+    (partitions_' x1) = (partitions_' y1) 
 "   
 
 
@@ -100,9 +96,7 @@ definition Rely_part_set_mode
             i_partition (locals_' x1!j) = i_partition (locals_' y1!j) \<and> 
             in_p_mode (locals_' x1!j) = in_p_mode (locals_' y1!j) ) \<and>  
      timer_' x1 = timer_' y1 \<and> 
-     (\<forall>p. (part_exists (partitions_' x1) p = part_exists (partitions_' y1) p)) \<and>
-     (* state_conf x1 = state_conf y1 \<and>
-     (communication_' x1) = (communication_' y1) \<and> *)     
+     (\<forall>p. (part_exists (partitions_' x1) p = part_exists (partitions_' y1) p)) \<and>          
      (part_get_mutex (partitions_' x1) (i_partition (locals_' x1!i)) = i+1 \<or> 
        part_get_mutex (partitions_' y1) (i_partition (locals_' x1!i)) = i+1 \<longrightarrow> 
        (partitions_' x1) (i_partition (locals_' x1!i)) = (partitions_' y1) (i_partition (locals_' x1!i))) \<and>              
@@ -851,7 +845,7 @@ lemma b:"i < Sys_Config.procs conf \<Longrightarrow>
        (i_partition (\<acute>locals ! i) = current (schedule (\<acute>locals ! i)) \<or>
         part_type (the (partition_conf conf (current (schedule (\<acute>locals ! i))))) =
         SYSTEM_PARTITION)\<rbrace>
-    \<subseteq> {s. s\<lparr>locals_' := locals_' s[i := (locals_' s ! i)\<lparr>ret_n := 0\<rparr>]\<rparr>
+    \<subseteq> {s. s\<lparr>locals_' := (locals_' s)[i := (locals_' s ! i)\<lparr>ret_n := 0\<rparr>]\<rparr>
            \<in> \<lbrace>part_exists \<acute>partitions p\<rbrace> \<inter>
               \<lbrace>i_partition (\<acute>locals ! i) = p \<and>
                (part_mode (the (p\<rightarrow>\<acute>partitions)) = COLD_START \<or>
@@ -981,7 +975,7 @@ lemma set_partition_mode_exists_cold_warm_p:
             part_type ((the o partition_conf conf o current o schedule) (\<acute>locals!j)) = SYSTEM_PARTITION) \<and>
           part_mode (the (i_partition (\<acute>locals ! i)\<rightarrow>\<acute>partitions)) = in_p_mode (\<acute>locals ! j)))\<rbrace>,UNIV]"
   apply (rule conseqPrePost[OF 
-              inter_pre_post1[OF set_partition_mode_exists_cold_warm' set_partition_mode_eq_i_partition], of _ _ p p])
+              inter_pre_post1[OF set_partition_mode_exists_cold_warm' set_partition_mode_eq_i_partition], of _ _ _ p p])
   by auto                                                                          
 
 lemma exec_ivalid:"i < Sys_Config.procs conf \<Longrightarrow>
@@ -1307,22 +1301,13 @@ apply (simp add: Sta_def) apply clarsimp
   by auto *)
 
 
-lemma modify_ret_eq_vars:" t=s\<lparr>locals_' := locals_' s[i := (locals_' s ! i)\<lparr>ret_n := 0\<rparr>]\<rparr> \<Longrightarrow>
-       partitions_' s = partitions_' t \<and>
-       (\<forall>j. i_partition (locals_' s!j) = i_partition (locals_' t!j) \<and> 
-             evnt (locals_' s!j) = evnt (locals_' t!j) \<and> 
-            schedule (locals_' s!j) = schedule (locals_' t!j))"  
-  apply (cases "i<length (locals_' s)")    
-  apply auto
-  by  (case_tac "j\<noteq>i", auto)+
   
 
 lemma modify_ret_guarantee:"
     evnt (locals_' s ! i) = Set_Partition_Mode \<Longrightarrow>
-      t = s\<lparr>locals_' := locals_' s[i := (locals_' s ! i)\<lparr>ret_n := 0\<rparr>]\<rparr> \<Longrightarrow>
+      t = s\<lparr>locals_' := (locals_' s)[i := (locals_' s ! i)\<lparr>ret_n := 0\<rparr>]\<rparr> \<Longrightarrow>
       (Normal s, Normal t) \<in> Guarantee_part i"
-  unfolding Guarantee_part_def Guarantee_part_set_mode_def
-  using modify_ret_eq_vars 
+  unfolding Guarantee_part_def Guarantee_part_set_mode_def  
   apply (cases "i< length (locals_' s)")
   by auto
 
@@ -1597,8 +1582,6 @@ lemma set_partition_mode_i_not_cold_p:
   apply (rule inter_pre_post[OF set_partition_mode_i_not_cold 
                                 set_partition_mode_locals''[where p=p]])
   by auto
-  
-  
 
 lemma execute_service:" i < Sys_Config.procs conf \<Longrightarrow>
   Sta P' R \<Longrightarrow> 
@@ -1609,24 +1592,25 @@ lemma execute_service:" i < Sys_Config.procs conf \<Longrightarrow>
    P  \<subseteq> P' \<Longrightarrow> m = Get_Partition_Status \<or> m = Set_Partition_Mode \<Longrightarrow>
    P' \<inter> \<lbrace>evnt (\<acute>locals ! i) \<noteq> m\<rbrace> = {} \<Longrightarrow>
    \<Gamma> (m,i) = Some (f i) \<Longrightarrow>
-   \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> (f i) sat [P', R, G, Q, A] \<Longrightarrow>      
+   \<Gamma>,\<Theta>  \<turnstile>\<^bsub>/F\<^esub> (f i) sat [P', R, G, Q, A] \<Longrightarrow>      
     \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> execute_service i sat [P , R, G, Q, A]" 
 apply (rule conseqPre[of _ _ _ _ "P'"], auto)
   unfolding execute_service_def
-  apply (rule If, auto)
-   apply (rule Call, auto intro: body )
-    apply (rule Sta_intro,auto)                   
-    apply (fastforce intro: conseqPre[of _ _ _ _ "P'"])
+   apply (rule If, auto)   
+apply (rule conseqPre[of _ _ _ _ "P'"], auto)
+    apply (rule CallRec, auto intro: body )    
+     apply (rule conseqPrePost[of _ _ _ _ "P'"], auto)
           apply (fastforce intro: conseqPre[OF False_sat])         
   apply (rule If, auto)  
-   apply (rule Call, auto intro: body )
+   apply (rule CallRec, auto intro: body )
     apply (simp add: LocalRG_HoareDef.Sta_def, fastforce)                           
     apply (fastforce intro: conseqPre[OF False_sat] conseqPre[of _ _ _ _ "P'"])
+   apply (rule Sta_intro,auto)
            apply (rule If, auto)  
     apply (simp add: LocalRG_HoareDef.Sta_def, fastforce)     
-   apply (cases m,auto)  apply (rule Call, auto intro: body ) 
-    apply (simp add: LocalRG_HoareDef.Sta_def, fastforce)   
- apply (fastforce intro:  conseqPre[of _ _ _ _ "P'"] )   
+apply (rule conseqPre[of _ _ _ _ "P'"], auto)
+   apply (cases m,auto)  apply (rule CallRec, auto intro: body )      
+     apply (rule conseqPrePost[of _ _ _ _ "P'"], auto)
   by (fastforce intro: conseqPre[OF False_sat])
 
 lemma cold_start_comp4:
@@ -1666,7 +1650,7 @@ lemma cold_start_comp4:
       \<lbrace>evnt (\<acute>locals ! i) = Set_Partition_Mode\<rbrace> \<inter>
         \<lbrace>part_exists \<acute>partitions p \<and> (i_partition (\<acute>locals ! i) = schedule (\<acute>locals ! i) \<or>
          part_type (the (partition_conf conf (schedule (\<acute>locals ! i)))) = SYSTEM_PARTITION) \<rbrace> \<inter>
-        \<lbrace>in_p_mode (\<acute>locals ! i) \<noteq> WARM_START\<rbrace>"], auto)     
+        \<lbrace>in_p_mode (\<acute>locals ! i) \<noteq> WARM_START\<rbrace>"], auto)                          
   apply (rule conseqPrePost[OF execute_service[OF _ _ _ _ _ _ _ _ _ _ set_partition_mode_i_exists_cold_warm[where p="p"], 
           where  m="Set_Partition_Mode" and P="Collect part_state_conf \<inter> 
       \<lbrace>i_partition (\<acute>locals ! i) = p \<and> (part_mode (the (p\<rightarrow>\<acute>partitions)) = COLD_START \<or>
@@ -2504,6 +2488,16 @@ apply (subgoal_tac "procs conf>0")
      apply (auto simp add: Guarantee_part_def current_def )[2]
   apply (auto intro: n_n)                                               
   by (blast intro:conseqPrePost[OF Pre_union[OF conseqPrePost[OF not_cold_start_comp4] not_cold_start_comp2]])
+
+
+lemma modify_ret_eq_vars:" t=s\<lparr>locals_' := (locals_' s)[i := (locals_' s ! i)\<lparr>ret_n := 0\<rparr>]\<rparr> \<Longrightarrow>
+       partitions_' s = partitions_' t \<and>
+       (\<forall>j. i_partition (locals_' s!j) = i_partition (locals_' t!j) \<and> 
+             evnt (locals_' s!j) = evnt (locals_' t!j) \<and> 
+            schedule (locals_' s!j) = schedule (locals_' t!j))"  
+  apply (cases "i<length (locals_' s)")    
+  apply auto
+  by  (case_tac "j\<noteq>i", auto)+
 
 lemma set_partition_mode_unique_not_system_self:
   "i < procs conf \<Longrightarrow>

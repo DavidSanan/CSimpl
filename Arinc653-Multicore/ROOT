@@ -1,6 +1,6 @@
-session "Arinc653-Multicore" = ConCSimpl +
+session "Arinc653-Multicore" = CSimpl +
   options [document = pdf, document_output = "output", document_variants="document:outline=/proof,/ML"]
-  sessions "HOL-Library"
+  sessions "HOL-Library" "Sep_Algebra"
   theories
     "Services/Communication/Ports/ArincSpec_create_port"
     "Services/Communication/Queuing/ArincSpec_com_queue_clear"

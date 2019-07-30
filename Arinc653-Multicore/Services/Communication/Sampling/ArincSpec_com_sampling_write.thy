@@ -124,7 +124,7 @@ lemma Invariant_samp_spec:
               (port_insert_message conf (communication_' V) (pt (locals_' V ! i)) (msg (locals_' V ! i))
                 (msg_t (locals_' V ! i)))
               (pt (locals_' V ! i)) 0,
-             locals_' := locals_' V[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>]\<rparr>
+             locals_' := (locals_' V)[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>]\<rparr>
          \<in> Invariant_samp_spec i"
   using a0 a1 a2 a3 a4 a5 a6 a7 a8 a9
     unfolding Invariant_samp_spec_def state_conf_def channel_set_messages_def 
@@ -212,7 +212,7 @@ lemma Guarantee_read:
                  (port_insert_message conf (communication_' V) (pt (locals_' V ! i)) (msg (locals_' V ! i))
                    (msg_t (locals_' V ! i)))
                  (pt (locals_' V ! i)) 0,
-                locals_' := locals_' V[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>]\<rparr>))
+                locals_' := (locals_' V)[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>]\<rparr>))
          \<in> Guarantee_sampling i"
  unfolding Guarantee_sampling_def Guarantee_sampling_com_def Guarantee_sampling_chan_def
              port_get_mutex_def channel_get_mutex_def   
@@ -300,7 +300,7 @@ lemma invariant_samp_spec_not_i_guar:
                  (port_insert_message conf (communication_' V) (pt (locals_' V ! i)) (msg (locals_' V ! i))
                    (msg_t (locals_' V ! i)))
                  (pt (locals_' V ! i)) 0,
-                locals_' := locals_' V[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>]\<rparr>))
+                locals_' := (locals_' V)[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>]\<rparr>))
          \<in> Guarantee_sampling i"    
        unfolding Guarantee_sampling_def Guarantee_sampling_com_def Guarantee_sampling_chan_def
              port_get_mutex_def channel_get_mutex_def   
@@ -331,7 +331,7 @@ lemma invariant_samp_spec_not_i_guar:
               (port_insert_message conf (communication_' V) (pt (locals_' V ! i)) (msg (locals_' V ! i))
                 (msg_t (locals_' V ! i)))
               (pt (locals_' V ! i)) 0,
-             locals_' := locals_' V[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>]\<rparr>)"
+             locals_' := (locals_' V)[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>]\<rparr>)"
  unfolding Invariant_samp_spec_not_i_def state_conf_def channel_set_messages_def 
       channel_insert_message_def Let_def port_insert_message_def channel_set_mutex_def 
           port_set_mutex_def   chan_queuing_def chan_sampling_def port_exists_def
@@ -358,7 +358,7 @@ lemma invariant_samp_spec_not_i_guar:
               (port_insert_message conf (communication_' V) (pt (locals_' V ! i)) (msg (locals_' V ! i))
                 (msg_t (locals_' V ! i)))
               (pt (locals_' V ! i)) 0,
-             locals_' := locals_' V[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>]\<rparr>)" 
+             locals_' := (locals_' V)[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>]\<rparr>)" 
         shows "
        (\<nexists>j. j<procs conf \<and> 
               ch_id = port_channel conf (communication_' V') (pt (locals_' V' !j))) \<longrightarrow>
@@ -414,7 +414,7 @@ lemma invariant_samp_spec_not_i_guar:
               (port_insert_message conf (communication_' V) (pt (locals_' V ! i)) (msg (locals_' V ! i))
                 (msg_t (locals_' V ! i)))
               (pt (locals_' V ! i)) 0,
-             locals_' := locals_' V[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>]\<rparr>
+             locals_' := (locals_' V)[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>]\<rparr>
          \<in> Invariant_samp_spec_not_i ch_id"   
   apply (frule state_conf_samp_spec1, assumption+, simp) 
    apply (frule  state_conf_samp_spec,assumption+)
@@ -441,7 +441,7 @@ lemma  invariant_samp_spec_not_i_ret_upd:
        "i < Sys_Config.procs conf \<Longrightarrow>
         x \<in> Invariant_samp_spec_not_i ch_id \<Longrightarrow>
         evnt (locals_' x ! i) = ev \<Longrightarrow>
-        x\<lparr>locals_' := locals_' x[i := (locals_' x ! i)\<lparr>ret_n := 0\<rparr>]\<rparr> \<in> Invariant_samp_spec_not_i ch_id"
+        x\<lparr>locals_' := (locals_' x)[i := (locals_' x ! i)\<lparr>ret_n := 0\<rparr>]\<rparr> \<in> Invariant_samp_spec_not_i ch_id"
   unfolding state_conf_def Invariant_samp_spec_not_i_def samp_spec_def     
     apply clarsimp
     apply (case_tac "i=j")

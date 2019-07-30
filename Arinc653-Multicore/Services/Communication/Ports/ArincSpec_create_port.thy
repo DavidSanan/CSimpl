@@ -123,7 +123,7 @@ apply (rule Seq[where q="Invariant_port i p \<inter> \<lbrace>evnt (\<acute>loca
 
 lemma "i< length (locals_' x) \<Longrightarrow>
        ja < length (locals_' x) \<Longrightarrow>
-       port_name_' (locals_' x[i := (locals_' x ! i)\<lparr>ret_n := 0\<rparr>] ! ja) = 
+       port_name_' ((locals_' x)[i := (locals_' x ! i)\<lparr>ret_n := 0\<rparr>] ! ja) = 
        port_name_' (locals_' x! ja)"
   apply (cases "i=ja") by auto 
     
@@ -150,7 +150,7 @@ lemma exec_sysconf:
  a1:"V \<in> Invariant_port_not_i p_n p " and
  a2:"port_in_part conf (schedule (locals_' V ! i))
           (port_name_' (locals_' V ! i))" and
- a3:"V' = V\<lparr>locals_' := locals_' V[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>],
+ a3:"V' = V\<lparr>locals_' := (locals_' V)[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>],
              communication_' := communication_' V
                \<lparr>ports := (ports (communication_' V))
                   (port_name_' (locals_' V ! i) :=
@@ -249,7 +249,7 @@ assumes
  a5:"port_in_part conf (schedule (locals_' V ! i))
           (port_name_' (locals_' V ! i))" and
  a6:"portid (the (ports (communication_' V) (port_name_' (locals_' V ! i)))) = None"
- shows"V\<lparr>locals_' := locals_' V[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>],
+ shows"V\<lparr>locals_' := (locals_' V)[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>],
              communication_' := communication_' V
                \<lparr>ports := (ports (communication_' V))
                   (port_name_' (locals_' V ! i) :=
@@ -259,7 +259,7 @@ assumes
          \<in> Invariant_port_not_i p p_n"  
    unfolding Invariant_port_not_i_def
  proof-
-   let ?v = " V\<lparr>locals_' := locals_' V[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>],
+   let ?v = " V\<lparr>locals_' := (locals_' V)[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>],
         communication_' := communication_' V
           \<lparr>ports := (ports (communication_' V))
              (port_name_' (locals_' V ! i) :=
@@ -291,7 +291,7 @@ assumes
  lemma Invariant_port_not_i_step1:
   "i < Sys_Config.procs conf \<Longrightarrow>
    V \<in> Invariant_port_not_i p p_n \<Longrightarrow>   
-  V\<lparr>locals_' := locals_' V[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>],
+  V\<lparr>locals_' := (locals_' V)[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>],
                communication_' := communication_' V\<lparr>ports_mut := 0\<rparr>\<rparr>
          \<in> Invariant_port_not_i p p_n"
    apply (auto simp add: Invariant_port_not_i_def)
@@ -305,7 +305,7 @@ assumes
     
 lemma inv_not_i:"i < Sys_Config.procs conf \<Longrightarrow>
     s\<in>Invariant_port_not_i p p_n \<Longrightarrow>
-    (s\<lparr>locals_' := locals_' s[i := (locals_' s ! i)\<lparr>ret_n := 0\<rparr>]\<rparr>)
+    (s\<lparr>locals_' := (locals_' s)[i := (locals_' s ! i)\<lparr>ret_n := 0\<rparr>]\<rparr>)
            \<in> Invariant_port_not_i p p_n"
   apply (auto simp add: Invariant_port_not_i_def)
      apply (simp add: state_conf_def)

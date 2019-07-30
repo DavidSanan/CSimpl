@@ -26,7 +26,7 @@ USA
 *)
 theory ArincMultiCoreState
  
-imports "EmbSimpl.HeapList" "ConCSimpl.XVcgCon" "EmbSimpl.VcgSeq" 
+imports "EmbSimpl.HeapList" "CSimpl.XVcgCon" "EmbSimpl.VcgSeq" 
         "HOL-Eisbach.Eisbach" "HOL-Library.Multiset"
 begin
 section {* Definitions *}
@@ -773,10 +773,7 @@ where
         portid (the (ports (communication_' s) p1)) = Some p_id \<and>
         portid (the (ports (communication_' s) p2)) = Some p_id \<longrightarrow>  
         p1=p2)  \<and>
-    procs conf = length (locals_' s)
- (*\<and>
-    (\<forall>i<length (locals_' s). \<exists>p\<in>(partconf conf).
-                              part_id p = current ((locals_' s)!i) )*)
+    procs conf = length (locals_' s) 
 "
 
 definition part_state_conf ::  "'b vars_part_scheme \<Rightarrow> bool"
@@ -798,9 +795,6 @@ where
         portid (the (ports (communication_' s) p1)) = Some p_id \<and>
         portid (the (ports (communication_' s) p2)) = Some p_id \<longrightarrow>  
         p1=p2)  
- (*\<and>
-    (\<forall>i<length (locals_' s). \<exists>p\<in>(partconf conf).
-                              part_id p = current ((locals_' s)!i) )*)
 "
 
 (* We establish these lemmas after we define the specification *)

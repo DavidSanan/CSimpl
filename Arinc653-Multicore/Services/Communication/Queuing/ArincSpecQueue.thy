@@ -77,10 +77,9 @@ lemma call_send_correct:
       (Send_Message_Q,i) sat [Invariant B adds rems i  \<inter>
                           \<lbrace>evnt (\<acute>locals ! i) = Send_Message_Q\<rbrace>, Rely_Send_ReceiveQ i, 
                           Guarantee_Send_Receive  i, Post_Arinc_i B adds rems i,UNIV]"      
-apply (rule Call,(auto simp add: body_send reflexive_Guarantee_Send 
-                                 send_correct 
-                                 ))
-  by (simp add: sta_event_inv)  
+apply (rule CallRec,(auto simp add: body_send reflexive_Guarantee_Send))
+  apply (simp_all add: sta_event_inv)  
+ using send_correct  by (rule conseqPrePost, auto)
 
      
  lemma call_send_correct':
@@ -90,10 +89,9 @@ apply (rule Call,(auto simp add: body_send reflexive_Guarantee_Send
                            \<lbrace>evnt (\<acute>locals ! i) =
                             Send_Message_Q\<rbrace>, Rely_Send_ReceiveQ
                                               i, Guarantee_Send_Receive i, Pre_QueCom_ch B adds rems ch_id,UNIV]"
-apply (rule Call,(auto simp add: body_send reflexive_Guarantee_Send 
-                                 send_correct' 
-                                 ))  
-   by (simp add:sta_event_inv_PreQue) 
+apply (rule CallRec,(auto simp add: body_send reflexive_Guarantee_Send))  
+     apply (simp_all add:sta_event_inv_PreQue) 
+ using send_correct'  by (rule conseqPrePost, auto)
      
      
 lemma call_receive_correct:
@@ -102,10 +100,9 @@ lemma call_receive_correct:
       (Receive_Message_Q,i) sat [Invariant B adds rems i  \<inter>
                           \<lbrace>evnt (\<acute>locals ! i) = Receive_Message_Q\<rbrace>, Rely_Send_ReceiveQ i, 
                           Guarantee_Send_Receive  i, Post_Arinc_i B adds rems i,UNIV]"      
-apply (rule Call,(auto simp add: body_receive reflexive_Guarantee_Send 
-                                 receive_correct 
-                                 ))  
- by (simp add: sta_event_inv)  
+apply (rule CallRec,(auto simp add: body_receive reflexive_Guarantee_Send))  
+    apply (simp_all add: sta_event_inv)  
+  using receive_correct by (rule conseqPrePost, auto)
      
  lemma call_receive_correct':
   " i < Sys_Config.procs conf \<Longrightarrow>
@@ -115,10 +112,9 @@ apply (rule Call,(auto simp add: body_receive reflexive_Guarantee_Send
                            \<lbrace>evnt (\<acute>locals ! i) =
                             Receive_Message_Q\<rbrace>, Rely_Send_ReceiveQ
                                               i,  Guarantee_Send_Receive i, Pre_QueCom_ch B adds rems ch_id,UNIV]"
-apply (rule Call,(auto simp add: body_receive reflexive_Guarantee_Send 
-                                 receive_correct' 
-                                 ))  
-  by (simp add:sta_event_inv_PreQue)     
+apply (rule CallRec,(auto simp add: body_receive reflexive_Guarantee_Send))  
+     apply(simp_all add:sta_event_inv_PreQue)     
+   using receive_correct' by (rule conseqPrePost, auto)
      
 lemma call_clear_correct:
   "i < procs conf \<Longrightarrow>
@@ -126,10 +122,9 @@ lemma call_clear_correct:
       (Clear_Message_Q,i) sat [Invariant B adds rems i  \<inter>
                           \<lbrace>evnt (\<acute>locals ! i) = Clear_Message_Q\<rbrace>, Rely_Send_ReceiveQ i, 
                           Guarantee_Send_Receive  i, Post_Arinc_i B adds rems i,UNIV]"      
-apply (rule Call,(auto simp add: body_clear reflexive_Guarantee_Send 
-                                 clear_correct 
-                                 ))  
-by (simp add: sta_event_inv) 
+apply (rule CallRec,(auto simp add: body_clear reflexive_Guarantee_Send ))  
+    apply(simp_all add: sta_event_inv) 
+  using clear_correct by (rule conseqPrePost, auto)
      
  lemma call_clear_correct':
   " i < Sys_Config.procs conf \<Longrightarrow>
@@ -139,9 +134,9 @@ by (simp add: sta_event_inv)
                            \<lbrace>evnt (\<acute>locals ! i) =
                             Clear_Message_Q\<rbrace>, Rely_Send_ReceiveQ
                                               i, Guarantee_Send_Receive i, Pre_QueCom_ch B adds rems ch_id,UNIV]"
-apply (rule Call,(auto simp add: body_clear reflexive_Guarantee_Send 
-                                 clear_correct'))  
-  by (simp add:sta_event_inv_PreQue)           
+apply (rule CallRec,(auto simp add: body_clear reflexive_Guarantee_Send))  
+     apply (simp_all add:sta_event_inv_PreQue)           
+   using clear_correct' by (rule conseqPrePost, auto)
      
 lemma execute'':
    "i < procs conf \<Longrightarrow>
