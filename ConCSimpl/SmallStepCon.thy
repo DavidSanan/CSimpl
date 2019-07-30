@@ -27,7 +27,7 @@ USA
 
 section {* Small-Step Semantics and Infinite Computations*} 
 
-theory SmallStepCon imports "EmbSimpl.SmallStep" "SemanticCon"  
+theory SmallStepCon imports "EmbSimpl.SmallStep" "SemanticCon" 
                             "TerminationCon"
                             (* "Sep_Algebra.Sep_Heap_Instance" 
                             "Actions.ActionsSemantics" *)
@@ -51,18 +51,137 @@ where
 "redex (Catch c\<^sub>1 c\<^sub>2) = redex c\<^sub>1" |
 "redex (Await b c e) = (Await b c e)"
 
-
-
 subsection {*Small-Step Computation: @{text "\<Gamma>\<turnstile>\<^sub>c(c, s) \<rightarrow> (c', s')"}*}
+
+(* locale localsvars  =     
+  fixes toSeq :: "(('g \<times> 'l \<times> 'l list),'f) xstate \<Rightarrow> ('s,'f) xstate"   
+  fixes SegGl :: "'s \<Rightarrow> 'g"
+  fixes SegLo ::"'s \<Rightarrow> 'l"
+
+assumes SeqFault:"toSeq (Fault f) = Fault f" and
+        SeqStuck:"toSeq (Stuck) = Stuck" and
+        SeqNormal:"toSeq (Normal (g,l,ls)) = Normal s \<and> SegGl s = g \<and> SegLo s = l" and
+        SeqEq:"toSeq (Normal (g,l,ls)) = toSeq (Normal (g,l,ls'))" and
+        SeqEqAbr:"toSeq (Abrupt (g,l,ls)) = toSeq (Abrupt (g,l,ls'))" and
+        SeqAbrupt:"toSeq (Abrupt (g,l,ls)) = Abrupt s \<and> SegGl s = g \<and> SegLo s = l" 
+begin
+primrec fromSeq ::"('s, 'f) xstate \<Rightarrow> 'l list \<Rightarrow> (('g \<times> 'l \<times> 'l list),'f) xstate"
+  where "fromSeq (Normal s) locs = Normal (SegGl s, SegLo s, locs)"
+  |"fromSeq (Abrupt s) locs = Abrupt (SegGl s, SegLo s, locs)"
+  |"fromSeq (Fault f) locs = Fault f"
+  |"fromSeq Stuck locs = Stuck"
+
+lemma ParFault:"fromSeq (Fault f) ls = Fault f" and
+      ParStuck:"fromSeq (Stuck) ls = Stuck" and
+      ParNormal:"fromSeq (Normal s) ls = Normal (SegGl s, SegLo s, ls)" and
+      ParAbrupt:"fromSeq (Abrupt s) ls = Abrupt (SegGl s, SegLo s, ls)"
+  by auto
+
+lemma abnormal_from_to:"\<forall>s'. s\<noteq>Normal s' \<and> s\<noteq>Abrupt s' \<Longrightarrow>  fromSeq (toSeq s) x = s" 
+  by (cases s, auto simp add: SeqFault ParFault SeqStuck ParStuck)
+  
+lemma abnormal_to_from:"\<forall>s'. s\<noteq>Normal s' \<and> s\<noteq>Abrupt s' \<Longrightarrow>  toSeq (fromSeq s x) = s" 
+  by (cases s, auto simp add: SeqFault ParFault SeqStuck ParStuck)  
+
+lemma normal_to_from:"fromSeq (toSeq (Normal (g,l,ls))) x = Normal (g,l,x)"
+  using SeqNormal ParNormal by (metis (full_types))
+
+lemma normal_from_to:"toSeq (fromSeq (Normal s) x) = Normal s"
+  using SeqNormal ParNormal by auto
+
+lemma abrupt_to_from:"fromSeq (toSeq (Abrupt (g,l,ls))) x = Abrupt (g,l,x)"
+  using SeqAbrupt ParAbrupt by (metis (full_types))
+
+lemma abrutp_from_to:"toSeq (fromSeq (Abrupt s) x) = Abrupt s"
+  using SeqAbrupt ParAbrupt by auto
+
+lemma to_seq_distinct:
+      "toSeq (Normal s1) \<noteq>  toSeq (Abrupt  s2) \<and>
+       toSeq (Normal s1) \<noteq>  toSeq (Stuck) \<and>
+       toSeq (Normal s1) \<noteq>  toSeq (Fault f) \<and>
+       toSeq (Abrupt s2) \<noteq> toSeq (Stuck) \<and>
+       toSeq (Abrupt s2) \<noteq> toSeq (Fault f) \<and>
+       toSeq (Stuck) \<noteq> toSeq (Fault f)"
+  using  SeqNormal SeqStuck  SeqAbrupt  SeqFault  
+  by (smt prod_cases3 xstate.distinct)+
+
+lemma from_seq_distinct:
+      "fromSeq (Normal s1) \<noteq>  fromSeq (Abrupt  s2) \<and>
+       fromSeq (Normal s1) \<noteq>  fromSeq (Stuck) \<and>
+       fromSeq (Normal s1) \<noteq>  fromSeq (Fault f) \<and>
+       fromSeq (Abrupt s2) \<noteq> fromSeq (Stuck) \<and>
+       fromSeq (Abrupt s2) \<noteq> fromSeq (Fault f) \<and>
+       fromSeq (Stuck) \<noteq> fromSeq (Fault f)"    
+  using  ParFault ParStuck  ParAbrupt  ParNormal  
+  by (smt prod_cases3 xstate.distinct)+
+
+lemma toSeq_eq:"(toSeq (Normal (g,l,ls)) = toSeq (Normal (g',l',ls))) =  (g=g' \<and> l=l')"
+  by (metis (full_types) SeqNormal)
+
+lemma toSeq_diff:"(toSeq (Normal (g,l,ls)) \<noteq> toSeq (Normal (g',l',ls))) =  (g\<noteq>g' \<or> l\<noteq>l')"
+  using toSeq_eq by auto
+  
+end *)
+          (* and
+          a4:"\<forall>i. i \<notin> id ` (localSet locs) \<longrightarrow> setLocal i locs loc = locs" and
+          a5:"card (localSet locs) \<le> card (UNIV::'id set)" and
+          a6:"\<forall>i. i \<notin> id ` (localSet locs) \<longrightarrow> getLocals locs i = None" and
+          a7:"\<forall>id' id. id \<noteq> id' \<longrightarrow> getLocals (setLocal id locs loc) id' = getLocals locs id'" and
+          a8:"\<forall>id1 id2. id1\<noteq>id2 \<and> id1 \<in> id ` (localSet locs) \<and> id2 \<in> id ` (localSet locs) \<longrightarrow> 
+                       getLocals locs id1 \<noteq> getLocals locs id2" and
+          a9:"\<forall>e1 e2. e1 \<in> (localSet locs) \<and> e2 \<in> (localSet locs) \<and> e1\<noteq>e2 \<longrightarrow> id e1 \<noteq> id e2" 
+begin 
+
+
+end
+record g = x1::nat
+record l = ids:: nat l1::nat
+
+record gl = x1::nat ids::nat l1::nat
+type_synonym ('l) ls = "'l list"
+
+definition id1 ::"l \<Rightarrow> nat"
+  where "id1 ml \<equiv> l.ids ml"
+
+definition getLocal :: "gl \<Rightarrow> l"
+  where "getLocal gls \<equiv> \<lparr>l.ids = gl.ids gls, l.l1 = gl.l1 gls\<rparr>"
+
+definition getGlobal :: "gl \<Rightarrow> g"
+  where "getGlobal gls \<equiv> \<lparr>g.x1 = gl.x1 gls\<rparr>"
+
+definition toSeq :: "(g\<times>l) \<Rightarrow> gl"
+  where "toSeq gls \<equiv> \<lparr>gl.x1 = (g.x1 (fst gls)), gl.ids = l.ids (snd gls), gl.l1 = l.l1 (snd gls)\<rparr>"
+
+definition localSet ::"l ls \<Rightarrow> l set"
+  where "localSet mlocs \<equiv> set mlocs"
+
+definition getLocals ::"l ls \<Rightarrow> nat \<Rightarrow> l option"
+  where "getLocals mlocs idn \<equiv> find (\<lambda>l. id1 l = idn) mlocs"
+
+definition setLocal ::"nat \<Rightarrow> l ls \<Rightarrow> l \<Rightarrow> l ls"
+  where "setLocal idn mlocs l \<equiv> if  find (\<lambda>l. id1 l = idn) mlocs = None then mlocs
+                                else 
+                                 let p = (SOME n. id1 (nth mlocs n) = idn) in
+                                     mlocs[p:= l]"
+
+interpretation localsvars getLocal getGlobal toSeq 
+  apply (unfold_locales)
+          apply (unfold getLocal_def toSeq_def getGlobal_def)
+  by auto  
+*) 
+
 type_synonym ('s,'p,'f,'e) config = "('s,'p,'f,'e)com  \<times> ('s,'f) xstate"
+type_synonym ('g, 'l, 'p,'f,'e) config_gs = "('g\<times>'l,'p,'f,'e)com  \<times> (('g\<times>'l)\<times>('l list),'f) xstate"
 
 inductive 
-      "step_e"::"[('s,'p,'f,'e) body,('s,'p,'f,'e) config,('s,'p,'f,'e) config] \<Rightarrow> bool"
+      "step_e"::"[('g\<times>'l,'p,'f,'e) body,('g, 'l,  'p,'f,'e) config_gs,('g, 'l,  'p,'f,'e) config_gs] \<Rightarrow> bool"
                                 ("_\<turnstile>\<^sub>c (_ \<rightarrow>\<^sub>e/ _)" [81,81,81] 100)  
-  for \<Gamma>::"('s,'p,'f,'e) body"
+  for \<Gamma>::"('g\<times>'l,'p,'f,'e) body"
 where
-Env: "\<Gamma>\<turnstile>\<^sub>c (Ps, Normal s) \<rightarrow>\<^sub>e (Ps, t)"
-|Env_n: "(\<forall>t'. t\<noteq>Normal t') \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c (Ps, t) \<rightarrow>\<^sub>e (Ps, t)"
+Env:"(\<forall>g' l' ls'. t'\<noteq>Normal ((g',l'),ls') \<or> l'=l) \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c (Ps, Normal ((g,l),ls)) \<rightarrow>\<^sub>e (Ps, t')"
+|Env_n: "(\<forall>g l ls. t\<noteq>Normal ((g,l),ls)) \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c (Ps, t) \<rightarrow>\<^sub>e (Ps, t)"
+
+
 
 lemma etranE: "\<Gamma>\<turnstile>\<^sub>c c \<rightarrow>\<^sub>e c' \<Longrightarrow> (\<And>P s t. c = (P, s) \<Longrightarrow> c' = (P, t) \<Longrightarrow> Q) \<Longrightarrow> Q"
   by (induct c, induct c', erule  step_e.cases, blast)
@@ -73,7 +192,7 @@ inductive_cases stepe_Normal_elim_cases [cases set]:
 inductive_cases stepe_elim_cases [cases set]:
  "\<Gamma>\<turnstile>\<^sub>c(Ps,s) \<rightarrow>\<^sub>e (Ps,t)"
 
-inductive_cases stepe_not_norm_elim_cases [cases set]:
+inductive_cases stepe_not_norm_elim_cases:
  "\<Gamma>\<turnstile>\<^sub>c(Ps,s) \<rightarrow>\<^sub>e (Ps,Abrupt t)"
  "\<Gamma>\<turnstile>\<^sub>c(Ps,s) \<rightarrow>\<^sub>e (Ps,Stuck)"
  "\<Gamma>\<turnstile>\<^sub>c(Ps,s) \<rightarrow>\<^sub>e (Ps,Fault t)"
@@ -87,14 +206,16 @@ using step_m etranE by blast
 lemma eenv_normal_s'_normal_s:
    assumes step_m: "\<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow>\<^sub>e (c', Normal s')" 
    shows "(\<And>s1. s\<noteq>Normal s1)  \<Longrightarrow> P"
-using step_m 
-by (cases, auto)
+  using step_m
+  using env_c_c'_false stepe_not_norm_elim_cases(4) by blast
+
 
 lemma env_normal_s'_normal_s:
    assumes step_m: "\<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow>\<^sub>e (c', Normal s') " 
    shows "\<exists>s1. s= Normal s1"
-using step_m 
-by (cases, auto)
+  using step_m 
+  using env_c_c'_false stepe_not_norm_elim_cases(4) by blast
+  
 
 lemma env_c_c':
    assumes step_m: "\<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow>\<^sub>e (c', s')" 
@@ -102,21 +223,34 @@ lemma env_c_c':
 using env_c_c'_false step_m by fastforce 
 
 lemma env_normal_s:
-   assumes step_m: "\<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow>\<^sub>e (c', s') \<and> s\<noteq>s'" 
+   assumes step_m: "\<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow>\<^sub>e (c', s')" and s: "s\<noteq>s'" 
    shows "\<exists>sa. s = Normal sa"
-using prod.inject step_e.cases step_m by fastforce
+using  stepe_elim_cases[OF step_m[simplified env_c_c'[OF step_m]]] s 
+  by metis
 
 lemma env_not_normal_s:
    assumes a1:"\<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow>\<^sub>e (c', s')" and  a2:"(\<forall>t. s\<noteq>Normal t)" 
    shows "s=s'"
 using a1 a2
-by (cases rule:step_e.cases,auto) 
+  by (cases rule:step_e.cases,auto) 
+
+lemma env_normal_same_local:
+   assumes a1:"\<Gamma>\<turnstile>\<^sub>c (c, Normal ((g,l),ls)) \<rightarrow>\<^sub>e (c', Normal ((g',l'),ls'))" 
+   shows "l=l'"
+using a1 
+  by (cases rule:step_e.cases,auto)
+
 
 lemma env_not_normal_s_not_norma_t:
    assumes a1:"\<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow>\<^sub>e (c', s')" and  a2:"(\<forall>t. s\<noteq>Normal t)" 
    shows "(\<forall>t. s'\<noteq>Normal t)"
 using a1 a2 env_not_normal_s
-by blast
+  by blast
+
+lemma env_normal_intro:
+  shows "\<Gamma>\<turnstile>\<^sub>c (c, Normal ((g,l),ls)) \<rightarrow>\<^sub>e (c, Normal ((g',l),ls'))"      
+  by (auto intro: step_e.intros)
+
 
 lemma stepe_not_Fault_f_end:
   assumes step_e: "\<Gamma>\<turnstile>\<^sub>c (c\<^sub>1, s) \<rightarrow>\<^sub>e (c\<^sub>1', s')"
@@ -125,8 +259,7 @@ proof (cases s)
   case (Fault f')
     assume s'_f:"s' \<notin> Fault ` f" and
            "s = Fault f'" 
-    then have "s=s'" using step_e 
-    using env_normal_s xstate.distinct(3) by blast  
+    then have "s=s'" using step_e env_normal_s by blast  
   thus ?thesis using s'_f Fault by blast
 qed (auto)
 
@@ -253,7 +386,6 @@ inductive_cases stepc_elim_cases_Seq_Seq:
 
 inductive_cases stepc_elim_cases_Seq_Seq1:
 "\<Gamma>\<turnstile>\<^sub>c(Seq c1 c2,Fault f) \<rightarrow> (q,s')" 
-thm stepc_elim_cases_Seq_Seq1
 
 inductive_cases stepc_elim_cases_Catch_Catch:
 "\<Gamma>\<turnstile>\<^sub>c(Catch c1 c2,s) \<rightarrow> (Catch c1' c2,s')" 
@@ -309,6 +441,14 @@ definition final:: "('s,'p,'f,'e) config \<Rightarrow> bool" where
 definition final_valid::"('s,'p,'f,'e) config \<Rightarrow> bool" where
 "final_valid cfg = ((fst cfg=Skip \<or> fst cfg=Throw) \<and> (\<exists>s. snd cfg=Normal s))"
 
+definition final_glob:: "('g,'l,'p,'f,'e) config_gs \<Rightarrow> bool" where
+  "final_glob cfg \<equiv>   (fst cfg=Skip \<or> ((fst cfg=Throw) \<and> (\<exists>s. snd cfg=Normal s)))"
+                                           
+lemma final_eq:"snd cfg = Normal s \<Longrightarrow> final_glob cfg = SmallStepCon.final (fst cfg, Normal (fst s))"
+  unfolding final_def final_glob_def SmallStepCon.final_def
+  by auto
+
+
 abbreviation 
  "stepc_rtrancl" :: "[('s,'p,'f,'e) body,('s,'p,'f,'e) config,('s,'p,'f,'e) config] \<Rightarrow> bool"
                                 ("_\<turnstile>\<^sub>c (_ \<rightarrow>\<^sup>*/ _)" [81,81,81] 100)
@@ -323,8 +463,7 @@ abbreviation
   "\<Gamma>\<turnstile>\<^sub>c cf0 \<rightarrow>\<^sup>+ cf1 \<equiv> (CONST stepc \<Gamma>)\<^sup>+\<^sup>+ cf0 cf1"
 
 lemma 
-   assumes 
-           step_a: "\<Gamma>\<turnstile>\<^sub>c(Await b c e, Normal s) \<rightarrow> (t,u)"
+   assumes step_a: "\<Gamma>\<turnstile>\<^sub>c(Await b c e, Normal s) \<rightarrow> (t,u)"
    shows step_await_step_c:"(\<Gamma>\<^sub>\<not>\<^sub>a)\<turnstile>(c, Normal s) \<rightarrow>\<^sup>* (sequential t,u)" 
 using step_a
 proof cases
@@ -356,9 +495,17 @@ qed
 lemma step_Abrupt_end: 
   assumes step: "\<Gamma>\<turnstile>\<^sub>c (c\<^sub>1, s) \<rightarrow> (c\<^sub>1', s')"
   shows "s'=Abrupt x \<Longrightarrow> s=Abrupt x"
-using step
-by induct auto
+using step      
+  by induct auto
 
+
+lemma step_not_abrupt_end:
+  assumes step: "\<Gamma>\<turnstile>\<^sub>c (c\<^sub>1, s) \<rightarrow> (c\<^sub>1', s')" and 
+         not_abr:"\<forall>s'. s\<noteq>Abrupt s'" and 
+         abr:"\<exists>s. s' = Abrupt s"
+  shows "P"
+using step not_abr abr
+by induct auto
 
 lemma step_Stuck_end: 
   assumes step: "\<Gamma>\<turnstile>\<^sub>c (c\<^sub>1, s) \<rightarrow> (c\<^sub>1', s')"
@@ -385,35 +532,60 @@ lemma step_not_Fault_f_end:
 using step 
 by induct auto
 
-  
+primrec toSeq ::"(('g\<times>'l)\<times>('l list),'f) xstate \<Rightarrow> (('g\<times>'l),'f) xstate"
+  where
+"toSeq (Normal ns) = Normal (fst ns)"
+|"toSeq (Abrupt ns) = Abrupt (fst ns)"
+|"toSeq (Fault f) = Fault f"
+|"toSeq Stuck = Stuck"
 
-inductive 
-      "step_ce"::"[('s,'p,'f,'e) body,('s,'p,'f,'e) config,('s,'p,'f,'e) config] \<Rightarrow> bool"
+inductive
+      "step_ce"::"[('g\<times>'l,'p,'f,'e) body,('g, 'l, 'p,'f,'e) config_gs,('g, 'l, 'p,'f,'e) config_gs] \<Rightarrow> bool"
                                 ("_\<turnstile>\<^sub>c (_ \<rightarrow>\<^sub>c\<^sub>e/ _)" [81,81,81] 100)  
-  for \<Gamma>::"('s,'p,'f,'e) body"
-where
-c_step: "\<Gamma>\<turnstile>\<^sub>c cf0 \<rightarrow> cf1 \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c cf0 \<rightarrow>\<^sub>c\<^sub>e cf1 "
-|e_step: "\<Gamma>\<turnstile>\<^sub>c cf0 \<rightarrow>\<^sub>e cf1 \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c cf0 \<rightarrow>\<^sub>c\<^sub>e cf1 "
+  for \<Gamma>::"('g\<times>'l,'p,'f,'e) body"
+  where
+c_step: "\<lbrakk>\<Gamma>\<turnstile>\<^sub>c (c, (toSeq s)) \<rightarrow> (c', toSeq s'); 
+         \<forall>g l ls g' l' ls'. s = Normal ((g,l),ls) \<and> s' = Normal ((g',l'),ls') \<longrightarrow> ls=ls'\<rbrakk> \<Longrightarrow> 
+         \<Gamma>\<turnstile>\<^sub>c (c,s) \<rightarrow>\<^sub>c\<^sub>e (c',s')"
+|e_step: "\<Gamma>\<turnstile>\<^sub>c (c,s) \<rightarrow>\<^sub>e (c',s') \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c (c,s) \<rightarrow>\<^sub>c\<^sub>e (c',s') "
+
 
 lemmas step_ce_induct = step_ce.induct [of _ "(c,s)" "(c',s')", split_format (complete), case_names
 c_step e_step, induct set]
 
-
+           
 inductive_cases step_ce_elim_cases [cases set]:
  "\<Gamma>\<turnstile>\<^sub>c cf0 \<rightarrow>\<^sub>c\<^sub>e cf1"
+  
+lemma step_dest:
+  assumes a0:"\<Gamma>\<turnstile>\<^sub>c(P,Normal s) \<rightarrow>\<^sub>c\<^sub>e (Q,t)"
+  shows "\<Gamma>\<turnstile>\<^sub>c(P,Normal s) \<rightarrow>\<^sub>e (Q,t) \<or> 
+        (\<Gamma>\<turnstile>\<^sub>c (P, toSeq (Normal s)) \<rightarrow> (Q, toSeq t) \<and> (\<forall>t'. t= Normal t' \<longrightarrow>  (snd s) =  (snd t')))"   
+  using a0 apply clarsimp
+  apply (erule step_ce_elim_cases)   
+  apply auto 
+  by (metis (no_types) surjective_pairing)
 
-
+lemma transfer_normal:"
+      \<Gamma>\<turnstile>\<^sub>c (c, Normal s) \<rightarrow> (c', Normal s') \<Longrightarrow>
+      \<Gamma>\<turnstile>\<^sub>c (c, Normal (s, ls)) \<rightarrow>\<^sub>c\<^sub>e (c', Normal (s', ls))"  
+  by (auto intro: c_step)
+  
 lemma step_c_normal_normal: assumes a1: "\<Gamma>\<turnstile>\<^sub>c cf0 \<rightarrow> cf1"
       shows "\<And> c\<^sub>1 s s'. \<lbrakk>cf0 = (c\<^sub>1,Normal s);cf1=(c\<^sub>1,s');(\<forall>sa. \<not>(s'=Normal sa))\<rbrakk>
           \<Longrightarrow> P"
 using a1 
 by (induct rule: stepc.induct, induct, auto)
 
+
 lemma normal_not_normal_eq_p: 
-  assumes a1: "\<Gamma>\<turnstile>\<^sub>c cf0 \<rightarrow>\<^sub>c\<^sub>e cf1"
+  assumes a1: "\<Gamma>\<turnstile>\<^sub>c (cf0) \<rightarrow>\<^sub>c\<^sub>e cf1"
   shows "\<And> c\<^sub>1 s s'. \<lbrakk>cf0 = (c\<^sub>1,Normal s);cf1=(c\<^sub>1,s');(\<forall>sa. \<not>(s'=Normal sa))\<rbrakk>
-          \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c cf0 \<rightarrow>\<^sub>e cf1 \<and> \<not>( \<Gamma>\<turnstile>\<^sub>c cf0 \<rightarrow> cf1)"
-by (meson step_c_normal_normal step_e.intros)
+          \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c cf0 \<rightarrow>\<^sub>e cf1 \<and> \<not>( \<Gamma>\<turnstile>\<^sub>c (c\<^sub>1, toSeq (Normal s)) \<rightarrow> (c\<^sub>1, toSeq s'))"  
+  apply (meson step_c_normal_normal step_e.intros)
+   using Env
+    apply (metis surjective_pairing)   
+   by (cases "snd cf1", auto elim:step_c_normal_normal)              
 
 lemma call_not_normal_skip_always:
   assumes a0:"\<Gamma>\<turnstile>\<^sub>c(Call p,s) \<rightarrow> (p1,s1)" and
@@ -449,45 +621,66 @@ qed(fastforce+,auto)
 lemma call_f_step_ce_not_s_eq_t_env_step:
   assumes 
      a0:"\<Gamma>\<turnstile>\<^sub>c(P,s) \<rightarrow>\<^sub>c\<^sub>e (Q,t)" and
-     a1:"(redex P = Call fn \<and> \<Gamma> fn = Some bdy \<and> s=Normal s' \<and> ~(s=t)) \<or>
+     a1:"(redex P = Call fn \<and> \<Gamma> fn = Some bdy \<and> s=Normal s' \<and> (s\<noteq>t)) \<or>
          (redex P = Call fn \<and> \<Gamma> fn = Some bdy \<and> s=Normal s' \<and> s=t \<and> P=Q \<and> \<Gamma> fn \<noteq> Some (Call fn)) "
-  shows "\<Gamma>\<turnstile>\<^sub>c(P,s) \<rightarrow>\<^sub>e (Q,t)"
-proof-
-  have "\<Gamma>\<turnstile>\<^sub>c(P,s) \<rightarrow>\<^sub>e (Q,t) \<or> \<Gamma>\<turnstile>\<^sub>c(P,s) \<rightarrow> (Q,t)"
-  using a0 step_ce_elim_cases by fastforce
-  thus ?thesis using call_f_step_not_s_eq_t_false a1 by fastforce
-qed
+   shows "\<Gamma>\<turnstile>\<^sub>c(P,s) \<rightarrow>\<^sub>e (Q,t)"
+proof-  
+  obtain s' where "\<Gamma>\<turnstile>\<^sub>c(P,s) \<rightarrow>\<^sub>e (Q,t) \<or> (s=Normal s' \<and> \<Gamma>\<turnstile>\<^sub>c (P, toSeq (Normal s')) \<rightarrow> (Q, toSeq t) \<and> 
+       (\<forall>t'. t= Normal t' \<longrightarrow> (snd s') = (snd t')))" 
+    using step_dest a0 a1
+    by fast
+  moreover {assume "\<Gamma>\<turnstile>\<^sub>c(P,s) \<rightarrow>\<^sub>e (Q,t)"
+    then have ?thesis by auto
+  }
+  moreover {
+    assume a00:"s=Normal s'" and a01:"\<Gamma>\<turnstile>\<^sub>c (P, toSeq (Normal s')) \<rightarrow> (Q, toSeq t)" and 
+       a02:"(\<forall>t'. t= Normal t' \<longrightarrow> (snd s') = (snd t'))"
+    then have ?thesis  using  call_f_step_not_s_eq_t_false[OF a01] a1
+      apply (cases t)
+      apply (metis prod.expand toSeq.simps(1) xstate.inject(1))                  
+      by fastforce+      
+  }                                        
+  ultimately show ?thesis by auto
+qed 
 
-
-  
 abbreviation 
- "stepce_rtrancl" :: "[('s,'p,'f,'e) body,('s,'p,'f,'e) config,('s,'p,'f,'e) config] \<Rightarrow> bool"
+ "stepce_rtrancl" :: "[('g\<times>'l,'p,'f,'e) body,('g, 'l, 'p,'f,'e) config_gs,('g, 'l, 'p,'f,'e) config_gs] \<Rightarrow> bool"
                                 ("_\<turnstile>\<^sub>c (_ \<rightarrow>\<^sub>c\<^sub>e\<^sup>*/ _)" [81,81,81] 100)
  where                                
   "\<Gamma>\<turnstile>\<^sub>c cf0 \<rightarrow>\<^sub>c\<^sub>e\<^sup>* cf1 \<equiv> ((CONST step_ce \<Gamma>))\<^sup>*\<^sup>* cf0 cf1" 
   (* "\<Gamma>\<turnstile>\<^sub>c cf0 \<rightarrow>\<^sup>* cf1 \<equiv> (CONST ((stepc \<Gamma>) \<union> (step_e \<Gamma>)))\<^sup>*\<^sup>* cf0 cf1" *)
 
 abbreviation 
- "stepce_trancl" :: "[('s,'p,'f,'e) body,('s,'p,'f,'e) config,('s,'p,'f,'e) config] \<Rightarrow> bool"
+ "stepce_trancl" :: "[('g\<times>'l,'p,'f,'e) body,('g, 'l, 'p,'f,'e) config_gs,('g, 'l, 'p,'f,'e) config_gs] \<Rightarrow> bool"
                                 ("_\<turnstile>\<^sub>c (_ \<rightarrow>\<^sub>c\<^sub>e\<^sup>+/ _)" [81,81,81] 100)
  where
   "\<Gamma>\<turnstile>\<^sub>c cf0 \<rightarrow>\<^sub>c\<^sub>e\<^sup>+ cf1 \<equiv> (CONST step_ce \<Gamma>)\<^sup>+\<^sup>+ cf0 cf1"
-
 subsection {*Parallel Computation: @{text "\<Gamma>\<turnstile>(c, s) \<rightarrow>\<^sub>p  (c', s')"}*}
-type_synonym ('s,'p,'f,'e) par_Simpl = "('s,'p,'f,'e)com  list" 
-type_synonym ('s,'p,'f,'e) par_config = "('s,'p,'f,'e) par_Simpl \<times> ('s,'f) xstate"
 
-definition final_c:: "('s,'p,'f,'e) par_config \<Rightarrow> bool" where
-"final_c cfg = (\<forall>i. i<length (fst cfg) \<longrightarrow> final ((fst cfg)!i, snd cfg))"
+type_synonym ('g,'l) par_state = "(('g \<times> 'l) list)"
+type_synonym ('g,'l,'p,'f,'e) par_Simpl = "('g \<times> 'l,'p,'f,'e)com  list" 
+type_synonym ('g,'l,'p,'f,'e) par_config = "('g,'l,'p,'f,'e) par_Simpl \<times> ((('g,'l)par_state,'f) xstate)"
+
+
+definition final1:: "('s,'p,'f,'e)com \<Rightarrow>  ('gs,'f) xstate \<Rightarrow> bool" where
+"final1 c s \<equiv> (c=Skip \<or> ((c=Throw) \<and> (\<exists>sn. s = Normal sn)))"
+
+lemma final_eq_final1:"final ((fst cfg),(snd cfg)) = final1 (fst cfg) (snd cfg)"
+  unfolding final_def final1_def by auto
+
+definition final_c:: "('g, 'l, 's,'p,'f,'e) par_config \<Rightarrow> bool" where
+"final_c cfg = (\<forall>i. i<length (fst cfg) \<longrightarrow> final1 ((fst cfg)!i)  (snd cfg))"
+
+context localsvars
+begin
 
 inductive 
-      "step_pe"::"[('s,'p,'f,'e) body,('s,'p,'f,'e) par_config,('s,'p,'f,'e) par_config] \<Rightarrow> bool"
+      "step_pe"::"[('s,'p,'f,'e) body,('g,'l, 's,'p,'f,'e) par_config,
+                   ('g,'l, 's,'p,'f,'e) par_config] \<Rightarrow> bool"
                                 ("_\<turnstile>\<^sub>p (_ \<rightarrow>\<^sub>e/ _)" [81,81,81] 100)  
   for \<Gamma>::"('s,'p,'f,'e) body"
 where
-ParEnv: "\<Gamma>\<turnstile>\<^sub>p (Ps, Normal s) \<rightarrow>\<^sub>e (Ps, Normal t)"
-
-
+ParEnv: "\<Gamma>\<turnstile>\<^sub>p (Ps, Normal (g,l)) \<rightarrow>\<^sub>e (Ps, Normal (g',l))"
 
 
 lemma ptranE: "\<Gamma>\<turnstile>\<^sub>p c \<rightarrow>\<^sub>e c' \<Longrightarrow> (\<And>P s t. c = (P, s) \<Longrightarrow> c' = (P, t) \<Longrightarrow> Q) \<Longrightarrow> Q"
@@ -806,6 +999,8 @@ lemma step_not_normal_s_eq_t:
 using step step_Abrupt step_Stuck step_Fault
 by (induct) auto
 
+context LocalVars
+begin
 lemma ce_not_normal_s:
    assumes a1:"\<Gamma>\<turnstile>\<^sub>c cf0 \<rightarrow>\<^sub>c\<^sub>e cf1"
    shows "\<And> c\<^sub>1 c\<^sub>2 s s'. \<lbrakk>cf0 = (c\<^sub>1,s);cf1=(c\<^sub>2,s');(\<forall>sa. (s\<noteq>Normal sa))\<rbrakk>
