@@ -25,7 +25,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307
 USA
 *)
 theory LocalRG_HoareDef           
-imports "Parallel_Semantics.ParComputation" "EmbSimpl.HoarePartialProps" "HOL-Library.Countable"
+imports "ParComputation" "EmbSimpl.HoarePartialProps" "HOL-Library.Countable"
 begin
 section \<open>Validity  of Correctness Formulas\<close>
 

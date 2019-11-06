@@ -59,6 +59,7 @@ sig
     vcg_simps: thm list}
   val get_data: Proof.context -> hoare_data
   val get_params: string -> Proof.context -> (par_kind * string) list option
+  val get_recursive: string -> Proof.context -> bool option
   val get_default_state_kind: Proof.context -> state_kind
   val get_state_kind: string -> Proof.context -> state_kind option
   val clique_name: string list -> string
@@ -96,7 +97,7 @@ David Removed *)
   val add_recursive : morphism -> string -> Context.generic -> Context.generic
 end;
 
-structure Hoare: HOARE_CON =
+structure HoareCon: HOARE_CON =
 struct
 
 (* Misc *)
@@ -989,6 +990,9 @@ fun add_params phi name frmls ctxt =
 
 fun get_params name ctxt =
   Option.map #params (Symtab.lookup (#proc_info (get_data ctxt)) name);
+
+fun get_recursive name ctxt =
+  Option.map #recursive (Symtab.lookup (#proc_info (get_data ctxt)) name);
 
 
 fun add_recursive phi name ctxt =
@@ -3811,7 +3815,7 @@ fun hoare_rule_tac ctxt thms i st = SUBGOAL (fn _ =>
 (*** Methods ***)
 
 val hoare_rule = Rule_Insts.method HoareRuleTac hoare_rule_tac;
-David removed *)
+David removed
 val argP = Args.name --| @{keyword "="} -- Args.name
 val argsP = Scan.repeat argP
 val default_args = [("spec","spec"),("strip_guards","false")]
@@ -3828,7 +3832,7 @@ fun gen_simp_method tac =
     (fn args => fn ctxt => Method.SIMPLE_METHOD'
       (tac ("_" ^ the (AList.lookup (op =) args "spec"))
         (the (AList.lookup (op =) args "strip_guards"))
-        (assocs2 "exspec" args) ctxt));
+        (assocs2 "exspec" args) ctxt)); *)
 (* David Removed
 val hoare = gen_simp_method hoare_tac;
 val hoare_raw = gen_simp_method hoare_raw_tac;
@@ -3836,7 +3840,7 @@ val vcg = gen_simp_method vcg_tac;
 val vcg_step = gen_simp_method hoare_step_tac;
 David removed *)
 
-val trace_hoare_users = Unsynchronized.ref false
+(* val trace_hoare_users = Unsynchronized.ref false
 
 fun print_subgoal_tac ctxt s i =
     SUBGOAL (fn (prem, n) => trace_tac ctxt (s ^ (Syntax.string_of_term ctxt prem))) i
@@ -3852,16 +3856,16 @@ exception UNDEF
 val vcg_hoare_del =
     Thm.declaration_attribute (fn thm => fn ctxt => raise UNDEF)
 
-
+*)
 (* setup theory *)
 
-val _ =
+(* val _ =
   Theory.setup
     (Attrib.setup @{binding vcg_simp} (Attrib.add_del vcg_simp_add vcg_simp_del)
       "declaration of Simplifier rule for vcg"
     #>
     Attrib.setup @{binding vcg_hoare} (Attrib.add_del vcg_hoare_add vcg_hoare_del)
-      "declaration of wp rule for vcg")
+      "declaration of wp rule for vcg") *)
     (*#> add_wp_tacs initial_wp_tacs*)
 
 end;

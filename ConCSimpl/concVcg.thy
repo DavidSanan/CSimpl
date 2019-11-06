@@ -1,4 +1,4 @@
-theory concVcg 
+lolotheory concVcg 
 imports xVcg
 
 begin

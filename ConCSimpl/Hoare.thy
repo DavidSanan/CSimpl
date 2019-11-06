@@ -27,7 +27,7 @@ USA
 *)
 
 section {* Auxiliary Definitions/Lemmas to Facilitate Hoare Logic *}
-theory Hoare imports SmallStepCon LocalRG_HoareDef begin
+theory Hoare imports Local_CSimpl.LocalRG_HoareDef begin
 
 (*
 syntax 
@@ -216,7 +216,7 @@ term "\<Gamma>,\<Theta>\<turnstile>\<^sub>t\<^bsub>/F\<^esub> P c Q,A"
 *)
 
 locale hoare =
-  fixes \<Gamma>::"('s,'p,'f) body" 
+  fixes \<Gamma>::"('s,'p,'f,'a) body" 
 
 
 primrec assoc:: "('a \<times>'b) list \<Rightarrow> 'a \<Rightarrow> 'b "

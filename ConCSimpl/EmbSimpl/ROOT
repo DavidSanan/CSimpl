@@ -7,7 +7,7 @@ session EmbSimpl (AFP) = HOL +
     "HOL-Statespace"
 	"HOL-Eisbach"
   theories
-    SmallStep Semantic VcgSeq Termination Language HoarePartialProps HeapList HoareTotalProps HeapList
+    SmallStep Semantic StateSpace Termination Language HoarePartialProps HeapList HoareTotalProps HeapList
   document_files
     "mathpartir.sty"
     "root.bib"
