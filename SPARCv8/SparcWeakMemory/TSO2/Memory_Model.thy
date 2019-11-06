@@ -1,4 +1,4 @@
-(*
+\<comment>\<open>
  * Copyright 2016, NTU
  *
  * This software may be distributed and modified according to the terms of
@@ -6,7 +6,7 @@
  * See "LICENSE_BSD2.txt" for details.
  *
  * Author: Zhe Hou.
- *)
+ \<close>
 
 text {* SPARC V8 TSO memory model*}
 theory Memory_Model 
@@ -35,6 +35,21 @@ definition memory_order_before:: "op_id \<Rightarrow> executed_mem_ops \<Rightar
   else if List.member xseq op1 then Some True
   else if List.member xseq op2 then Some False
   else None"    
+
+definition memory_order_before_pred:: "(op_id \<Rightarrow> bool) \<Rightarrow> executed_mem_ops  \<Rightarrow>  op_id \<Rightarrow> 
+  op_id set" ("_ m<;_ _") where
+"P m<;xseq op  \<equiv> 
+  {a. P a \<and> ((a m<xseq op) = Some True)}"  
+
+
+definition max_memory_order_before::"(op_id \<Rightarrow> bool) \<Rightarrow> executed_mem_ops  \<Rightarrow>  op_id \<Rightarrow> 
+  op_id option" ("_ M<;_ _")
+  where
+"P M<;xseq op1 \<equiv> if (P m<;xseq op1)\<noteq>{} then 
+                   Some (THE x. (x \<in>(P m<;xseq op1)) \<and> 
+                                 (\<forall>x'\<in> (P m<;xseq op1). (x' m<xseq x) = Some True))
+                 else None"
+
 
 lemma memory_order_before_tran:
 assumes 
@@ -149,7 +164,7 @@ definition axiom_atomicity:: "op_id \<Rightarrow> op_id \<Rightarrow> program_or
    (opid ;po^(proc_of_op opid pbm) opid')) \<longrightarrow> 
   (((opid m<xseq opid') = Some True) \<and> 
    (\<forall>opid''. ((type_of_mem_op_block (pbm opid'') \<in> {st_block, ast_block}) \<and> 
-              List.member xseq opid'' \<and> (* opid'' \<noteq> opid is true because their types are different. *)
+              List.member xseq opid'' \<and> \<comment>\<open> opid'' \<noteq> opid is true because their types are different. \<close>
               opid'' \<noteq> opid') \<longrightarrow>
              ((opid'' m<xseq opid) = Some True \<or> (opid' m<xseq opid'') = Some True)))"    
   
@@ -191,12 +206,10 @@ definition max_mem_order:: "op_id set \<Rightarrow> proc \<Rightarrow> program_o
                              ((opid' m<xseq opid) = Some True \<or> 
                               (opid' ;po^p opid))))))
   else None"  
-
-  
   
 text {* A new definition for max_mem_order for code export. *}
 
-(* primrec max_mem_order_list:: "op_id list \<Rightarrow> proc \<Rightarrow> program_order \<Rightarrow> executed_mem_ops \<Rightarrow> 
+\<comment>\<open> primrec max_mem_order_list:: "op_id list \<Rightarrow> proc \<Rightarrow> program_order \<Rightarrow> executed_mem_ops \<Rightarrow> 
   op_id option \<Rightarrow> op_id option" where
 "max_mem_order_list [] p po xseq opidop = opidop"
 |"max_mem_order_list (x#xl) p po xseq opidop = (
@@ -224,7 +237,7 @@ lemma max_mem_order_code_equal3:
 definition max_mem_order2:: "op_id set \<Rightarrow> proc \<Rightarrow> program_order \<Rightarrow> executed_mem_ops \<Rightarrow> 
   op_id option" where
 "max_mem_order2 opids p po xseq \<equiv> 
-  max_mem_order_list (sorted_list_of_set opids) p po xseq None" *)
+  max_mem_order_list (sorted_list_of_set opids) p po xseq None" \<close>
 
 lemma xx:"finite opids \<Longrightarrow> 
           set (sorted_list_of_set opids) = opids"
@@ -254,8 +267,8 @@ proof auto
     using f5 f4 a3 a2 a1 by (metis (no_types) One_nat_def diff_Suc_1 less_Suc_eq_0_disj nth_Cons')
 qed    
 
-definition axiom_value:: "proc \<Rightarrow> op_id \<Rightarrow> virtual_address \<Rightarrow> program_order \<Rightarrow> executed_mem_ops \<Rightarrow> program_block_map \<Rightarrow> 
-  sparc_state \<Rightarrow> memory_value option" where
+definition axiom_value:: "proc \<Rightarrow> op_id \<Rightarrow> virtual_address \<Rightarrow> program_order \<Rightarrow> executed_mem_ops \<Rightarrow> 
+                           program_block_map \<Rightarrow> sparc_state \<Rightarrow> memory_value option" where
 "axiom_value p opid addr po xseq pbm state \<equiv> 
   case (max_mem_order ({opid'. (opid' m<xseq opid) = Some True \<and> 
                          (type_of_mem_op_block (pbm opid') \<in> {st_block, ast_block}) \<and> 
@@ -265,6 +278,33 @@ definition axiom_value:: "proc \<Rightarrow> op_id \<Rightarrow> virtual_address
                          Some addr = op_addr (get_mem_op_state opid'' state)}) p po xseq) of
   Some opid''' \<Rightarrow> op_val (get_mem_op_state opid''' state)
   |None \<Rightarrow> None"  
+
+definition st_blocks_addr::"virtual_address \<Rightarrow> program_block_map \<Rightarrow>  sparc_state \<Rightarrow> op_id \<Rightarrow> bool"
+  where "st_blocks_addr addr pbm s  \<equiv> \<lambda>opid.  
+                         (type_of_mem_op_block (pbm opid) \<in> {st_block, ast_block}) \<and> 
+                         Some addr = op_addr (get_mem_op_state opid s)"
+
+
+definition axiom_value'::"proc \<Rightarrow> op_id \<Rightarrow> virtual_address \<Rightarrow> program_order \<Rightarrow> executed_mem_ops \<Rightarrow> program_block_map \<Rightarrow> 
+  sparc_state \<Rightarrow> memory_value option" where
+"axiom_value' p opid addr po xseq pbm state \<equiv> 
+  case (max_mem_order (((st_blocks_addr addr pbm state) m<;xseq opid) \<union> 
+                        {opid''. (opid'' ;po^p opid) \<and> st_blocks_addr addr pbm state opid''}) p po xseq) of
+  Some opid''' \<Rightarrow> op_val (get_mem_op_state opid''' state)
+  |None \<Rightarrow> None"  
+
+lemma eq_mem_order_before_pred:
+  "(st_blocks_addr addr pbm state) m<;xseq opid = {opid'. (opid' m<xseq opid) = Some True \<and> 
+   (type_of_mem_op_block (pbm opid') \<in> {st_block, ast_block}) \<and> 
+   Some addr = op_addr (get_mem_op_state opid' state)}"
+  unfolding st_blocks_addr_def memory_order_before_pred_def
+  by auto
+
+lemma "axiom_value' = axiom_value"
+  unfolding axiom_value'_def axiom_value_def 
+  using eq_mem_order_before_pred
+  by (auto simp add: st_blocks_addr_def)
+
 
   
 definition axiom_loadop:: "op_id \<Rightarrow> op_id \<Rightarrow> program_order \<Rightarrow> executed_mem_ops \<Rightarrow> 
@@ -324,7 +364,6 @@ definition load_value:: "proc \<Rightarrow> virtual_address \<Rightarrow> op_id 
   
 text {* A new version of load_value for code export. *}
   
-
 
 
 
@@ -581,20 +620,20 @@ definition valid_mem_exe_seq:: "program_order \<Rightarrow> program_block_map \<
 "valid_mem_exe_seq po pbm exe_list \<equiv> 
   valid_program po pbm \<and>
   List.length exe_list > 0 \<and>
-  fst (List.hd exe_list) = [] \<and> (* Nothing has been executed in the initial state. *)
+  fst (List.hd exe_list) = [] \<and> \<comment>\<open> Nothing has been executed in the initial state. \<close>
   (\<forall>opid. (\<exists>p. List.member (po p) opid) = 
-    (opid \<in> fst (snd (List.hd exe_list)))) \<and> (* Initially the *to be executed* set of op_ids include every op_id in the program order. *)
-  (*non_repeat_list (fst (last exe_list)) \<and>  Each op_id is unique. *)
-  (atomic_flag_val (snd (snd (hd exe_list))) = None) \<and> (* In the initial state, the atomic flag is None. *)
-  (*fst (snd (List.last exe_list)) = {} \<and>  Nothing is remaining to be executed in the final state. (Redundant)*)
-  (\<forall>i. i < (List.length exe_list) - 1 \<longrightarrow> (* Each adjacent states are from a mem_state_trans. *)
+    (opid \<in> fst (snd (List.hd exe_list)))) \<and> \<comment>\<open> Initially the *to be executed* set of op_ids include every op_id in the program order. \<close>
+  \<comment>\<open>non_repeat_list (fst (last exe_list)) \<and>  Each op_id is unique. \<close>
+  (atomic_flag_val (snd (snd (hd exe_list))) = None) \<and> \<comment>\<open> In the initial state, the atomic flag is None. \<close>
+  \<comment>\<open>fst (snd (List.last exe_list)) = {} \<and>  Nothing is remaining to be executed in the final state. (Redundant)\<close>
+  (\<forall>i. i < (List.length exe_list) - 1 \<longrightarrow> \<comment>\<open> Each adjacent states are from a mem_state_trans. \<close>
        (po pbm \<turnstile>t (exe_list!i) \<rightarrow> (exe_list!(i+1))))"  
 
 definition valid_mem_exe_seq_final:: "program_order \<Rightarrow> program_block_map \<Rightarrow> 
   (executed_mem_ops \<times> (op_id set) \<times> sparc_state) list \<Rightarrow> bool" where
 "valid_mem_exe_seq_final po pbm exe_list \<equiv> 
   valid_mem_exe_seq po pbm exe_list \<and> 
-  fst (snd (List.hd exe_list)) = set (fst (List.last exe_list)) (* Everything has been executed in the final state. *)"
+  fst (snd (List.hd exe_list)) = set (fst (List.last exe_list)) \<comment>\<open> Everything has been executed in the final state. \<close>"
 
 section {* The equivalence of the axiomatic model and the operational model. *}
 
@@ -867,7 +906,7 @@ proof (rule ccontr)
   then have f6: "\<not> (non_repeat_list (fst (exe_list!(i+1))))"
     unfolding non_repeat_list_def
     using nth_eq_iff_index_eq by auto      
- (*   by auto *)
+ \<comment>\<open>   by auto \<close>
   from a3 have f7: "i+1 < length exe_list"
     by auto
   then have f7: "non_repeat_list (fst (exe_list!(i+1)))"
@@ -1505,7 +1544,7 @@ proof (rule ccontr)
     by auto
   then show False using a2 f1 f01 unfolding non_repeat_list_def
     using nth_eq_iff_index_eq by auto  
-   (* by auto *)
+   \<comment>\<open> by auto \<close>
 qed  
   
 lemma valid_exe_op_order0:
@@ -1688,7 +1727,7 @@ proof -
   then show ?thesis using f1
     unfolding non_repeat_list_def
     using nth_eq_iff_index_eq by auto
-(*    by auto   *)
+\<comment>\<open>    by auto   \<close>
 qed   
   
 lemma prog_order_op_exe: 
@@ -3444,12 +3483,12 @@ proof -
       using a1 le0 valid_exe_xseq_sublist_length2 
       using nth_eq_iff_index_eq
       by (metis (mono_tags, hide_lams) not_less_iff_gr_or_eq)        
-      (*by auto   *)  
+      \<comment>\<open>by auto   \<close>  
     then have "\<nexists>k k'. k < length (fst (last exe_list)) \<and> k' < length (fst (last exe_list)) \<and>
           fst (last exe_list) ! k = opid' \<and> fst (last exe_list) ! k' = opid'' \<and> k < k'"
       using f6 f2 f4 unfolding non_repeat_list_def
       using nth_eq_iff_index_eq by fastforce  
-      (* by auto *) 
+      \<comment>\<open> by auto \<close> 
     then have "\<not> (list_before opid' (fst (last exe_list)) opid'')"
       unfolding list_before_def by blast    
     then have "(opid' m<(fst (last exe_list)) opid'') = Some False"
@@ -3469,7 +3508,7 @@ proof -
       using f6 f2 a6 unfolding non_repeat_list_def
       using a1 not_less_iff_gr_or_eq valid_exe_xseq_sublist_length2
       using nth_eq_iff_index_eq by metis        
-      (*by auto*)      
+      \<comment>\<open>by auto\<close>      
     have f12: "\<forall>(k::nat). (k > j \<and> k < (length exe_list - 1)) \<longrightarrow> 
       atomic_flag_val (snd (snd (exe_list!(k+1)))) \<noteq> Some opid'"
       using atom_load_executed_sub2_sub1[OF a1] f4 f11 f10 by auto

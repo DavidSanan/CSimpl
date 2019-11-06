@@ -1,4 +1,4 @@
-(*
+\<comment>\<open>
  * Copyright 2016, NTU
  *
  * This software may be distributed and modified according to the terms of
@@ -6,7 +6,7 @@
  * See "LICENSE_BSD2.txt" for details.
  *
  * Author: Zhe Hou.
- *)
+ \<close>
 
 theory Sparc_Properties
 
@@ -14,11 +14,11 @@ imports Main Sparc_Execution
 
 begin
 
-(*********************************************************************)
+\<comment>\<open>*******************************************************************\<close>
 
 section{* Single step theorem *}
 
-(*********************************************************************)
+\<comment>\<open>*******************************************************************\<close>
 
 text {* The following shows that, if the pre-state satisfies certain 
   conditions called "good\_context", there must be a defined post-state 
@@ -1138,7 +1138,7 @@ lemma good_context_4 :
  fetch_instruction s'' = Inr v1 \<and> 
  ((decode_instruction v1)::(Exception list + instruction)) = Inr v2 \<and>
  annul_val s'' = False \<and> 
- supported_instruction (fst v2) = True \<and> (* This line is redundant *)
+ supported_instruction (fst v2) = True \<and> \<comment>\<open> This line is redundant \<close>
  (fst v2) = ctrl_type RETT \<and> get_ET (cpu_reg_val PSR s'') \<noteq> 1 \<and>
  ((ucast (get_S (cpu_reg_val PSR s'')))::word1) = 0
  \<Longrightarrow> False"
@@ -1148,7 +1148,7 @@ proof -
   fetch_instruction s'' = Inr v1 \<and> 
   ((decode_instruction v1)::(Exception list + instruction)) = Inr v2 \<and>
   annul_val s'' = False \<and> 
-  supported_instruction (fst v2) = True \<and> (* This line is redundant *)
+  supported_instruction (fst v2) = True \<and> \<comment>\<open> This line is redundant \<close>
   (fst v2) = ctrl_type RETT \<and> get_ET (cpu_reg_val PSR s'') \<noteq> 1 \<and>
   ((ucast (get_S (cpu_reg_val PSR s'')))::word1) = 0"
   then have "(fst v2) = ctrl_type RETT \<and> get_ET (cpu_reg_val PSR s'') \<noteq> 1 \<and>
@@ -1173,7 +1173,7 @@ lemma good_context_5 :
  fetch_instruction s'' = Inr v1 \<and> 
  ((decode_instruction v1)::(Exception list + instruction)) = Inr v2 \<and>
  annul_val s'' = False \<and> 
- supported_instruction (fst v2) = True \<and> (* This line is redundant *)
+ supported_instruction (fst v2) = True \<and> \<comment>\<open> This line is redundant \<close>
  (fst v2) = ctrl_type RETT \<and> get_ET (cpu_reg_val PSR s'') \<noteq> 1 \<and>
  ((ucast (get_S (cpu_reg_val PSR s'')))::word1) \<noteq> 0 \<and>
  (get_WIM_bit (nat (((uint (get_CWP (cpu_reg_val PSR s''))) + 1) mod NWINDOWS)) 
@@ -1185,7 +1185,7 @@ proof -
   fetch_instruction s'' = Inr v1 \<and> 
   ((decode_instruction v1)::(Exception list + instruction)) = Inr v2 \<and>
   annul_val s'' = False \<and> 
-  supported_instruction (fst v2) = True \<and> (* This line is redundant *)
+  supported_instruction (fst v2) = True \<and> \<comment>\<open> This line is redundant \<close>
   (fst v2) = ctrl_type RETT \<and> get_ET (cpu_reg_val PSR s'') \<noteq> 1 \<and>
   ((ucast (get_S (cpu_reg_val PSR s'')))::word1) \<noteq> 0 \<and>
   (get_WIM_bit (nat (((uint (get_CWP (cpu_reg_val PSR s''))) + 1) mod NWINDOWS)) 
@@ -1215,7 +1215,7 @@ lemma good_context_6 :
  fetch_instruction s'' = Inr v1 \<and> 
  ((decode_instruction v1)::(Exception list + instruction)) = Inr v2 \<and>
  annul_val s'' = False \<and> 
- supported_instruction (fst v2) = True \<and> (* This line is redundant *)
+ supported_instruction (fst v2) = True \<and> \<comment>\<open> This line is redundant \<close>
  (fst v2) = ctrl_type RETT \<and> get_ET (cpu_reg_val PSR s'') \<noteq> 1 \<and>
  ((ucast (get_S (cpu_reg_val PSR s'')))::word1) \<noteq> 0 \<and>
  (get_WIM_bit (nat (((uint (get_CWP (cpu_reg_val PSR s''))) + 1) mod NWINDOWS)) 
@@ -1228,7 +1228,7 @@ proof -
   fetch_instruction s'' = Inr v1 \<and> 
   ((decode_instruction v1)::(Exception list + instruction)) = Inr v2 \<and>
   annul_val s'' = False \<and> 
-  supported_instruction (fst v2) = True \<and> (* This line is redundant *)
+  supported_instruction (fst v2) = True \<and> \<comment>\<open> This line is redundant \<close>
   (fst v2) = ctrl_type RETT \<and> get_ET (cpu_reg_val PSR s'') \<noteq> 1 \<and>
   ((ucast (get_S (cpu_reg_val PSR s'')))::word1) \<noteq> 0 \<and>
   (get_WIM_bit (nat (((uint (get_CWP (cpu_reg_val PSR s''))) + 1) mod NWINDOWS)) 
@@ -2010,7 +2010,7 @@ proof -
               by (auto simp add: execute_instr_sub1_result return_def Let_def)
             qed
           next
-            case False (* Instruction is not RETT. *)
+            case False \<comment>\<open> Instruction is not RETT. \<close>
             then have "\<exists>v1 v2. fetch_instruction ?s' = Inr v1 \<and> 
             ((decode_instruction v1)::(Exception list + instruction)) = Inr v2 \<and> 
             (fst v2) \<noteq> ctrl_type RETT" using f7 by auto
@@ -2077,11 +2077,11 @@ qed
 theorem single_step : "good_context s \<Longrightarrow> NEXT s = Some (snd (fst (execute_instruction () s)))"
 by (simp add: no_error next_match)
 
-(*********************************************************************)
+\<comment>\<open>*******************************************************************\<close>
 
 section {* Privilege safty *}
 
-(*********************************************************************)
+\<comment>\<open>*******************************************************************\<close>
 
 text {* The following shows that, if the pre-state is under user mode,
   then after a singel step execution, the post-state is aslo under user mode. *}
@@ -2382,7 +2382,7 @@ next
           next
             case False
             then show ?thesis using a1 f1 f2 f5 f8 f10
-            apply (simp add: memory_read_def) (* The rest cases are easy. *)
+            apply (simp add: memory_read_def) \<comment>\<open> The rest cases are easy. \<close>
             by (simp add: Let_def)
           qed
         qed
@@ -2647,7 +2647,7 @@ next
                       apply (simp add: memory_write_asi_def)
                       by (auto simp add: mem_mod_w32_privilege)
                     next
-                      case False (* The remaining cases are easy. *)
+                      case False \<comment>\<open> The remaining cases are easy. \<close>
                       then show ?thesis using a1 f1 f2 f3 f4 f5 f6 f7 f8 f9 f10
                       apply (simp add: memory_write_asi_def)
                       apply (auto simp add: Let_def)
@@ -2930,7 +2930,7 @@ next
         apply (simp add: comp_swap_sub1_def)                
         apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)          
         apply (simp add: case_prod_unfold)          
-        using f1 apply clarsimp (* This shows that isabelle is really dumb. *)          
+        using f1 apply clarsimp \<comment>\<open> This shows that isabelle is really dumb. \<close>          
         apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)          
         apply (simp add: case_prod_unfold return_def)  
         apply (simp add: simpler_gets_def bind_def h1_def h2_def Let_def)  
@@ -4046,16 +4046,16 @@ next
   by (simp add: simpler_gets_def bind_def h1_def h2_def Let_def return_def) 
 qed
 
-(*********************************************************************)
+\<comment>\<open>*******************************************************************\<close>
 
 section {* Single step non-interference property. *}
 
-(*********************************************************************)
+\<comment>\<open>*******************************************************************\<close>
 
 definition user_accessible:: "('a::len0) sparc_state \<Rightarrow> phys_address \<Rightarrow> bool" where
 "user_accessible s pa \<equiv> \<exists>va p. (virt_to_phys va (mmu s) (mem s)) = Some p \<and>
   mmu_readable (get_acc_flag (snd p)) 10 \<and>
-  (fst p) = pa" (* Passing asi = 8 is the same. *)
+  (fst p) = pa" \<comment>\<open> Passing asi = 8 is the same. \<close>
 
 lemma user_accessible_8: 
 assumes a1: "mmu_readable (get_acc_flag (snd p)) 8"

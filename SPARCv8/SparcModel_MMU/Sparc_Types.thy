@@ -1,4 +1,4 @@
-(*
+\<comment>\<open>
  * Copyright 2016, NTU
  *
  * This software may be distributed and modified according to the terms of
@@ -6,7 +6,7 @@
  * See "LICENSE_BSD2.txt" for details.
  *
  * Author: Zhe Hou, David Sanan. 
- *)
+ \<close>
 
 text {* SPARC V8 architecture CPU model*}
 theory Sparc_Types    
@@ -122,7 +122,7 @@ datatype CPU_register =
  | FQ     \<comment> \<open>  "Floating-Point Deferred-Trap Queue"\<close>
  | CSR    \<comment> \<open>  "Coprocessor State Register"\<close>
  | CQ     \<comment> \<open> "Coprocessor Deferred-Trap Queue"\<close>
- (*| CCR    \<comment> \<open>   "Cache Control Register"\<close>*)
+ \<comment>\<open>| CCR    \<comment> \<open>   "Cache Control Register"\<close>\<close>
  | ASR "word5"  \<comment> \<open>   "Ancillary State Register"\<close>
 
 text {* The following two functions are dummies since we will not use 
@@ -189,7 +189,7 @@ where
 definition get_S :: "word32 \<Rightarrow> word1"
 where
 "get_S psr \<equiv> 
-(*  ucast ((bitAND psr 0b00000000000000000000000010000000) >> 7) *)
+\<comment>\<open>  ucast ((bitAND psr 0b00000000000000000000000010000000) >> 7) \<close>
   if (bitAND psr (0b00000000000000000000000010000000::word32)) = 0 then 0
   else 1
 "
@@ -610,7 +610,7 @@ datatype bicc_type =
  | BLEU     \<comment> \<open>"Branch on Less or Equal Unsigned"\<close>
  | BCC      \<comment> \<open>"Branch on Carry Clear (Greater than or Equal, Unsigned)"\<close>
  | BA       \<comment> \<open>"Branch Always"\<close>
- | BN       \<comment> \<open>"Branch Never"\<close> (* Added for unconditional branches *)
+ | BN       \<comment> \<open>"Branch Never"\<close> \<comment>\<open> Added for unconditional branches \<close>
  | BPOS     \<comment> \<open>"Branch on Positive"\<close>
  | BVC      \<comment> \<open>"Branch on Overflow Clear"\<close>
  | BVS      \<comment> \<open>"Branch on Overflow Set"\<close>
@@ -774,15 +774,15 @@ reset
 |interrupt_level_n
 
 datatype Exception =
-(* The following are processor states that are not in the instruction model,
+\<comment>\<open> The following are processor states that are not in the instruction model,
    but we MAY want to deal with these from hardware perspective. 
 |execute_mode
 |reset_mode
-|error_mode*)
-(* The following are self-defined exceptions. *)
+|error_mode\<close>
+\<comment>\<open> The following are self-defined exceptions. \<close>
 invalid_cond_f2
 |invalid_op2_f2
-|illegal_instruction2 (* when i = 0 for load/store not from alternate space *)
+|illegal_instruction2 \<comment>\<open> when i = 0 for load/store not from alternate space \<close>
 |invalid_op3_f3_op11
 |case_impossible
 |invalid_op3_f3_op10

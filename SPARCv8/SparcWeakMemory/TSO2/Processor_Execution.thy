@@ -1,4 +1,4 @@
-(*
+\<comment>\<open>
  * Copyright 2016, NTU
  *
  * This software may be distributed and modified according to the terms of
@@ -6,7 +6,7 @@
  * See "LICENSE_BSD2.txt" for details.
  *
  * Author: Zhe Hou, David Sanan.
- *)
+ \<close>
 
 theory Processor_Execution
 imports Main Sparc_Instruction  Misc
@@ -56,7 +56,7 @@ proof -
   from a3 f1 f2 have f3: "j = k"
     unfolding non_repeat_list_def
     using nth_eq_iff_index_eq by blast      
-    (*by auto*)
+    \<comment>\<open>by auto\<close>
   from f1 f2 f3 have "0 \<le> i \<and> i < length (po p) \<and> 0 \<le> l \<and> l < length (po p) \<and> 
     ((po p)!i) = op1 \<and> ((po p)!l) = op3 \<and> i < l"
     by auto
@@ -155,7 +155,7 @@ primrec seq_proc_blk_exe_except_last:: "proc \<Rightarrow> program_order \<Right
   let next_pos = proc_exe_pos s p in
   if next_pos < (List.length (po p)) then 
     let opid = List.nth (po p) next_pos in
-    if n = 0 then (* The last block. Don't execute the last instruction. *)
+    if n = 0 then \<comment>\<open> The last block. Don't execute the last instruction. \<close>
       seq_proc_blk_exe p po pbm n a v (seq_proc_exe p (butlast (insts (pbm opid))) opid a v s)
     else
       seq_proc_blk_exe p po pbm n a v (next_proc_op_pos_mod p (Suc next_pos) 

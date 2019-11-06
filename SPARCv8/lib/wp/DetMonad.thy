@@ -1,4 +1,4 @@
-(*
+\<comment>\<open>
  * Copyright 2014, NICTA
  *
  * This software may be distributed and modified according to the terms of
@@ -6,20 +6,20 @@
  * See "LICENSE_BSD2.txt" for details.
  *
  * @TAG(NICTA_BSD)
- *)
+ \<close>
 
-(*
+\<comment>\<open>
 * Zhe Hou: I modified this file to model a deterministic monad instead of
 * a non-deterministic monad. Features that are irrelevant to deterministic 
 * moands are removed. I also removed the section for loops, which are not
 * used in the modelling of the SPARC architecture.
-*)
+\<close>
 
-(* 
+\<comment>\<open> 
    Deterministic state and error monads with failure in Isabelle.
-*)
+\<close>
 
-(*chapter "Deterministic State Monad with Failure"*)
+\<comment>\<open>chapter "Deterministic State Monad with Failure"\<close>
 
 theory DetMonad
 imports "Lib.Lib"
@@ -293,10 +293,10 @@ lemma liftE_def2:
   by (auto simp: Let_def liftE_def return_def split_def bind_def h1_def h2_def)
   
 text {* Left @{const returnOk} absorbtion over @{term bindE}: *}
-(*lemma returnOk_bindE [simp]: "(returnOk x >>=E f) = f x"
+\<comment>\<open>lemma returnOk_bindE [simp]: "(returnOk x >>=E f) = f x"
   apply (unfold bindE_def return_def returnOk_def)
   apply (clarsimp simp: lift_def)
-  done*)
+  done\<close>
 
 lemma lift_return [simp]:
   "lift (return \<circ> Inr) = return"
@@ -402,11 +402,11 @@ lemma "doE x \<leftarrow> returnOk 1;
             K_bind (returnOk x))"
   by (rule refl)
 
-(*lemma "doE x \<leftarrow> returnOk 1; 
+\<comment>\<open>lemma "doE x \<leftarrow> returnOk 1; 
            returnOk 2; 
            returnOk x 
        odE = returnOk 1" 
-  by simp*)
+  by simp\<close>
 
 
 

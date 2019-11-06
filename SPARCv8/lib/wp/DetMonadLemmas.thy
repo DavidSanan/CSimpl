@@ -1,4 +1,4 @@
-(*
+\<comment>\<open>
  * Copyright 2014, NICTA
  *
  * This software may be distributed and modified according to the terms of
@@ -6,12 +6,12 @@
  * See "LICENSE_BSD2.txt" for details.
  *
  * @TAG(NICTA_BSD)
- *)
+ \<close>
 
-(* Zhe Hou: I removed the lemmas related to the definitions which are 
+\<comment>\<open> Zhe Hou: I removed the lemmas related to the definitions which are 
 *  removed from DetMonad. That is, only those lemmas for deterministic
 *  monads are kept here. 
-*)
+\<close>
 
 theory DetMonadLemmas
 imports DetMonad

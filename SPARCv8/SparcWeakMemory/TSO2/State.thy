@@ -1,4 +1,4 @@
-(*
+\<comment>\<open>
  * Copyright 2016, NTU
  *
  * This software may be distributed and modified according to the terms of
@@ -6,7 +6,7 @@
  * See "LICENSE_BSD2.txt" for details.
  *
  * Author: Zhe Hou.
- *)
+ \<close>
 
 text {* SPARC V8 state model*}
 theory State
@@ -22,14 +22,14 @@ All processors share the memory.
 *}
 
 record (overloaded) sparc_state =
-ctl_reg:: "proc \<Rightarrow> control_register" (* Control registers for each processor. *)
-gen_reg:: "proc \<Rightarrow> general_register" (* General registers for each processor. *)
-mem:: memory (* Memory. N.B. We do not need memory for execution since we get the load_value using program_order and memory_order. But we need memory to print the final state. *)
-mem_ops:: "op_id \<Rightarrow> mem_op_state" (* The memory operation blocks in the concurrent program.  *) 
-proc_exe_pos:: "proc \<Rightarrow> nat" (* The position of the next mem_op_block that is going to be executed by the processor in the program order. *)
-proc_var:: "proc \<Rightarrow> sparc_proc_var" (* State variables for each processor. *)
-glob_var:: global_var (* Global state variables. *)
-undef:: bool (* Whether the state is defined or not. *)
+ctl_reg:: "proc \<Rightarrow> control_register" \<comment>\<open> Control registers for each processor. \<close>
+gen_reg:: "proc \<Rightarrow> general_register" \<comment>\<open> General registers for each processor. \<close>
+mem:: memory \<comment>\<open> Memory. N.B. We do not need memory for execution since we get the load_value using program_order and memory_order. But we need memory to print the final state. \<close>
+mem_ops:: "op_id \<Rightarrow> mem_op_state" \<comment>\<open> The memory operation blocks in the concurrent program.  \<close> 
+proc_exe_pos:: "proc \<Rightarrow> nat" \<comment>\<open> The position of the next mem_op_block that is going to be executed by the processor in the program order. \<close>
+proc_var:: "proc \<Rightarrow> sparc_proc_var" \<comment>\<open> State variables for each processor. \<close>
+glob_var:: global_var \<comment>\<open> Global state variables. \<close>
+undef:: bool \<comment>\<open> Whether the state is defined or not. \<close>
 
 section{* functions for state member access *}
 

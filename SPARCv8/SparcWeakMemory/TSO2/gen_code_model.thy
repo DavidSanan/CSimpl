@@ -111,9 +111,9 @@ definition axiom_atomicity2:: "op_id \<Rightarrow> op_id \<Rightarrow> program_o
   (((opid m<2xseq opid') = Some True) \<and> 
   (forall_rest_list xseq 
      (\<lambda>opid''. (type_of_mem_op_block (pbm opid'') \<in> {st_block, ast_block}) \<and> 
-              List.member xseq opid'' \<and> (* opid'' \<noteq> opid is true because their types are different. *)
+               List.member xseq opid'' \<and> \<comment>\<open> opid'' \<noteq> opid is true because their types are different. \<close>
               opid'' \<noteq> opid') 
-     (\<lambda>opid''. (opid'' m<xseq opid) = Some True \<or> (opid' m<xseq opid'') = Some True) ))"  
+     (\<lambda>opid''. (opid'' m<2xseq opid) = Some True \<or> (opid' m<2xseq opid'') = Some True) ))"  
 
 definition axiom_storestore2:: "op_id \<Rightarrow> op_id \<Rightarrow> program_order \<Rightarrow> executed_mem_ops \<Rightarrow> 
   program_block_map \<Rightarrow> bool" where
@@ -339,10 +339,20 @@ lemma members_in_set:"{a. (\<lambda>opid''.
           type_of_mem_op_block (pbm opid'') \<in> {st_block, ast_block} \<and>
           List.member xseq opid'' \<and> opid'' \<noteq> opid') a} \<subseteq> (set xseq)"
   using in_set_member by fastforce 
-  
+
+lemma in_set_member_eq_filter_list:"{a. (\<lambda>opid''.
+            type_of_mem_op_block (pbm opid'') \<in> {st_block, ast_block} \<and>
+            List.member xseq opid'' \<and> opid'' \<noteq> opid') a} = 
+          set_list_P xseq (\<lambda>a. a\<in>{a. (\<lambda>opid''.
+          type_of_mem_op_block (pbm opid'') \<in> {st_block, ast_block} \<and>
+           opid'' \<noteq> opid') a})"
+  unfolding set_list_P_def
+  by (auto simp add: in_set_member)
+ 
+
 lemma axiom_atomicity_code_equal: "axiom_atomicity2 opid opid' po xseq pbm =
   axiom_atomicity opid opid' po xseq pbm"
-  unfolding axiom_atomicity_def axiom_atomicity2_def  
+  unfolding axiom_atomicity_def axiom_atomicity2_def 
   by (simp only: memory_order_before_code_equal program_order_before_code_equal
       forall_rest_list[OF members_in_set])
 

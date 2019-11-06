@@ -1,4 +1,4 @@
-(*
+\<comment>\<open>
  * Copyright 2016, NTU
  *
  * This software may be distributed and modified according to the terms of
@@ -6,7 +6,7 @@
  * See "LICENSE_BSD2.txt" for details.
  *
  * Author: Zhe Hou. 
- *)
+ \<close>
 
 text {* Types for big-step semantics for SPARC TSO and instructions. *}
 theory Types    
@@ -60,10 +60,10 @@ type_synonym memory = "virtual_address \<Rightarrow> memory_value option"
 text {* We only consider the control registers PSR, Y, PC, and nPC. *}
   
 datatype control_register_type = 
-   PSR   \<comment>\<open>"Processor State Register"\<close>
- | Y      \<comment>\<open>   "Multiply/Divide Register"\<close>
- | PC     \<comment>\<open>   "Program Counter"\<close>
- | nPC    \<comment>\<open>   "next Program Counter"\<close>
+   PSR   \<comment> \<open>"Processor State Register"\<close>
+ | Y      \<comment> \<open>"Multiply/Divide Register"\<close>
+ | PC     \<comment> \<open>"Program Counter"\<close>
+ | nPC    \<comment> \<open>"next Program Counter"\<close>
 
 type_synonym control_register = "control_register_type \<Rightarrow> register_value"   
    
@@ -260,154 +260,154 @@ in the SPARCv8 ISA formal model. We will only use a subset of these instructions
 in this model. *}
 
 text {* The CALL instruction. *}
-datatype call_type = CALL  \<comment>\<open> "Call and Link"\<close>
+datatype call_type = CALL  \<comment> \<open>"Call and Link"\<close>
 
 text {* The SETHI instruction. *}
-datatype sethi_type = SETHI     \<comment>\<open>    "Set High 22 bits of r Register"\<close>
+datatype sethi_type = SETHI     \<comment> \<open>"Set High 22 bits of r Register"\<close>
 
 text {* The NOP instruction. *}
-datatype nop_type = NOP       \<comment>\<open>    "No Operation"\<close>
+datatype nop_type = NOP       \<comment> \<open>"No Operation"\<close>
 
 text {* The Branch on integer condition codes instructions. *} 
 datatype bicc_type = 
-  BE        \<comment>\<open>    "Branch on Equal"\<close>
- | BNE       \<comment>\<open>    "Branch on Not Equal"\<close>
- | BGU       \<comment>\<open>    "Branch on Greater Unsigned"\<close>
- | BLE       \<comment>\<open>    "Branch on Less or Equal"\<close>
- | BL        \<comment>\<open>    "Branch on Less"\<close>
- | BGE       \<comment>\<open>    "Branch on Greater or Equal"\<close>
- | BNEG      \<comment>\<open>    "Branch on Negative"\<close>
- | BG        \<comment>\<open>    "Branch on Greater"\<close>
- | BCS       \<comment>\<open>    "Branch on Carry Set (Less than, Unsigned)"\<close>
- | BLEU      \<comment>\<open>    "Branch on Less or Equal Unsigned"\<close>
- | BCC       \<comment>\<open>    "Branch on Carry Clear (Greater than or Equal, Unsigned)"\<close>
- | BA        \<comment>\<open>    "Branch Always"\<close>
- | BN        \<comment>\<open>    "Branch Never"\<close> (* Added for unconditional branches *)
- | BPOS      \<comment>\<open>  "Branch on Positive"\<close>
- | BVC       \<comment>\<open>  "Branch on Overflow Clear"\<close>
- | BVS       \<comment>\<open>  "Branch on Overflow Set"\<close>
+  BE        \<comment> \<open>"Branch on Equal"\<close>
+ | BNE       \<comment> \<open>"Branch on Not Equal"\<close>
+ | BGU       \<comment> \<open>"Branch on Greater Unsigned"\<close>
+ | BLE       \<comment> \<open>"Branch on Less or Equal"\<close>
+ | BL        \<comment> \<open>"Branch on Less"\<close>
+ | BGE       \<comment> \<open>"Branch on Greater or Equal"\<close>
+ | BNEG      \<comment> \<open>"Branch on Negative"\<close>
+ | BG        \<comment> \<open>"Branch on Greater"\<close>
+ | BCS       \<comment> \<open>"Branch on Carry Set (Less than, Unsigned)"\<close>
+ | BLEU      \<comment> \<open>"Branch on Less or Equal Unsigned"\<close>
+ | BCC       \<comment> \<open>"Branch on Carry Clear (Greater than or Equal, Unsigned)"\<close>
+ | BA        \<comment> \<open>"Branch Always"\<close>
+ | BN        \<comment> \<open>"Branch Never"\<close> \<comment>\<open> Added for unconditional branches \<close>
+ | BPOS      \<comment> \<open>"Branch on Positive"\<close>
+ | BVC       \<comment> \<open>"Branch on Overflow Clear"\<close>
+ | BVS       \<comment> \<open>"Branch on Overflow Set"\<close>
 
 text {* Memory instructions. That is, load and store. *}
 datatype load_store_type =
-  LDSB      \<comment>\<open>    "Load Signed Byte"\<close>
- | LDUB      \<comment>\<open>    "Load Unsigned Byte"\<close>
- | LDUBA     \<comment>\<open>    "Load Unsigned Byte from Alternate space"\<close>
- | LDUH      \<comment>\<open>    "Load Unsigned Halfword"\<close>
- | LD        \<comment>\<open>    "Load Word"\<close>
- | LDA       \<comment>\<open>    "Load Word from Alternate space"\<close>
- | LDD       \<comment>\<open>    "Load Doubleword"\<close>
- | STB       \<comment>\<open>    "Store Byte"\<close>
- | STH       \<comment>\<open>    "Store Halfword"\<close>
- | ST        \<comment>\<open>    "Store Word"\<close>
- | STA       \<comment>\<open>    "Store Word into Alternate space"\<close>
- | STD       \<comment>\<open>    "Store Doubleword"\<close>
- | LDSBA     \<comment>\<open>  "Load Signed Byte from Alternate space"\<close>
- | LDSH      \<comment>\<open>  "Load Signed Halfword"\<close>
- | LDSHA     \<comment>\<open>  "Load Signed Halfword from Alternate space"\<close>
- | LDUHA     \<comment>\<open>  "Load Unsigned Halfword from Alternate space"\<close>
- | LDDA      \<comment>\<open>  "Load Doubleword from Alternate space"\<close>
- | STBA      \<comment>\<open>  "Store Byte into Alternate space"\<close>
- | STHA      \<comment>\<open>  "Store Halfword into Alternate space"\<close>
- | STDA      \<comment>\<open>  "Store Doubleword into Alternate space"\<close>
- | LDSTUB    \<comment>\<open>  "Atomic Load Store Unsigned Byte"\<close>
- | LDSTUBA   \<comment>\<open>  "Atomic Load Store Unsinged Byte in Alternate space"\<close>
- | SWAP      \<comment>\<open>  "Swap r Register with Mmemory"\<close>
- | SWAPA     \<comment>\<open>  "Swap r Register with Mmemory in Alternate space"\<close>
- | SWAP_LD    \<comment>\<open>  "The load part of SWAP"\<close>
- | SWAP_ST    \<comment>\<open>  "The store part of SWAP"\<close>
- | FLUSH     \<comment>\<open>  "Flush Instruction Memory"\<close>
- | STBAR     \<comment>\<open>  "Store Barrier"\<close>
- | CASA      \<comment>\<open>  "Compare and Swap Word from Alternate space"\<close>
- | CASXA     \<comment>\<open>  "Compare and Swap Extended from Alternate space"\<close>
- | CASA_LD    \<comment>\<open>  "The load part of CASA"\<close>
- | CASA_ST    \<comment>\<open>  "The store part of CASA"\<close>
+  LDSB      \<comment> \<open>"Load Signed Byte"\<close>
+ | LDUB      \<comment> \<open>"Load Unsigned Byte"\<close>
+ | LDUBA     \<comment> \<open>"Load Unsigned Byte from Alternate space"\<close>
+ | LDUH      \<comment> \<open>"Load Unsigned Halfword"\<close>
+ | LD        \<comment> \<open>"Load Word"\<close>
+ | LDA       \<comment> \<open>"Load Word from Alternate space"\<close>
+ | LDD       \<comment> \<open>"Load Doubleword"\<close>
+ | STB       \<comment> \<open>"Store Byte"\<close>
+ | STH       \<comment> \<open>"Store Halfword"\<close>
+ | ST        \<comment> \<open>"Store Word"\<close>
+ | STA       \<comment> \<open>"Store Word into Alternate space"\<close>
+ | STD       \<comment> \<open>"Store Doubleword"\<close>
+ | LDSBA     \<comment> \<open>"Load Signed Byte from Alternate space"\<close>
+ | LDSH      \<comment> \<open>"Load Signed Halfword"\<close>
+ | LDSHA     \<comment> \<open>"Load Signed Halfword from Alternate space"\<close>
+ | LDUHA     \<comment> \<open>"Load Unsigned Halfword from Alternate space"\<close>
+ | LDDA      \<comment> \<open>"Load Doubleword from Alternate space"\<close>
+ | STBA      \<comment> \<open>"Store Byte into Alternate space"\<close>
+ | STHA      \<comment> \<open>"Store Halfword into Alternate space"\<close>
+ | STDA      \<comment> \<open>"Store Doubleword into Alternate space"\<close>
+ | LDSTUB    \<comment> \<open>"Atomic Load Store Unsigned Byte"\<close>
+ | LDSTUBA   \<comment> \<open>"Atomic Load Store Unsinged Byte in Alternate space"\<close>
+ | SWAP      \<comment> \<open>"Swap r Register with Mmemory"\<close>
+ | SWAPA     \<comment> \<open>"Swap r Register with Mmemory in Alternate space"\<close>
+ | SWAP_LD    \<comment> \<open>"The load part of SWAP"\<close>
+ | SWAP_ST    \<comment> \<open>"The store part of SWAP"\<close>
+ | FLUSH     \<comment> \<open>"Flush Instruction Memory"\<close>
+ | STBAR     \<comment> \<open>"Store Barrier"\<close>
+ | CASA      \<comment> \<open>"Compare and Swap Word from Alternate space"\<close>
+ | CASXA     \<comment> \<open>"Compare and Swap Extended from Alternate space"\<close>
+ | CASA_LD    \<comment> \<open>"The load part of CASA"\<close>
+ | CASA_ST    \<comment> \<open>"The store part of CASA"\<close>
 
 text {* Arithmetic instructions. *}
 datatype arith_type =
-  ADD       \<comment>\<open>    "Add"\<close>
- | ADDcc     \<comment>\<open>    "Add and modify icc"\<close>
- | ADDX      \<comment>\<open>    "Add with Carry"\<close>
- | SUB       \<comment>\<open>    "Subtract"\<close>
- | SUBcc     \<comment>\<open>    "Subtract and modify icc"\<close>
- | SUBX      \<comment>\<open>    "Subtract with Carry"\<close>
- | UMUL      \<comment>\<open>    "Unsigned Integer Multiply"\<close>
- | SMUL      \<comment>\<open>    "Signed Integer Multiply"\<close>
- | SMULcc    \<comment>\<open>    "Signed Integer Multiply and modify icc"\<close>
- | UDIV      \<comment>\<open>    "Unsigned Integer Divide"\<close>
- | UDIVcc    \<comment>\<open>    "Unsigned Integer Divide and modify icc"\<close>
- | SDIV      \<comment>\<open>    "Signed Integer Divide" \<close>
- | ADDXcc    \<comment>\<open>  "Add with Carry and modify icc"\<close>
- | TADDcc    \<comment>\<open>  "Tagged Add and modify icc"\<close>
- | TADDccTV  \<comment>\<open>  "Tagged Add and modify icc and Trap on overflow"\<close>
- | SUBXcc    \<comment>\<open>  "Subtract with Carry and modify icc"\<close>
- | TSUBcc    \<comment>\<open>  "Tagged Subtract and modify icc"\<close>
- | TSUBccTV  \<comment>\<open>  "Tagged Subtract and modify icc and Trap on overflow"\<close>
- | MULScc    \<comment>\<open>  "Multiply Step and modify icc"\<close>
- | UMULcc    \<comment>\<open>  "Unsigned Integer Multiply and modify icc"\<close>
- | SDIVcc    \<comment>\<open>  "Signed Integer Divide and modify icc"\<close>
+  ADD       \<comment> \<open>"Add"\<close>
+ | ADDcc     \<comment> \<open>"Add and modify icc"\<close>
+ | ADDX      \<comment> \<open>"Add with Carry"\<close>
+ | SUB       \<comment> \<open>"Subtract"\<close>
+ | SUBcc     \<comment> \<open>"Subtract and modify icc"\<close>
+ | SUBX      \<comment> \<open>"Subtract with Carry"\<close>
+ | UMUL      \<comment> \<open>"Unsigned Integer Multiply"\<close>
+ | SMUL      \<comment> \<open>"Signed Integer Multiply"\<close>
+ | SMULcc    \<comment> \<open>"Signed Integer Multiply and modify icc"\<close>
+ | UDIV      \<comment> \<open>"Unsigned Integer Divide"\<close>
+ | UDIVcc    \<comment> \<open>"Unsigned Integer Divide and modify icc"\<close>
+ | SDIV      \<comment> \<open>"Signed Integer Divide"\<close>
+ | ADDXcc    \<comment> \<open>"Add with Carry and modify icc"\<close>
+ | TADDcc    \<comment> \<open>"Tagged Add and modify icc"\<close>
+ | TADDccTV  \<comment> \<open>"Tagged Add and modify icc and Trap on overflow"\<close>
+ | SUBXcc    \<comment> \<open>"Subtract with Carry and modify icc"\<close>
+ | TSUBcc    \<comment> \<open>"Tagged Subtract and modify icc"\<close>
+ | TSUBccTV  \<comment> \<open>"Tagged Subtract and modify icc and Trap on overflow"\<close>
+ | MULScc    \<comment> \<open>"Multiply Step and modify icc"\<close>
+ | UMULcc    \<comment> \<open>"Unsigned Integer Multiply and modify icc"\<close>
+ | SDIVcc    \<comment> \<open>"Signed Integer Divide and modify icc"\<close>
 
 text {* Logical instructions. *}
 datatype logic_type =
-  ANDs       \<comment>\<open>    "And"\<close>
- | ANDcc     \<comment>\<open>    "And and modify icc"\<close>
- | ANDN      \<comment>\<open>    "And Not"\<close>
- | ANDNcc    \<comment>\<open>    "And Not and modify icc"\<close>
- | ORs        \<comment>\<open>    "Inclusive-Or"\<close>
- | ORcc      \<comment>\<open>    "Inclusive-Or and modify icc"\<close>
- | ORN       \<comment>\<open>    "Inclusive Or Not"\<close>
- | XORs       \<comment>\<open>    "Exclusive-Or"\<close>
- | XNOR      \<comment>\<open>    "Exclusive-Nor"\<close>
- | ORNcc     \<comment>\<open>  "Inclusive-Or Not and modify icc"\<close>
- | XORcc     \<comment>\<open>  "Exclusive-Or and modify icc"\<close>
- | XNORcc    \<comment>\<open>  "Exclusive-Nor and modify icc"\<close>
+  ANDs       \<comment> \<open>"And"\<close>
+ | ANDcc     \<comment> \<open>"And and modify icc"\<close>
+ | ANDN      \<comment> \<open>"And Not"\<close>
+ | ANDNcc    \<comment> \<open>"And Not and modify icc"\<close>
+ | ORs        \<comment> \<open>"Inclusive-Or"\<close>
+ | ORcc      \<comment> \<open>"Inclusive-Or and modify icc"\<close>
+ | ORN       \<comment> \<open>"Inclusive Or Not"\<close>
+ | XORs       \<comment> \<open>"Exclusive-Or"\<close>
+ | XNOR      \<comment> \<open>"Exclusive-Nor"\<close>
+ | ORNcc     \<comment> \<open>"Inclusive-Or Not and modify icc"\<close>
+ | XORcc     \<comment> \<open>"Exclusive-Or and modify icc"\<close>
+ | XNORcc    \<comment> \<open>"Exclusive-Nor and modify icc"\<close>
  
 text {* Shift instructions.*}
 datatype shift_type =
-  SLL       \<comment>\<open>    "Shift Left Logical"\<close>
- | SRL       \<comment>\<open>    "Shift Right Logical"\<close>
- | SRA       \<comment>\<open>    "Shift Right Arithmetic"\<close> 
+  SLL       \<comment> \<open>"Shift Left Logical"\<close>
+ | SRL       \<comment> \<open>"Shift Right Logical"\<close>
+ | SRA       \<comment> \<open>"Shift Right Arithmetic"\<close> 
 
 text {* Other Control-transfer instructions. *}
 datatype ctrl_type = 
-  JMPL      \<comment>\<open>    "Jump and Link"\<close>
- | RETT      \<comment>\<open>    "Return from Trap"\<close>
- | SAVE      \<comment>\<open>    "Save caller's window"\<close>
- | RESTORE   \<comment>\<open>    "Restore caller's window"\<close> 
+  JMPL      \<comment> \<open>"Jump and Link"\<close>
+ | RETT      \<comment> \<open>"Return from Trap"\<close>
+ | SAVE      \<comment> \<open>"Save caller's window"\<close>
+ | RESTORE   \<comment> \<open>"Restore caller's window"\<close> 
 
 text {* Access state registers instructions. *}
 datatype sreg_type =
-  RDASR     \<comment>\<open>    "Read Ancillary State Register"\<close>
- | RDY       \<comment>\<open>    "Read Y Register"\<close>
- | RDPSR     \<comment>\<open>    "Read Processor State Register"\<close>
- | RDWIM     \<comment>\<open>    "Read Window Invalid Mask Register"\<close>
- | RDTBR     \<comment>\<open>    "Read Trap Base Regiser"\<close>
- | WRASR     \<comment>\<open>    "Write Ancillary State Register"\<close>
- | WRY       \<comment>\<open>    "Write Y Register"\<close>
- | WRPSR     \<comment>\<open>    "Write Processor State Register"\<close>
- | WRWIM     \<comment>\<open>    "Write Window Invalid Mask Register"\<close>
- | WRTBR     \<comment>\<open>    "Write Trap Base Register"\<close> 
+  RDASR     \<comment> \<open>"Read Ancillary State Register"\<close>
+ | RDY       \<comment> \<open>"Read Y Register"\<close>
+ | RDPSR     \<comment> \<open>"Read Processor State Register"\<close>
+ | RDWIM     \<comment> \<open>"Read Window Invalid Mask Register"\<close>
+ | RDTBR     \<comment> \<open>"Read Trap Base Regiser"\<close>
+ | WRASR     \<comment> \<open>"Write Ancillary State Register"\<close>
+ | WRY       \<comment> \<open>"Write Y Register"\<close>
+ | WRPSR     \<comment> \<open>"Write Processor State Register"\<close>
+ | WRWIM     \<comment> \<open>"Write Window Invalid Mask Register"\<close>
+ | WRTBR     \<comment> \<open>"Write Trap Base Register"\<close> 
 
 text {* Unimplemented instruction. *}
-datatype uimp_type = UNIMP     \<comment>\<open>  "Unimplemented" \<close>
+datatype uimp_type = UNIMP     \<comment> \<open>"Unimplemented"\<close>
 
 text {* Trap on integer condition code instructions. *}
 datatype ticc_type =
- TA        \<comment>\<open>  "Trap Always"\<close>
- | TN        \<comment>\<open>  "Trap Never"\<close>
- | TNE       \<comment>\<open>  "Trap on Not Equal"\<close>
- | TE        \<comment>\<open>  "Trap on Equal"\<close>
- | TG        \<comment>\<open>  "Trap on Greater"\<close>
- | TLE       \<comment>\<open>  "Trap on Less or Equal"\<close>
- | TGE       \<comment>\<open>  "Trap on Greater or Equal"\<close>
- | TL        \<comment>\<open>  "Trap on Less"\<close>
- | TGU       \<comment>\<open>  "Trap on Greater Unsigned"\<close>
- | TLEU      \<comment>\<open>  "Trap on Less or Equal Unsigned"\<close>
- | TCC       \<comment>\<open>  "Trap on Carry Clear (Greater than or Equal, Unsigned)"\<close>
- | TCS       \<comment>\<open>  "Trap on Carry Set (Less Than, Unsigned)"\<close>
- | TPOS      \<comment>\<open>  "Trap on Postive"\<close>
- | TNEG      \<comment>\<open>  "Trap on Negative"\<close>
- | TVC       \<comment>\<open>  "Trap on Overflow Clear"\<close>
- | TVS       \<comment>\<open>  "Trap on Overflow Set"\<close>
+ TA        \<comment> \<open>"Trap Always"\<close>
+ | TN        \<comment> \<open>"Trap Never"\<close>
+ | TNE       \<comment> \<open>"Trap on Not Equal"\<close>
+ | TE        \<comment> \<open>"Trap on Equal"\<close>
+ | TG        \<comment> \<open>"Trap on Greater"\<close>
+ | TLE       \<comment> \<open>"Trap on Less or Equal"\<close>
+ | TGE       \<comment> \<open>"Trap on Greater or Equal"\<close>
+ | TL        \<comment> \<open>"Trap on Less"\<close>
+ | TGU       \<comment> \<open>"Trap on Greater Unsigned"\<close>
+ | TLEU      \<comment> \<open>"Trap on Less or Equal Unsigned"\<close>
+ | TCC       \<comment> \<open>"Trap on Carry Clear (Greater than or Equal, Unsigned)"\<close>
+ | TCS       \<comment> \<open>"Trap on Carry Set (Less Than, Unsigned)"\<close>
+ | TPOS      \<comment> \<open>"Trap on Postive"\<close>
+ | TNEG      \<comment> \<open>"Trap on Negative"\<close>
+ | TVC       \<comment> \<open>"Trap on Overflow Clear"\<close>
+ | TVS       \<comment> \<open>"Trap on Overflow Set"\<close>
 
 datatype sparc_operation =
   call_type call_type
@@ -443,11 +443,11 @@ type_synonym instruction = "(sparc_operation \<times> inst_operand list)"
 text {* The types of memory operation block. *}   
    
 datatype mem_op_block_type =
-ld_block     \<comment>\<open> "A block of instructions that ends with a LD"\<close>
-|st_block    \<comment>\<open> "A block of instructions that ends with a ST"\<close>
-|ald_block   \<comment>\<open> "A block of instructions that ends with the load part of SWAP or CASA"\<close>
-|ast_block   \<comment>\<open> "A block of instructions that ends with the store part of SWAP or CASA"\<close>
-|o_block     \<comment>\<open> "A block of instructions that ends with other instructions" \<close>
+ld_block     \<comment> \<open>"A block of instructions that ends with a LD"\<close>
+|st_block    \<comment> \<open>"A block of instructions that ends with a ST"\<close>
+|ald_block   \<comment> \<open>"A block of instructions that ends with the load part of SWAP or CASA"\<close>
+|ast_block   \<comment> \<open>"A block of instructions that ends with the store part of SWAP or CASA"\<close>
+|o_block     \<comment> \<open>"A block of instructions that ends with other instructions"\<close>
  
 text {* proc can be seen as a processor or a software process in multi-processor machines. *}
 
