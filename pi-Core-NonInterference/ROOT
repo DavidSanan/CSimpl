@@ -1,0 +1,3 @@
+session "pi-Core" = HOL +
+  theories
+    ARINC653_MultiCore_Spec_Invar
