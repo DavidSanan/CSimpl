@@ -4,7 +4,7 @@
  * the BSD 2-Clause license. Note that NO WARRANTY is provided.
  * See "LICENSE_BSD2.txt" for details.
  *
- * Author: Zhe Hou, David Sanan.\<close>
+ * Author: David Sanan.\<close>
 
 theory Sparc_Execution
 imports Main Sparc_Instruction Sparc_State Sparc_Types 

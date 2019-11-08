@@ -5,7 +5,7 @@
  * the BSD 2-Clause license. Note that NO WARRANTY is provided.
  * See "LICENSE_BSD2.txt" for details.
  *
- * Author: Zhe Hou, David Sanan.
+ * Author: David Sanan.
  \<close>
 
 text \<open>SPARC instruction model\<close>
