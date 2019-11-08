@@ -8,9 +8,9 @@
  * Author: Zhe Hou, David Sanan.
  *)
 
-text {* SPARC instruction model *}
-text {* This file takes the instructions represented as monads in Sparc\_Instructions  
-       and provides wp rules for each of them *}
+text \<open>SPARC instruction model\<close>
+text \<open>This file takes the instructions represented as monads in Sparc\_Instructions  
+       and provides wp rules for each of them\<close>
 theory Sparc_VCG
 imports Main Sparc_Types Sparc_Instruction "Lib.NonDetMonadVCG" Word_Lib.Word_Lemmas_32 Word_Lib.WordSetup
 begin
@@ -63,7 +63,7 @@ lemma write_reg_wp:"
   by wp
 
 
-text {* Operational semantics for CALL *}
+text \<open>Operational semantics for CALL\<close>
 lemma call_instr_wp:
  "\<lbrace>(\<lambda>\<sigma>.  m = ((ucast (get_operand_w30 (snd inst!0)))::word32) << 2 \<and>
          Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (cpu_reg_val PC \<sigma>) (ucast (get_CWP (cpu_reg_val PSR \<sigma>))) 
@@ -78,11 +78,11 @@ lemma call_instr_wp:
   by auto
   
 
-text {* Operational semantics for Branching insturctions. 
+text \<open>Operational semantics for Branching insturctions. 
         Return exception or a bool value for annulment. 
         If the bool value is 1, then the delay instruciton 
         is not executed, otherwise the delay instruction
-        is executed. *}
+        is executed.\<close>
 
 lemma set_annul_wp : 
  "\<lbrace>(\<lambda>\<sigma>. Q () (\<sigma>\<lparr>state_var := (state_var \<sigma>)\<lparr>annul:= b\<rparr>\<rparr>))\<rbrace> 
@@ -142,7 +142,7 @@ lemma jmp_instr_no_jump_no_annul_wp:
 
 
 
-text {* Operational semantics for NOP *}
+text \<open>Operational semantics for NOP\<close>
 lemma noop_wp:
  "\<lbrace>(\<lambda>\<sigma>. Q () \<sigma>)\<rbrace>
  ((nop_instr instr)::(('a::len0) sparc_state, unit) nondet_monad) 
@@ -150,7 +150,7 @@ lemma noop_wp:
   unfolding nop_instr_def by wp
 
 
-text {* Operational semantics for SETHI *}
+text \<open>Operational semantics for SETHI\<close>
 
 lemma sethi_wp:
  "\<lbrace> (\<lambda>\<sigma>. Q () (\<sigma>\<lparr>user_reg:= user_reg_mod (((ucast (get_operand_w22 (snd(instr)!0)))::word32)<<10) 
@@ -160,7 +160,7 @@ lemma sethi_wp:
   unfolding sethi_instr_def Let_def 
   by (wp add: write_reg_wp get_curr_win_wp)
 
-text {* Operational semantics for JMPL *}
+text \<open>Operational semantics for JMPL\<close>
 
 
 abbreviation three_bin where "three_bin \<equiv> 0b00000000000000000000000000000011"
@@ -190,7 +190,7 @@ lemma jmpl_wp:
   apply (wp add: raisetrap_wp write_reg_wp write_cpu_wp get_curr_win_wp)
   by (auto simp add: cpu_reg_val_def CWP_def)
 
-text {* Operational semantics for RETT *}
+text \<open>Operational semantics for RETT\<close>
 
 
 lemma ret_instr_wp:
@@ -226,7 +226,7 @@ lemma save_retore_sub1_wp:
    apply (wp add:  write_reg_wp write_cpu_wp )
    by auto
 
- text {* Operational semantics for SAVE and RESTORE. *}
+ text \<open>Operational semantics for SAVE and RESTORE.\<close>
 
 lemma save_restore_instr_wp1:
   defines "CWP \<sigma> \<equiv> (ucast (get_CWP (cpu_reg_val PSR \<sigma>)))"
@@ -285,8 +285,8 @@ where "flush_cache_line \<equiv> undefined"
 definition flush_Ibuf_and_pipeline :: "word32 \<Rightarrow> ('a,unit) sparc_state_monad"
 where "flush_Ibuf_and_pipeline \<equiv> undefined" *)
 
-text {* Operational semantics for FLUSH. 
-        Flush the all the caches. *}
+text \<open>Operational semantics for FLUSH. 
+        Flush the all the caches.\<close>
 
 lemma flush_instr_wp:
  "\<lbrace> (\<lambda>\<sigma>. Q () (\<sigma>\<lparr>cache := ((cache \<sigma>)\<lparr>icache := empty_cache, dcache := empty_cache\<rparr>)\<rparr>) )\<rbrace>
@@ -2847,7 +2847,7 @@ where "load_sub1 instr rd s_val \<equiv>
       load_sub3 instr curr_win rd asi address
   od"
 
-text {* Operational semantics for Load instructions. *}
+text \<open>Operational semantics for Load instructions.\<close>
 definition load_instr :: "instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"
 where "load_instr instr \<equiv>
   let instr_name = fst instr;
@@ -3003,7 +3003,7 @@ where "store_sub1 instr rd s_val \<equiv>
       store_sub2 instr curr_win rd asi address
   od"
 
-text {* Operational semantics for Store instructions. *}
+text \<open>Operational semantics for Store instructions.\<close>
 definition store_instr :: "instruction \<Rightarrow> 
   ('a::len0,unit) sparc_state_monad"
 where "store_instr instr \<equiv>
@@ -3035,8 +3035,8 @@ where "store_instr instr \<equiv>
       store_sub1 instr rd s_val
   od"
 
-text {* The instructions below are not used by Xtratum and they are 
-  not tested. *}
+text \<open>The instructions below are not used by Xtratum and they are 
+  not tested.\<close>
 
 definition ldst_asi :: "instruction \<Rightarrow> word1 \<Rightarrow> asi_type"
 where "ldst_asi instr s_val \<equiv>
@@ -3135,7 +3135,7 @@ where "load_store_sub1 instr rd s_val \<equiv>
     od
   od"
 
-text {* Operational semantics for atomic load-store. *}
+text \<open>Operational semantics for atomic load-store.\<close>
 definition load_store_instr :: "instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"
 where "load_store_instr instr \<equiv>
   let instr_name = fst instr;
@@ -3224,7 +3224,7 @@ where "swap_sub1 instr rd s_val \<equiv>
     od
   od"
 
-text {* Operational semantics for swap. *}
+text \<open>Operational semantics for swap.\<close>
 definition swap_instr :: "instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"
 where "swap_instr instr \<equiv>
   let instr_name = fst instr;
@@ -3252,7 +3252,7 @@ where "swap_instr instr \<equiv>
       swap_sub1 instr rd s_val
   od"
   
-text {* The following three definitions are for the CASA and CASXA instructions 
+text \<open>The following three definitions are for the CASA and CASXA instructions 
 from SPARCv9. Some LEON3 processors support them, some don't. There are no
 documentations of their operational semantics. The implementation below is based on
 my understanding of the SPARCv9 instruction definition 
@@ -3261,7 +3261,7 @@ on page 176 of the SPARCv9 manual
 and the two webpages:
 https://gcc.gnu.org/ml/gcc/2014-04/msg00241.html
 http://lists.llvm.org/pipermail/llvm-commits/Week-of-Mon-20160516/356670.html
- *}  
+\<close>  
   
 definition comp_swap_sub2 :: "virtua_address \<Rightarrow> asi_type \<Rightarrow> word5 \<Rightarrow> word5 \<Rightarrow>
   ('a::len0) window_size \<Rightarrow> word32 \<Rightarrow> ('a,unit) sparc_state_monad"
@@ -3392,7 +3392,7 @@ definition comp_swap_sub1 :: "instruction \<Rightarrow> word5 \<Rightarrow> word
     od
   od"  
   
-text {* Operational semantics for Compare and Swap. *}
+text \<open>Operational semantics for Compare and Swap.\<close>
 definition comp_swap_instr :: "instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"
 where "comp_swap_instr instr \<equiv>
   let instr_name = fst instr;
@@ -3424,7 +3424,7 @@ where "comp_swap_instr instr \<equiv>
 definition bit2_zero :: "word2 \<Rightarrow> word1"
 where "bit2_zero w2 \<equiv> if w2 \<noteq> 0 then 1 else 0"
 
-text {* Operational semantics for tagged add instructions. *}
+text \<open>Operational semantics for tagged add instructions.\<close>
 definition tadd_instr :: "instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"
 where "tadd_instr instr \<equiv>
   let instr_name = fst instr;
@@ -3481,7 +3481,7 @@ where "tadd_instr instr \<equiv>
     od
   od"
 
-text {* Operational semantics for tagged add instructions. *}
+text \<open>Operational semantics for tagged add instructions.\<close>
 definition tsub_instr :: "instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"
 where "tsub_instr instr \<equiv>
   let instr_name = fst instr;
@@ -3545,7 +3545,7 @@ where "muls_op2 op_list s \<equiv>
   else get_operand2 op_list s
 "
 
-text {* Operational semantics for multiply step instruction. *}
+text \<open>Operational semantics for multiply step instruction.\<close>
 definition muls_instr :: "instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"
 where "muls_instr instr \<equiv>
   let instr_name = fst instr;
@@ -3594,9 +3594,9 @@ where "muls_instr instr \<equiv>
     return ()
   od"
 
-text{* Evaluate icc based on the bits N, Z, V, C in PSR 
+text\<open>Evaluate icc based on the bits N, Z, V, C in PSR 
        and the type of ticc instruction. 
-       See Sparcv8 manual Page 182. *}
+       See Sparcv8 manual Page 182.\<close>
 definition trap_eval_icc::"sparc_operation \<Rightarrow> word1 \<Rightarrow> word1 \<Rightarrow> word1 \<Rightarrow> word1 \<Rightarrow> int"
 where "trap_eval_icc instr_name n_val z_val v_val c_val \<equiv>
     if instr_name = ticc_type TNE then
@@ -3632,10 +3632,10 @@ where "trap_eval_icc instr_name n_val z_val v_val c_val \<equiv>
     else -1
 "
 
-text {* Get operand2 for ticc based on the flag i, rs1, rs2, and trap\_imm7. 
+text \<open>Get operand2 for ticc based on the flag i, rs1, rs2, and trap\_imm7. 
         If i = 0 then operand2 = r[rs2],
         else operand2 = sign\_ext7(trap\_imm7). 
-        op\_list should be [i,rs1,rs2] or [i,rs1,trap\_imm7]. *}
+        op\_list should be [i,rs1,rs2] or [i,rs1,trap\_imm7].\<close>
 definition get_trap_op2::"inst_operand list \<Rightarrow> ('a::len0) sparc_state
   \<Rightarrow> virtua_address"
 where "get_trap_op2 op_list s \<equiv>
@@ -3651,7 +3651,7 @@ where "get_trap_op2 op_list s \<equiv>
     ext_simm7
 "
 
-text {* Operational semantics for Ticc insturctions. *}
+text \<open>Operational semantics for Ticc insturctions.\<close>
 definition ticc_instr::"instruction \<Rightarrow> 
   ('a::len0,unit) sparc_state_monad"
 where "ticc_instr instr \<equiv>
@@ -3685,7 +3685,7 @@ where "ticc_instr instr \<equiv>
       od
   od"
 
-text {* Operational semantics for store barrier. *}
+text \<open>Operational semantics for store barrier.\<close>
 definition store_barrier_instr::"instruction \<Rightarrow> ('a::len0,unit) sparc_state_monad"
 where "store_barrier_instr instr \<equiv>
   do

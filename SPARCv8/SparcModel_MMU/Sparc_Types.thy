@@ -8,13 +8,13 @@
  * Author: Zhe Hou, David Sanan. 
  *)
 
-text {* SPARC V8 architecture CPU model*}
+text \<open>SPARC V8 architecture CPU model\<close>
 theory Sparc_Types    
 imports Main "WordDecl" 
 begin
 
-text {* The following type definitions are taken from David Sanan's 
-definitions for SPARC machines. *}
+text \<open>The following type definitions are taken from David Sanan's 
+definitions for SPARC machines.\<close>
 
 type_synonym machine_word = word32
 type_synonym byte = word8
@@ -45,30 +45,30 @@ definition length_machine_word :: "nat"
  where "length_machine_word \<equiv> len_of TYPE(word_length_machine_word)"
 
 text "\\newpage"
-section {* CPU Register Definitions *}
+section \<open>CPU Register Definitions\<close>
 
-text{*
+text\<open>
  The definitions below come from the SPARC Architecture Manual, Version 8.
  The LEON3 processor has been certified SPARC V8 conformant (2005).
-*}
+\<close>
 
 definition leon3khz ::"word32"
 where
 "leon3khz \<equiv> 33000"
 
-text {* The following type definitions for MMU is taken from 
-David Sanan's definitions for MMU. *}
+text \<open>The following type definitions for MMU is taken from 
+David Sanan's definitions for MMU.\<close>
 
-text{*
+text\<open>
   The definitions below come from the UT699 LEON 3FT/SPARC V8 Microprocessor Functional Manual, 
    Aeroflex, June 20, 2012, p35.
-*}
+\<close>
 datatype MMU_register
- = CR   \<comment>\<open>"Control Register"\<close>
- | CTP   \<comment>\<open>  "ConText Pointer register"\<close>
- | CNR   \<comment>\<open>  "Context Register"\<close>
- | FTSR   \<comment>\<open>  "Fault Status Register"\<close>
- | FAR   \<comment>\<open>  "Fault Address Register"\<close>
+ = CR   \<comment> \<open>"Control Register"\<close>
+ | CTP   \<comment> \<open>"ConText Pointer register"\<close>
+ | CNR   \<comment> \<open>"Context Register"\<close>
+ | FTSR   \<comment> \<open>"Fault Status Register"\<close>
+ | FAR   \<comment> \<open>"Fault Address Register"\<close>
 
 lemma MMU_register_induct: 
   "P CR \<Longrightarrow> P CTP \<Longrightarrow> P CNR \<Longrightarrow> P FTSR \<Longrightarrow> P FAR 
@@ -97,36 +97,36 @@ definition
 end
 type_synonym MMU_context = "MMU_register \<Rightarrow> machine_word"
 
-text {* PTE\_flags is the last 8 bits of a PTE. See page 242 of SPARCv8 manual.
+text \<open>PTE\_flags is the last 8 bits of a PTE. See page 242 of SPARCv8 manual.
 C - bit 7
 M - bit 6,
 R - bit 5
 ACC - bit 4~2
-ET - bit 1~0. *}
+ET - bit 1~0.\<close>
 
 type_synonym PTE_flags = word8
 
-text {*
+text \<open>
   @{term CPU_register} datatype is an enumeration with the CPU registers defined in the SPARC V8 
   architecture.
-*}
+\<close>
 datatype CPU_register = 
-   PSR   \<comment>\<open>   "Processor State Register"\<close>
- | WIM   \<comment>\<open>   "Window Invalid Mask"\<close>
- | TBR   \<comment>\<open>   "Trap Base Register"\<close>
- | Y     \<comment>\<open>   "Multiply/Divide Register"\<close>
- | PC    \<comment>\<open>   "Program Counter"\<close>
- | nPC   \<comment>\<open>   "next Program Counter"\<close>
- | DTQ   \<comment>\<open>   "Deferred-Trap Queue"\<close>
- | FSR   \<comment>\<open>   "Floating-Point State Register"\<close>
- | FQ    \<comment>\<open>   "Floating-Point Deferred-Trap Queue"\<close>
- | CSR   \<comment>\<open>   "Coprocessor State Register"\<close>
- | CQ    \<comment>\<open>   "Coprocessor Deferred-Trap Queue"\<close>
+   PSR   \<comment> \<open>"Processor State Register"\<close>
+ | WIM   \<comment> \<open>"Window Invalid Mask"\<close>
+ | TBR   \<comment> \<open>"Trap Base Register"\<close>
+ | Y     \<comment> \<open>"Multiply/Divide Register"\<close>
+ | PC    \<comment> \<open>"Program Counter"\<close>
+ | nPC   \<comment> \<open>"next Program Counter"\<close>
+ | DTQ   \<comment> \<open>"Deferred-Trap Queue"\<close>
+ | FSR   \<comment> \<open>"Floating-Point State Register"\<close>
+ | FQ    \<comment> \<open>"Floating-Point Deferred-Trap Queue"\<close>
+ | CSR   \<comment> \<open>"Coprocessor State Register"\<close>
+ | CQ    \<comment> \<open>"Coprocessor Deferred-Trap Queue"\<close>
  (*| CCR   \<comment>\<open>   "Cache Control Register"\<close>*)
- | ASR "word5"  \<comment>\<open>   "Ancillary State Register"\<close>
+ | ASR "word5"  \<comment> \<open>"Ancillary State Register"\<close>
 
-text {* The following two functions are dummies since we will not use 
-        ASRs. Future formalisation may add more details to this. *}
+text \<open>The following two functions are dummies since we will not use 
+        ASRs. Future formalisation may add more details to this.\<close>
 
 definition privileged_ASR :: "word5 \<Rightarrow> bool"
 where
@@ -144,8 +144,8 @@ where
   ucast ((bitAND tbr 0b00000000000000000000111111110000) >> 4)
 "
 
-text {* Write the tt field of the TBR register. 
-        Return the new value of TBR. *}
+text \<open>Write the tt field of the TBR register. 
+        Return the new value of TBR.\<close>
 definition write_tt :: "word8 \<Rightarrow> word32 \<Rightarrow> word32"
 where
 "write_tt new_tt_val tbr_val \<equiv>
@@ -153,8 +153,8 @@ where
       bitOR tmp (((ucast new_tt_val)::word32) << 4)
 "
 
-text {* Get the nth bit of WIM. This equals (bitAND WIM $2^n$). 
-        N.B. the first bit of WIM is the 0th bit. *}
+text \<open>Get the nth bit of WIM. This equals (bitAND WIM $2^n$). 
+        N.B. the first bit of WIM is the 0th bit.\<close>
 definition get_WIM_bit :: "nat \<Rightarrow> word32 \<Rightarrow> word1"
 where
 "get_WIM_bit n wim \<equiv>
@@ -225,8 +225,8 @@ where
   bitOR tmp0 (((ucast s_val)::word32) << 7)
 "
 
-text {* Update the CWP field of PSR. 
-        Return the new value of PSR. *}
+text \<open>Update the CWP field of PSR. 
+        Return the new value of PSR.\<close>
 definition update_CWP :: "word5 \<Rightarrow> word32 \<Rightarrow> word32"
 where
 "update_CWP cwp_val psr_val \<equiv>
@@ -239,8 +239,8 @@ where
     bitOR (bitOR tmp0 ((ucast cwp_val)::word32)) (0b00000000000000000000000010000000::word32)
 "
 
-text {* Update the the ET, CWP, and S fields of PSR. 
-        Return the new value of PSR. *}
+text \<open>Update the the ET, CWP, and S fields of PSR. 
+        Return the new value of PSR.\<close>
 definition update_PSR_rett :: "word5 \<Rightarrow> word1 \<Rightarrow> word1 \<Rightarrow> word32 \<Rightarrow> word32"
 where
 "update_PSR_rett cwp_val et_val s_val psr_val \<equiv>
@@ -263,8 +263,8 @@ where
   tmp3
 "
 
-text {* Update the N, Z, V, C fields of PSR. 
-        Return the new value of PSR. *}
+text \<open>Update the N, Z, V, C fields of PSR. 
+        Return the new value of PSR.\<close>
 definition update_PSR_icc :: "word1 \<Rightarrow> word1 \<Rightarrow> word1 \<Rightarrow> word1 \<Rightarrow> word32 \<Rightarrow> word32"
 where
 "update_PSR_icc n_val z_val v_val c_val psr_val \<equiv>
@@ -286,8 +286,8 @@ where
   tmp4
 "
 
-text {* Update the ET, PIL fields of PSR. 
-        Return the new value of PSR. *}
+text \<open>Update the ET, PIL fields of PSR. 
+        Return the new value of PSR.\<close>
 definition update_PSR_et_pil :: "word1 \<Rightarrow> word4 \<Rightarrow> word32 \<Rightarrow> word32"
 where
 "update_PSR_et_pil et pil psr_val \<equiv>
@@ -298,69 +298,69 @@ where
   tmp2
 "
 
-text {*
+text \<open>
    SPARC V8 architecture is organized in windows of 32 user registers.
    The data stored in a register is defined as a 32 bits word @{term reg_type}:
-*}
+\<close>
 type_synonym reg_type = "word32"
 
-text {*
+text \<open>
   The access to the value of a CPU register of type @{term CPU_register} is
   defined by a total function @{term cpu_context}
-*}
+\<close>
 
 type_synonym cpu_context = "CPU_register \<Rightarrow> reg_type"
 
-text {*  
+text \<open>
   User registers are defined with the type @{term user_reg} represented by a 5 bits word.
-*}
+\<close>
 
 type_synonym window_reg_type = "word3"
 type_synonym user_reg_type = "word5"
 
 definition PSR_S ::"reg_type"
 where "PSR_S \<equiv> 6"
-text {*    
+text \<open>
   Each window context is defined by a total function @{term window_context} from @{term user_register} 
   to @{term reg_type} (32 bits word storing the actual value of the register).
-*}
+\<close>
 
-text {* 
+text \<open>
   The number of windows is implementation dependent. 
   The LEON architecture is composed of 16 different windows (a 4 bits word).
-*}
+\<close>
 
 definition NWINDOWS :: "int"
 where "NWINDOWS \<equiv> 8"
 
-text {* Maximum number of windows is 32 in SPARCv8. *}
+text \<open>Maximum number of windows is 32 in SPARCv8.\<close>
 type_synonym ('a) window_size = "'a word"
 type_synonym reg_context = "window_reg_type \<Rightarrow> reg_type"
 type_synonym ('a) window_context = "('a) window_size \<Rightarrow> reg_context"
-text {* 
+text \<open>
 Finally the user context is defined by another total function @{term user_context} from 
 @{term window_size} to @{term window_context}. That is, the user context is a function taking as
 argument a register set window and a register within that window, and it returns the value stored
 in that user register.
-*}
+\<close>
 type_synonym ('a) user_context = "reg_context \<times> 'a window_context"
 
 datatype sys_reg = 
-         CCR    \<comment>\<open>  "Cache control register"\<close>
-        |ICCR   \<comment>\<open>  "Instruction cache configuration register"\<close>
-        |DCCR   \<comment>\<open>  "Data cache configuration register"\<close>
+         CCR    \<comment> \<open>"Cache control register"\<close>
+        |ICCR   \<comment> \<open>"Instruction cache configuration register"\<close>
+        |DCCR   \<comment> \<open>"Data cache configuration register"\<close>
 
 type_synonym sys_context = "sys_reg \<Rightarrow> reg_type"
 
-text{* 
+text\<open>
 The memory model is defined by a total function from 32 bits words to 8 bits words
-*}
+\<close>
 type_synonym asi_type = "word8"
 
-text {* 
+text \<open>
  The memory is defined as a function from page address to page, which is also defined
   as a function from physical address to @{term "machine_word"}
-*}
+\<close>
 
 type_synonym mem_val_type = "word8"
 type_synonym mem_context = "asi_type \<Rightarrow> phys_address \<Rightarrow> mem_val_type option"
@@ -370,13 +370,13 @@ type_synonym cache_line_size = "word12"
 type_synonym cache_type = "(cache_tag \<times> cache_line_size)"
 type_synonym cache_context = "cache_type \<Rightarrow> mem_val_type option"
 
-text {* The delayed-write pool generated from write state register instructions. *}
+text \<open>The delayed-write pool generated from write state register instructions.\<close>
 type_synonym delayed_write_pool = "(int \<times> reg_type \<times> CPU_register) list"
 
 definition DELAYNUM :: "int"
 where "DELAYNUM \<equiv> 0"
 
-text {* Convert a set to a list. *}
+text \<open>Convert a set to a list.\<close>
 definition list_of_set :: "'a set \<Rightarrow> 'a list"
   where "list_of_set s = (SOME l. set l = s)"
 
@@ -393,14 +393,14 @@ type_synonym TICC_TRAP_TYPE = "word7"
 type_synonym INTERRUPT_LEVEL = "word3"
 type_synonym STORE_BARRIER_PENDING = "bool"
 
-text {* The processor asserts this signal to ensure that the
+text \<open>The processor asserts this signal to ensure that the
 memory system will not process another SWAP or
-LDSTUB operation to the same memory byte. *}
+LDSTUB operation to the same memory byte.\<close>
 type_synonym pb_block_ldst_byte = "virtua_address \<Rightarrow> bool"
 
-text{* The processor asserts this signal to ensure that the
+text\<open>The processor asserts this signal to ensure that the
 memory system will not process another SWAP or
-LDSTUB operation to the same memory word. *}
+LDSTUB operation to the same memory word.\<close>
 type_synonym pb_block_ldst_word = "virtua_address \<Rightarrow> bool"
 
 record sparc_state_var =
@@ -461,8 +461,8 @@ where "write_interrupt_level w v \<equiv> v\<lparr>itrpt_lvl := w\<rparr>"
 definition write_store_barrier_pending :: "bool \<Rightarrow> sparc_state_var \<Rightarrow> sparc_state_var"
 where "write_store_barrier_pending b v \<equiv> v\<lparr>st_bar := b\<rparr>"
 
-text {* Given a word7 value, find the highest bit,
-        and fill the left bits to be the highest bit. *}
+text \<open>Given a word7 value, find the highest bit,
+        and fill the left bits to be the highest bit.\<close>
 definition sign_ext7::"word7 \<Rightarrow> word32"
 where
 "sign_ext7 w \<equiv> 
@@ -477,8 +477,8 @@ where
 "zero_ext8 w \<equiv> (ucast w)::word32
 "
 
-text {* Given a word8 value, find the highest bit,
-        and fill the left bits to be the highest bit. *}
+text \<open>Given a word8 value, find the highest bit,
+        and fill the left bits to be the highest bit.\<close>
 definition sign_ext8::"word8 \<Rightarrow> word32"
 where
 "sign_ext8 w \<equiv> 
@@ -488,8 +488,8 @@ where
   else bitOR ((ucast w)::word32) 0b11111111111111111111111100000000
 "
 
-text {* Given a word13 value, find the highest bit,
-        and fill the left bits to be the highest bit. *}
+text \<open>Given a word13 value, find the highest bit,
+        and fill the left bits to be the highest bit.\<close>
 definition sign_ext13::"word13 \<Rightarrow> word32"
 where
 "sign_ext13 w \<equiv> 
@@ -504,8 +504,8 @@ where
 "zero_ext16 w \<equiv> (ucast w)::word32
 "
 
-text {* Given a word16 value, find the highest bit,
-        and fill the left bits to be the highest bit. *}
+text \<open>Given a word16 value, find the highest bit,
+        and fill the left bits to be the highest bit.\<close>
 definition sign_ext16::"word16 \<Rightarrow> word32"
 where
 "sign_ext16 w \<equiv> 
@@ -515,8 +515,8 @@ where
   else bitOR ((ucast w)::word32) 0b11111111111111110000000000000000
 "
 
-text {* Given a word22 value, find the highest bit,
-        and fill the left bits to tbe the highest bit. *}
+text \<open>Given a word22 value, find the highest bit,
+        and fill the left bits to tbe the highest bit.\<close>
 definition sign_ext22::"word22 \<Rightarrow> word32"
 where
 "sign_ext22 w \<equiv>
@@ -526,8 +526,8 @@ where
   else bitOR ((ucast w)::word32) 0b11111111110000000000000000000000
 "
 
-text {* Given a word24 value, find the highest bit,
-        and fill the left bits to tbe the highest bit. *}
+text \<open>Given a word24 value, find the highest bit,
+        and fill the left bits to tbe the highest bit.\<close>
 definition sign_ext24::"word24 \<Rightarrow> word32"
 where
 "sign_ext24 w \<equiv>
@@ -537,7 +537,7 @@ where
   else bitOR ((ucast w)::word32) 0b11111111000000000000000000000000
 "
 
-text{* 
+text\<open>
 Operations to be defined.
 The SPARC V8 architecture is composed of the following set of instructions:
 	\begin{itemize}
@@ -584,153 +584,153 @@ The SPARC V8 architecture is composed of the following set of instructions:
 	\item Floating-point Compare Instructions
 	\item Coprocessor Operate Instructions
 	\end{itemize}
-*}
+\<close>
 
-text {* The CALL instruction. *}
-datatype call_type = CALL \<comment>\<open>"Call and Link"\<close>
+text \<open>The CALL instruction.\<close>
+datatype call_type = CALL \<comment> \<open>"Call and Link"\<close>
 
-text {* The SETHI instruction. *}
-datatype sethi_type = SETHI    \<comment>\<open>"Set High 22 bits of r Register"\<close>
+text \<open>The SETHI instruction.\<close>
+datatype sethi_type = SETHI    \<comment> \<open>"Set High 22 bits of r Register"\<close>
 
-text {* The NOP instruction. *}
-datatype nop_type = NOP      \<comment>\<open>"No Operation"\<close>
+text \<open>The NOP instruction.\<close>
+datatype nop_type = NOP      \<comment> \<open>"No Operation"\<close>
 
-text {* The Branch on integer condition codes instructions. *} 
+text \<open>The Branch on integer condition codes instructions.\<close> 
 datatype bicc_type = 
-  BE       \<comment>\<open>    "Branch on Equal"\<close>
- | BNE      \<comment>\<open>    "Branch on Not Equal"\<close>
- | BGU      \<comment>\<open>    "Branch on Greater Unsigned"\<close>
- | BLE      \<comment>\<open>    "Branch on Less or Equal"\<close>
- | BL       \<comment>\<open>    "Branch on Less"\<close>
- | BGE      \<comment>\<open>    "Branch on Greater or Equal"\<close>
- | BNEG     \<comment>\<open>    "Branch on Negative"\<close>
- | BG       \<comment>\<open>    "Branch on Greater"\<close>
- | BCS      \<comment>\<open>    "Branch on Carry Set (Less than, Unsigned)"\<close>
- | BLEU     \<comment>\<open>    "Branch on Less or Equal Unsigned"\<close>
- | BCC      \<comment>\<open>    "Branch on Carry Clear (Greater than or Equal, Unsigned)"\<close>
- | BA       \<comment>\<open>    "Branch Always"\<close>
- | BN       \<comment>\<open>    "Branch Never"\<close> (* Added for unconditional branches *)
- | BPOS     \<comment>\<open>  "Branch on Positive"\<close>
- | BVC      \<comment>\<open>  "Branch on Overflow Clear"\<close>
- | BVS      \<comment>\<open>  "Branch on Overflow Set"\<close>
+  BE       \<comment> \<open>"Branch on Equal"\<close>
+ | BNE      \<comment> \<open>"Branch on Not Equal"\<close>
+ | BGU      \<comment> \<open>"Branch on Greater Unsigned"\<close>
+ | BLE      \<comment> \<open>"Branch on Less or Equal"\<close>
+ | BL       \<comment> \<open>"Branch on Less"\<close>
+ | BGE      \<comment> \<open>"Branch on Greater or Equal"\<close>
+ | BNEG     \<comment> \<open>"Branch on Negative"\<close>
+ | BG       \<comment> \<open>"Branch on Greater"\<close>
+ | BCS      \<comment> \<open>"Branch on Carry Set (Less than, Unsigned)"\<close>
+ | BLEU     \<comment> \<open>"Branch on Less or Equal Unsigned"\<close>
+ | BCC      \<comment> \<open>"Branch on Carry Clear (Greater than or Equal, Unsigned)"\<close>
+ | BA       \<comment> \<open>"Branch Always"\<close>
+ | BN       \<comment> \<open>"Branch Never"\<close> (* Added for unconditional branches *)
+ | BPOS     \<comment> \<open>"Branch on Positive"\<close>
+ | BVC      \<comment> \<open>"Branch on Overflow Clear"\<close>
+ | BVS      \<comment> \<open>"Branch on Overflow Set"\<close>
 
-text {* Memory instructions. That is, load and store. *}
+text \<open>Memory instructions. That is, load and store.\<close>
 datatype load_store_type =
-  LDSB     \<comment>\<open>    "Load Signed Byte"\<close>
- | LDUB     \<comment>\<open>    "Load Unsigned Byte"\<close>
- | LDUBA    \<comment>\<open>    "Load Unsigned Byte from Alternate space"\<close>
- | LDUH     \<comment>\<open>    "Load Unsigned Halfword"\<close>
- | LD       \<comment>\<open>    "Load Word"\<close>
- | LDA      \<comment>\<open>    "Load Word from Alternate space"\<close>
- | LDD      \<comment>\<open>    "Load Doubleword"\<close>
- | STB      \<comment>\<open>    "Store Byte"\<close>
- | STH      \<comment>\<open>    "Store Halfword"\<close>
- | ST       \<comment>\<open>    "Store Word"\<close>
- | STA      \<comment>\<open>    "Store Word into Alternate space"\<close>
- | STD      \<comment>\<open>    "Store Doubleword"\<close>
- | LDSBA    \<comment>\<open>  "Load Signed Byte from Alternate space"\<close>
- | LDSH     \<comment>\<open>  "Load Signed Halfword"\<close>
- | LDSHA    \<comment>\<open>  "Load Signed Halfword from Alternate space"\<close>
- | LDUHA    \<comment>\<open>  "Load Unsigned Halfword from Alternate space"\<close>
- | LDDA     \<comment>\<open>  "Load Doubleword from Alternate space"\<close>
- | STBA     \<comment>\<open>  "Store Byte into Alternate space"\<close>
- | STHA     \<comment>\<open>  "Store Halfword into Alternate space"\<close>
- | STDA     \<comment>\<open>  "Store Doubleword into Alternate space"\<close>
- | LDSTUB   \<comment>\<open>  "Atomic Load Store Unsigned Byte"\<close>
- | LDSTUBA  \<comment>\<open>  "Atomic Load Store Unsinged Byte in Alternate space"\<close>
- | SWAP     \<comment>\<open>  "Swap r Register with Mmemory"\<close>
- | SWAPA    \<comment>\<open>  "Swap r Register with Mmemory in Alternate space"\<close>
- | FLUSH    \<comment>\<open>    "Flush Instruction Memory"\<close>
- | STBAR    \<comment>\<open>  "Store Barrier"\<close>
- | CASA     \<comment>\<open>  "Compare and Swap Word from Alternate space"\<close>
- | CASXA    \<comment>\<open>  "Compare and Swap Extended from Alternate space"\<close>
+  LDSB     \<comment> \<open>"Load Signed Byte"\<close>
+ | LDUB     \<comment> \<open>"Load Unsigned Byte"\<close>
+ | LDUBA    \<comment> \<open>"Load Unsigned Byte from Alternate space"\<close>
+ | LDUH     \<comment> \<open>"Load Unsigned Halfword"\<close>
+ | LD       \<comment> \<open>"Load Word"\<close>
+ | LDA      \<comment> \<open>"Load Word from Alternate space"\<close>
+ | LDD      \<comment> \<open>"Load Doubleword"\<close>
+ | STB      \<comment> \<open>"Store Byte"\<close>
+ | STH      \<comment> \<open>"Store Halfword"\<close>
+ | ST       \<comment> \<open>"Store Word"\<close>
+ | STA      \<comment> \<open>"Store Word into Alternate space"\<close>
+ | STD      \<comment> \<open>"Store Doubleword"\<close>
+ | LDSBA    \<comment> \<open>"Load Signed Byte from Alternate space"\<close>
+ | LDSH     \<comment> \<open>"Load Signed Halfword"\<close>
+ | LDSHA    \<comment> \<open>"Load Signed Halfword from Alternate space"\<close>
+ | LDUHA    \<comment> \<open>"Load Unsigned Halfword from Alternate space"\<close>
+ | LDDA     \<comment> \<open>"Load Doubleword from Alternate space"\<close>
+ | STBA     \<comment> \<open>"Store Byte into Alternate space"\<close>
+ | STHA     \<comment> \<open>"Store Halfword into Alternate space"\<close>
+ | STDA     \<comment> \<open>"Store Doubleword into Alternate space"\<close>
+ | LDSTUB   \<comment> \<open>"Atomic Load Store Unsigned Byte"\<close>
+ | LDSTUBA  \<comment> \<open>"Atomic Load Store Unsinged Byte in Alternate space"\<close>
+ | SWAP     \<comment> \<open>"Swap r Register with Mmemory"\<close>
+ | SWAPA    \<comment> \<open>"Swap r Register with Mmemory in Alternate space"\<close>
+ | FLUSH    \<comment> \<open>"Flush Instruction Memory"\<close>
+ | STBAR    \<comment> \<open>"Store Barrier"\<close>
+ | CASA     \<comment> \<open>"Compare and Swap Word from Alternate space"\<close>
+ | CASXA    \<comment> \<open>"Compare and Swap Extended from Alternate space"\<close>
 
-text {* Arithmetic instructions. *}
+text \<open>Arithmetic instructions.\<close>
 datatype arith_type =
-  ADD      \<comment>\<open>    "Add"\<close>
- | ADDcc    \<comment>\<open>    "Add and modify icc"\<close>
- | ADDX     \<comment>\<open>    "Add with Carry"\<close>
- | SUB      \<comment>\<open>    "Subtract"\<close>
- | SUBcc    \<comment>\<open>    "Subtract and modify icc"\<close>
- | SUBX     \<comment>\<open>    "Subtract with Carry"\<close>
- | UMUL     \<comment>\<open>    "Unsigned Integer Multiply"\<close>
- | SMUL     \<comment>\<open>    "Signed Integer Multiply"\<close>
- | SMULcc   \<comment>\<open>    "Signed Integer Multiply and modify icc"\<close>
- | UDIV     \<comment>\<open>    "Unsigned Integer Divide"\<close>
- | UDIVcc   \<comment>\<open>    "Unsigned Integer Divide and modify icc"\<close>
- | SDIV     \<comment>\<open>    "Signed Integer Divide" \<close>
- | ADDXcc   \<comment>\<open>  "Add with Carry and modify icc"\<close>
- | TADDcc   \<comment>\<open>  "Tagged Add and modify icc"\<close>
- | TADDccTV \<comment>\<open>  "Tagged Add and modify icc and Trap on overflow"\<close>
- | SUBXcc   \<comment>\<open>  "Subtract with Carry and modify icc"\<close>
- | TSUBcc   \<comment>\<open>  "Tagged Subtract and modify icc"\<close>
- | TSUBccTV \<comment>\<open>  "Tagged Subtract and modify icc and Trap on overflow"\<close>
- | MULScc   \<comment>\<open>  "Multiply Step and modify icc"\<close>
- | UMULcc   \<comment>\<open>  "Unsigned Integer Multiply and modify icc"\<close>
- | SDIVcc   \<comment>\<open>  "Signed Integer Divide and modify icc"\<close>
+  ADD      \<comment> \<open>"Add"\<close>
+ | ADDcc    \<comment> \<open>"Add and modify icc"\<close>
+ | ADDX     \<comment> \<open>"Add with Carry"\<close>
+ | SUB      \<comment> \<open>"Subtract"\<close>
+ | SUBcc    \<comment> \<open>"Subtract and modify icc"\<close>
+ | SUBX     \<comment> \<open>"Subtract with Carry"\<close>
+ | UMUL     \<comment> \<open>"Unsigned Integer Multiply"\<close>
+ | SMUL     \<comment> \<open>"Signed Integer Multiply"\<close>
+ | SMULcc   \<comment> \<open>"Signed Integer Multiply and modify icc"\<close>
+ | UDIV     \<comment> \<open>"Unsigned Integer Divide"\<close>
+ | UDIVcc   \<comment> \<open>"Unsigned Integer Divide and modify icc"\<close>
+ | SDIV     \<comment> \<open>"Signed Integer Divide"\<close>
+ | ADDXcc   \<comment> \<open>"Add with Carry and modify icc"\<close>
+ | TADDcc   \<comment> \<open>"Tagged Add and modify icc"\<close>
+ | TADDccTV \<comment> \<open>"Tagged Add and modify icc and Trap on overflow"\<close>
+ | SUBXcc   \<comment> \<open>"Subtract with Carry and modify icc"\<close>
+ | TSUBcc   \<comment> \<open>"Tagged Subtract and modify icc"\<close>
+ | TSUBccTV \<comment> \<open>"Tagged Subtract and modify icc and Trap on overflow"\<close>
+ | MULScc   \<comment> \<open>"Multiply Step and modify icc"\<close>
+ | UMULcc   \<comment> \<open>"Unsigned Integer Multiply and modify icc"\<close>
+ | SDIVcc   \<comment> \<open>"Signed Integer Divide and modify icc"\<close>
 
-text {* Logical instructions. *}
+text \<open>Logical instructions.\<close>
 datatype logic_type =
-  ANDs      \<comment>\<open>    "And"\<close>
- | ANDcc    \<comment>\<open>    "And and modify icc"\<close>
- | ANDN     \<comment>\<open>    "And Not"\<close>
- | ANDNcc   \<comment>\<open>    "And Not and modify icc"\<close>
- | ORs       \<comment>\<open>    "Inclusive-Or"\<close>
- | ORcc     \<comment>\<open>    "Inclusive-Or and modify icc"\<close>
- | ORN      \<comment>\<open>    "Inclusive Or Not"\<close>
- | XORs      \<comment>\<open>    "Exclusive-Or"\<close>
- | XNOR     \<comment>\<open>    "Exclusive-Nor"\<close>
- | ORNcc    \<comment>\<open>  "Inclusive-Or Not and modify icc"\<close>
- | XORcc    \<comment>\<open>  "Exclusive-Or and modify icc"\<close>
- | XNORcc   \<comment>\<open>  "Exclusive-Nor and modify icc"\<close>
+  ANDs      \<comment> \<open>"And"\<close>
+ | ANDcc    \<comment> \<open>"And and modify icc"\<close>
+ | ANDN     \<comment> \<open>"And Not"\<close>
+ | ANDNcc   \<comment> \<open>"And Not and modify icc"\<close>
+ | ORs       \<comment> \<open>"Inclusive-Or"\<close>
+ | ORcc     \<comment> \<open>"Inclusive-Or and modify icc"\<close>
+ | ORN      \<comment> \<open>"Inclusive Or Not"\<close>
+ | XORs      \<comment> \<open>"Exclusive-Or"\<close>
+ | XNOR     \<comment> \<open>"Exclusive-Nor"\<close>
+ | ORNcc    \<comment> \<open>"Inclusive-Or Not and modify icc"\<close>
+ | XORcc    \<comment> \<open>"Exclusive-Or and modify icc"\<close>
+ | XNORcc   \<comment> \<open>"Exclusive-Nor and modify icc"\<close>
  
-text {* Shift instructions.*}
+text \<open>Shift instructions.\<close>
 datatype shift_type =
-  SLL      \<comment>\<open>    "Shift Left Logical"\<close>
- | SRL      \<comment>\<open>    "Shift Right Logical"\<close>
- | SRA      \<comment>\<open>    "Shift Right Arithmetic" \<close>
+  SLL      \<comment> \<open>"Shift Left Logical"\<close>
+ | SRL      \<comment> \<open>"Shift Right Logical"\<close>
+ | SRA      \<comment> \<open>"Shift Right Arithmetic"\<close>
 
-text {* Other Control-transfer instructions. *}
+text \<open>Other Control-transfer instructions.\<close>
 datatype ctrl_type = 
-  JMPL     \<comment>\<open>    "Jump and Link"\<close>
- | RETT     \<comment>\<open>    "Return from Trap"\<close>
- | SAVE     \<comment>\<open>    "Save caller's window"\<close>
- | RESTORE  \<comment>\<open>    "Restore caller's window" \<close>
+  JMPL     \<comment> \<open>"Jump and Link"\<close>
+ | RETT     \<comment> \<open>"Return from Trap"\<close>
+ | SAVE     \<comment> \<open>"Save caller's window"\<close>
+ | RESTORE  \<comment> \<open>"Restore caller's window"\<close>
 
-text {* Access state registers instructions. *}
+text \<open>Access state registers instructions.\<close>
 datatype sreg_type =
-  RDASR    \<comment>\<open>    "Read Ancillary State Register"\<close>
- | RDY      \<comment>\<open>    "Read Y Register"\<close>
- | RDPSR    \<comment>\<open>    "Read Processor State Register"\<close>
- | RDWIM    \<comment>\<open>    "Read Window Invalid Mask Register"\<close>
- | RDTBR    \<comment>\<open>    "Read Trap Base Regiser"\<close>
- | WRASR    \<comment>\<open>    "Write Ancillary State Register"\<close>
- | WRY      \<comment>\<open>    "Write Y Register"\<close>
- | WRPSR    \<comment>\<open>    "Write Processor State Register"\<close>
- | WRWIM    \<comment>\<open>    "Write Window Invalid Mask Register"\<close>
- | WRTBR    \<comment>\<open>    "Write Trap Base Register" \<close>
+  RDASR    \<comment> \<open>"Read Ancillary State Register"\<close>
+ | RDY      \<comment> \<open>"Read Y Register"\<close>
+ | RDPSR    \<comment> \<open>"Read Processor State Register"\<close>
+ | RDWIM    \<comment> \<open>"Read Window Invalid Mask Register"\<close>
+ | RDTBR    \<comment> \<open>"Read Trap Base Regiser"\<close>
+ | WRASR    \<comment> \<open>"Write Ancillary State Register"\<close>
+ | WRY      \<comment> \<open>"Write Y Register"\<close>
+ | WRPSR    \<comment> \<open>"Write Processor State Register"\<close>
+ | WRWIM    \<comment> \<open>"Write Window Invalid Mask Register"\<close>
+ | WRTBR    \<comment> \<open>"Write Trap Base Register"\<close>
 
-text {* Unimplemented instruction. *}
-datatype uimp_type = UNIMP    \<comment>\<open>  "Unimplemented" \<close>
+text \<open>Unimplemented instruction.\<close>
+datatype uimp_type = UNIMP    \<comment> \<open>"Unimplemented"\<close>
 
-text {* Trap on integer condition code instructions. *}
+text \<open>Trap on integer condition code instructions.\<close>
 datatype ticc_type =
- TA       \<comment>\<open>  "Trap Always"\<close>
- | TN       \<comment>\<open>  "Trap Never"\<close>
- | TNE      \<comment>\<open>  "Trap on Not Equal"\<close>
- | TE       \<comment>\<open>  "Trap on Equal"\<close>
- | TG       \<comment>\<open>  "Trap on Greater"\<close>
- | TLE      \<comment>\<open>  "Trap on Less or Equal"\<close>
- | TGE      \<comment>\<open>  "Trap on Greater or Equal"\<close>
- | TL       \<comment>\<open>  "Trap on Less"\<close>
- | TGU      \<comment>\<open>  "Trap on Greater Unsigned"\<close>
- | TLEU     \<comment>\<open>  "Trap on Less or Equal Unsigned"\<close>
- | TCC      \<comment>\<open>  "Trap on Carry Clear (Greater than or Equal, Unsigned)"\<close>
- | TCS      \<comment>\<open>  "Trap on Carry Set (Less Than, Unsigned)"\<close>
- | TPOS     \<comment>\<open>  "Trap on Postive"\<close>
- | TNEG     \<comment>\<open>  "Trap on Negative"\<close>
- | TVC      \<comment>\<open>  "Trap on Overflow Clear"\<close>
- | TVS      \<comment>\<open>  "Trap on Overflow Set"\<close>
+ TA       \<comment> \<open>"Trap Always"\<close>
+ | TN       \<comment> \<open>"Trap Never"\<close>
+ | TNE      \<comment> \<open>"Trap on Not Equal"\<close>
+ | TE       \<comment> \<open>"Trap on Equal"\<close>
+ | TG       \<comment> \<open>"Trap on Greater"\<close>
+ | TLE      \<comment> \<open>"Trap on Less or Equal"\<close>
+ | TGE      \<comment> \<open>"Trap on Greater or Equal"\<close>
+ | TL       \<comment> \<open>"Trap on Less"\<close>
+ | TGU      \<comment> \<open>"Trap on Greater Unsigned"\<close>
+ | TLEU     \<comment> \<open>"Trap on Less or Equal Unsigned"\<close>
+ | TCC      \<comment> \<open>"Trap on Carry Clear (Greater than or Equal, Unsigned)"\<close>
+ | TCS      \<comment> \<open>"Trap on Carry Set (Less Than, Unsigned)"\<close>
+ | TPOS     \<comment> \<open>"Trap on Postive"\<close>
+ | TNEG     \<comment> \<open>"Trap on Negative"\<close>
+ | TVC      \<comment> \<open>"Trap on Overflow Clear"\<close>
+ | TVS      \<comment> \<open>"Trap on Overflow Set"\<close>
 
 datatype sparc_operation =
   call_type call_type

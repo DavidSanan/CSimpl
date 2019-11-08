@@ -8,18 +8,18 @@
  * Author: Zhe Hou, David Sanan.
  *)
 
-text {* SPARC instruction model *}
+text \<open>SPARC instruction model\<close>
 theory Sparc_Instruction
   imports Main State 
 begin
   
-text{*
+text\<open>
 This theory provides a formal model for assembly instruction to be executed in the model.
 
 Unlike the formal model of SPARCv8 ISA (small-step semantics), here we work on a 
 higher level and provide big-step semantics.
 
-We don't consider ASI here. We only support instructions that access ASI = 10, 11. *}
+We don't consider ASI here. We only support instructions that access ASI = 10, 11.\<close>
 
 primrec get_operand_w5::"inst_operand \<Rightarrow> word5"
 where "get_operand_w5 (W5 r) = r"
@@ -126,14 +126,14 @@ where "get_trap_imm7 w \<equiv>
   let mask_imm7 = 0b00000000000000000000000001111111 in
   uint (bitAND mask_imm7 w)"
 
-text {* Parse type 1 instructions (CALL), with a single operand disp30+"00". 
+text \<open>Parse type 1 instructions (CALL), with a single operand disp30+"00". 
 We currently don't support CALL, but we add this function for 
-future extensibility. *}  
+future extensibility.\<close>  
   
 definition parse_instr_f1::"word32 \<Rightarrow> instruction option" where 
 "parse_instr_f1 w \<equiv> Some (call_type CALL,[W30 (word_of_int (get_disp30 w))])"   
 
-text {* Parse type 2 instructions (SETHI, NOP, and branching instructions). *}
+text \<open>Parse type 2 instructions (SETHI, NOP, and branching instructions).\<close>
 
 definition parse_instr_f2::"word32 \<Rightarrow> instruction option" where
 "parse_instr_f2 w \<equiv>
@@ -185,11 +185,11 @@ definition parse_instr_f2::"word32 \<Rightarrow> instruction option" where
   else None
 "
 
-text {* Parse type 3 instructions.
+text \<open>Parse type 3 instructions.
 We don't consider floating-point operations, so we don't 
 consider the third type of format 3. 
 We currently don't support JMPL, RETT, SAVE, RESTORE, but we add them in this
-function for future extensibility. *}
+function for future extensibility.\<close>
   
 definition parse_instr_f3::"word32 \<Rightarrow> instruction option"
 where "parse_instr_f3 w \<equiv>
@@ -657,8 +657,8 @@ where "parse_instr_f3 w \<equiv>
     else None
   else None"
 
-text {* Decode the word32 value of an instruction into 
-        the name of the instruction and its operands. *}
+text \<open>Decode the word32 value of an instruction into 
+        the name of the instruction and its operands.\<close>
 definition decode_instruction::"word32 \<Rightarrow> instruction option" where 
 "decode_instruction w \<equiv> 
   let this_op = get_op w in 
@@ -669,9 +669,9 @@ definition decode_instruction::"word32 \<Rightarrow> instruction option" where
   else (* op = 11 0r 10, instructionrett format 3 *)
     parse_instr_f3 w"
 
-text{* Evaluate icc based on the bits N, Z, V, C in PSR 
+text\<open>Evaluate icc based on the bits N, Z, V, C in PSR 
        and the type of branching instruction. 
-       See Sparcv8 manual Page 178. *}
+       See Sparcv8 manual Page 178.\<close>
   
 definition eval_icc::"sparc_operation \<Rightarrow> word1 \<Rightarrow> word1 \<Rightarrow> word1 \<Rightarrow> word1 \<Rightarrow> int"
 where
@@ -708,11 +708,11 @@ where
       if v_val = 1 then 1 else 0
     else -1"
 
-text {* Operational semantics for Branching insturctions. 
+text \<open>Operational semantics for Branching insturctions. 
         Return exception or a bool value for annulment. 
         If the bool value is 1, then the delay instruciton 
         is not executed, otherwise the delay instruction
-        is executed. *}
+        is executed.\<close>
   
 definition branch_instr::"proc \<Rightarrow> instruction \<Rightarrow> sparc_state \<Rightarrow> sparc_state" where 
 "branch_instr p instr state \<equiv>
@@ -733,12 +733,12 @@ definition branch_instr::"proc \<Rightarrow> instruction \<Rightarrow> sparc_sta
     if flaga = 1 then annul_mod p True state2
     else state2"
 
-text {* Operational semantics for NOP *}
+text \<open>Operational semantics for NOP\<close>
 
 definition nop_instr::"proc \<Rightarrow> instruction \<Rightarrow> sparc_state \<Rightarrow> sparc_state" where 
 "nop_instr p instr state \<equiv> state"
 
-text {* Operational semantics for SETHI *}
+text \<open>Operational semantics for SETHI\<close>
   
 definition sethi_instr::"proc \<Rightarrow> instruction \<Rightarrow> sparc_state \<Rightarrow> sparc_state" where 
 "sethi_instr p instr state \<equiv>
@@ -749,10 +749,10 @@ definition sethi_instr::"proc \<Rightarrow> instruction \<Rightarrow> sparc_stat
     gen_reg_mod p (((ucast(get_operand_w22 (op_list!0)))::word32) << 10) (ucast rd) state
   else state"
 
-text {* Get operand2 based on the flag i, rs1, rs2, and simm13. 
+text \<open>Get operand2 based on the flag i, rs1, rs2, and simm13. 
         If i = 0 then operand2 = r[rs2],
         else operand2 = sign\_ext13(simm13). 
-        op\_list should be [i,rs1,rs2,...] or [i,rs1,simm13,...]. *}
+        op\_list should be [i,rs1,rs2,...] or [i,rs1,simm13,...].\<close>
   
 definition get_operand2::"proc \<Rightarrow> inst_operand list \<Rightarrow> sparc_state \<Rightarrow> virtual_address" where 
 "get_operand2 p op_list s \<equiv>
@@ -761,16 +761,16 @@ definition get_operand2::"proc \<Rightarrow> inst_operand list \<Rightarrow> spa
   else
     sign_ext13 (get_operand_simm13 (op_list!2))"
 
-text {* Get the address based on the flag i, rs1, rs2, and simm13. 
+text \<open>Get the address based on the flag i, rs1, rs2, and simm13. 
         If i = 0 then addr = r[rs1] + r[rs2],
         else addr = r[rs1] + sign\_ext13(simm13). 
-        op\_list should be [i,rs1,rs2,...] or [i,rs1,simm13,...]. *}
+        op\_list should be [i,rs1,rs2,...] or [i,rs1,simm13,...].\<close>
   
 definition get_addr::"proc \<Rightarrow> inst_operand list \<Rightarrow> sparc_state \<Rightarrow> virtual_address" where 
 "get_addr p op_list s \<equiv> (gen_reg_val p (ucast (get_operand_w5 (op_list!1))) s) + 
   (get_operand2 p op_list s)"
 
-text {* Operational semantics for JMPL *}
+text \<open>Operational semantics for JMPL\<close>
   
 definition jmpl_instr::"proc \<Rightarrow> instruction \<Rightarrow> sparc_state \<Rightarrow> sparc_state" where 
 "jmpl_instr p instr state \<equiv>
@@ -781,7 +781,7 @@ definition jmpl_instr::"proc \<Rightarrow> instruction \<Rightarrow> sparc_state
   in
   ctl_reg_mod p (get_addr p op_list state) nPC state2"
 
-text {* Compute the result of logical operators. *}
+text \<open>Compute the result of logical operators.\<close>
 
 definition logical_result :: "sparc_operation \<Rightarrow> word32 \<Rightarrow> word32 \<Rightarrow> word32" where 
 "logical_result instr_name rs1_val operand2 \<equiv>
@@ -798,13 +798,13 @@ definition logical_result :: "sparc_operation \<Rightarrow> word32 \<Rightarrow>
   else (* Must be XNOR or XNORcc *)
     bitXOR rs1_val (bitNOT operand2)"
 
-text {* Get the new PSR value for logical/multiply instructions. *}
+text \<open>Get the new PSR value for logical/multiply instructions.\<close>
 
 definition logical_mult_new_psr_val :: "proc \<Rightarrow> word32 \<Rightarrow> sparc_state \<Rightarrow> word32" where 
 "logical_mult_new_psr_val p result s \<equiv> update_PSR_icc (ucast (result >> 31)) 
   (if result = 0 then 1 else 0) 0 0 (ctl_reg_val p PSR s)"
 
-text {* Operational semantics for logical instructions. *}
+text \<open>Operational semantics for logical instructions.\<close>
 
 definition logical_instr :: "proc \<Rightarrow> instruction \<Rightarrow> sparc_state \<Rightarrow> sparc_state" where 
 "logical_instr p instr state \<equiv>
@@ -820,7 +820,7 @@ definition logical_instr :: "proc \<Rightarrow> instruction \<Rightarrow> sparc_
     ctl_reg_mod p (logical_mult_new_psr_val p result state) PSR state1
   else state1"
 
-text {* Operational semantics for shift instructions. *}
+text \<open>Operational semantics for shift instructions.\<close>
   
 definition shift_instr :: "proc \<Rightarrow> instruction \<Rightarrow> sparc_state \<Rightarrow> sparc_state" where 
 "shift_instr p instr state \<equiv>
@@ -841,7 +841,7 @@ definition shift_instr :: "proc \<Rightarrow> instruction \<Rightarrow> sparc_st
     gen_reg_mod p (rs1_val >>> (unat shift_count)) (ucast rd) state
   else state"
 
-text {* Calculate the new PSR value for the ADDcc and ADDXcc instructions. *}
+text \<open>Calculate the new PSR value for the ADDcc and ADDXcc instructions.\<close>
   
 definition add_new_psr_val:: "proc \<Rightarrow> word32 \<Rightarrow> word32 \<Rightarrow> word32 \<Rightarrow> sparc_state \<Rightarrow> word32" where
 "add_new_psr_val p result rs1_val operand2 state \<equiv> 
@@ -862,8 +862,8 @@ definition add_new_psr_val:: "proc \<Rightarrow> word32 \<Rightarrow> word32 \<R
   in
   update_PSR_icc result_31 (if result = 0 then 1 else 0) v_val c_val (ctl_reg_val p PSR state)"  
 
-text {* Operational semantics for add instructions. 
-        These include ADD, ADDcc, ADDX. *}
+text \<open>Operational semantics for add instructions. 
+        These include ADD, ADDcc, ADDX.\<close>
   
 definition add_instr :: "proc \<Rightarrow> instruction \<Rightarrow> sparc_state \<Rightarrow> sparc_state" where 
 "add_instr p instr state \<equiv>
@@ -882,7 +882,7 @@ definition add_instr :: "proc \<Rightarrow> instruction \<Rightarrow> sparc_stat
     ctl_reg_mod p (add_new_psr_val p result rs1_val operand2 state) PSR state1
   else state1"
 
-text {* Calculate the new PSR value for the SUBcc and SUBXcc instructions. *}
+text \<open>Calculate the new PSR value for the SUBcc and SUBXcc instructions.\<close>
   
 definition sub_new_psr_val:: "proc \<Rightarrow> word32 \<Rightarrow> word32 \<Rightarrow> word32 \<Rightarrow> sparc_state \<Rightarrow> word32" where
 "sub_new_psr_val p result rs1_val operand2 state \<equiv> 
@@ -903,8 +903,8 @@ definition sub_new_psr_val:: "proc \<Rightarrow> word32 \<Rightarrow> word32 \<R
   in
   update_PSR_icc result_31 (if result = 0 then 1 else 0) v_val c_val (ctl_reg_val p PSR state)"  
 
-text {* Operational semantics for subtract instructions. 
-        These include SUB, SUBcc, SUBX. *}
+text \<open>Operational semantics for subtract instructions. 
+        These include SUB, SUBcc, SUBX.\<close>
     
 definition sub_instr :: "proc \<Rightarrow> instruction \<Rightarrow> sparc_state \<Rightarrow> sparc_state" where 
 "sub_instr p instr state \<equiv>
@@ -923,7 +923,7 @@ definition sub_instr :: "proc \<Rightarrow> instruction \<Rightarrow> sparc_stat
     ctl_reg_mod p (sub_new_psr_val p result rs1_val operand2 state) PSR state1
   else state1"
 
-text {* Operational semantics for multiply instructions. *}
+text \<open>Operational semantics for multiply instructions.\<close>
 
 definition mul_instr :: "proc \<Rightarrow> instruction \<Rightarrow> sparc_state \<Rightarrow> sparc_state" where 
 "mul_instr p instr state \<equiv>
@@ -1000,7 +1000,7 @@ definition div_comp :: "proc \<Rightarrow> instruction \<Rightarrow> word5 \<Rig
   in
   ctl_reg_mod p (div_psr_new_val p result temp_V state) PSR state1"
 
-text {* Operational semantics for divide instructions. *}
+text \<open>Operational semantics for divide instructions.\<close>
   
 definition div_instr :: "proc \<Rightarrow> instruction \<Rightarrow> sparc_state \<Rightarrow> sparc_state" where 
 "div_instr p instr state \<equiv>
@@ -1012,10 +1012,10 @@ definition div_instr :: "proc \<Rightarrow> instruction \<Rightarrow> sparc_stat
   if (uint operand2) = 0 then (state\<lparr>undef := True\<rparr>)     
   else div_comp p instr (get_operand_w5 (op_list!1)) (get_operand_w5 (op_list!3)) operand2 state"
 
-text {* Operational semantics for Load instructions. 
+text \<open>Operational semantics for Load instructions. 
 Unlike the SPARCv8 ISA model, here we give a big-step semantics.
 We don't consider traps and we restrict our model to memory access
-of 32-bit word only (i.e., LD only). *}
+of 32-bit word only (i.e., LD only).\<close>
   
 definition load_addr :: "proc \<Rightarrow> instruction \<Rightarrow> sparc_state \<Rightarrow> virtual_address" where
 "load_addr p instr state \<equiv> get_addr p (snd instr) state"  
@@ -1032,7 +1032,7 @@ definition load_instr :: "proc \<Rightarrow> instruction \<Rightarrow> op_id \<R
     else mem_op_val_mod v opid (mem_op_addr_mod addr opid state)  
   |_ \<Rightarrow> (state\<lparr>undef := True\<rparr>)" (* Memory access error. *)
 
-text {* Operational semantics for Store instructions. 
+text \<open>Operational semantics for Store instructions. 
 Unlike the SPARCv8 ISA model, here we give a big-step semantics.
 We don't consider traps and we restrict our model to memory access
 of 32-bit word only (i.e., ST only). 
@@ -1040,7 +1040,7 @@ of 32-bit word only (i.e., ST only).
 N.B. We DO NOT access memory in the store instruction. Instead, it simply 
 updates the op_val and op_addr fields of the corresponding op_id. 
 The memory access will be executed when the memory executes the operation (
-in memory order). *}
+in memory order).\<close>
   
 definition store_instr :: "proc \<Rightarrow> instruction \<Rightarrow> op_id \<Rightarrow> sparc_state \<Rightarrow> sparc_state" where
 "store_instr p instr opid state \<equiv> 
@@ -1050,7 +1050,7 @@ definition store_instr :: "proc \<Rightarrow> instruction \<Rightarrow> op_id \<
   in
   mem_op_val_mod val opid (mem_op_addr_mod addr opid state)"
 
-text {* Operational semantics for SWAP.
+text \<open>Operational semantics for SWAP.
 To facilitate our memory model, we split this instruction in two functions:
 swap_load is the load part, and swap_store is the store part. 
 The load and store operations should be done atomically by the memory. 
@@ -1059,7 +1059,7 @@ N.B. We DO NOT access memory in the store part. Instead, it simply
 updates the op_val and op_addr fields of the corresponding op_id. 
 The memory access will be executed when the memory executes the operation (
 in memory order).
-*}
+\<close>
 
 definition swap_load_addr:: "proc \<Rightarrow> instruction \<Rightarrow> sparc_state \<Rightarrow> virtual_address" where
 "swap_load_addr \<equiv> load_addr"  
@@ -1085,7 +1085,7 @@ definition swap_store :: "proc \<Rightarrow> instruction \<Rightarrow> op_id \<R
   in
   mem_op_val_mod (atomic_rd_val state) opid (mem_op_addr_mod addr opid state)"
   
-text {* The following definitions are for the CASA instruction 
+text \<open>The following definitions are for the CASA instruction 
 from SPARCv9. Some LEON3 processors support them, some don't. There are no
 documentations of their operational semantics. The implementation below is based on
 my understanding of the SPARCv9 instruction definition 
@@ -1109,7 +1109,7 @@ in memory order).
 
 ALSO N.B. SPARCv9 general registers are 64-bits, but SPARCv8 general registers
 are 32-bits. The below implementation of CASA is adopted to work on SPARCv8.
-That is, we DO NOT set the higher 32-bit of rd to 0, because rd only has 32-bits. *}  
+That is, we DO NOT set the higher 32-bit of rd to 0, because rd only has 32-bits.\<close>  
   
 definition casa_load_addr:: "proc \<Rightarrow> instruction \<Rightarrow> sparc_state \<Rightarrow> virtual_address" where
 "casa_load_addr p instr state \<equiv> gen_reg_val p (ucast (get_operand_w5 ((snd instr)!1))) state"  

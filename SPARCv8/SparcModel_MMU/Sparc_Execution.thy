@@ -1,12 +1,10 @@
-(*
- * Copyright 2016, NTU
+\<comment> \<open>* Copyright 2016, NTU
  *
  * This software may be distributed and modified according to the terms of
  * the BSD 2-Clause license. Note that NO WARRANTY is provided.
  * See "LICENSE_BSD2.txt" for details.
  *
- * Author: Zhe Hou, David Sanan.
- *)
+ * Author: Zhe Hou, David Sanan.\<close>
 
 theory Sparc_Execution
 imports Main Sparc_Instruction Sparc_State Sparc_Types 
@@ -32,7 +30,7 @@ where "select_trap \<equiv>
         set_exe_mode False;
         fail
       od
-    (* By the SPARCv8 manual only 1 of the following traps could be in traps. *)
+    \<comment>\<open> By the SPARCv8 manual only 1 of the following traps could be in traps. \<close>
     else if data_store_error \<in> traps  then
       do
         write_cpu_tt (0b00101011::word8);
@@ -147,7 +145,7 @@ where "exe_trap_st_pc _ \<equiv>
         write_reg npc_val curr_win (word_of_int 18);
         return ()
       od
-    else (* annul = True *) 
+    else \<comment>\<open> annul = True \<close> 
       do
         write_reg npc_val curr_win (word_of_int 17);
         write_reg (npc_val + 4) curr_win (word_of_int 18);
@@ -170,7 +168,7 @@ where "exe_trap_wr_pc _ \<equiv>
         write_cpu (tbr_val + 4) nPC;
         return ()
       od
-    else (* reset_trap = True *)
+    else \<comment>\<open> reset_trap = True \<close>
       do
         write_cpu 0 PC;
         write_cpu 4 nPC;

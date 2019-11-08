@@ -2,7 +2,7 @@ theory gen_code_model
 imports Main Memory_Model  
 begin   
 
-text {* Equality for comprenhensive sets on list elements *}
+text \<open>Equality for comprenhensive sets on list elements\<close>
 
 definition set_list_P::"'a list \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> 'a set"
   where
@@ -70,8 +70,8 @@ lemma THE_list:
   unfolding THE_list_def
   by (metis (mono_tags, lifting) One_nat_def card_length le_numeral_extra(2) mem_Collect_eq neq0_conv nth_mem set_list_P_def)  
   
-subsection {* new definitions for code generation *}  
-text {* A new version of memory_order_before for code export. *}
+subsection \<open>new definitions for code generation\<close>  
+text \<open>A new version of memory_order_before for code export.\<close>
 
 definition list_before3:: "'a \<Rightarrow> 'a list \<Rightarrow> 'a \<Rightarrow> bool" where
 "list_before3 x l y \<equiv> length (takeWhile (\<lambda>e. e\<noteq>x) l) \<noteq> length l \<and> 
@@ -274,9 +274,9 @@ proof-
              non_repeat_pos_less_lenl[OF a1] a0 a1 by auto
 qed
 
-subsection {*equality between definitions *}
+subsection \<open>equality between definitions\<close>
 
-subsubsection {*equality list_before *}  
+subsubsection \<open>equality list_before\<close>  
   
 lemma list_before_code1: 
   assumes a0:"length (takeWhile (\<lambda>e. e \<noteq> x) l) \<noteq> length l" and
@@ -317,23 +317,23 @@ lemma list_before_code_equal: "list_before3 x l y = list_before x l y"
   unfolding list_before3_def list_before_def
   by (auto elim: list_before_code1 list_before_code2 list_before_code3 )
  
-subsubsection {*equality program_order_before *}      
+subsubsection \<open>equality program_order_before\<close>      
     
 lemma program_order_before_code_equal: "(op1 2;po^p op2) = (op1 ;po^p op2)"
   unfolding     program_order_before2_def program_order_before_def 
   using list_before_code_equal by fastforce
     
-subsubsection {*equality memory_order_before *}
+subsubsection \<open>equality memory_order_before\<close>
     
 lemma memory_order_before_code_equal: "(op1 m<2xseq op2) = (op1 m<xseq op2)"
 using list_before_code_equal unfolding memory_order_before2_def memory_order_before_def by fastforce
 
-subsubsection {*equality axiom_order *}  
+subsubsection \<open>equality axiom_order\<close>  
 lemma axiom_order_code_export: "axiom_order2 opid opid' xseq pbm = axiom_order opid opid' xseq pbm"
   using memory_order_before_code_equal unfolding axiom_order_def axiom_order2_def by auto  
   
 
-subsubsection {*equality axiom_atomicity *}
+subsubsection \<open>equality axiom_atomicity\<close>
   
 lemma members_in_set:"{a. (\<lambda>opid''.
           type_of_mem_op_block (pbm opid'') \<in> {st_block, ast_block} \<and>
@@ -346,21 +346,21 @@ lemma axiom_atomicity_code_equal: "axiom_atomicity2 opid opid' po xseq pbm =
   by (simp only: memory_order_before_code_equal program_order_before_code_equal
       forall_rest_list[OF members_in_set])
 
-subsubsection {*equality axiom_storestore *}      
+subsubsection \<open>equality axiom_storestore\<close>      
 lemma axiom_storestore_code_equal: "axiom_storestore2 opid opid' po xseq pbm =
   axiom_storestore opid opid' po xseq pbm"
   unfolding axiom_storestore2_def axiom_storestore_def
    using program_order_before_code_equal memory_order_before_code_equal
    by auto      
      
- subsubsection {*equality axiom_storestore *}     
+ subsubsection \<open>equality axiom_storestore\<close>     
 lemma eq_axiom_termination: "axiom_termination opid po xseq pbm = axiom_termination2 opid po xseq pbm" 
   unfolding axiom_termination_def axiom_termination2_def 
   using exists_list[of "\<lambda>p. List.member (po  p) opid \<and> p<(Suc max_proc)" "[0..<(Suc max_proc)]"]
   by fastforce   
     
 
-subsubsection {*equality axiom_max_mem_order *}   
+subsubsection \<open>equality axiom_max_mem_order\<close>   
 lemma xseq_po:
   assumes a0:"distinct (po p)" and
  a0':"distinct (xseq) " and
@@ -1285,7 +1285,7 @@ lemma axiom_value2_sub2_eq:
   using axiom_value_sub2_member subset_P_xs_eq_set_P_list_P axiom_value_sub2_pred
   by metis
     
-text {* A new version of axiom_value for code export. *}
+text \<open>A new version of axiom_value for code export.\<close>
     
 
 lemma finite_axiom_value2_sub1:
@@ -1313,7 +1313,7 @@ lemma axiom_value_code_export:
   unfolding axiom_value2_def axiom_value_def
   by auto    
     
-subsubsection {*equality axiom_loadop *}
+subsubsection \<open>equality axiom_loadop\<close>
   
 lemma axiom_loadop2_code_equal: "axiom_loadop2 opid opid' po xseq pbm = 
   axiom_loadop opid opid' po xseq pbm"

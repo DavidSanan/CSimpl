@@ -8,22 +8,22 @@
  * Author: Zhe Hou.
  *)
 
-text {* SPARC V8 TSO memory model*}
+text \<open>SPARC V8 TSO memory model\<close>
 theory Memory_Model 
 imports Main Processor_Execution 
 begin   
   
-text {* This theory models the SPARC TSO memory model. *}      
+text \<open>This theory models the SPARC TSO memory model.\<close>      
   
-text {* The sequence of executed meomry operation blocks. *}
+text \<open>The sequence of executed meomry operation blocks.\<close>
   
 type_synonym executed_mem_ops = "op_id list"  
   
-text {* Given a sequence of executed mem_op_block, the memory order op1 m< op2 is 
+text \<open>Given a sequence of executed mem_op_block, the memory order op1 m< op2 is 
 true when op1 is in the sequence before op2. 
 If both are not in the sequence, the result is None.
 If one of them is not in the sequence, then it is later than the one
-that occurs in the sequence.  *}
+that occurs in the sequence.\<close>
 
   
 definition memory_order_before:: "op_id \<Rightarrow> executed_mem_ops \<Rightarrow> op_id \<Rightarrow> 
@@ -124,10 +124,10 @@ lemma mem_order_true_cond_equiv: "(op1 m<xseq op2) = Some True =
   using mem_order_true_cond mem_order_true_cond_rev by auto
     
     
-section{* The axiomatic model. *}
+section\<open>The axiomatic model.\<close>
 
-text {* This section gives an axiomatic definition of the TSO model a la 
-SPARCv8 manual. *}
+text \<open>This section gives an axiomatic definition of the TSO model a la 
+SPARCv8 manual.\<close>
   
 definition axiom_order:: "op_id \<Rightarrow> op_id \<Rightarrow> executed_mem_ops \<Rightarrow> program_block_map \<Rightarrow> bool" where
 "axiom_order opid opid' xseq pbm \<equiv> 
@@ -137,7 +137,7 @@ definition axiom_order:: "op_id \<Rightarrow> op_id \<Rightarrow> executed_mem_o
     opid' \<in> (set xseq) \<and> opid \<noteq> opid')) \<longrightarrow> 
   ((opid m<xseq opid') = Some True \<or> (opid' m<xseq opid) = Some True)"  
 
-text {* A new version of axiom_order for code export. *}
+text \<open>A new version of axiom_order for code export.\<close>
  
   
 definition axiom_atomicity:: "op_id \<Rightarrow> op_id \<Rightarrow> program_order \<Rightarrow> executed_mem_ops \<Rightarrow> 
@@ -162,16 +162,16 @@ definition axiom_storestore:: "op_id \<Rightarrow> op_id \<Rightarrow> program_o
    (opid ;po^(proc_of_op opid pbm) opid')) \<longrightarrow>
   (opid m<xseq opid') = Some True"  
 
-text {* A new version of axiom_storestore for code export. *}
+text \<open>A new version of axiom_storestore for code export.\<close>
   
     
 
 
 
   
-text {* Since our operational semantics always terminate, the axiom Termination
+text \<open>Since our operational semantics always terminate, the axiom Termination
 is trivialised to whether a store is eventually committed by the memory. 
-Thus we only need to check if it is in the (final) executed sequence or not. *}  
+Thus we only need to check if it is in the (final) executed sequence or not.\<close>  
 
 
 definition axiom_termination:: "op_id \<Rightarrow> program_order \<Rightarrow> executed_mem_ops \<Rightarrow> 
@@ -194,7 +194,7 @@ definition max_mem_order:: "op_id set \<Rightarrow> proc \<Rightarrow> program_o
 
   
   
-text {* A new definition for max_mem_order for code export. *}
+text \<open>A new definition for max_mem_order for code export.\<close>
 
 (* primrec max_mem_order_list:: "op_id list \<Rightarrow> proc \<Rightarrow> program_order \<Rightarrow> executed_mem_ops \<Rightarrow> 
   op_id option \<Rightarrow> op_id option" where
@@ -274,16 +274,16 @@ definition axiom_loadop:: "op_id \<Rightarrow> op_id \<Rightarrow> program_order
    (opid ;po^(proc_of_op opid pbm) opid')) \<longrightarrow> 
              (opid m<xseq opid') = Some True"    
 
-section {* Operational model. *}
+section \<open>Operational model.\<close>
 
-text {* This section defines an inference rule based operational TSO model. *}
+text \<open>This section defines an inference rule based operational TSO model.\<close>
 
-text {* Given an address and the executed sequence of mem_op_block ids, return 
+text \<open>Given an address and the executed sequence of mem_op_block ids, return 
 the id of the first store in the executed sequence at the same address. 
 If there are none, return None. 
 N.B. We could formulate the below functions more mathematically (i.e., using sets
 and first-order logic), but we choose the define it in a more operational way
-for performance reasons. *}
+for performance reasons.\<close>
 
 primrec get_first_store:: "virtual_address \<Rightarrow> op_id list \<Rightarrow> program_block_map \<Rightarrow>
   sparc_state \<Rightarrow> op_id option" where
@@ -299,16 +299,16 @@ definition mem_most_recent_store:: "virtual_address \<Rightarrow> executed_mem_o
   sparc_state \<Rightarrow> op_id option" where
 "mem_most_recent_store addr xseq pbm state \<equiv> get_first_store addr (List.rev xseq) pbm state"  
 
-text {* Given a load operation id and the program order, return the id of most recent
+text \<open>Given a load operation id and the program order, return the id of most recent
 store at the same address in the program order that is before the load.
-If there are none, return None. *}
+If there are none, return None.\<close>
   
 definition proc_most_recent_store:: "proc \<Rightarrow> virtual_address \<Rightarrow> op_id \<Rightarrow> program_order \<Rightarrow> 
   program_block_map \<Rightarrow> sparc_state \<Rightarrow> op_id option" where
 "proc_most_recent_store p addr opid po pbm state \<equiv> 
   get_first_store addr (List.rev (sub_list_before opid (po p))) pbm state"    
   
-text {* The value of the load operation based on the axiom value. *}  
+text \<open>The value of the load operation based on the axiom value.\<close>  
   
 definition load_value:: "proc \<Rightarrow> virtual_address \<Rightarrow> op_id \<Rightarrow> program_order \<Rightarrow> 
   executed_mem_ops \<Rightarrow> program_block_map \<Rightarrow> sparc_state \<Rightarrow> memory_value option" where  
@@ -322,15 +322,15 @@ definition load_value:: "proc \<Rightarrow> virtual_address \<Rightarrow> op_id 
   |(Some s1, None) \<Rightarrow> op_val (get_mem_op_state s1 state)
   |(None, None) \<Rightarrow> None"   
   
-text {* A new version of load_value for code export. *}
+text \<open>A new version of load_value for code export.\<close>
   
 
 
 
 
-text {* Assuming that when calling this function, the address and value of the store
+text \<open>Assuming that when calling this function, the address and value of the store
 is already computed in the process of proc_exe_to. 
-Commit the store to the memory. *}
+Commit the store to the memory.\<close>
 
 definition mem_commit:: "op_id \<Rightarrow> sparc_state \<Rightarrow> sparc_state" where
 "mem_commit opid s \<equiv> 
@@ -339,7 +339,7 @@ definition mem_commit:: "op_id \<Rightarrow> sparc_state \<Rightarrow> sparc_sta
    (Some addr, Some val) \<Rightarrow> mem_mod val addr s
   |_ \<Rightarrow> s"  
 
-text {* Definition of the "inference rules" in our operational TSO model.  *}
+text \<open>Definition of the "inference rules" in our operational TSO model.\<close>
 
 inductive 
 "mem_op"::"[program_order, program_block_map, op_id, executed_mem_ops, sparc_state, 
@@ -400,7 +400,7 @@ load_op:
    po pbm opid \<turnstile>m xseq s \<rightarrow> xseq@[opid] 
     (proc_exe_to p po pbm (non_repeat_list_pos opid (po p)) s)"    
   
-text {* The lemmas below are for inverse inference of the above rules.   *}      
+text \<open>The lemmas below are for inverse inference of the above rules.\<close>      
   
 inductive_cases mem_op_elim_cases:
 "(po pbm opid \<turnstile>m xseq s \<rightarrow> xseq' s')"
@@ -544,9 +544,9 @@ proof -
     by metis 
 qed  
     
-text {* Given a program_order, define a transition from (xseq, rops, state) 
+text \<open>Given a program_order, define a transition from (xseq, rops, state) 
 to (xseq', rops', state'), where xseq is the executed sequence of memory operations,
-rops is the set of remaining unexecuted memory operations. *}  
+rops is the set of remaining unexecuted memory operations.\<close>  
   
 definition mem_state_trans:: "program_order \<Rightarrow> program_block_map \<Rightarrow> 
   (executed_mem_ops \<times> (op_id set) \<times> sparc_state) \<Rightarrow> 
@@ -557,7 +557,7 @@ definition mem_state_trans:: "program_order \<Rightarrow> program_block_map \<Ri
           (po pbm opid \<turnstile>m (fst pre) (snd (snd pre)) \<rightarrow> (fst post) (snd (snd post))) \<and>
           (fst (snd post)) = (fst (snd pre)) - {opid})"    
 
-text {* Define the conditions for a program to be valid. *}
+text \<open>Define the conditions for a program to be valid.\<close>
 
 definition valid_program:: "program_order \<Rightarrow> program_block_map \<Rightarrow> bool" where
 "valid_program po pbm \<equiv> 
@@ -574,7 +574,7 @@ definition valid_program:: "program_order \<Rightarrow> program_block_map \<Righ
    \<and> p = proc_of_op opid pbm)) \<and>
 (\<forall>opid p. (List.member (po p) opid) \<longrightarrow> (proc_of_op opid pbm = p))"  
 
-text {* The definition of a valid complete sequence of memory executions. *}
+text \<open>The definition of a valid complete sequence of memory executions.\<close>
 
 definition valid_mem_exe_seq:: "program_order \<Rightarrow> program_block_map \<Rightarrow> 
   (executed_mem_ops \<times> (op_id set) \<times> sparc_state) list \<Rightarrow> bool" where
@@ -596,14 +596,14 @@ definition valid_mem_exe_seq_final:: "program_order \<Rightarrow> program_block_
   valid_mem_exe_seq po pbm exe_list \<and> 
   fst (snd (List.hd exe_list)) = set (fst (List.last exe_list)) (* Everything has been executed in the final state. *)"
 
-section {* The equivalence of the axiomatic model and the operational model. *}
+section \<open>The equivalence of the axiomatic model and the operational model.\<close>
 
-subsection {* Soundness of the operational TSO model *}  
+subsection \<open>Soundness of the operational TSO model\<close>  
   
-text {* This subsection shows that every valid sequence of memory operations 
-executed by the operational TSO model satisfies the TSO axioms. *}  
+text \<open>This subsection shows that every valid sequence of memory operations 
+executed by the operational TSO model satisfies the TSO axioms.\<close>  
   
-text {* First, we show that each valid_mem_exe_seq satisfies all the axioms. *}  
+text \<open>First, we show that each valid_mem_exe_seq satisfies all the axioms.\<close>  
   
 lemma mem_op_exe: "po pbm opid \<turnstile>m xseq s \<rightarrow> xseq' s' \<Longrightarrow> xseq' = xseq@[opid]"  
   unfolding mem_op.simps
@@ -908,11 +908,11 @@ lemma valid_exe_all_order: "valid_mem_exe_seq_final po pbm exe_list \<Longrighta
   using valid_mem_exe_seq_op_unique list_elements_before
   by metis 
   
-text {* The lemma below shows that the axiom Order is satisfied 
+text \<open>The lemma below shows that the axiom Order is satisfied 
 in any valid execution sequence of our operational model. 
 We assume that each op_id is unique in executed_mem_ops. 
 As a consequence, for any two op_ids in executed_mem_ops, 
-either op_id1 < op_id2 or op_id2 < op_id1 in the list. *}
+either op_id1 < op_id2 or op_id2 < op_id1 in the list.\<close>
    
 lemma axiom_order_sat: "valid_mem_exe_seq_final po pbm exe_list \<Longrightarrow>  
   axiom_order opid opid' (fst (List.last exe_list)) pbm"   
@@ -938,17 +938,17 @@ lemma valid_mem_exe_seq_ops: "valid_mem_exe_seq_final po pbm exe_list \<Longrigh
   unfolding valid_mem_exe_seq_final_def valid_mem_exe_seq_def
   using in_set_member by fastforce
 
-text {* The lemma below shows that the axiom Termination is (trivially) satisfied 
-in any valid execution sequence of our operational model. *}   
+text \<open>The lemma below shows that the axiom Termination is (trivially) satisfied 
+in any valid execution sequence of our operational model.\<close>   
     
 lemma axiom_termination_sat: "valid_mem_exe_seq_final po pbm exe_list \<Longrightarrow> 
   axiom_termination opid po (fst (List.last exe_list)) pbm"
   unfolding axiom_termination_def using valid_mem_exe_seq_ops
   by auto    
   
-text {* The axiom Value is trivially satisfied in our operational model 
+text \<open>The axiom Value is trivially satisfied in our operational model 
 because our operational model directly uses the axiom to obtain the value of 
-load operations. *}    
+load operations.\<close>    
   
 lemma valid_exe_xseq_sublist:
   assumes a1: "valid_mem_exe_seq_final po pbm exe_list"
@@ -1730,8 +1730,8 @@ proof -
     using a1 f1 valid_exe_op_order2 by auto 
 qed  
     
-text {* The lemma below shows that the LoadOp axiom is satisfied in every valid
-sequence of executions in the operational TSO model. *}  
+text \<open>The lemma below shows that the LoadOp axiom is satisfied in every valid
+sequence of executions in the operational TSO model.\<close>  
   
 lemma axiom_loadop_sat: "valid_mem_exe_seq_final po pbm exe_list \<Longrightarrow> 
   axiom_loadop opid opid' po (fst (List.last exe_list)) pbm"
@@ -1814,8 +1814,8 @@ proof -
   qed  
 qed  
 
-text {* The lemma below shows that the StoreStore axiom is satisfied in every valid
-sequence of executions in the operational TSO model. *}   
+text \<open>The lemma below shows that the StoreStore axiom is satisfied in every valid
+sequence of executions in the operational TSO model.\<close>   
   
 lemma axiom_storestore_sat: "valid_mem_exe_seq_final po pbm exe_list \<Longrightarrow> 
   axiom_storestore opid opid' po (fst (List.last exe_list)) pbm"
@@ -1928,8 +1928,8 @@ proof (rule ccontr)
     by (metis (full_types))
 qed  
 
-text {* The below block of proofs show that the following operations 
-do not modify the atomic flag in the state. *}  
+text \<open>The below block of proofs show that the following operations 
+do not modify the atomic flag in the state.\<close>  
   
 lemma gen_reg_mod_atomic_flag: "atomic_flag_val s = r \<Longrightarrow>
  atomic_flag_val (gen_reg_mod p val reg s) = r"
@@ -2273,8 +2273,8 @@ lemma proc_exe_to_last_atomic_flag:
   using next_proc_op_pos_mod_atomic_flag proc_exe_atomic_flag
   by auto
     
-text {* The above finishes the proof that atomic_flag is not modified in 
- processor_execution. *}    
+text \<open>The above finishes the proof that atomic_flag is not modified in 
+ processor_execution.\<close>    
     
 lemma ast_op_unique:
   assumes a1: "valid_mem_exe_seq po pbm exe_list"  
@@ -2730,8 +2730,8 @@ proof (rule ccontr)
     using f1 by force
 qed  
 
-text {* The lemma below shows that the Atomicity axiom is satisfied in every valid
-sequence of executions in the operational TSO model. *}   
+text \<open>The lemma below shows that the Atomicity axiom is satisfied in every valid
+sequence of executions in the operational TSO model.\<close>   
   
 lemma axiom_atomicity_sat: "valid_mem_exe_seq_final po pbm exe_list \<Longrightarrow>
 axiom_atomicity opid opid' po (fst (List.last exe_list)) pbm"
@@ -2739,9 +2739,9 @@ axiom_atomicity opid opid' po (fst (List.last exe_list)) pbm"
   using axiom_atomicity_sub1 axiom_atomicity_sub2
   by auto
     
-text {* The theorem below gives the soundness proof. 
+text \<open>The theorem below gives the soundness proof. 
 Note that it does not concern the axiom Value, because it is directly incorporated 
-in the operational TSO model, and it's trivially true. *}
+in the operational TSO model, and it's trivially true.\<close>
   
 theorem operational_model_sound: "valid_mem_exe_seq_final po pbm exe_list \<Longrightarrow>
   (\<forall>opid opid'. axiom_order opid opid' (fst (List.last exe_list)) pbm) \<and>
@@ -2752,18 +2752,18 @@ theorem operational_model_sound: "valid_mem_exe_seq_final po pbm exe_list \<Long
   using axiom_order_sat axiom_termination_sat axiom_loadop_sat 
   axiom_storestore_sat axiom_atomicity_sat by auto
     
-subsection {* Completeness of the operational TSO model *}  
+subsection \<open>Completeness of the operational TSO model\<close>  
   
-text {* This subsection shows that if a sequence of memory operations satisfies the TSO axioms,
+text \<open>This subsection shows that if a sequence of memory operations satisfies the TSO axioms,
 then there exists an execution for it in the operational TSO model. 
 
 N.B. We are only concerned with memory operations in this proof. The order to o_blocks 
 are uninteresting here. We shall just assume that the o_block of a processor is executed
 after the last memory operation, which is consistent with the rule o_op. 
-But we will not discuss it in the proof. *}  
+But we will not discuss it in the proof.\<close>  
   
-text {* The following are the conditions that a complete sequence of memory operations
-must satisfy. *}
+text \<open>The following are the conditions that a complete sequence of memory operations
+must satisfy.\<close>
 
 definition op_seq_final:: "op_id list \<Rightarrow> program_order \<Rightarrow> program_block_map \<Rightarrow> bool" where
 "op_seq_final op_seq po pbm \<equiv> valid_program po pbm \<and>
@@ -2771,8 +2771,8 @@ definition op_seq_final:: "op_id list \<Rightarrow> program_order \<Rightarrow> 
    non_repeat_list op_seq \<and> (\<forall>opid. (\<exists>p. List.member (po p) opid) \<longrightarrow> 
    (type_of_mem_op_block (pbm opid) \<in> {ld_block, st_block, ald_block, ast_block}))"
 
-text {* First we show the conditions that falsify each "inference rule" in 
-the operational model.  *}
+text \<open>First we show the conditions that falsify each "inference rule" in 
+the operational model.\<close>
   
 lemma load_op_contra: 
   assumes a1: "(type_of_mem_op_block (pbm opid) = ld_block)"  
@@ -3008,10 +3008,10 @@ proof (rule ccontr)
   then show False using a2 by auto
 qed  
   
-text {* The lemmas below use the above lemmas to derive that if a rule is not applicable,
-then at least one axiom is violated. *}  
+text \<open>The lemmas below use the above lemmas to derive that if a rule is not applicable,
+then at least one axiom is violated.\<close>  
   
-text {* First, we define conditions where a partial execution violates the axioms and that
+text \<open>First, we define conditions where a partial execution violates the axioms and that
 no matter how the execution continues the axioms will be violated in a complete
 execution. 
 
@@ -3021,7 +3021,7 @@ The main reason for this to happen is because memory order is only partially
 observed in the partial execution. 
 
 So we need to define conditions such that once they are violated in a partial execution,
-they will be violated in any continuation of the partial execution. *}
+they will be violated in any continuation of the partial execution.\<close>
   
 definition axiom_loadop_violate:: "op_id \<Rightarrow> op_id \<Rightarrow> program_order \<Rightarrow> executed_mem_ops \<Rightarrow> 
   program_block_map \<Rightarrow> bool" where
@@ -3050,8 +3050,8 @@ definition axiom_atomicity_violate:: "op_id \<Rightarrow> op_id \<Rightarrow> pr
             List.member xseq opid'' \<and> opid'' \<noteq> opid' \<and>
             (opid'' m<xseq opid) = Some False \<and> (opid' m<xseq opid'') = Some False))"  
 
-text {* Now we show that the above conditions persist through any continuation of
-execution. *}    
+text \<open>Now we show that the above conditions persist through any continuation of
+execution.\<close>    
   
 lemma mem_order_before_false_persist: 
   assumes a1: "non_repeat_list (xseq@xseq')"  
@@ -3219,8 +3219,8 @@ proof -
   qed
 qed  
   
-text {* We now show lemmas that says if a rule is not applicable, then
-at least one axiom is violated. *}
+text \<open>We now show lemmas that says if a rule is not applicable, then
+at least one axiom is violated.\<close>
 
 lemma load_op_contra_violate_sub1: 
   assumes a1: "type_of_mem_op_block (pbm opid) = ld_block"
@@ -4275,7 +4275,7 @@ proof -
   qed
 qed  
   
-text {* The lemma below combines the *_contra_violate lemmas of all above operations. *}  
+text \<open>The lemma below combines the *_contra_violate lemmas of all above operations.\<close>  
   
 lemma mem_op_contra_violate:
   assumes a1: "valid_mem_exe_seq po pbm exe_list"
@@ -4450,7 +4450,7 @@ proof (rule ccontr)
   qed
 qed  
   
-text {* The definition of a valid initial execution. *}  
+text \<open>The definition of a valid initial execution.\<close>  
  
 definition emp_ctl_reg:: "proc \<Rightarrow> control_register" where
 "emp_ctl_reg p r \<equiv> 0"
@@ -4665,7 +4665,7 @@ next
   qed  
 qed
   
-text {* The theorem below shows the completeness proof. *}
+text \<open>The theorem below shows the completeness proof.\<close>
   
 theorem operational_model_complete_sub2: 
   "op_seq_final op_seq po pbm \<Longrightarrow> 
