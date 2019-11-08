@@ -1,18 +1,18 @@
-text {* Temporary code. *}
+text \<open>Temporary code.\<close>
   
 theory Tmp
   imports Main
 begin
   
-text {* An input for the execution is the sequence of instructions ordered by 
+text \<open>An input for the execution is the sequence of instructions ordered by 
 how the processor issues the instructions. This is also the order of the instructions
-in the program control-flow at the software level. *}
+in the program control-flow at the software level.\<close>
 
 type_synonym proc_instr_order = "(proc \<times> (instruction list))"
   
-text {* In our memory model, we separate the instructions SWAP and CASA to two parts.
+text \<open>In our memory model, we separate the instructions SWAP and CASA to two parts.
 Their atomicity is handled by the memory model. 
-We need to pre-process the sequence of instructions and separate them before execution. *}
+We need to pre-process the sequence of instructions and separate them before execution.\<close>
 
 primrec pre_proc_instr:: "instruction list \<Rightarrow> instruction list" where
 "pre_proc_instr [] = []"
@@ -23,25 +23,25 @@ primrec pre_proc_instr:: "instruction list \<Rightarrow> instruction list" where
                           (pre_proc_instr xs)
  |_ \<Rightarrow> x#(pre_proc_instr xs))"
 
-text {* Get the last instruction of the mem_op_block. *} 
+text \<open>Get the last instruction of the mem_op_block.\<close> 
   
 definition last_op_of_mem_op_block:: "mem_op_block \<Rightarrow> instruction option" where
 "last_op_of_mem_op_block b \<equiv> if inst b = [] then None else Some (List.last (inst b))"  
 
-text {* Get the processor of the mem_op_block. *}
+text \<open>Get the processor of the mem_op_block.\<close>
 
 definition proc_of_mem_op_block:: "mem_op_block \<Rightarrow> proc" where
 "proc_of_mem_op_block b \<equiv> pr b"    
   
-text {* Add an instruction in a block. *}  
+text \<open>Add an instruction in a block.\<close>  
   
 definition block_add:: "instruction \<Rightarrow> mem_op_block \<Rightarrow> mem_op_block" where
 "block_add instr b \<equiv> b\<lparr>inst := (inst b)@[instr]\<rparr>"    
   
-text {* The function below converts a list of instructions in an execution 
+text \<open>The function below converts a list of instructions in an execution 
 instance into a list of mem_op_block, where each mem_op_block contains at most
 one memory access instructions which must be the last instruction of the block. 
-We also add a unique number to identify each block. *}    
+We also add a unique number to identify each block.\<close>    
     
 primrec blockify :: "instruction list \<Rightarrow> nat \<Rightarrow> mem_op_block list \<Rightarrow> (nat \<times> mem_op_block list)" where
 "blockify [] n acc = (if inst (List.last acc) = [] then ((Suc n), List.butlast acc) 
@@ -51,14 +51,14 @@ primrec blockify :: "instruction list \<Rightarrow> nat \<Rightarrow> mem_op_blo
     [block_add x (List.last acc)]@[emp_mem_op_block\<lparr>id := (Suc n)\<rparr>\<lparr>pr := (pr (List.last acc))\<rparr>])
  |_ \<Rightarrow> blockify xs n ((List.butlast acc)@[block_add x (List.last acc)]))"  
 
-text {* A wrapper for executing a mem_op_block. *}
+text \<open>A wrapper for executing a mem_op_block.\<close>
 
 definition execute_block:: "proc \<Rightarrow> mem_op_block \<Rightarrow> virtual_address option \<Rightarrow> memory_value option \<Rightarrow>
  sparc_state \<Rightarrow> (sparc_state \<times> virtual_address option \<times> memory_value option)" where
 "execute_block p b a v s \<equiv> sequential_execution p (inst b) a v s"    
   
-text {* Given a list of proc_instr_order (one list per processor), 
-return all the program orders (one list per processor). *}  
+text \<open>Given a list of proc_instr_order (one list per processor), 
+return all the program orders (one list per processor).\<close>  
   
 primrec get_program_order_list :: "proc_instr_order list \<Rightarrow> nat \<Rightarrow> program_order \<Rightarrow> 
   program_order" where
@@ -68,14 +68,14 @@ primrec get_program_order_list :: "proc_instr_order list \<Rightarrow> nat \<Rig
   get_program_order_list xs nn (po((fst x) := nb)))" 
  
 
-text {* Given the list of instruction sequences of all processors, return
-the list of all program orders for all processors. *}
+text \<open>Given the list of instruction sequences of all processors, return
+the list of all program orders for all processors.\<close>
   
 definition get_program_order:: "proc_instr_order list \<Rightarrow> program_order" where
 "get_program_order instr_list \<equiv> get_program_order_list instr_list 0 emp_program_order"
 
-text {* Given a sequence of mem_op_block, and a sequence of executed mem_op_block. 
-Check if all loads in the former list are already executed. *}  
+text \<open>Given a sequence of mem_op_block, and a sequence of executed mem_op_block. 
+Check if all loads in the former list are already executed.\<close>  
   
 primrec all_loads_executed:: "mem_op_block list \<Rightarrow> mem_op_block list \<Rightarrow> bool" where 
 "all_loads_executed [] xseq = True"    
@@ -85,16 +85,16 @@ primrec all_loads_executed:: "mem_op_block list \<Rightarrow> mem_op_block list 
   |Some ((load_store_type CASA_L),_) \<Rightarrow> if List.member xseq x then all_loads_executed xs xseq else False
   |_ \<Rightarrow> all_loads_executed xs xseq)"
 
-text {* Given a mem_op_block b, all the program orders, a sequence of executed mem_op_block, 
-check if all load ops issued by the same processor before b are executed. *}  
+text \<open>Given a mem_op_block b, all the program orders, a sequence of executed mem_op_block, 
+check if all load ops issued by the same processor before b are executed.\<close>  
   
 definition all_loads_before_executed:: "mem_op_block \<Rightarrow> program_order \<Rightarrow> mem_op_block list \<Rightarrow>
   bool" where
 "all_loads_before_executed b po xseq \<equiv> 
   all_loads_executed (sub_list_before b (po (proc_of_mem_op_block b))) xseq"  
   
-text {* Given a sequence of mem_op_block, and a sequence of executed mem_op_block. 
-Check if all stores in the former list are already executed. *}  
+text \<open>Given a sequence of mem_op_block, and a sequence of executed mem_op_block. 
+Check if all stores in the former list are already executed.\<close>  
   
 primrec all_stores_executed:: "mem_op_block list \<Rightarrow> mem_op_block list \<Rightarrow> bool" where 
 "all_stores_executed [] xseq = True"    
@@ -104,25 +104,25 @@ primrec all_stores_executed:: "mem_op_block list \<Rightarrow> mem_op_block list
   |Some ((load_store_type CASA_S),_) \<Rightarrow> if List.member xseq x then all_stores_executed xs xseq else False
   |_ \<Rightarrow> all_stores_executed xs xseq)"
 
-text {* Given a mem_op_block b, all the program orders, a sequence of executed mem_op_block, 
-check if all store ops issued by the same processor before b are executed. *}  
+text \<open>Given a mem_op_block b, all the program orders, a sequence of executed mem_op_block, 
+check if all store ops issued by the same processor before b are executed.\<close>  
   
 definition all_stores_before_executed:: "mem_op_block \<Rightarrow> program_order \<Rightarrow> mem_op_block list \<Rightarrow>
   bool" where
 "all_stores_before_executed b po xseq \<equiv> 
   all_stores_executed (sub_list_before b (po (proc_of_mem_op_block b))) xseq" 
 
-section {* This section defines an operational TSO memory model. *}  
+section \<open>This section defines an operational TSO memory model.\<close>  
   
-text {* The sequence of executed meomry operation blocks. *}
+text \<open>The sequence of executed meomry operation blocks.\<close>
   
 type_synonym executed_mem_ops = "op_id list"  
 
-text {* Given a sequence of executed mem_op_block, the memory order op1 m< op2 is 
+text \<open>Given a sequence of executed mem_op_block, the memory order op1 m< op2 is 
 true when op1 is in the sequence before op2. 
 If both are not in the sequence, the result is None.
 If one of them is not in the sequence, then it is later than the one
-that occurs in the sequence.  *}
+that occurs in the sequence.\<close>
   
 definition memory_order_before:: "op_id \<Rightarrow> executed_mem_ops \<Rightarrow> op_id \<Rightarrow> 
   bool option" ("_ m<_ _") where
@@ -134,12 +134,12 @@ definition memory_order_before:: "op_id \<Rightarrow> executed_mem_ops \<Rightar
   else if List.member xseq op2 then Some False
   else None"  
 
-text {* Given an address and the executed sequence of mem_op_block ids, return 
+text \<open>Given an address and the executed sequence of mem_op_block ids, return 
 the id of the first store in the executed sequence at the same address. 
 If there are none, return None. 
 N.B. We could formulate the below functions more mathematically (i.e., using sets
 and first-order logic), but we choose the define it in a more operational way
-for performance reasons. *}
+for performance reasons.\<close>
 
 primrec get_first_store:: "virtual_address \<Rightarrow> op_id list \<Rightarrow> sparc_state \<Rightarrow> op_id option" where
 "get_first_store addr [] state = None"
@@ -154,16 +154,16 @@ definition mem_most_recent_store:: "virtual_address \<Rightarrow> executed_mem_o
   op_id option" where
 "mem_most_recent_store addr xseq state \<equiv> get_first_store addr (List.rev xseq) state"  
 
-text {* Given a load operation id and the program order, return the id of most recent
+text \<open>Given a load operation id and the program order, return the id of most recent
 store at the same address in the program order that is before the load.
-If there are none, return None. *}
+If there are none, return None.\<close>
   
 definition proc_most_recent_store:: "proc \<Rightarrow> virtual_address \<Rightarrow> op_id \<Rightarrow> program_order \<Rightarrow> 
   sparc_state \<Rightarrow> op_id option" where
 "proc_most_recent_store p addr opid po state \<equiv> 
   get_first_store addr (List.rev (sub_list_before opid (po p))) state"  
 
-text {* The value of the load operation based on the axiom value. *}
+text \<open>The value of the load operation based on the axiom value.\<close>
 
 definition load_value:: "proc \<Rightarrow> virtual_address \<Rightarrow> op_id \<Rightarrow> program_order \<Rightarrow> executed_mem_ops \<Rightarrow> sparc_state \<Rightarrow>
   memory_value option" where  
@@ -177,12 +177,12 @@ definition load_value:: "proc \<Rightarrow> virtual_address \<Rightarrow> op_id 
   |(Some s1, None) \<Rightarrow> op_val (mem_op_val s1 state)
   |(None, None) \<Rightarrow> None"  
 
-text {* Given (1) the program order, (2) a list of executed mem_op_block ids, 
+text \<open>Given (1) the program order, (2) a list of executed mem_op_block ids, 
 (3) a list of remaining (not executed) mem_op_block.
 Return a list of all possible (under TSO) new list of executed mem_op_block, each item 
 in the resultant list is an extension of (2), 
 and the corresponding remaining mem_op_block,
-and the corresponding states. *}
+and the corresponding states.\<close>
 
 primrec tso_exe_step:: "program_order \<Rightarrow> executed_mem_ops \<Rightarrow> op_id list \<Rightarrow>
   sparc_state \<Rightarrow> (executed_mem_ops \<times> (op_id list) \<times> sparc_state) list" where
@@ -246,8 +246,8 @@ primrec tso_exe_1round:: "program_order \<Rightarrow> (executed_mem_ops \<times>
 definition "tso_exe_all = undefined (* Executed tso_exe_1round until each item in the list has its
 executed_mem_ops containing all ops in program_order. *)"  
 
-text {* Given an element, find it's position in the list. Return -1 
-if it's not in the list. *}
+text \<open>Given an element, find it's position in the list. Return -1 
+if it's not in the list.\<close>
 
 primrec find_elem_list:: "'a \<Rightarrow> 'a list \<Rightarrow> int \<Rightarrow> int" where
 "find_elem_list e [] i = -1"

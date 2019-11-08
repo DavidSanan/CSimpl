@@ -1,4 +1,4 @@
-(*
+\<comment>\<open>
  * Copyright 2016, NTU
  *
  * This software may be distributed and modified according to the terms of
@@ -6,16 +6,16 @@
  * See "LICENSE_BSD2.txt" for details.
  *
  * Author: Zhe Hou, David Sanan.
- *)
+ \<close>
 
 theory Processor_Execution
 imports Main Sparc_Instruction  Misc
 "HOL-Eisbach.Eisbach_Tools"
 begin
 
-text {* Program order is simply the sequence of instructions (in the order of
+text \<open>Program order is simply the sequence of instructions (in the order of
 how the processor issues them) grouped in mem_op_blocks. We use op_id here
-to identify the mem_op_block. *}
+to identify the mem_op_block.\<close>
 
 type_synonym program_order = "proc \<Rightarrow> (op_id list)"  
 
@@ -26,19 +26,19 @@ type_synonym program_block_map = "op_id \<Rightarrow> program_block"
 definition emp_prog_block_map:: "program_block_map" where 
 "emp_prog_block_map p \<equiv> emp_prog_block"  
   
-text {* Given an op_id, get its processor. *}
+text \<open>Given an op_id, get its processor.\<close>
 
 definition proc_of_op:: "op_id \<Rightarrow> program_block_map \<Rightarrow> proc" where
 "proc_of_op opid pbm \<equiv> op_proc (pbm opid)"  
   
-text {* The program order predicate ";" that tests if a memory operation block op1 is before 
-memory operation block op2 in the program order. *}
+text \<open>The program order predicate ";" that tests if a memory operation block op1 is before 
+memory operation block op2 in the program order.\<close>
 
 definition program_order_before:: "op_id \<Rightarrow> program_order \<Rightarrow> proc \<Rightarrow> op_id \<Rightarrow> bool" 
  ("_ ;_^_ _") where
 "op1 ;po^p op2 \<equiv> list_before op1 (po p) op2"  
 
-text {* A new version of program_order_before for code export. *}
+text \<open>A new version of program_order_before for code export.\<close>
 
 
 lemma prog_order_before_trans: 
@@ -56,17 +56,17 @@ proof -
   from a3 f1 f2 have f3: "j = k"
     unfolding non_repeat_list_def
     using nth_eq_iff_index_eq by blast      
-    (*by auto*)
+    \<comment>\<open>by auto\<close>
   from f1 f2 f3 have "0 \<le> i \<and> i < length (po p) \<and> 0 \<le> l \<and> l < length (po p) \<and> 
     ((po p)!i) = op1 \<and> ((po p)!l) = op3 \<and> i < l"
     by auto
   then show ?thesis unfolding program_order_before_def list_before_def by auto
 qed    
 
-text {* The execution of an instruction. 
+text \<open>The execution of an instruction. 
 N.B. This is NOT the same as the ISA model where the processor 
 dispatches and executions the instruction. The execution here is 
-from the memory order perspective. *} 
+from the memory order perspective.\<close> 
   
 definition proc_exe :: "proc \<Rightarrow> instruction \<Rightarrow> op_id \<Rightarrow> virtual_address option \<Rightarrow> 
   memory_value option \<Rightarrow> sparc_state \<Rightarrow> sparc_state"
@@ -110,15 +110,15 @@ where "proc_exe p instr opid a v s \<equiv>
     casa_store p instr opid s
   else s"
 
-text {* Sequential execution of a list of instructions. *}
+text \<open>Sequential execution of a list of instructions.\<close>
 
 primrec seq_proc_exe:: "proc \<Rightarrow> instruction list \<Rightarrow> op_id \<Rightarrow> virtual_address option \<Rightarrow> 
   memory_value option \<Rightarrow> sparc_state \<Rightarrow> sparc_state" where
 "seq_proc_exe p [] opid a v s = s"
 |"seq_proc_exe p (x#xs) opid a v s = seq_proc_exe p xs opid a v (proc_exe p x opid a v s)"
   
-text {* Sequential execution of n mem_op_blocks on proc in the program_order,
-starting from the next of proc_exe_pos. *}
+text \<open>Sequential execution of n mem_op_blocks on proc in the program_order,
+starting from the next of proc_exe_pos.\<close>
 
 primrec seq_proc_blk_exe:: "proc \<Rightarrow> program_order \<Rightarrow> program_block_map \<Rightarrow> nat \<Rightarrow> 
   virtual_address option \<Rightarrow> memory_value option \<Rightarrow> sparc_state \<Rightarrow> sparc_state" where
@@ -132,11 +132,11 @@ primrec seq_proc_blk_exe:: "proc \<Rightarrow> program_order \<Rightarrow> progr
         (seq_proc_exe p (insts (pbm opid)) opid a v s))
   else s)"
   
-text {* Sequential execution of a series of mem_op_blocks
+text \<open>Sequential execution of a series of mem_op_blocks
 from proc_exe_pos (inclusive)
 to the operation at position pos in the program order (instruction list). 
 Note::::::::::: if there are errors in execution, it's possibly because
-pos - last_pos is negative. *} 
+pos - last_pos is negative.\<close> 
 
 definition proc_exe_to:: "proc \<Rightarrow> program_order \<Rightarrow> program_block_map \<Rightarrow> nat \<Rightarrow> 
   sparc_state \<Rightarrow> sparc_state" where  
@@ -144,9 +144,9 @@ definition proc_exe_to:: "proc \<Rightarrow> program_order \<Rightarrow> program
   let next_pos = proc_exe_pos s p in
   seq_proc_blk_exe p po pbm ((pos + 1) - next_pos) None None s"  
     
-text {* Sequential execution of n mem_op_blocks on proc in the program_order,
+text \<open>Sequential execution of n mem_op_blocks on proc in the program_order,
 starting from the next of proc_exe_pos. 
-For the last block, DO NOT execute the last instruction (memory operation instruction). *}
+For the last block, DO NOT execute the last instruction (memory operation instruction).\<close>
 
 primrec seq_proc_blk_exe_except_last:: "proc \<Rightarrow> program_order \<Rightarrow> program_block_map \<Rightarrow> nat \<Rightarrow> 
   virtual_address option \<Rightarrow> memory_value option \<Rightarrow> sparc_state \<Rightarrow> sparc_state" where
@@ -155,16 +155,16 @@ primrec seq_proc_blk_exe_except_last:: "proc \<Rightarrow> program_order \<Right
   let next_pos = proc_exe_pos s p in
   if next_pos < (List.length (po p)) then 
     let opid = List.nth (po p) next_pos in
-    if n = 0 then (* The last block. Don't execute the last instruction. *)
+    if n = 0 then \<comment>\<open> The last block. Don't execute the last instruction. \<close>
       seq_proc_blk_exe p po pbm n a v (seq_proc_exe p (butlast (insts (pbm opid))) opid a v s)
     else
       seq_proc_blk_exe p po pbm n a v (next_proc_op_pos_mod p (Suc next_pos) 
         (seq_proc_exe p (insts (pbm opid)) opid a v s))
   else s)"
 
-text {* Sequential execution of a series of mem_op_block
+text \<open>Sequential execution of a series of mem_op_block
 from proc_exe_pos (inclusive)
-to the instruction before the memory operation in the block pos in the program order. *}
+to the instruction before the memory operation in the block pos in the program order.\<close>
 
 definition proc_exe_to_previous:: "proc \<Rightarrow> program_order \<Rightarrow> program_block_map \<Rightarrow> nat \<Rightarrow> 
   sparc_state \<Rightarrow> sparc_state" where  
@@ -172,8 +172,8 @@ definition proc_exe_to_previous:: "proc \<Rightarrow> program_order \<Rightarrow
   let next_pos = proc_exe_pos s p in
   seq_proc_blk_exe_except_last p po pbm ((pos + 1) - next_pos) None None s"  
   
-text {* Execute the last instruction in the block pos. 
-N.B. This is called proc_exe_last in the paper. *}
+text \<open>Execute the last instruction in the block pos. 
+N.B. This is called proc_exe_last in the paper.\<close>
 
 definition proc_exe_to_last:: "proc \<Rightarrow> program_order \<Rightarrow> program_block_map \<Rightarrow> nat \<Rightarrow> 
   virtual_address option \<Rightarrow> memory_value option \<Rightarrow> sparc_state \<Rightarrow> sparc_state" where  

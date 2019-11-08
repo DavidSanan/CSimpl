@@ -2,13 +2,13 @@
     Author:    David Sanán, Trinity College Dublin, 2012
 *)
 
-text {* "Word Declarations" *}
+text \<open>"Word Declarations"\<close>
 
 theory WordDecl
 imports Main "~~/src/HOL/Word/Word"
 begin
 
-text {*
+text \<open>
 This theory provides @{text "len0"} and @{text "len"} instantiations 
 for the most common used word sizes in the model (1,2,4,5,6,8,12,16,18,20,24,32,36).
 The @{text "len0"} class defines lengths that range from 0 upwards,
@@ -27,7 +27,7 @@ For each length @{term "N"}, we:
 \end{enumerate}
 In essence, this theory is just a lot of boilerplate.
 \newpage
-*}
+\<close>
 
 section "Words of length 1"
 

@@ -1,4 +1,4 @@
-(*
+\<comment> \<open>
  * Copyright 2016, NTU
  *
  * This software may be distributed and modified according to the terms of
@@ -6,25 +6,25 @@
  * See "LICENSE_BSD2.txt" for details.
  *
  * Author: Zhe Hou, David Sanan.
- *)
+ \<close> 
 
-text {* SPARC V8 state model*}
+text \<open>SPARC V8 state model\<close>
 theory Sparc_State
 imports Main Sparc_Types  "../lib/wp/DetMonadLemmas" "MMU" 
 begin                                                                    
-section {* state as a function *}
+section \<open>state as a function\<close>
 
 record cpu_cache = 
 dcache:: cache_context
 icache:: cache_context
 
-text{*
+text\<open>
 The state @{term sparc_state} is defined as a tuple @{term cpu_context}, 
 @{term user_context}, @{term mem_context}, defining the state of the CPU registers, 
 user registers, memory, cache, and delayed write pool respectively. 
 Additionally, a boolean indicates whether the state is 
 undefined or not.
-*}
+\<close>
 
 record (overloaded) ('a) sparc_state =
 cpu_reg:: cpu_context
@@ -38,7 +38,7 @@ state_var:: sparc_state_var
 traps:: "Trap set"
 undef:: bool
 
-section{* functions for state member access *}
+section\<open>functions for state member access\<close>
 
 definition cpu_reg_val:: "CPU_register \<Rightarrow> ('a) sparc_state \<Rightarrow> reg_type"
 where
@@ -49,14 +49,14 @@ definition cpu_reg_mod :: "word32 \<Rightarrow> CPU_register \<Rightarrow> ('a) 
 where "cpu_reg_mod data_w32 cpu state \<equiv> 
   state\<lparr>cpu_reg := ((cpu_reg state)(cpu := data_w32))\<rparr>"
 
-text {* r[0] = 0. Otherwise read the actual value. *}
+text \<open>r[0] = 0. Otherwise read the actual value.\<close>
 definition user_reg_val:: "('a) window_size \<Rightarrow> user_reg_type \<Rightarrow> ('a) sparc_state \<Rightarrow> reg_type"
 where
 "user_reg_val window ur state \<equiv> 
   if ur = 0 then 0
   else (user_reg state) window ur"
 
-text {* Write a global register. win should be initialised as NWINDOWS. *}
+text \<open>Write a global register. win should be initialised as NWINDOWS.\<close>
 fun (sequential) global_reg_mod :: "word32 \<Rightarrow> nat \<Rightarrow> user_reg_type \<Rightarrow> 
   ('a::len0) sparc_state \<Rightarrow> ('a) sparc_state"
 where
@@ -70,7 +70,7 @@ where
     global_reg_mod data_w32 (win-1) ur ns
 )"
 
-text {* Compute the next window. *}
+text \<open>Compute the next window.\<close>
 definition next_window :: "('a::len0) window_size \<Rightarrow> ('a) window_size"
 where
 "next_window win \<equiv>
@@ -78,7 +78,7 @@ where
   else 0
 "
 
-text {* Compute the previous window. *}
+text \<open>Compute the previous window.\<close>
 definition pre_window :: "('a::len0) window_size \<Rightarrow> ('a::len0) window_size"
 where
 "pre_window win \<equiv>
@@ -86,8 +86,8 @@ where
   else (word_of_int (NWINDOWS - 1))
 "
 
-text {* write an output register. 
-  Also write ur+16 of the previous window. *}
+text \<open>write an output register. 
+  Also write ur+16 of the previous window.\<close>
 definition out_reg_mod :: "word32 \<Rightarrow> ('a::len0) window_size \<Rightarrow> user_reg_type \<Rightarrow> 
   ('a) sparc_state \<Rightarrow> ('a) sparc_state"
 where
@@ -101,8 +101,8 @@ where
     (user_reg state')(win' := ((user_reg state') win')(ur' := data_w32))\<rparr>
 "
 
-text {* Write a input register.
-  Also write ur-16 of the next window. *}
+text \<open>Write a input register.
+  Also write ur-16 of the next window.\<close>
 definition in_reg_mod :: "word32 \<Rightarrow> ('a::len0) window_size \<Rightarrow> user_reg_type \<Rightarrow>
   ('a) sparc_state \<Rightarrow> ('a) sparc_state"
 where
@@ -116,7 +116,7 @@ where
     (user_reg state')(win' := ((user_reg state') win')(ur' := data_w32))\<rparr>
 "
 
-text {* Do not modify r[0]. *}
+text \<open>Do not modify r[0].\<close>
 definition user_reg_mod :: "word32 \<Rightarrow> ('a::len0) window_size \<Rightarrow> user_reg_type \<Rightarrow> 
  ('a) sparc_state \<Rightarrow> ('a) sparc_state"
 where
@@ -129,9 +129,9 @@ where
   else if 15 < ur \<and> ur < 24 then
     state\<lparr>user_reg := 
       (user_reg state)(win := ((user_reg state) win)(ur := data_w32))\<rparr>
-  else (* if 23 < ur \<and> ur < 32 then *)
+  else \<comment> \<open> if 23 < ur \<and> ur < 32 then \<close> 
     in_reg_mod data_w32 win ur state
-(*  else state *)
+\<comment> \<open>  else state \<close> 
 "
 
 definition sys_reg_val :: "sys_reg \<Rightarrow> ('a) sparc_state \<Rightarrow> reg_type"
@@ -143,16 +143,16 @@ definition sys_reg_mod :: "word32 \<Rightarrow> sys_reg \<Rightarrow>
 where
 "sys_reg_mod data_w32 sys state \<equiv> state\<lparr>sys_reg := (sys_reg state)(sys := data_w32)\<rparr>"
 
-text {* The following fucntions deal with physical memory. 
-N.B. Physical memory address in SPARCv8 is 36-bit. *}
+text \<open>The following fucntions deal with physical memory. 
+N.B. Physical memory address in SPARCv8 is 36-bit.\<close>
 
-text {* LEON3 doesn't distinguish ASI 8 and 9; 10 and 11 for read access
+text \<open>LEON3 doesn't distinguish ASI 8 and 9; 10 and 11 for read access
   for both user and supervisor. 
 We recently discovered that the compiled machine code by
 the sparc-elf compiler often reads asi = 10 (user data) 
 when the actual content is store in asi = 8 (user instruction).
 For testing purposes, we don't distinguish asi = 8,9,10,11
-for reading access. *}
+for reading access.\<close>
 
 definition mem_val:: "asi_type \<Rightarrow> phys_address \<Rightarrow> 
                       ('a) sparc_state \<Rightarrow> mem_val_type option"
@@ -175,8 +175,8 @@ where
   else r1
 "
 
-text {* An alternative way to read values from memory. 
-Some implementations may use this definition. *}
+text \<open>An alternative way to read values from memory. 
+Some implementations may use this definition.\<close>
 
 definition mem_val_alt:: "asi_type \<Rightarrow> phys_address \<Rightarrow> 
                       ('a) sparc_state \<Rightarrow> mem_val_type option"
@@ -218,7 +218,7 @@ where
 "mem_mod asi addr val state \<equiv>
   let state1 = state\<lparr>mem := (mem state)
     (asi := ((mem state) asi)(addr := Some val))\<rparr>
-  in (* Only allow one of asi 8 and 9 (10 and 11) to have value. *)
+  in \<comment> \<open> Only allow one of asi 8 and 9 (10 and 11) to have value. \<close> 
   if (uint asi) = 8 \<or> (uint asi) = 10 then
     let asi2 = word_of_int ((uint asi) + 1) in
     state1\<lparr>mem := (mem state1)
@@ -229,8 +229,8 @@ where
   else state1
 "
 
-text {* An alternative way to write memory. This method insists that 
-for each address, it can only hold a value in one of ASI = 8,9,10,11. *}
+text \<open>An alternative way to write memory. This method insists that 
+for each address, it can only hold a value in one of ASI = 8,9,10,11.\<close>
 
 definition mem_mod_alt :: "asi_type \<Rightarrow> phys_address \<Rightarrow> mem_val_type \<Rightarrow> 
                          ('a) sparc_state \<Rightarrow> ('a) sparc_state"
@@ -243,7 +243,7 @@ where
     asi10 = word_of_int 10;
     asi11 = word_of_int 11
   in 
-  (* Only allow one of asi 8, 9, 10, 11 to have value. *)
+  \<comment> \<open> Only allow one of asi 8, 9, 10, 11 to have value. \<close> 
   if (uint asi) = 8 then 
     let state2 = state1\<lparr>mem := (mem state1)
       (asi9 := ((mem state1) asi9)(addr := None))\<rparr>;
@@ -283,12 +283,12 @@ where
   else state1
 "
 
-text {* Given an ASI (word8), an address (word32) addr, 
+text \<open>Given an ASI (word8), an address (word32) addr, 
         read the 32bit value from the memory addresses 
         starting from address addr' where addr' = addr 
         exception that the last two bits are 0's. 
         That is, read the data from 
-        addr', addr'+1, addr'+2, addr'+3. *}
+        addr', addr'+1, addr'+2, addr'+3.\<close>
 definition mem_val_w32 :: "asi_type \<Rightarrow> phys_address \<Rightarrow> 
                            ('a) sparc_state \<Rightarrow> word32 option"
 where
@@ -317,10 +317,10 @@ where
                 (ucast(byte3)))
 "
 
-text {* Let addr' be addr with last two bits set to 0's.
+text \<open>Let addr' be addr with last two bits set to 0's.
         Write the 32bit data in the memory address addr' 
         (and the following 3 addresses). 
-        byte\_mask decides which byte of the 32bits are written. *}
+        byte\_mask decides which byte of the 32bits are written.\<close>
 definition mem_mod_w32 :: "asi_type \<Rightarrow> phys_address \<Rightarrow> word4 \<Rightarrow> word32 \<Rightarrow> 
                            ('a) sparc_state \<Rightarrow> ('a) sparc_state"
 where
@@ -350,8 +350,8 @@ where
   s3
 "
 
-text {* The following functions deal with virtual addresses. 
-These are based on functions written by David Sanan. *}
+text \<open>The following functions deal with virtual addresses. 
+These are based on functions written by David Sanan.\<close>
 
 definition load_word_mem :: "('a) sparc_state \<Rightarrow> virtua_address \<Rightarrow> asi_type \<Rightarrow> 
                              machine_word option"
@@ -395,7 +395,7 @@ where "dcache_mod c val state \<equiv>
     \<lparr>dcache := (dcache (cache state))(c := Some val)\<rparr>)\<rparr>
 "
 
-text {* Check if the memory address is in the cache or not. *}
+text \<open>Check if the memory address is in the cache or not.\<close>
 definition icache_miss :: "virtua_address \<Rightarrow> ('a) sparc_state \<Rightarrow> bool"
 where
 "icache_miss addr state \<equiv>
@@ -407,7 +407,7 @@ where
   else False    
 "
 
-text {* Check if the memory address is in the cache or not. *}
+text \<open>Check if the memory address is in the cache or not.\<close>
 definition dcache_miss :: "virtua_address \<Rightarrow> ('a) sparc_state \<Rightarrow> bool"
 where
 "dcache_miss addr state \<equiv>
@@ -539,14 +539,14 @@ definition flush_cache_all:: "('a) sparc_state \<Rightarrow> ('a) sparc_state" w
 "flush_cache_all state \<equiv> state\<lparr>cache := ((cache state)\<lparr>
   icache := empty_cache, dcache := empty_cache\<rparr>)\<rparr>"
 
-text {* Check if the FI or FD bit of CCR is 1. 
+text \<open>Check if the FI or FD bit of CCR is 1. 
 If FI is 1 then flush instruction cache. 
-If FD is 1 then flush data cache. *}
+If FD is 1 then flush data cache.\<close>
 definition ccr_flush :: "('a) sparc_state \<Rightarrow> ('a) sparc_state"
 where
 "ccr_flush state \<equiv>
   let ccr_val = sys_reg_val CCR state;
-      (* FI is bit 21 of CCR *)
+      \<comment> \<open> FI is bit 21 of CCR \<close> 
       fi_val = (bitAND ccr_val (0b00000000001000000000000000000000)) >> 21;
       fd_val = (bitAND ccr_val (0b00000000010000000000000000000000)) >> 22;
       state1 = (if fi_val = 1 then flush_instr_cache state else state)
@@ -559,29 +559,29 @@ where "get_delayed_pool state \<equiv> dwrite state"
 definition exe_pool :: "(int \<times> reg_type \<times> CPU_register) \<Rightarrow> (int \<times> reg_type \<times> CPU_register)"
 where "exe_pool w \<equiv> case w of (n,v,c) \<Rightarrow> ((n-1),v,c)"
 
-text {* Minus 1 to the delayed count for all the members in the set. 
-        Assuming all members have delay > 0. *}
+text \<open>Minus 1 to the delayed count for all the members in the set. 
+        Assuming all members have delay > 0.\<close>
 primrec delayed_pool_minus :: "delayed_write_pool \<Rightarrow> delayed_write_pool"
 where
 "delayed_pool_minus [] = []"
 |
 "delayed_pool_minus (x#xs) = (exe_pool x)#(delayed_pool_minus xs)"
 
-text {* Add a delayed-write to the pool. *}
+text \<open>Add a delayed-write to the pool.\<close>
 definition delayed_pool_add :: "(int \<times> reg_type \<times> CPU_register) \<Rightarrow> 
                                 ('a) sparc_state \<Rightarrow> ('a) sparc_state"
 where 
 "delayed_pool_add dw s \<equiv>
   let (i,v,cr) = dw in
-  if i = 0 then (* Write the value to the register immediately. *)
+  if i = 0 then \<comment> \<open> Write the value to the register immediately. \<close> 
     cpu_reg_mod v cr s
-  else (* Add to delayed write pool. *)
+  else \<comment> \<open> Add to delayed write pool. \<close> 
     let curr_pool = get_delayed_pool s in
     s\<lparr>dwrite := curr_pool@[dw]\<rparr>"
 
-text {* Remove a delayed-write from the pool. 
+text \<open>Remove a delayed-write from the pool. 
         Assume that the delayed-write to be removed has delay 0.
-        i.e., it has been executed. *}
+        i.e., it has been executed.\<close>
 definition delayed_pool_rm :: "(int \<times> reg_type \<times> CPU_register) \<Rightarrow> 
                                ('a) sparc_state \<Rightarrow> ('a) sparc_state"
 where
@@ -593,7 +593,7 @@ where
      else s)
 "
 
-text {* Remove all the entries with delay = 0, i.e., those that are written. *}
+text \<open>Remove all the entries with delay = 0, i.e., those that are written.\<close>
 primrec delayed_pool_rm_written :: "delayed_write_pool \<Rightarrow> delayed_write_pool"
 where
 "delayed_pool_rm_written [] = []"
@@ -664,16 +664,16 @@ where "pb_block_ldst_byte_mod add b s \<equiv>
   s\<lparr>state_var := ((state_var s)
     \<lparr>atm_ldst_byte := (atm_ldst_byte (state_var s))(add := b)\<rparr>)\<rparr>"
 
-text {* We only read the address such that add mod 4 = 0. 
-  add mod 4 represents the current word. *}
+text \<open>We only read the address such that add mod 4 = 0. 
+  add mod 4 represents the current word.\<close>
 definition pb_block_ldst_word_val :: "virtua_address \<Rightarrow> ('a) sparc_state
   \<Rightarrow> bool"
 where "pb_block_ldst_word_val add state \<equiv>
   let add0 = (bitAND add (0b11111111111111111111111111111100::word32)) in
   (atm_ldst_word (state_var state)) add0"
 
-text {* We only write the address such that add mod 4 = 0.
-  add mod 4 represents the current word. *}
+text \<open>We only write the address such that add mod 4 = 0.
+  add mod 4 represents the current word.\<close>
 definition pb_block_ldst_word_mod :: "virtua_address \<Rightarrow> bool \<Rightarrow> 
   ('a) sparc_state \<Rightarrow> ('a) sparc_state"
 where "pb_block_ldst_word_mod add b s \<equiv>
@@ -693,14 +693,14 @@ where "emp_trap_set s \<equiv> s\<lparr>traps := {}\<rparr>"
 definition state_undef:: "('a) sparc_state \<Rightarrow> bool"
 where "state_undef state \<equiv> (undef state)"
 
-text {* The memory\_read interface that conforms with the SPARCv8 manual. *}
+text \<open>The memory\_read interface that conforms with the SPARCv8 manual.\<close>
 definition memory_read :: "asi_type \<Rightarrow> virtua_address \<Rightarrow> 
                            ('a) sparc_state \<Rightarrow> 
                            ((word32 option) \<times> ('a) sparc_state)"
 where "memory_read asi addr state \<equiv>
-  let asi_int = uint asi in (* See Page 25 and 35 for ASI usage in LEON 3FT. *)
-  if asi_int = 1 then (* Forced cache miss. *)
-    (* Directly read from memory. *)
+  let asi_int = uint asi in \<comment> \<open> See Page 25 and 35 for ASI usage in LEON 3FT. \<close> 
+  if asi_int = 1 then \<comment> \<open> Forced cache miss. \<close> 
+    \<comment> \<open> Directly read from memory. \<close> 
     let r1 = load_word_mem state addr (word_of_int 8) in
     if r1 = None then
       let r2 = load_word_mem state addr (word_of_int 10) in
@@ -708,81 +708,81 @@ where "memory_read asi addr state \<equiv>
         (None,state)
       else (r2,state)
     else (r1,state)
-  else if asi_int = 2 then (* System registers. *)
-    (* See Table 19, Page 34 for System Register address map in LEON 3FT. *)
-    if uint addr = 0 then (* Cache control register. *)
+  else if asi_int = 2 then \<comment> \<open> System registers. \<close> 
+    \<comment> \<open> See Table 19, Page 34 for System Register address map in LEON 3FT. \<close> 
+    if uint addr = 0 then \<comment> \<open> Cache control register. \<close> 
       ((Some (sys_reg_val CCR state)), state)
-    else if uint addr = 8 then (* Instruction cache configuration register. *)
+    else if uint addr = 8 then \<comment> \<open> Instruction cache configuration register. \<close> 
       ((Some (sys_reg_val ICCR state)), state)
-    else if uint addr = 12 then (* Data cache configuration register. *)
+    else if uint addr = 12 then \<comment> \<open> Data cache configuration register. \<close> 
       ((Some (sys_reg_val DCCR state)), state)
-    else (* Invalid address. *)
+    else \<comment> \<open> Invalid address. \<close> 
       (None, state)
-  else if asi_int \<in> {8,9} then (* Access instruction memory. *)    
+  else if asi_int \<in> {8,9} then \<comment> \<open> Access instruction memory. \<close>     
     let ccr_val = (sys_reg state) CCR in
-    if ccr_val AND 1 \<noteq> 0 then (* Cache is enabled. Update cache. *)
-    (* We don't go through the tradition, i.e., read from cache first,
+    if ccr_val AND 1 \<noteq> 0 then \<comment> \<open> Cache is enabled. Update cache. \<close> 
+    \<comment> \<open> We don't go through the tradition, i.e., read from cache first,
       if the address is not cached, then read from memory, 
       because performance is not an issue here. 
-      Thus we directly read from memory and update the cache. *)
+      Thus we directly read from memory and update the cache. \<close> 
       let data = load_word_mem state addr asi in
       case data of
       Some w \<Rightarrow> (Some w,(add_instr_cache state addr w (0b1111::word4)))
       |None \<Rightarrow> (None, state)
-    else (* Cache is disabled. Just read from memory. *)
+    else \<comment> \<open> Cache is disabled. Just read from memory. \<close> 
       ((load_word_mem state addr asi),state)
-  else if asi_int \<in> {10,11} then (* Access data memory. *)
+  else if asi_int \<in> {10,11} then \<comment> \<open> Access data memory. \<close> 
     let ccr_val = (sys_reg state) CCR in
-    if ccr_val AND 1 \<noteq> 0 then (* Cache is enabled. Update cache. *)
-    (* We don't go through the tradition, i.e., read from cache first,
+    if ccr_val AND 1 \<noteq> 0 then \<comment> \<open> Cache is enabled. Update cache. \<close> 
+    \<comment> \<open> We don't go through the tradition, i.e., read from cache first,
       if the address is not cached, then read from memory, 
       because performance is not an issue here. 
-      Thus we directly read from memory and update the cache. *)
+      Thus we directly read from memory and update the cache. \<close> 
       let data = load_word_mem state addr asi in
       case data of
       Some w \<Rightarrow> (Some w,(add_data_cache state addr w (0b1111::word4)))
       |None \<Rightarrow> (None, state)
-    else (* Cache is disabled. Just read from memory. *)
+    else \<comment> \<open> Cache is disabled. Just read from memory. \<close> 
       ((load_word_mem state addr asi),state)
-  (* We don't access instruction cache tag. i.e., asi = 12. *)    
-  else if asi_int = 13 then (* Read instruction cache data. *)
+  \<comment> \<open> We don't access instruction cache tag. i.e., asi = 12. \<close>     
+  else if asi_int = 13 then \<comment> \<open> Read instruction cache data. \<close> 
     let cache_result = read_instr_cache state addr in
     case cache_result of
     Some w \<Rightarrow> (Some w, state)
     |None \<Rightarrow> (None, state)
-  (* We don't access data cache tag. i.e., asi = 14. *)
-  else if asi_int = 15 then (* Read data cache data. *)
+  \<comment> \<open> We don't access data cache tag. i.e., asi = 14. \<close> 
+  else if asi_int = 15 then \<comment> \<open> Read data cache data. \<close> 
     let cache_result = read_data_cache state addr in
     case cache_result of
     Some w \<Rightarrow> (Some w, state)
     |None \<Rightarrow> (None, state)
-  else if asi_int \<in> {16,17} then (* Flush entire instruction/data cache. *)
-    (None, state) (* Has no effect for memory read. *)
-  else if asi_int \<in> {20,21} then (* MMU diagnostic cache access. *)
-    (None, state) (* Not considered in this model. *)
-  else if asi_int = 24 then (* Flush cache and TLB in LEON3. 
-    But is not used for memory read. *)
+  else if asi_int \<in> {16,17} then \<comment> \<open> Flush entire instruction/data cache. \<close> 
+    (None, state) \<comment> \<open> Has no effect for memory read. \<close> 
+  else if asi_int \<in> {20,21} then \<comment> \<open> MMU diagnostic cache access. \<close> 
+    (None, state) \<comment> \<open> Not considered in this model. \<close> 
+  else if asi_int = 24 then \<comment> \<open> Flush cache and TLB in LEON3. 
+    But is not used for memory read. \<close> 
     (None, state)
-  else if asi_int = 25 then (* MMU registers. *)
-    (* Treat MMU registers as memory addresses that are not in the main memory. *)
+  else if asi_int = 25 then \<comment> \<open> MMU registers. \<close> 
+    \<comment> \<open> Treat MMU registers as memory addresses that are not in the main memory. \<close> 
     ((mmu_reg_val (mmu state) addr), state) 
-  else if asi_int = 28 then (* MMU bypass. 
+  else if asi_int = 28 then \<comment> \<open> MMU bypass. 
     Directly use addr as a physical address. 
     Append 0000 in the front of addr. 
-    In this case, (ucast addr) suffices. *)
+    In this case, (ucast addr) suffices. \<close> 
     ((mem_val_w32 asi (ucast addr) state), state)
-  else if asi_int = 29 then (* MMU diagnostic access. *)
-    (None, state) (* Not considered in this model. *)
-  else (* Not considered in this model. *)
+  else if asi_int = 29 then \<comment> \<open> MMU diagnostic access. \<close> 
+    (None, state) \<comment> \<open> Not considered in this model. \<close> 
+  else \<comment> \<open> Not considered in this model. \<close> 
     (None, state)
 "
 
-text {* Get the value of a memory address and an ASI. *}
+text \<open>Get the value of a memory address and an ASI.\<close>
 definition mem_val_asi:: "asi_type \<Rightarrow> phys_address \<Rightarrow> 
                       ('a) sparc_state \<Rightarrow> mem_val_type option"
 where "mem_val_asi asi add state \<equiv> (mem state) asi add"
 
-text {* Check if an address is used in ASI 9 or 11. *}
+text \<open>Check if an address is used in ASI 9 or 11.\<close>
 definition sup_addr :: "phys_address \<Rightarrow> ('a) sparc_state \<Rightarrow> bool"
 where
 "sup_addr addr state \<equiv>
@@ -806,70 +806,70 @@ where
   else True
 "
 
-text {* The memory\_write interface that conforms with SPARCv8 manual. *}
-text {* LEON3 forbids user to write an address in ASI 9 and 11. *}
+text \<open>The memory\_write interface that conforms with SPARCv8 manual.\<close>
+text \<open>LEON3 forbids user to write an address in ASI 9 and 11.\<close>
 definition memory_write_asi :: "asi_type \<Rightarrow> virtua_address \<Rightarrow> word4 \<Rightarrow> word32 \<Rightarrow> 
                             ('a) sparc_state \<Rightarrow> 
                             ('a) sparc_state option"
 where
 "memory_write_asi asi addr byte_mask data_w32 state \<equiv> 
-  let asi_int = uint asi; (* See Page 25 and 35 for ASI usage in LEON 3FT. *)
+  let asi_int = uint asi; \<comment> \<open> See Page 25 and 35 for ASI usage in LEON 3FT. \<close> 
       psr_val = cpu_reg_val PSR state;
       s_val = get_S psr_val
   in 
-  if asi_int = 1 then (* Forced cache miss. *)
-    (* Directly write to memory. *)
-    (* Assuming writing into asi = 10. *)
+  if asi_int = 1 then \<comment> \<open> Forced cache miss. \<close> 
+    \<comment> \<open> Directly write to memory. \<close> 
+    \<comment> \<open> Assuming writing into asi = 10. \<close> 
     store_word_mem state addr data_w32 byte_mask (word_of_int 10) 
-  else if asi_int = 2 then (* System registers. *)
-    (* See Table 19, Page 34 for System Register address map in LEON 3FT. *)
-    if uint addr = 0 then (* Cache control register. *)      
+  else if asi_int = 2 then \<comment> \<open> System registers. \<close> 
+    \<comment> \<open> See Table 19, Page 34 for System Register address map in LEON 3FT. \<close> 
+    if uint addr = 0 then \<comment> \<open> Cache control register. \<close>       
       let s1 = (sys_reg_mod data_w32 CCR state) in
-      (* Flush the instruction cache if FI of CCR is 1;
-         flush the data cache if FD of CCR is 1. *)
+      \<comment> \<open> Flush the instruction cache if FI of CCR is 1;
+         flush the data cache if FD of CCR is 1. \<close> 
       Some (ccr_flush s1)
-    else if uint addr = 8 then (* Instruction cache configuration register. *)
+    else if uint addr = 8 then \<comment> \<open> Instruction cache configuration register. \<close> 
       Some (sys_reg_mod data_w32 ICCR state)
-    else if uint addr = 12 then (* Data cache configuration register. *)
+    else if uint addr = 12 then \<comment> \<open> Data cache configuration register. \<close> 
       Some (sys_reg_mod data_w32 DCCR state)
-    else (* Invalid address. *)
+    else \<comment> \<open> Invalid address. \<close> 
       None
-  else if asi_int \<in> {8,9} then (* Access instruction memory. *)
-    (* Write to memory. LEON3 does write-through. Both cache and the memory are updated. *) 
+  else if asi_int \<in> {8,9} then \<comment> \<open> Access instruction memory. \<close> 
+    \<comment> \<open> Write to memory. LEON3 does write-through. Both cache and the memory are updated. \<close>  
     let ns = add_instr_cache state addr data_w32 byte_mask in
     store_word_mem ns addr data_w32 byte_mask asi
-  else if asi_int \<in> {10,11} then (* Access data memory. *)
-    (* Write to memory. LEON3 does write-through. Both cache and the memory are updated. *)    
+  else if asi_int \<in> {10,11} then \<comment> \<open> Access data memory. \<close> 
+    \<comment> \<open> Write to memory. LEON3 does write-through. Both cache and the memory are updated. \<close>     
     let ns = add_data_cache state addr data_w32 byte_mask in
     store_word_mem ns addr data_w32 byte_mask asi
-  (* We don't access instruction cache tag. i.e., asi = 12. *) 
-  else if asi_int = 13 then (* Write instruction cache data. *)
+  \<comment> \<open> We don't access instruction cache tag. i.e., asi = 12. \<close>  
+  else if asi_int = 13 then \<comment> \<open> Write instruction cache data. \<close> 
     Some (add_instr_cache state addr data_w32 (0b1111::word4))
-  (* We don't access data cache tag. i.e., asi = 14. *)
-  else if asi_int = 15 then (* Write data cache data. *)
+  \<comment> \<open> We don't access data cache tag. i.e., asi = 14. \<close> 
+  else if asi_int = 15 then \<comment> \<open> Write data cache data. \<close> 
     Some (add_data_cache state addr data_w32 (0b1111::word4))
-  else if asi_int = 16 then (* Flush instruction cache. *)
+  else if asi_int = 16 then \<comment> \<open> Flush instruction cache. \<close> 
     Some (flush_instr_cache state)
-  else if asi_int = 17 then (* Flush data cache. *)
+  else if asi_int = 17 then \<comment> \<open> Flush data cache. \<close> 
     Some (flush_data_cache state)
-  else if asi_int \<in> {20,21} then (* MMU diagnostic cache access. *)
-    None (* Not considered in this model. *)
-  else if asi_int = 24 then (* Flush TLB and cache in LEON3. *)
-    (* We don't consider TLB here. *)
+  else if asi_int \<in> {20,21} then \<comment> \<open> MMU diagnostic cache access. \<close> 
+    None \<comment> \<open> Not considered in this model. \<close> 
+  else if asi_int = 24 then \<comment> \<open> Flush TLB and cache in LEON3. \<close> 
+    \<comment> \<open> We don't consider TLB here. \<close> 
     Some (flush_cache_all state)
-  else if asi_int = 25 then (* MMU registers. *)
-    (* Treat MMU registers as memory addresses that are not in the main memory. *)
+  else if asi_int = 25 then \<comment> \<open> MMU registers. \<close> 
+    \<comment> \<open> Treat MMU registers as memory addresses that are not in the main memory. \<close> 
     let mmu_state' = mmu_reg_mod (mmu state) addr data_w32 in
     case mmu_state' of
     Some mmus \<Rightarrow> Some (state\<lparr>mmu := mmus\<rparr>)
     |None \<Rightarrow> None 
-  else if asi_int = 28 then (* MMU bypass. *)
-    (* Write to virtual address as physical address. 
-      Append 0000 in front of addr. *)
+  else if asi_int = 28 then \<comment> \<open> MMU bypass. \<close> 
+    \<comment> \<open> Write to virtual address as physical address. 
+      Append 0000 in front of addr. \<close> 
     Some (mem_mod_w32 asi (ucast addr) byte_mask data_w32 state)
-  else if asi_int = 29 then (* MMU diagnostic access. *)
-    None (* Not considered in this model. *)
-  else (* Not considered in this model. *)
+  else if asi_int = 29 then \<comment> \<open> MMU diagnostic access. \<close> 
+    None \<comment> \<open> Not considered in this model. \<close> 
+  else \<comment> \<open> Not considered in this model. \<close> 
     None
 "
 
@@ -883,11 +883,11 @@ where
   None \<Rightarrow> None
   | Some s1 \<Rightarrow> Some (store_barrier_pending_mod False s1)"
 
-text {* monad for sequential operations over the register representation*}
+text \<open>monad for sequential operations over the register representation\<close>
 type_synonym ('a,'e) sparc_state_monad = "(('a) sparc_state,'e) det_monad" 
 
-text {* Given a word32 value, a cpu register, 
-        write the value in the cpu register. *}
+text \<open>Given a word32 value, a cpu register, 
+        write the value in the cpu register.\<close>
 definition write_cpu :: "word32 \<Rightarrow> CPU_register \<Rightarrow> ('a,unit) sparc_state_monad"
 where "write_cpu w cr \<equiv>
   do
@@ -904,10 +904,10 @@ where "write_cpu_tt w \<equiv>
     return ()
   od"
 
-text {* Given a word32 value, a word4 window, a user register, 
+text \<open>Given a word32 value, a word4 window, a user register, 
         write the value in the user register. 
         N.B. CWP is a 5 bit value, but we only use the last 4 bits,
-        since there are only 16 windows. *}
+        since there are only 16 windows.\<close>
 definition write_reg :: "word32 \<Rightarrow> ('a::len0) word \<Rightarrow> user_reg_type \<Rightarrow> 
   ('a,unit) sparc_state_monad"
 where "write_reg w win ur \<equiv>
@@ -960,7 +960,7 @@ where
   (if fst x = 0 then x # (get_delayed_0 xs)
   else get_delayed_0 xs)"
 
-text {* Get a list of delayed-writes with delay 0.  *}
+text \<open>Get a list of delayed-writes with delay 0.\<close>
 definition get_delayed_write :: "delayed_write_pool \<Rightarrow> (int \<times> reg_type \<times> CPU_register) list"
 where
 "get_delayed_write dwp \<equiv> get_delayed_0 dwp"

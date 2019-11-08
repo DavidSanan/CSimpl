@@ -1,19 +1,19 @@
-(*
+\<comment>\<open>
  * Copyright 2016, NTU
  *
  * This software may be distributed and modified according to the terms of
  * the BSD 2-Clause license. Note that NO WARRANTY is provided.
  * See "LICENSE_BSD2.txt" for details.
  *
- * Author: Zhe Hou.
- *)
+ * Author: Zhe Hou. David Sanan
+ \<close>
 
-text {* Miscellaneous definitions. *}
+text \<open>Miscellaneous definitions.\<close>
 theory Misc
   imports Main 
 begin
   
-text {* Some utility functions and lemmas. *}
+text \<open>Some utility functions and lemmas.\<close>
 lemma set_eq: "(\<forall>x. (x \<in> s1) = (x \<in> s2)) \<Longrightarrow> s1 = s2"
   by blast  
   
@@ -24,7 +24,7 @@ lemma list_mem_range_rev: "\<exists>i. (0 \<le> i \<and> i < List.length l \<and
   List.member l e"
   by (meson List.member_def nth_mem)    
   
-text {* Test if x is before y in the list l. *}  
+text \<open>Test if x is before y in the list l.\<close>  
   
 definition list_before:: "'a \<Rightarrow> 'a list \<Rightarrow> 'a \<Rightarrow> bool" where
 "list_before x l y \<equiv> \<exists>i j. 0 \<le> i \<and> i < length l \<and> 0 \<le> j \<and> j < length l \<and> 
@@ -32,10 +32,10 @@ definition list_before:: "'a \<Rightarrow> 'a list \<Rightarrow> 'a \<Rightarrow
 
 value "{1::nat,2,3,4}"
 
-text {* A  version of list_before for code export. *}
+text \<open>A  version of list_before for code export.\<close>
 
-text {* Given a list l and a member e, return the sublist l' of l
-after the first occurrence of e. *}     
+text \<open>Given a list l and a member e, return the sublist l' of l
+after the first occurrence of e.\<close>     
 
 primrec sublist_after:: "'a \<Rightarrow> 'a list \<Rightarrow> 'a list" where
 "sublist_after e [] = []"
@@ -72,7 +72,7 @@ qed
 
     
 
-(*
+\<comment>\<open>
 lemma sublist_after_emp: "\<not> (List.member l x) \<Longrightarrow> sublist_after x l = []"
 proof (induction l)
   case Nil
@@ -166,7 +166,7 @@ qed
 lemma list_before2_extend: "list_before2 e1 l e2 \<Longrightarrow> list_before2 e1 (l@l') e2"
   unfolding list_before2_def
   by (simp add: sublist_after_extend2)    
-*)  
+\<close>  
   
 
 lemma list_before_extend: "list_before e1 l e2 \<Longrightarrow> list_before e1 (l@l') e2"  
@@ -244,35 +244,35 @@ lemma dist_elem_not_before: "List.member l e1 \<Longrightarrow> List.member l e2
   \<Longrightarrow> \<not> (list_before e1 l e2) \<Longrightarrow> list_before e2 l e1"   
   using list_elements_before by fastforce     
 
-text {* Define a list without repeating members. *}
+text \<open>Define a list without repeating members.\<close>
 
-(*
+\<comment>\<open>
 definition non_repeat_list:: "'a list \<Rightarrow> bool" where
 "non_repeat_list l \<equiv> 
   \<forall>i j. (0 \<le> i \<and> i < List.length l \<and> 0 \<le> j \<and> j < List.length l \<and> i \<noteq> j) \<longrightarrow> 
         (l!i \<noteq> l!j)"  
-*)
+\<close>
 
 definition non_repeat_list:: "'a list \<Rightarrow> bool" where
 "non_repeat_list l \<equiv> distinct l" 
 
-text {* Get the position of a member in a non-repeating list. *}
+text \<open>Get the position of a member in a non-repeating list.\<close>
 
 definition non_repeat_list_pos:: "'a \<Rightarrow> 'a list \<Rightarrow> nat" where
 "non_repeat_list_pos x l \<equiv> THE n. non_repeat_list l \<and> n < length l \<and> (l!n) = x"  
 
-text {* A new version of non_repeat_list_post that is used to code export. *}
+text \<open>A new version of non_repeat_list_post that is used to code export.\<close>
 
 primrec non_repeat_list_pos2:: "'a \<Rightarrow> 'a list \<Rightarrow> nat" where  
 "non_repeat_list_pos2 x [] = 0"  
 |"non_repeat_list_pos2 x (a#al) = (if x = a then 0 else 1 + (non_repeat_list_pos2 x al))" 
   
-(* Zhe: non_repeat_list_pos2 and non_repeat_list_pos are actually different when
+\<comment>\<open> Zhe: non_repeat_list_pos2 and non_repeat_list_pos are actually different when
 x is not in l! I'm not sure what value would non_repeat_list_pos return when
-x is not in l. *)  
+x is not in l. 
 lemma non_repeat_list_code_equal: "non_repeat_list_pos2 x l = non_repeat_list_pos x l"
 sorry   
-  
+  \<close>
 
 lemma non_repeat_list_emp: "non_repeat_list []"
   unfolding non_repeat_list_def
@@ -283,17 +283,17 @@ lemma non_repeat_list_pos_rel: "non_repeat_list l \<Longrightarrow> List.member 
   unfolding non_repeat_list_def list_before_def
   by (metis le_neq_implies_less list_mem_range not_le)
     
-(*    
+\<comment>\<open>    
   apply auto
   by (metis in_set_conv_nth member_def nat_neq_iff)
-*)
+\<close>
  
 lemma non_repeat_list_extend: "non_repeat_list l \<Longrightarrow> \<not> (List.member l x) \<Longrightarrow> 
  non_repeat_list (l@[x])"    
   using non_repeat_list_def 
   by (simp add: member_def non_repeat_list_def) 
 
-(*  
+\<comment>\<open>  
 proof (auto simp add: non_repeat_list_def)
   fix i :: nat and j :: nat
   assume a1: "\<not> List.member l x"
@@ -309,12 +309,12 @@ proof (auto simp add: non_repeat_list_def)
   then show False
     using f7 a5 a4 a2 a1 by (metis (no_types) less_Suc_eq nth_append nth_append_length)
 qed      
-*)
+\<close>
   
 lemma non_repeat_list_sublist_mem: "non_repeat_list (l1@[x]@l2) \<Longrightarrow> \<not> (List.member l1 x)"
   unfolding non_repeat_list_def
   by (simp add: in_set_member non_repeat_list_def)  
-(*    
+\<comment>\<open>    
 proof -
   assume "\<forall>i j. 0 \<le> i \<and> i < length (l1 @ [x] @ l2) \<and> 0 \<le> j \<and> j < length (l1 @ [x] @ l2) \<and> i \<noteq> j \<longrightarrow> (l1 @ [x] @ l2) ! i \<noteq> (l1 @ [x] @ l2) ! j"
   then have "distinct (l1 @ [x] @ l2)"
@@ -322,36 +322,36 @@ proof -
   then show ?thesis
   by (simp add: in_set_member)
 qed
-*)
+\<close>
   
 lemma non_repeat_list_pos_unique: "non_repeat_list l \<Longrightarrow> 
 0 \<le> i \<and> i < length l \<Longrightarrow> 0 \<le> j \<and> j < length l \<Longrightarrow> l!i = l!j \<Longrightarrow> i = j"  
   unfolding non_repeat_list_def
   by (simp add: nth_eq_iff_index_eq)
-(*    
+\<comment>\<open>    
   by auto
-*)
+\<close>
     
 lemma non_repeat_list_sublist: "non_repeat_list l \<Longrightarrow> l1@l2 = l \<Longrightarrow> non_repeat_list l1"
   unfolding non_repeat_list_def
   using distinct_append by blast
     
-(*  by (metis length_append nth_append trans_less_add1) *)
+\<comment>\<open>  by (metis length_append nth_append trans_less_add1) \<close>
     
 lemma non_repeat_list_before: "non_repeat_list l \<Longrightarrow> list_before e1 l e2 \<Longrightarrow>
   \<not>(list_before e2 l e1)"
   unfolding non_repeat_list_def list_before_def
   using nth_eq_iff_index_eq by fastforce          
-(*    
+\<comment>\<open>    
   apply auto
-  by (metis less_asym' less_trans) *)
+  by (metis less_asym' less_trans) \<close>
     
-text {* l1 is a sublist of l2. *}  
+text \<open>l1 is a sublist of l2.\<close>  
   
 definition is_sublist:: "'a list \<Rightarrow> 'a list \<Rightarrow> bool" where
 "is_sublist l1 l2 \<equiv> \<exists>l. l1@l = l2"  
   
-text {* A new version of is_sublist for code export. *}
+text \<open>A new version of is_sublist for code export.\<close>
   
 definition is_sublist2:: "'a list \<Rightarrow> 'a list \<Rightarrow> bool" where
 "is_sublist2 l1 l2 \<equiv> take (length l1) l2 = l1"  
@@ -390,11 +390,11 @@ lemma sublist_repeat: "is_sublist l1 l2 \<Longrightarrow> \<not> (non_repeat_lis
   unfolding is_sublist_def non_repeat_list_def
   apply auto
   done  
-(*  by (metis nth_append trans_less_add1)    *)
+\<comment>\<open>  by (metis nth_append trans_less_add1)    \<close>
     
-text {* Given an item and a list, return the sub-list that
+text \<open>Given an item and a list, return the sub-list that
 is before the item in the list. 
-If the item in not in the list, return []. *}
+If the item in not in the list, return [].\<close>
 
 primrec find_sub_list_before:: "'a \<Rightarrow> 'a list \<Rightarrow> 'a list \<Rightarrow> 'a list" where
 "find_sub_list_before e [] acc = []"

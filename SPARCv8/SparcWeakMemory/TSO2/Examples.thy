@@ -1,4 +1,4 @@
-(*
+\<comment>\<open>
  * Copyright 2016, NTU
  *
  * This software may be distributed and modified according to the terms of
@@ -6,91 +6,91 @@
  * See "LICENSE_BSD2.txt" for details.
  *
  * Author: Zhe Hou, David Sanan.
- *)
+ \<close>
 
-text {* Examples of SPARC TSO. *}
+text \<open>Examples of SPARC TSO.\<close>
 theory Examples
   imports Main Memory_Model 
 begin
 
-section {* Examples *}
+section \<open>Examples\<close>
   
-subsection{* Indirection Through Processors *}  
+subsection\<open>Indirection Through Processors\<close>  
   
-text {* Below are the Indirection Through Processors example in 
-Figure 46 of the SPARCv9 manual. *}  
+text \<open>Below are the Indirection Through Processors example in 
+Figure 46 of the SPARCv9 manual.\<close>  
 
-text {* We first define the instructions involved in this program. *}  
+text \<open>We first define the instructions involved in this program.\<close>  
   
 definition il0:: "instruction list" where
 "il0 \<equiv> [
-(logic_type ORs,[(Flag (word_of_int 1)), (* put 0 OR 1 = 1 in r4 *)
+(logic_type ORs,[(Flag (word_of_int 1)), \<comment>\<open> put 0 OR 1 = 1 in r4 \<close>
                        (W5 (word_of_int 0)),
                        (Simm13 (word_of_int 1)),
                        (W5 (word_of_int 4))]),
-(logic_type ORs,[(Flag (word_of_int 1)), (* put 0 OR 1 = 1 in r5 *)
+(logic_type ORs,[(Flag (word_of_int 1)), \<comment>\<open> put 0 OR 1 = 1 in r5 \<close>
                        (W5 (word_of_int 0)),
                        (Simm13 (word_of_int 1)),
                        (W5 (word_of_int 5))]),
-(load_store_type ST, [(Flag (word_of_int 0)), (W5 (word_of_int 0)), (* store the value in r5 (1) to mem[r4 (1)] *)
-  (W5 (word_of_int 4)), (W5 (word_of_int 5))]) (* That is, we assume address A = 1. *)
-]"  (* This block means: st #1 [1] *)
+(load_store_type ST, [(Flag (word_of_int 0)), (W5 (word_of_int 0)), \<comment>\<open> store the value in r5 (1) to mem[r4 (1)] \<close>
+  (W5 (word_of_int 4)), (W5 (word_of_int 5))]) \<comment>\<open> That is, we assume address A = 1. \<close>
+]"  \<comment>\<open> This block means: st #1 [1] \<close>
 
 definition il1:: "instruction list" where
 "il1 \<equiv> [
-(logic_type ORs,[(Flag (word_of_int 1)), (* put 0 OR 1 = 1 in r5*)
+(logic_type ORs,[(Flag (word_of_int 1)), \<comment>\<open> put 0 OR 1 = 1 in r5\<close>
                        (W5 (word_of_int 0)),
                        (Simm13 (word_of_int 1)),
                        (W5 (word_of_int 5))]),
-(logic_type ORs,[(Flag (word_of_int 1)), (* put 0 OR 2 = 2 in r4*)
+(logic_type ORs,[(Flag (word_of_int 1)), \<comment>\<open> put 0 OR 2 = 2 in r4\<close>
                        (W5 (word_of_int 0)),
                        (Simm13 (word_of_int 2)),
                        (W5 (word_of_int 4))]),
-(load_store_type ST, [(Flag (word_of_int 0)), (W5 (word_of_int 0)), (* store the value in r5 (1) to mem[r4 (2)] *)
-  (W5 (word_of_int 4)), (W5 (word_of_int 5))]) (* That is, we assume address B = 2. *)
-]"  (* This block means: st #1 [2]*)
+(load_store_type ST, [(Flag (word_of_int 0)), (W5 (word_of_int 0)), \<comment>\<open> store the value in r5 (1) to mem[r4 (2)] \<close>
+  (W5 (word_of_int 4)), (W5 (word_of_int 5))]) \<comment>\<open> That is, we assume address B = 2. \<close>
+]"  \<comment>\<open> This block means: st #1 [2]\<close>
 
 definition il2:: "instruction list" where
 "il2 \<equiv> [
-(logic_type ORs,[(Flag (word_of_int 1)), (* put 0 OR 2 = 2 in r4 *)
+(logic_type ORs,[(Flag (word_of_int 1)), \<comment>\<open> put 0 OR 2 = 2 in r4 \<close>
                        (W5 (word_of_int 0)),
                        (Simm13 (word_of_int 2)),
                        (W5 (word_of_int 4))]),
-(load_store_type LD, [(Flag (word_of_int 0)), (W5 (word_of_int 0)), (* load the value in mem[r4 (2)] to r1. *)
+(load_store_type LD, [(Flag (word_of_int 0)), (W5 (word_of_int 0)), \<comment>\<open> load the value in mem[r4 (2)] to r1. \<close>
   (W5 (word_of_int 4)), (W5 (word_of_int 1))]) 
-]" (* This block means: ld [2] %r1 *)
+]" \<comment>\<open> This block means: ld [2] %r1 \<close>
 
 definition il3:: "instruction list" where
 "il3 \<equiv> [
-(logic_type ORs,[(Flag (word_of_int 1)), (* put 0 OR 3 = 3 in r4 *)
+(logic_type ORs,[(Flag (word_of_int 1)), \<comment>\<open> put 0 OR 3 = 3 in r4 \<close>
                        (W5 (word_of_int 0)),
                        (Simm13 (word_of_int 3)),
                        (W5 (word_of_int 4))]),
-(load_store_type ST, [(Flag (word_of_int 0)), (W5 (word_of_int 0)), (* store the value in r1 (whatever the value is from previous computation) to mem[r4 (3)] *)
-  (W5 (word_of_int 4)), (W5 (word_of_int 1))]) (* That is, we assume address C = 3. *)
-]"  (* This block means: st %r1 [3] *)
+(load_store_type ST, [(Flag (word_of_int 0)), (W5 (word_of_int 0)), \<comment>\<open> store the value in r1 (whatever the value is from previous computation) to mem[r4 (3)] \<close>
+  (W5 (word_of_int 4)), (W5 (word_of_int 1))]) \<comment>\<open> That is, we assume address C = 3. \<close>
+]"  \<comment>\<open> This block means: st %r1 [3] \<close>
   
 definition il4:: "instruction list" where
 "il4 \<equiv> [
-(logic_type ORs,[(Flag (word_of_int 1)), (* put 0 OR 3 = 3 in r4 *)
+(logic_type ORs,[(Flag (word_of_int 1)), \<comment>\<open> put 0 OR 3 = 3 in r4 \<close>
                        (W5 (word_of_int 0)),
                        (Simm13 (word_of_int 3)),
                        (W5 (word_of_int 4))]),
-(load_store_type LD, [(Flag (word_of_int 0)), (W5 (word_of_int 0)), (* load the value in mem[r4 (3)] to r1. *)
+(load_store_type LD, [(Flag (word_of_int 0)), (W5 (word_of_int 0)), \<comment>\<open> load the value in mem[r4 (3)] to r1. \<close>
   (W5 (word_of_int 4)), (W5 (word_of_int 1))]) 
-]"  (* This block means: ld [3] %r1 *)
+]"  \<comment>\<open> This block means: ld [3] %r1 \<close>
 
 definition il5:: "instruction list" where
 "il5 \<equiv> [
-(logic_type ORs,[(Flag (word_of_int 1)), (* put 0 OR 1 = 1 in r4 *)
+(logic_type ORs,[(Flag (word_of_int 1)), \<comment>\<open> put 0 OR 1 = 1 in r4 \<close>
                        (W5 (word_of_int 0)),
                        (Simm13 (word_of_int 1)),
                        (W5 (word_of_int 4))]),
-(load_store_type LD, [(Flag (word_of_int 0)), (W5 (word_of_int 0)), (* load the value in mem[r4 (1)] to r2. *)
+(load_store_type LD, [(Flag (word_of_int 0)), (W5 (word_of_int 0)), \<comment>\<open> load the value in mem[r4 (1)] to r2. \<close>
   (W5 (word_of_int 4)), (W5 (word_of_int 2))]) 
-]"  (* This block means: ld [1] %r2 *)
+]"  \<comment>\<open> This block means: ld [1] %r2 \<close>
 
-text {* Then we group the instructions into blocks. *}
+text \<open>Then we group the instructions into blocks.\<close>
 
 definition pb0:: "program_block" where
 "pb0 \<equiv> \<lparr>insts = il0, op_proc = 1, atom_pair_id = None\<rparr>"
@@ -117,7 +117,7 @@ definition this_pbm:: "program_block_map" where
 definition this_po:: "program_order" where
 "this_po \<equiv> ((emp_program_order(1 := [0,1]))(2 := [2,3]))(3 := [4,5])"
 
-text {* Misc proofs. *}
+text \<open>Misc proofs.\<close>
   
 lemma type_op0_st: "type_of_mem_op_block (this_pbm 0) = st_block"
   unfolding this_pbm_def pb0_def il0_def type_of_mem_op_block_def
@@ -176,8 +176,8 @@ lemma op2_pos: "(non_repeat_list_pos 2 (this_po (proc_of_op 2 this_pbm))) = 0"
   unfolding non_repeat_list_pos_def non_repeat_list_def
   using less_Suc_eq_0_disj nth_Cons_Suc the_equality by auto 
     
-text {* The following lemma confirms Figure 46 in SPARCv9 manual that 
-memory operation 1 cannot be the first one to be executed. *}
+text \<open>The following lemma confirms Figure 46 in SPARCv9 manual that 
+memory operation 1 cannot be the first one to be executed.\<close>
 
 lemma op1_cannot_exe: 
   assumes a1: "exe_list = [valid_initial_exe this_po]"
@@ -200,10 +200,10 @@ proof (rule ccontr)
     by (simp add: member_rec(2)) 
 qed  
     
-text {* Next, we show a partial execution of the sequence 012345 from 
-the SPARCv9 manual. *}
+text \<open>Next, we show a partial execution of the sequence 012345 from 
+the SPARCv9 manual.\<close>
   
-text {* Below are lemmas about the execution of memory operation block 0. *}  
+text \<open>Below are lemmas about the execution of memory operation block 0.\<close>  
   
 lemma il0_0_exe: "(proc_exe (Suc 0) (logic_type ORs, [Flag 1, W5 0, Simm13 1, W5 4]) 0 None None
                  \<lparr>ctl_reg = emp_ctl_reg, gen_reg = emp_gen_reg, mem = emp_mem,
@@ -315,7 +315,7 @@ proof -
   from f2_1 f5 show ?thesis by auto
 qed
   
-text {* Below are lemmas about the execution of memory operation block 1. *}
+text \<open>Below are lemmas about the execution of memory operation block 1.\<close>
   
 lemma il1_0_exe: "(proc_exe (Suc 0) (logic_type ORs, [Flag 1, W5 0, Simm13 1, W5 5]) 
   (Suc 0) None None \<lparr>ctl_reg = emp_ctl_reg, gen_reg = (\<lambda>p r. 0)(Suc 0 := (\<lambda>r. 0)
@@ -434,7 +434,7 @@ proof -
   show ?thesis using f2 f5 by auto
 qed
   
-text {* Below are lemmas about the execution of memory operation block 2. *}  
+text \<open>Below are lemmas about the execution of memory operation block 2.\<close>  
 
 lemma op2_pre_exe: "(proc_exe_to_previous 2 this_po this_pbm 0  
 \<lparr>ctl_reg = emp_ctl_reg, gen_reg = (\<lambda>p r. 0)(Suc 0 := (\<lambda>r. 0)(5 := 1, 4 := 2)),
@@ -633,44 +633,44 @@ proof -
   then show ?thesis by auto
 qed  
   
-subsection {* Spin-lock with Compare and Swap. *}  
+subsection \<open>Spin-lock with Compare and Swap.\<close>  
   
 definition e2il_init:: "instruction list" where
 "e2il_init \<equiv> [
-(logic_type ORs,[(Flag (word_of_int 1)), (* put 0 OR 1 = 1 in r4 *)
+(logic_type ORs,[(Flag (word_of_int 1)), \<comment>\<open> put 0 OR 1 = 1 in r4 \<close>
                        (W5 (word_of_int 0)),
                        (Simm13 (word_of_int 1)),
                        (W5 (word_of_int 4))]),
-(load_store_type ST, [(Flag (word_of_int 0)), (W5 (word_of_int 0)), (* store the value in r0 to mem[r4 (1)] *)
-  (W5 (word_of_int 4)), (W5 (word_of_int 0))]) (* That is, we assume address lock = 1. *)
-]"  (* This block means: st #1 [1] *)  
+(load_store_type ST, [(Flag (word_of_int 0)), (W5 (word_of_int 0)), \<comment>\<open> store the value in r0 to mem[r4 (1)] \<close>
+  (W5 (word_of_int 4)), (W5 (word_of_int 0))]) \<comment>\<open> That is, we assume address lock = 1. \<close>
+]"  \<comment>\<open> This block means: st #1 [1] \<close>  
   
 definition e2il0:: "instruction list" where
 "e2il0 \<equiv> [
-(logic_type ORs,[(Flag (word_of_int 1)), (* put 0 OR 1 = 1 (ID of processor 1) in r16, which is l0 *)
+(logic_type ORs,[(Flag (word_of_int 1)), \<comment>\<open> put 0 OR 1 = 1 (ID of processor 1) in r16, which is l0 \<close>
                        (W5 (word_of_int 0)),
                        (Simm13 (word_of_int 1)),
                        (W5 (word_of_int 16))]),
-(logic_type ORs,[(Flag (word_of_int 1)), (* put 0 OR 1 = 1 (address of lock)  in r1. *)
+(logic_type ORs,[(Flag (word_of_int 1)), \<comment>\<open> put 0 OR 1 = 1 (address of lock)  in r1. \<close>
                        (W5 (word_of_int 0)),
                        (Simm13 (word_of_int 1)),
                        (W5 (word_of_int 1))]),
-(load_store_type CASA_LD, [(Flag (word_of_int 0)), (W5 (word_of_int 1)), (* if mem[r[r1]] = 0 then swap mem[r[r1]] with r[r16]. Otherwise r[r16] <- mem[r[r1]]. *)
-  (W5 (word_of_int 0)), (Asi (word_of_int 11)), (W5 (word_of_int 16))]) (* That is, we assume address lock = 1. *)
+(load_store_type CASA_LD, [(Flag (word_of_int 0)), (W5 (word_of_int 1)), \<comment>\<open> if mem[r[r1]] = 0 then swap mem[r[r1]] with r[r16]. Otherwise r[r16] <- mem[r[r1]]. \<close>
+  (W5 (word_of_int 0)), (Asi (word_of_int 11)), (W5 (word_of_int 16))]) \<comment>\<open> That is, we assume address lock = 1. \<close>
 ]"   
 
 definition e2il1:: "instruction list" where
-  "e2il1 \<equiv> [(load_store_type CASA_ST, [(Flag (word_of_int 0)), (W5 (word_of_int 1)), (* if mem[r[r1]] = 0 then swap mem[r[r1]] with r[r16]. Otherwise r[r16] <- mem[r[r1]]. *)
-  (W5 (word_of_int 0)), (Asi (word_of_int 11)), (W5 (word_of_int 16))]) (* That is, we assume address lock = 1. *)]"
+  "e2il1 \<equiv> [(load_store_type CASA_ST, [(Flag (word_of_int 0)), (W5 (word_of_int 1)), \<comment>\<open> if mem[r[r1]] = 0 then swap mem[r[r1]] with r[r16]. Otherwise r[r16] <- mem[r[r1]]. \<close>
+  (W5 (word_of_int 0)), (Asi (word_of_int 11)), (W5 (word_of_int 16))]) \<comment>\<open> That is, we assume address lock = 1. \<close>]"
   
 definition e2il2:: "instruction list" where
 "e2il2 \<equiv> [
 (logic_type ORcc,[(Flag (word_of_int 0)),
                         (W5 (word_of_int 0)),
                         (W5 (word_of_int 16)),
-                        (W5 (word_of_int 0))]), (* Compare if r[r16] = 0. Write condition codes. *)
+                        (W5 (word_of_int 0))]), \<comment>\<open> Compare if r[r16] = 0. Write condition codes. \<close>
 (bicc_type BE,[(Flag (word_of_int (get_a 0))),
-                (W22 (word_of_int (get_disp_imm22 28)))]), (* Branch to PC + 28 (out/critical region) if r[r16] != 0. *)
+                (W22 (word_of_int (get_disp_imm22 28)))]), \<comment>\<open> Branch to PC + 28 (out/critical region) if r[r16] != 0. \<close>
 (nop_type NOP,[])
 ]"    
   
@@ -679,15 +679,15 @@ definition e2il5:: "instruction list" where
 (logic_type ORcc,[(Flag (word_of_int 0)),
                         (W5 (word_of_int 0)),
                         (W5 (word_of_int 16)),
-                        (W5 (word_of_int 0))]), (* Compare if r[r16] = 0. Write condition codes. *)
+                        (W5 (word_of_int 0))]), \<comment>\<open> Compare if r[r16] = 0. Write condition codes. \<close>
 (bicc_type BNE,[(Flag (word_of_int (get_a 0))),
-                (W22 (word_of_int (get_disp_imm22 (-12))))]), (* Branch to loop if r[r16] != 0. *)
+                (W22 (word_of_int (get_disp_imm22 (-12))))]), \<comment>\<open> Branch to loop if r[r16] != 0. \<close>
 (nop_type NOP,[]),
-(logic_type ORs,[(Flag (word_of_int 1)), (* put 0 OR 1 = 1 (address of lock)  in r1. *)
+(logic_type ORs,[(Flag (word_of_int 1)), \<comment>\<open> put 0 OR 1 = 1 (address of lock)  in r1. \<close>
                        (W5 (word_of_int 0)),
                        (Simm13 (word_of_int 1)),
                        (W5 (word_of_int 1))]),
-(load_store_type LD, [(Flag (word_of_int 0)), (W5 (word_of_int 0)), (* load the value in mem[0 + r[r1]] to r16. *)
+(load_store_type LD, [(Flag (word_of_int 0)), (W5 (word_of_int 0)), \<comment>\<open> load the value in mem[0 + r[r1]] to r16. \<close>
   (W5 (word_of_int 1)), (W5 (word_of_int 16))])
 ]"  
   
@@ -1377,9 +1377,9 @@ proof -
     unfolding non_repeat_list_def
     apply auto 
     done  
-    (*  
+    \<comment>\<open>  
     by (metis less_2_cases less_antisym nth_Cons_0 nth_Cons_Suc numeral_1_eq_Suc_0 numeral_2_eq_2 numeral_eq_iff semiring_norm(85) zero_neq_numeral)  
-    *)      
+    \<close>      
   have f0_1: "list_before 4 [(4::nat),0,1] 1"
     unfolding list_before_def    
     apply auto

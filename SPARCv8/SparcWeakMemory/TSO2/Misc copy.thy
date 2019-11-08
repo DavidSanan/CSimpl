@@ -8,12 +8,12 @@
  * Author: Zhe Hou.
  *)
 
-text {* Miscellaneous definitions. *}
+text \<open>Miscellaneous definitions.\<close>
 theory Misc
   imports Main 
 begin
   
-text {* Some utility functions and lemmas. *}
+text \<open>Some utility functions and lemmas.\<close>
 
 lemma list_mem_range: "List.member l e \<Longrightarrow> \<exists>i. (0 \<le> i \<and> i < List.length l \<and> (l!i) = e)"
   by (meson in_set_conv_nth in_set_member not_le not_less0)  
@@ -22,7 +22,7 @@ lemma list_mem_range_rev: "\<exists>i. (0 \<le> i \<and> i < List.length l \<and
   List.member l e"
   by (meson List.member_def nth_mem)    
   
-text {* Test if x is before y in the list l. *}  
+text \<open>Test if x is before y in the list l.\<close>  
   
 definition list_before:: "'a \<Rightarrow> 'a list \<Rightarrow> 'a \<Rightarrow> bool" where
 "list_before x l y \<equiv> \<exists>i j. 0 \<le> i \<and> i < length l \<and> 0 \<le> j \<and> j < length l \<and> 
@@ -30,10 +30,10 @@ definition list_before:: "'a \<Rightarrow> 'a list \<Rightarrow> 'a \<Rightarrow
 
 value "{1::nat,2,3,4}"
 
-text {* A  version of list_before for code export. *}
+text \<open>A  version of list_before for code export.\<close>
 
-text {* Given a list l and a member e, return the sublist l' of l
-after the first occurrence of e. *}     
+text \<open>Given a list l and a member e, return the sublist l' of l
+after the first occurrence of e.\<close>     
 
 primrec sublist_after:: "'a \<Rightarrow> 'a list \<Rightarrow> 'a list" where
 "sublist_after e [] = []"
@@ -281,7 +281,7 @@ lemma dist_elem_not_before: "List.member l e1 \<Longrightarrow> List.member l e2
   \<Longrightarrow> \<not> (list_before e1 l e2) \<Longrightarrow> list_before e2 l e1"   
   using list_elements_before by fastforce     
 
-text {* Define a list without repeating members. *}
+text \<open>Define a list without repeating members.\<close>
 
 (*
 definition non_repeat_list:: "'a list \<Rightarrow> bool" where
@@ -293,12 +293,12 @@ definition non_repeat_list:: "'a list \<Rightarrow> bool" where
 definition non_repeat_list:: "'a list \<Rightarrow> bool" where
 "non_repeat_list l \<equiv> distinct l" 
 
-text {* Get the position of a member in a non-repeating list. *}
+text \<open>Get the position of a member in a non-repeating list.\<close>
 
 definition non_repeat_list_pos:: "'a \<Rightarrow> 'a list \<Rightarrow> nat" where
 "non_repeat_list_pos x l \<equiv> THE n. non_repeat_list l \<and> n < length l \<and> (l!n) = x"  
 
-text {* A new version of non_repeat_list_post that is used to code export. *}
+text \<open>A new version of non_repeat_list_post that is used to code export.\<close>
 
 primrec non_repeat_list_pos2:: "'a \<Rightarrow> 'a list \<Rightarrow> nat" where  
 "non_repeat_list_pos2 x [] = 0"  
@@ -382,12 +382,12 @@ lemma non_repeat_list_before: "non_repeat_list l \<Longrightarrow> list_before e
   apply auto
   by (metis less_asym' less_trans) *)
     
-text {* l1 is a sublist of l2. *}  
+text \<open>l1 is a sublist of l2.\<close>  
   
 definition is_sublist:: "'a list \<Rightarrow> 'a list \<Rightarrow> bool" where
 "is_sublist l1 l2 \<equiv> \<exists>l. l1@l = l2"  
   
-text {* A new version of is_sublist for code export. *}
+text \<open>A new version of is_sublist for code export.\<close>
   
 definition is_sublist2:: "'a list \<Rightarrow> 'a list \<Rightarrow> bool" where
 "is_sublist2 l1 l2 \<equiv> take (length l1) l2 = l1"  
@@ -428,9 +428,9 @@ lemma sublist_repeat: "is_sublist l1 l2 \<Longrightarrow> \<not> (non_repeat_lis
   done  
 (*  by (metis nth_append trans_less_add1)    *)
     
-text {* Given an item and a list, return the sub-list that
+text \<open>Given an item and a list, return the sub-list that
 is before the item in the list. 
-If the item in not in the list, return []. *}
+If the item in not in the list, return [].\<close>
 
 primrec find_sub_list_before:: "'a \<Rightarrow> 'a list \<Rightarrow> 'a list \<Rightarrow> 'a list" where
 "find_sub_list_before e [] acc = []"
@@ -447,7 +447,7 @@ lemma "distinct l \<Longrightarrow>
        z\<noteq>{} \<Longrightarrow>
        \<exists>x\<in>z. (\<forall>x'\<in>z. x'\<noteq>x \<longrightarrow> list_before x' l x) "
 
-text {* Equality for comprenhensive sets on list elements *}
+text \<open>Equality for comprenhensive sets on list elements\<close>
 
 definition set_list_P::"'a list \<Rightarrow> ('a \<Rightarrow> bool) \<Rightarrow> 'a set"
   where
