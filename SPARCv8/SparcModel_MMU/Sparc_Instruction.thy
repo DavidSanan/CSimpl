@@ -226,877 +226,877 @@ where "parse_instr_f3 w \<equiv>
                          (W5 (word_of_int rs2)),
                          (Asi (word_of_int asi)),
                          (W5 (word_of_int rd))])
-    else if op3 = uint(0b001010::word6) then (* LDSH *)
-      if flagi = 1 then (* Operant list is [i,rs1,simm13,rd] *)
+    else if op3 = uint(0b001010::word6) then  \<comment> \<open> LDSH \<close>
+      if flagi = 1 then  \<comment> \<open> Operant list is [i,rs1,simm13,rd] \<close>
          Inr (load_store_type LDSH,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-      else (* Operant list is [i,rs1,rs2,rd] *)
+      else  \<comment> \<open> Operant list is [i,rs1,rs2,rd] \<close>
          Inr (load_store_type LDSH,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b011010::word6) then (* LDSHA *) 
+    else if op3 = uint(0b011010::word6) then  \<comment> \<open> LDSHA \<close> 
        Inr (load_store_type LDSHA,[(Flag (word_of_int flagi)),
                          (W5 (word_of_int rs1)),
                          (W5 (word_of_int rs2)),
                          (Asi (word_of_int asi)),
                          (W5 (word_of_int rd))])
-    else if op3 = uint(0b000001::word6) then (* LDUB *)
-      if flagi = 1 then (* Operant list is [i,rs1,simm13,rd] *)
+    else if op3 = uint(0b000001::word6) then  \<comment> \<open> LDUB \<close>
+      if flagi = 1 then  \<comment> \<open> Operant list is [i,rs1,simm13,rd] \<close>
          Inr (load_store_type LDUB,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-      else (* Operant list is [i,rs1,rs2,rd] *)
+      else  \<comment> \<open> Operant list is [i,rs1,rs2,rd] \<close>
          Inr (load_store_type LDUB,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b010001::word6) then (* LDUBA *) 
+    else if op3 = uint(0b010001::word6) then  \<comment> \<open> LDUBA \<close> 
        Inr (load_store_type LDUBA,[(Flag (word_of_int flagi)),
                          (W5 (word_of_int rs1)),
                          (W5 (word_of_int rs2)),
                          (Asi (word_of_int asi)),
                          (W5 (word_of_int rd))])
-    else if op3 = uint(0b000010::word6) then (* LDUH *)
-      if flagi = 1 then (* Operant list is [i,rs1,simm13,rd] *)
+    else if op3 = uint(0b000010::word6) then  \<comment> \<open> LDUH \<close>
+      if flagi = 1 then  \<comment> \<open> Operant list is [i,rs1,simm13,rd] \<close>
          Inr (load_store_type LDUH,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-      else (* Operant list is [i,rs1,rs2,rd] *)
+      else  \<comment> \<open> Operant list is [i,rs1,rs2,rd] \<close>
          Inr (load_store_type LDUH,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b010010::word6) then (* LDUHA *) 
+    else if op3 = uint(0b010010::word6) then  \<comment> \<open> LDUHA \<close> 
        Inr (load_store_type LDUHA,[(Flag (word_of_int flagi)),
                          (W5 (word_of_int rs1)),
                          (W5 (word_of_int rs2)),
                          (Asi (word_of_int asi)),
                          (W5 (word_of_int rd))])
-    else if op3 = uint(0b000000::word6) then (* LD *)
-      if flagi = 1 then (* Operant list is [i,rs1,simm13,rd] *)
+    else if op3 = uint(0b000000::word6) then  \<comment> \<open> LD \<close>
+      if flagi = 1 then  \<comment> \<open> Operant list is [i,rs1,simm13,rd] \<close>
          Inr (load_store_type LD,[(Flag (word_of_int flagi)),
                       (W5 (word_of_int rs1)),
                       (Simm13 (word_of_int simm13)),
                       (W5 (word_of_int rd))])
-      else (* Operant list is [i,rs1,rs2,rd] *)
+      else  \<comment> \<open> Operant list is [i,rs1,rs2,rd] \<close>
          Inr (load_store_type LD,[(Flag (word_of_int flagi)),
                       (W5 (word_of_int rs1)),
                       (W5 (word_of_int rs2)),
                       (W5 (word_of_int rd))])
-    else if op3 = uint(0b010000::word6) then (* LDA *)
+    else if op3 = uint(0b010000::word6) then  \<comment> \<open> LDA \<close>
        Inr (load_store_type LDA,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (Asi (word_of_int asi)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b000011::word6) then (* LDD *)
-      if flagi = 1 then (* Operant list is [i,rs1,simm13,rd] *)
+    else if op3 = uint(0b000011::word6) then  \<comment> \<open> LDD \<close>
+      if flagi = 1 then  \<comment> \<open> Operant list is [i,rs1,simm13,rd] \<close>
          Inr (load_store_type LDD,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (Simm13 (word_of_int simm13)),
                        (W5 (word_of_int rd))])
-      else (* Operant list is [i,rs1,rs2,rd] *)
+      else  \<comment> \<open> Operant list is [i,rs1,rs2,rd] \<close>
          Inr (load_store_type LDD,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b010011::word6) then (* LDDA *) 
+    else if op3 = uint(0b010011::word6) then  \<comment> \<open> LDDA \<close> 
        Inr (load_store_type LDDA,[(Flag (word_of_int flagi)),
                          (W5 (word_of_int rs1)),
                          (W5 (word_of_int rs2)),
                          (Asi (word_of_int asi)),
                          (W5 (word_of_int rd))])
-    else if op3 = uint(0b001101::word6) then (* LDSTUB *)
-      if flagi = 1 then (* Operant list is [i,rs1,simm13,rd] *)
+    else if op3 = uint(0b001101::word6) then  \<comment> \<open> LDSTUB \<close>
+      if flagi = 1 then  \<comment> \<open> Operant list is [i,rs1,simm13,rd] \<close>
          Inr (load_store_type LDSTUB,[(Flag (word_of_int flagi)),
                       (W5 (word_of_int rs1)),
                       (Simm13 (word_of_int simm13)),
                       (W5 (word_of_int rd))])
-      else (* Operant list is [i,rs1,rs2,rd] *)
+      else  \<comment> \<open> Operant list is [i,rs1,rs2,rd] \<close>
          Inr (load_store_type LDSTUB,[(Flag (word_of_int flagi)),
                       (W5 (word_of_int rs1)),
                       (W5 (word_of_int rs2)),
                       (W5 (word_of_int rd))])
-    else if op3 = uint(0b011101::word6) then (* LDSTUBA *)
+    else if op3 = uint(0b011101::word6) then  \<comment> \<open> LDSTUBA \<close>
        Inr (load_store_type LDSTUBA,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (Asi (word_of_int asi)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b000101::word6) then (* STB *)
-      if flagi = 1 then (* Operant list is [i,rs1,simm13,rd] *)
+    else if op3 = uint(0b000101::word6) then  \<comment> \<open> STB \<close>
+      if flagi = 1 then  \<comment> \<open> Operant list is [i,rs1,simm13,rd] \<close>
          Inr (load_store_type STB,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (Simm13 (word_of_int simm13)),
                        (W5 (word_of_int rd))])
-      else (* Operant list is [i,rs1,rs2,rd] *)
+      else  \<comment> \<open> Operant list is [i,rs1,rs2,rd] \<close>
          Inr (load_store_type STB,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b010101::word6) then (* STBA *)
+    else if op3 = uint(0b010101::word6) then  \<comment> \<open> STBA \<close>
        Inr (load_store_type STBA,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (Asi (word_of_int asi)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b000110::word6) then (* STH *)
-      if flagi = 1 then (* Operant list is [i,rs1,simm13,rd] *)
+    else if op3 = uint(0b000110::word6) then  \<comment> \<open> STH \<close>
+      if flagi = 1 then  \<comment> \<open> Operant list is [i,rs1,simm13,rd] \<close>
          Inr (load_store_type STH,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (Simm13 (word_of_int simm13)),
                        (W5 (word_of_int rd))])
-      else (* Operant list is [i,rs1,rs2,rd] *)
+      else  \<comment> \<open> Operant list is [i,rs1,rs2,rd] \<close>
          Inr (load_store_type STH,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b010110::word6) then (* STHA *)
+    else if op3 = uint(0b010110::word6) then  \<comment> \<open> STHA \<close>
        Inr (load_store_type STHA,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (Asi (word_of_int asi)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b000100::word6) then (* ST *)
-      if flagi = 1 then (* Operant list is [i,rs1,simm13,rd] *)
+    else if op3 = uint(0b000100::word6) then  \<comment> \<open> ST \<close>
+      if flagi = 1 then  \<comment> \<open> Operant list is [i,rs1,simm13,rd] \<close>
          Inr (load_store_type ST,[(Flag (word_of_int flagi)),
                       (W5 (word_of_int rs1)),
                       (Simm13 (word_of_int simm13)),
                       (W5 (word_of_int rd))])
-      else (* Operant list is [i,rs1,rs2,rd] *)
+      else  \<comment> \<open> Operant list is [i,rs1,rs2,rd] \<close>
          Inr (load_store_type ST,[(Flag (word_of_int flagi)),
                       (W5 (word_of_int rs1)),
                       (W5 (word_of_int rs2)),
                       (W5 (word_of_int rd))])
-    else if op3 = uint(0b010100::word6) then (* STA *)
+    else if op3 = uint(0b010100::word6) then  \<comment> \<open> STA \<close>
        Inr (load_store_type STA,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (Asi (word_of_int asi)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b000111::word6) then (* STD *)
-      if flagi = 1 then (* Operant list is [i,rs1,simm13,rd] *)
+    else if op3 = uint(0b000111::word6) then  \<comment> \<open> STD \<close>
+      if flagi = 1 then  \<comment> \<open> Operant list is [i,rs1,simm13,rd] \<close>
          Inr (load_store_type STD,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (Simm13 (word_of_int simm13)),
                        (W5 (word_of_int rd))])
-      else (* Operant list is [i,rs1,rs2,rd] *)
+      else  \<comment> \<open> Operant list is [i,rs1,rs2,rd] \<close>
          Inr (load_store_type STD,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b010111::word6) then (* STDA *)
+    else if op3 = uint(0b010111::word6) then  \<comment> \<open> STDA \<close>
        Inr (load_store_type STDA,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (Asi (word_of_int asi)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b001111::word6) then (* SWAP *)
-      if flagi = 1 then (* Operant list is [i,rs1,simm13,rd] *)
+    else if op3 = uint(0b001111::word6) then  \<comment> \<open> SWAP \<close>
+      if flagi = 1 then  \<comment> \<open> Operant list is [i,rs1,simm13,rd] \<close>
          Inr (load_store_type SWAP,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (Simm13 (word_of_int simm13)),
                        (W5 (word_of_int rd))])
-      else (* Operant list is [i,rs1,rs2,rd] *)
+      else  \<comment> \<open> Operant list is [i,rs1,rs2,rd] \<close>
          Inr (load_store_type SWAP,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b011111::word6) then (* SWAPA *)
+    else if op3 = uint(0b011111::word6) then  \<comment> \<open> SWAPA \<close>
        Inr (load_store_type SWAPA,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (Asi (word_of_int asi)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b111100::word6) then (* CASA *)
+    else if op3 = uint(0b111100::word6) then  \<comment> \<open> CASA \<close>
        Inr (load_store_type CASA,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (Asi (word_of_int asi)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b111110::word6) then (* CASXA *)
+    else if op3 = uint(0b111110::word6) then  \<comment> \<open> CASXA \<close>
        Inr (load_store_type CASXA,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (Asi (word_of_int asi)),
                        (W5 (word_of_int rd))])
     else Inl [invalid_op3_f3_op11]
-  else if this_op = uint(0b10::word2) then (* Others *)
-    if op3 = uint(0b111000::word6) then (* JMPL *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+  else if this_op = uint(0b10::word2) then  \<comment> \<open> Others \<close>
+    if op3 = uint(0b111000::word6) then  \<comment> \<open> JMPL \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (ctrl_type JMPL,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (ctrl_type JMPL,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b111001::word6) then (* RETT *)
-      if flagi = 0 then (* return [i,rs1,rs2] *)
+    else if op3 = uint(0b111001::word6) then  \<comment> \<open> RETT \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2] \<close>
          Inr (ctrl_type RETT,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2))])
-      else (* return [i,rs1,simm13]*)
+      else  \<comment> \<open> return [i,rs1,simm13]\<close>
          Inr (ctrl_type RETT,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13))])
-    (* The following are Read and Write instructions, 
-       only return [rs1,rd] as operand. *)
-    else if op3 = uint(0b101000::word6) \<and> rs1 \<noteq> 0 then (* RDASR *)
-      if rs1 = uint(0b01111::word6) \<and> rd = 0 then (* STBAR is a special case of RDASR *)
+     \<comment> \<open> The following are Read and Write instructions, 
+       only return [rs1,rd] as operand. \<close>
+    else if op3 = uint(0b101000::word6) \<and> rs1 \<noteq> 0 then  \<comment> \<open> RDASR \<close>
+      if rs1 = uint(0b01111::word6) \<and> rd = 0 then  \<comment> \<open> STBAR is a special case of RDASR \<close>
         Inr (load_store_type STBAR,[])
       else Inr (sreg_type RDASR,[(W5 (word_of_int rs1)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b101000::word6) \<and> rs1 = 0 then (* RDY *)
+    else if op3 = uint(0b101000::word6) \<and> rs1 = 0 then  \<comment> \<open> RDY \<close>
        Inr (sreg_type RDY,[(W5 (word_of_int rs1)),
                      (W5 (word_of_int rd))])
-    else if op3 = uint(0b101001::word6) then (* RDPSR *)
+    else if op3 = uint(0b101001::word6) then  \<comment> \<open> RDPSR \<close>
        Inr (sreg_type RDPSR,[(W5 (word_of_int rs1)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b101010::word6) then (* RDWIM *)
+    else if op3 = uint(0b101010::word6) then  \<comment> \<open> RDWIM \<close>
        Inr (sreg_type RDWIM,[(W5 (word_of_int rs1)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b101011::word6) then (* RDTBR *)
+    else if op3 = uint(0b101011::word6) then  \<comment> \<open> RDTBR \<close>
        Inr (sreg_type RDTBR,[(W5 (word_of_int rs1)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b110000::word6) \<and> rd \<noteq> 0 then (* WRASR *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b110000::word6) \<and> rd \<noteq> 0 then  \<comment> \<open> WRASR \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (sreg_type WRASR,[(Flag (word_of_int flagi)),
                          (W5 (word_of_int rs1)),
                          (W5 (word_of_int rs2)),
                          (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd] *)
+      else  \<comment> \<open> return [i,rs1,simm13,rd] \<close>
          Inr (sreg_type WRASR,[(Flag (word_of_int flagi)),
                          (W5 (word_of_int rs1)),
                          (Simm13 (word_of_int simm13)),
                          (W5 (word_of_int rd))])
-    else if op3 = uint(0b110000::word6) \<and> rd = 0 then (* WRY *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b110000::word6) \<and> rd = 0 then  \<comment> \<open> WRY \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (sreg_type WRY,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd] *)
+      else  \<comment> \<open> return [i,rs1,simm13,rd] \<close>
          Inr (sreg_type WRY,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (Simm13 (word_of_int simm13)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b110001::word6) then (* WRPSR *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b110001::word6) then  \<comment> \<open> WRPSR \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (sreg_type WRPSR,[(Flag (word_of_int flagi)),
                          (W5 (word_of_int rs1)),
                          (W5 (word_of_int rs2)),
                          (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd] *)
+      else  \<comment> \<open> return [i,rs1,simm13,rd] \<close>
          Inr (sreg_type WRPSR,[(Flag (word_of_int flagi)),
                          (W5 (word_of_int rs1)),
                          (Simm13 (word_of_int simm13)),
                          (W5 (word_of_int rd))])
-    else if op3 = uint(0b110010::word6) then (* WRWIM *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b110010::word6) then  \<comment> \<open> WRWIM \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (sreg_type WRWIM,[(Flag (word_of_int flagi)),
                          (W5 (word_of_int rs1)),
                          (W5 (word_of_int rs2)),
                          (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd] *)
+      else  \<comment> \<open> return [i,rs1,simm13,rd] \<close>
          Inr (sreg_type WRWIM,[(Flag (word_of_int flagi)),
                          (W5 (word_of_int rs1)),
                          (Simm13 (word_of_int simm13)),
                          (W5 (word_of_int rd))])
-    else if op3 = uint(0b110011::word6) then (* WRTBR *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b110011::word6) then  \<comment> \<open> WRTBR \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (sreg_type WRTBR,[(Flag (word_of_int flagi)),
                          (W5 (word_of_int rs1)),
                          (W5 (word_of_int rs2)),
                          (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd] *)
+      else  \<comment> \<open> return [i,rs1,simm13,rd] \<close>
          Inr (sreg_type WRTBR,[(Flag (word_of_int flagi)),
                          (W5 (word_of_int rs1)),
                          (Simm13 (word_of_int simm13)),
                          (W5 (word_of_int rd))])
-    (* FLUSH instruction *)
-    else if op3 = uint(0b111011::word6) then (* FLUSH *)
-      if flagi = 0 then (* return [1,rs1,rs2] *)
+     \<comment> \<open> FLUSH instruction \<close>
+    else if op3 = uint(0b111011::word6) then  \<comment> \<open> FLUSH \<close>
+      if flagi = 0 then  \<comment> \<open> return [1,rs1,rs2] \<close>
          Inr (load_store_type FLUSH,[(Flag (word_of_int flagi)),
                          (W5 (word_of_int rs1)),
                          (W5 (word_of_int rs2))])
-      else (* return [i,rs1,simm13] *)
+      else  \<comment> \<open> return [i,rs1,simm13] \<close>
          Inr (load_store_type FLUSH,[(Flag (word_of_int flagi)),
                          (W5 (word_of_int rs1)),
                          (Simm13 (word_of_int simm13))])
-    (* The following are arithmetic instructions. *)
-    else if op3 = uint(0b000001::word6) then (* AND *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+     \<comment> \<open> The following are arithmetic instructions. \<close>
+    else if op3 = uint(0b000001::word6) then  \<comment> \<open> AND \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (logic_type ANDs,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (logic_type ANDs,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b010001::word6) then (* ANDcc *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b010001::word6) then  \<comment> \<open> ANDcc \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (logic_type ANDcc,[(Flag (word_of_int flagi)),
                          (W5 (word_of_int rs1)),
                          (W5 (word_of_int rs2)),
                          (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (logic_type ANDcc,[(Flag (word_of_int flagi)),
                          (W5 (word_of_int rs1)),
                          (Simm13 (word_of_int simm13)),
                          (W5 (word_of_int rd))])
-    else if op3 = uint(0b000101::word6) then (* ANDN *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b000101::word6) then  \<comment> \<open> ANDN \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (logic_type ANDN,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (logic_type ANDN,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b010101::word6) then (* ANDNcc *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b010101::word6) then  \<comment> \<open> ANDNcc \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (logic_type ANDNcc,[(Flag (word_of_int flagi)),
                           (W5 (word_of_int rs1)),
                           (W5 (word_of_int rs2)),
                           (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (logic_type ANDNcc,[(Flag (word_of_int flagi)),
                           (W5 (word_of_int rs1)),
                           (Simm13 (word_of_int simm13)),
                           (W5 (word_of_int rd))])
-    else if op3 = uint(0b000010::word6) then (* OR *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b000010::word6) then  \<comment> \<open> OR \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (logic_type ORs,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (logic_type ORs,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (Simm13 (word_of_int simm13)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b010010::word6) then (* ORcc *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b010010::word6) then  \<comment> \<open> ORcc \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (logic_type ORcc,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (logic_type ORcc,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b000110::word6) then (* ORN *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b000110::word6) then  \<comment> \<open> ORN \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (logic_type ORN,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (logic_type ORN,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (Simm13 (word_of_int simm13)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b010110::word6) then (* ORNcc *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b010110::word6) then  \<comment> \<open> ORNcc \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (logic_type ORNcc,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (logic_type ORNcc,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (Simm13 (word_of_int simm13)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b000011::word6) then (* XORs *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b000011::word6) then  \<comment> \<open> XORs \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (logic_type XORs,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (logic_type XORs,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b010011::word6) then (* XORcc *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b010011::word6) then  \<comment> \<open> XORcc \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (logic_type XORcc,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (logic_type XORcc,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (Simm13 (word_of_int simm13)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b000111::word6) then (* XNOR *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b000111::word6) then  \<comment> \<open> XNOR \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (logic_type XNOR,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (logic_type XNOR,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b010111::word6) then (* XNORcc *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b010111::word6) then  \<comment> \<open> XNORcc \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (logic_type XNORcc,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (logic_type XNORcc,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (Simm13 (word_of_int simm13)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b100101::word6) then (* SLL *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b100101::word6) then  \<comment> \<open> SLL \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (shift_type SLL,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (W5 (word_of_int rd))])
-      else (* return [i,rs1,shcnt,rd]*)
+      else  \<comment> \<open> return [i,rs1,shcnt,rd]\<close>
         let shcnt = rs2 in
          Inr (shift_type SLL,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int shcnt)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint (0b100110::word6) then (* SRL *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint (0b100110::word6) then  \<comment> \<open> SRL \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (shift_type SRL,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (W5 (word_of_int rd))])
-      else (* return [i,rs1,shcnt,rd]*)
+      else  \<comment> \<open> return [i,rs1,shcnt,rd]\<close>
         let shcnt = rs2 in
          Inr (shift_type SRL,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int shcnt)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b100111::word6) then (* SRA *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b100111::word6) then  \<comment> \<open> SRA \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (shift_type SRA,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (W5 (word_of_int rd))])
-      else (* return [i,rs1,shcnt,rd]*)
+      else  \<comment> \<open> return [i,rs1,shcnt,rd]\<close>
         let shcnt = rs2 in
          Inr (shift_type SRA,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int shcnt)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b000000::word6) then (* ADD *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b000000::word6) then  \<comment> \<open> ADD \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (arith_type ADD,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (arith_type ADD,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (Simm13 (word_of_int simm13)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b010000::word6) then (* ADDcc *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b010000::word6) then  \<comment> \<open> ADDcc \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (arith_type ADDcc,[(Flag (word_of_int flagi)),
                          (W5 (word_of_int rs1)),
                          (W5 (word_of_int rs2)),
                          (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (arith_type ADDcc,[(Flag (word_of_int flagi)),
                          (W5 (word_of_int rs1)),
                          (Simm13 (word_of_int simm13)),
                          (W5 (word_of_int rd))])
-    else if op3 = uint(0b001000::word6) then (* ADDX *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b001000::word6) then  \<comment> \<open> ADDX \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (arith_type ADDX,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (arith_type ADDX,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b011000::word6) then (* ADDXcc *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b011000::word6) then  \<comment> \<open> ADDXcc \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (arith_type ADDXcc,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (arith_type ADDXcc,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b100000::word6) then (* TADDcc *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b100000::word6) then  \<comment> \<open> TADDcc \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (arith_type TADDcc,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (arith_type TADDcc,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b100010::word6) then (* TADDccTV *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b100010::word6) then  \<comment> \<open> TADDccTV \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (arith_type TADDccTV,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (arith_type TADDccTV,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b000100::word6) then (* SUB *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b000100::word6) then  \<comment> \<open> SUB \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (arith_type SUB,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (W5 (word_of_int rs2)),
                        (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (arith_type SUB,[(Flag (word_of_int flagi)),
                        (W5 (word_of_int rs1)),
                        (Simm13 (word_of_int simm13)),
                        (W5 (word_of_int rd))])
-    else if op3 = uint(0b010100::word6) then (* SUBcc *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b010100::word6) then  \<comment> \<open> SUBcc \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (arith_type SUBcc,[(Flag (word_of_int flagi)),
                          (W5 (word_of_int rs1)),
                          (W5 (word_of_int rs2)),
                          (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (arith_type SUBcc,[(Flag (word_of_int flagi)),
                          (W5 (word_of_int rs1)),
                          (Simm13 (word_of_int simm13)),
                          (W5 (word_of_int rd))])
-    else if op3 = uint(0b001100::word6) then (* SUBX *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b001100::word6) then  \<comment> \<open> SUBX \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (arith_type SUBX,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (arith_type SUBX,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b011100::word6) then (* SUBXcc *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b011100::word6) then  \<comment> \<open> SUBXcc \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (arith_type SUBXcc,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (arith_type SUBXcc,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b100001::word6) then (* TSUBcc *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b100001::word6) then  \<comment> \<open> TSUBcc \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (arith_type TSUBcc,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (arith_type TSUBcc,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b100011::word6) then (* TSUBccTV *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b100011::word6) then  \<comment> \<open> TSUBccTV \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (arith_type TSUBccTV,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (arith_type TSUBccTV,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b100100::word6) then (* MULScc *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b100100::word6) then  \<comment> \<open> MULScc \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (arith_type MULScc,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (arith_type MULScc,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b001010::word6) then (* UMUL *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b001010::word6) then  \<comment> \<open> UMUL \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (arith_type UMUL,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (arith_type UMUL,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b011010::word6) then (* UMULcc *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b011010::word6) then  \<comment> \<open> UMULcc \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (arith_type UMULcc,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (arith_type UMULcc,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b001011::word6) then (* SMUL *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b001011::word6) then  \<comment> \<open> SMUL \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (arith_type SMUL,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (arith_type SMUL,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b011011::word6) then (* SMULcc*)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b011011::word6) then  \<comment> \<open> SMULcc\<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (arith_type SMULcc,[(Flag (word_of_int flagi)),
                           (W5 (word_of_int rs1)),
                           (W5 (word_of_int rs2)),
                           (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (arith_type SMULcc,[(Flag (word_of_int flagi)),
                           (W5 (word_of_int rs1)),
                           (Simm13 (word_of_int simm13)),
                           (W5 (word_of_int rd))])
-    else if op3 = uint(0b001110::word6) then (* UDIV *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b001110::word6) then  \<comment> \<open> UDIV \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (arith_type UDIV,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (arith_type UDIV,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b011110::word6) then (* UDIVcc *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b011110::word6) then  \<comment> \<open> UDIVcc \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (arith_type UDIVcc,[(Flag (word_of_int flagi)),
                           (W5 (word_of_int rs1)),
                           (W5 (word_of_int rs2)),
                           (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (arith_type UDIVcc,[(Flag (word_of_int flagi)),
                           (W5 (word_of_int rs1)),
                           (Simm13 (word_of_int simm13)),
                           (W5 (word_of_int rd))])
-    else if op3 = uint(0b001111::word6) then (* SDIV *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b001111::word6) then  \<comment> \<open> SDIV \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (arith_type SDIV,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (arith_type SDIV,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b011111::word6) then (* SDIVcc *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b011111::word6) then  \<comment> \<open> SDIVcc \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (arith_type SDIVcc,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (arith_type SDIVcc,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b111100::word6) then (* SAVE *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b111100::word6) then  \<comment> \<open> SAVE \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (ctrl_type SAVE,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (W5 (word_of_int rs2)),
                         (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (ctrl_type SAVE,[(Flag (word_of_int flagi)),
                         (W5 (word_of_int rs1)),
                         (Simm13 (word_of_int simm13)),
                         (W5 (word_of_int rd))])
-    else if op3 = uint(0b111101::word6) then (* RESTORE *)
-      if flagi = 0 then (* return [i,rs1,rs2,rd] *)
+    else if op3 = uint(0b111101::word6) then  \<comment> \<open> RESTORE \<close>
+      if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2,rd] \<close>
          Inr (ctrl_type RESTORE,[(Flag (word_of_int flagi)),
                            (W5 (word_of_int rs1)),
                            (W5 (word_of_int rs2)),
                            (W5 (word_of_int rd))])
-      else (* return [i,rs1,simm13,rd]*)
+      else  \<comment> \<open> return [i,rs1,simm13,rd]\<close>
          Inr (ctrl_type RESTORE,[(Flag (word_of_int flagi)),
                            (W5 (word_of_int rs1)),
                            (Simm13 (word_of_int simm13)),
                            (W5 (word_of_int rd))])
-    else if op3 = uint(0b111010::word6) then (* Ticc *)
+    else if op3 = uint(0b111010::word6) then  \<comment> \<open> Ticc \<close>
       let trap_cond = get_trap_cond w in
       let trap_imm7 = get_trap_imm7 w in
-      if trap_cond = uint(0b1000::word4) then (* TA *)
-        if flagi = 0 then (* return [i,rs1,rs2] *)
+      if trap_cond = uint(0b1000::word4) then  \<comment> \<open> TA \<close>
+        if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2] \<close>
           Inr (ticc_type TA,[(Flag (word_of_int flagi)),
                    (W5 (word_of_int rs1)),
                    (W5 (word_of_int rs2))])
-        else (* return [i,rs1,trap_imm7] *)
+        else  \<comment> \<open> return [i,rs1,trap_imm7] \<close>
           Inr (ticc_type TA,[(Flag (word_of_int flagi)),
                     (W5 (word_of_int rs1)),
                     (Imm7 (word_of_int trap_imm7))])
-      else if trap_cond = uint(0b0000::word4) then (* TN *)
-        if flagi = 0 then (* return [i,rs1,rs2] *)
+      else if trap_cond = uint(0b0000::word4) then  \<comment> \<open> TN \<close>
+        if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2] \<close>
           Inr (ticc_type TN,[(Flag (word_of_int flagi)),
                    (W5 (word_of_int rs1)),
                    (W5 (word_of_int rs2))])
-        else (* return [i,rs1,trap_imm7] *)
+        else  \<comment> \<open> return [i,rs1,trap_imm7] \<close>
           Inr (ticc_type TN,[(Flag (word_of_int flagi)),
                     (W5 (word_of_int rs1)),
                     (Imm7 (word_of_int trap_imm7))])
-      else if trap_cond = uint(0b1001::word4) then (* TNE *)
-        if flagi = 0 then (* return [i,rs1,rs2] *)
+      else if trap_cond = uint(0b1001::word4) then  \<comment> \<open> TNE \<close>
+        if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2] \<close>
           Inr (ticc_type TNE,[(Flag (word_of_int flagi)),
                    (W5 (word_of_int rs1)),
                    (W5 (word_of_int rs2))])
-        else (* return [i,rs1,trap_imm7] *)
+        else  \<comment> \<open> return [i,rs1,trap_imm7] \<close>
           Inr (ticc_type TNE,[(Flag (word_of_int flagi)),
                     (W5 (word_of_int rs1)),
                     (Imm7 (word_of_int trap_imm7))])
-      else if trap_cond = uint(0b0001::word4) then (* TE *)
-        if flagi = 0 then (* return [i,rs1,rs2] *)
+      else if trap_cond = uint(0b0001::word4) then  \<comment> \<open> TE \<close>
+        if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2] \<close>
           Inr (ticc_type TE,[(Flag (word_of_int flagi)),
                    (W5 (word_of_int rs1)),
                    (W5 (word_of_int rs2))])
-        else (* return [i,rs1,trap_imm7] *)
+        else  \<comment> \<open> return [i,rs1,trap_imm7] \<close>
           Inr (ticc_type TE,[(Flag (word_of_int flagi)),
                     (W5 (word_of_int rs1)),
                     (Imm7 (word_of_int trap_imm7))])
-      else if trap_cond = uint(0b1010::word4) then (* TG *)
-        if flagi = 0 then (* return [i,rs1,rs2] *)
+      else if trap_cond = uint(0b1010::word4) then  \<comment> \<open> TG \<close>
+        if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2] \<close>
           Inr (ticc_type TG,[(Flag (word_of_int flagi)),
                    (W5 (word_of_int rs1)),
                    (W5 (word_of_int rs2))])
-        else (* return [i,rs1,trap_imm7] *)
+        else  \<comment> \<open> return [i,rs1,trap_imm7] \<close>
           Inr (ticc_type TG,[(Flag (word_of_int flagi)),
                     (W5 (word_of_int rs1)),
                     (Imm7 (word_of_int trap_imm7))])
-      else if trap_cond = uint(0b0010::word4) then (* TLE *)
-        if flagi = 0 then (* return [i,rs1,rs2] *)
+      else if trap_cond = uint(0b0010::word4) then  \<comment> \<open> TLE \<close>
+        if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2] \<close>
           Inr (ticc_type TLE,[(Flag (word_of_int flagi)),
                    (W5 (word_of_int rs1)),
                    (W5 (word_of_int rs2))])
-        else (* return [i,rs1,trap_imm7] *)
+        else  \<comment> \<open> return [i,rs1,trap_imm7] \<close>
           Inr (ticc_type TLE,[(Flag (word_of_int flagi)),
                     (W5 (word_of_int rs1)),
                     (Imm7 (word_of_int trap_imm7))])
-      else if trap_cond = uint(0b1011::word4) then (* TGE *)
-        if flagi = 0 then (* return [i,rs1,rs2] *)
+      else if trap_cond = uint(0b1011::word4) then  \<comment> \<open> TGE \<close>
+        if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2] \<close>
           Inr (ticc_type TGE,[(Flag (word_of_int flagi)),
                    (W5 (word_of_int rs1)),
                    (W5 (word_of_int rs2))])
-        else (* return [i,rs1,trap_imm7] *)
+        else  \<comment> \<open> return [i,rs1,trap_imm7] \<close>
           Inr (ticc_type TGE,[(Flag (word_of_int flagi)),
                     (W5 (word_of_int rs1)),
                     (Imm7 (word_of_int trap_imm7))])
-      else if trap_cond = uint(0b0011::word4) then (* TL *)
-        if flagi = 0 then (* return [i,rs1,rs2] *)
+      else if trap_cond = uint(0b0011::word4) then  \<comment> \<open> TL \<close>
+        if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2] \<close>
           Inr (ticc_type TL,[(Flag (word_of_int flagi)),
                    (W5 (word_of_int rs1)),
                    (W5 (word_of_int rs2))])
-        else (* return [i,rs1,trap_imm7] *)
+        else  \<comment> \<open> return [i,rs1,trap_imm7] \<close>
           Inr (ticc_type TL,[(Flag (word_of_int flagi)),
                     (W5 (word_of_int rs1)),
                     (Imm7 (word_of_int trap_imm7))])
-      else if trap_cond = uint(0b1100::word4) then (* TGU *)
-        if flagi = 0 then (* return [i,rs1,rs2] *)
+      else if trap_cond = uint(0b1100::word4) then  \<comment> \<open> TGU \<close>
+        if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2] \<close>
           Inr (ticc_type TGU,[(Flag (word_of_int flagi)),
                    (W5 (word_of_int rs1)),
                    (W5 (word_of_int rs2))])
-        else (* return [i,rs1,trap_imm7] *)
+        else  \<comment> \<open> return [i,rs1,trap_imm7] \<close>
           Inr (ticc_type TGU,[(Flag (word_of_int flagi)),
                     (W5 (word_of_int rs1)),
                     (Imm7 (word_of_int trap_imm7))])
-      else if trap_cond = uint(0b0100::word4) then (* TLEU *)
-        if flagi = 0 then (* return [i,rs1,rs2] *)
+      else if trap_cond = uint(0b0100::word4) then  \<comment> \<open> TLEU \<close>
+        if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2] \<close>
           Inr (ticc_type TLEU,[(Flag (word_of_int flagi)),
                    (W5 (word_of_int rs1)),
                    (W5 (word_of_int rs2))])
-        else (* return [i,rs1,trap_imm7] *)
+        else  \<comment> \<open> return [i,rs1,trap_imm7] \<close>
           Inr (ticc_type TLEU,[(Flag (word_of_int flagi)),
                     (W5 (word_of_int rs1)),
                     (Imm7 (word_of_int trap_imm7))])
-      else if trap_cond = uint(0b1101::word4) then (* TCC *)
-        if flagi = 0 then (* return [i,rs1,rs2] *)
+      else if trap_cond = uint(0b1101::word4) then  \<comment> \<open> TCC \<close>
+        if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2] \<close>
           Inr (ticc_type TCC,[(Flag (word_of_int flagi)),
                    (W5 (word_of_int rs1)),
                    (W5 (word_of_int rs2))])
-        else (* return [i,rs1,trap_imm7] *)
+        else  \<comment> \<open> return [i,rs1,trap_imm7] \<close>
           Inr (ticc_type TCC,[(Flag (word_of_int flagi)),
                     (W5 (word_of_int rs1)),
                     (Imm7 (word_of_int trap_imm7))])
-      else if trap_cond = uint(0b0101::word4) then (* TCS *)
-        if flagi = 0 then (* return [i,rs1,rs2] *)
+      else if trap_cond = uint(0b0101::word4) then  \<comment> \<open> TCS \<close>
+        if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2] \<close>
           Inr (ticc_type TCS,[(Flag (word_of_int flagi)),
                    (W5 (word_of_int rs1)),
                    (W5 (word_of_int rs2))])
-        else (* return [i,rs1,trap_imm7] *)
+        else  \<comment> \<open> return [i,rs1,trap_imm7] \<close>
           Inr (ticc_type TCS,[(Flag (word_of_int flagi)),
                     (W5 (word_of_int rs1)),
                     (Imm7 (word_of_int trap_imm7))])
-      else if trap_cond = uint(0b1110::word4) then (* TPOS *)
-        if flagi = 0 then (* return [i,rs1,rs2] *)
+      else if trap_cond = uint(0b1110::word4) then  \<comment> \<open> TPOS \<close>
+        if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2] \<close>
           Inr (ticc_type TPOS,[(Flag (word_of_int flagi)),
                    (W5 (word_of_int rs1)),
                    (W5 (word_of_int rs2))])
-        else (* return [i,rs1,trap_imm7] *)
+        else  \<comment> \<open> return [i,rs1,trap_imm7] \<close>
           Inr (ticc_type TPOS,[(Flag (word_of_int flagi)),
                     (W5 (word_of_int rs1)),
                     (Imm7 (word_of_int trap_imm7))])
-      else if trap_cond = uint(0b0110::word4) then (* TNEG *)
-        if flagi = 0 then (* return [i,rs1,rs2] *)
+      else if trap_cond = uint(0b0110::word4) then  \<comment> \<open> TNEG \<close>
+        if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2] \<close>
           Inr (ticc_type TNEG,[(Flag (word_of_int flagi)),
                    (W5 (word_of_int rs1)),
                    (W5 (word_of_int rs2))])
-        else (* return [i,rs1,trap_imm7] *)
+        else  \<comment> \<open> return [i,rs1,trap_imm7] \<close>
           Inr (ticc_type TNEG,[(Flag (word_of_int flagi)),
                     (W5 (word_of_int rs1)),
                     (Imm7 (word_of_int trap_imm7))])
-      else if trap_cond = uint(0b1111::word4) then (* TVC *)
-        if flagi = 0 then (* return [i,rs1,rs2] *)
+      else if trap_cond = uint(0b1111::word4) then  \<comment> \<open> TVC \<close>
+        if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2] \<close>
           Inr (ticc_type TVC,[(Flag (word_of_int flagi)),
                    (W5 (word_of_int rs1)),
                    (W5 (word_of_int rs2))])
-        else (* return [i,rs1,trap_imm7] *)
+        else  \<comment> \<open> return [i,rs1,trap_imm7] \<close>
           Inr (ticc_type TVC,[(Flag (word_of_int flagi)),
                     (W5 (word_of_int rs1)),
                     (Imm7 (word_of_int trap_imm7))])
-      else if trap_cond = uint(0b0111::word4) then (* TVS *)
-        if flagi = 0 then (* return [i,rs1,rs2] *)
+      else if trap_cond = uint(0b0111::word4) then  \<comment> \<open> TVS \<close>
+        if flagi = 0 then  \<comment> \<open> return [i,rs1,rs2] \<close>
           Inr (ticc_type TVS,[(Flag (word_of_int flagi)),
                    (W5 (word_of_int rs1)),
                    (W5 (word_of_int rs2))])
-        else (* return [i,rs1,trap_imm7] *)
+        else  \<comment> \<open> return [i,rs1,trap_imm7] \<close>
           Inr (ticc_type TVS,[(Flag (word_of_int flagi)),
                     (W5 (word_of_int rs1)),
                     (Imm7 (word_of_int trap_imm7))])
@@ -1111,18 +1111,18 @@ text \<open>Read the word32 value from the Program Counter in the current state.
 definition fetch_instruction::"('a) sparc_state \<Rightarrow>
   (Exception list + word32)"
 where "fetch_instruction s \<equiv> 
-  (* pc_val is the 32-bit memory address of the instruction. *)
+   \<comment> \<open> pc_val is the 32-bit memory address of the instruction. \<close>
   let pc_val = cpu_reg_val PC s;
       psr_val = cpu_reg_val PSR s;
       s_val = get_S psr_val;
       asi = if s_val = 0 then word_of_int 8 else word_of_int 9
   in
-  (* Check if pc_val is aligned to 4-byte (32-bit) boundary. 
+   \<comment> \<open> Check if pc_val is aligned to 4-byte (32-bit) boundary. 
      That is, check if the least significant two bits of 
-     pc_val are 0s. *)
+     pc_val are 0s. \<close>
     if uint(bitAND (0b00000000000000000000000000000011) pc_val) = 0 then
-    (* Get the 32-bit value from the address of pc_val 
-       to the address of pc_val+3 *)
+     \<comment> \<open> Get the 32-bit value from the address of pc_val 
+       to the address of pc_val+3 \<close>
         let (mem_result,n_s) = memory_read asi pc_val s in
         case mem_result of 
          None \<Rightarrow> Inl [fetch_instruction_error]
@@ -1136,11 +1136,11 @@ definition decode_instruction::"word32 \<Rightarrow>
   Exception list + instruction"
 where "decode_instruction w \<equiv> 
   let this_op = get_op w in 
-  if this_op = uint(0b01::word2) then (* Instruction format 1 *)
+  if this_op = uint(0b01::word2) then  \<comment> \<open> Instruction format 1 \<close>
     parse_instr_f1 w
-  else if this_op = uint(0b00::word2) then (* Instruction format 2 *)
+  else if this_op = uint(0b00::word2) then  \<comment> \<open> Instruction format 2 \<close>
     parse_instr_f2 w
-  else (* op = 11 0r 10, instructionrett format 3 *)
+  else  \<comment> \<open> op = 11 0r 10, instructionrett format 3 \<close>
     parse_instr_f3 w
 "
 
@@ -1244,7 +1244,7 @@ where "branch_instr instr \<equiv>
         else
           return ()
       od
-    else (* icc_val = 0 *) 
+    else  \<comment> \<open> icc_val = 0 \<close> 
       do
         write_cpu (npc_val + 4) nPC;
         if flaga = 1 then
@@ -1413,8 +1413,8 @@ where "save_retore_sub1 result new_cwp rd \<equiv>
   do
   psr_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val PSR s));
   new_psr_val \<leftarrow> gets (\<lambda>s. (update_CWP new_cwp psr_val));
-  write_cpu new_psr_val PSR; (* Change CWP to the new window value. *)
-  write_reg result (ucast new_cwp) rd; (* Write result in rd of the new window. *)
+  write_cpu new_psr_val PSR;  \<comment> \<open> Change CWP to the new window value. \<close>
+  write_reg result (ucast new_cwp) rd;  \<comment> \<open> Write result in rd of the new window. \<close>
   return ()
   od"
 
@@ -1439,11 +1439,11 @@ where "save_restore_instr instr \<equiv>
           od
         else
           do
-            result \<leftarrow> gets (\<lambda>s. (get_addr op_list s)); (* operands are from the old window. *)            
+            result \<leftarrow> gets (\<lambda>s. (get_addr op_list s));  \<comment> \<open> operands are from the old window. \<close>            
             save_retore_sub1 result new_cwp rd
           od
       od
-    else (* instr_name = RESTORE *)
+    else  \<comment> \<open> instr_name = RESTORE \<close>
       do
         new_cwp \<leftarrow> gets (\<lambda>s. ((word_of_int (((uint curr_win) + 1) mod NWINDOWS)))::word5);
         if (get_WIM_bit (unat new_cwp) wim_val) \<noteq> 0 then 
@@ -1453,7 +1453,7 @@ where "save_restore_instr instr \<equiv>
           od
         else
           do
-            result \<leftarrow> gets (\<lambda>s. (get_addr op_list s)); (* operands are from the old window. *)
+            result \<leftarrow> gets (\<lambda>s. (get_addr op_list s));  \<comment> \<open> operands are from the old window. \<close>
             save_retore_sub1 result new_cwp rd
           od
       od
@@ -1472,8 +1472,8 @@ where "flush_instr instr \<equiv>
   let op_list = snd instr in
   do
     modify (\<lambda>s. (flush_cache_all s));
-(*    flush_cache_line(addr);*)
-(*    flush_Ibuf_and_pipeline(addr);*)
+ \<comment> \<open>    flush_cache_line(addr);\<close>
+ \<comment> \<open>    flush_Ibuf_and_pipeline(addr);\<close>
     return ()
   od"
 
@@ -1526,7 +1526,7 @@ where "read_state_reg_instr instr \<equiv>
           write_reg wim_val curr_win rd;
           return ()
         od
-      else (* Must be RDTBR. *)
+      else  \<comment> \<open> Must be RDTBR. \<close>
         do
           tbr_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val TBR s));
           write_reg tbr_val curr_win rd;
@@ -1583,7 +1583,7 @@ where "write_state_reg_instr instr \<equiv>
           return ()
         od
       else 
-        do (* ET and PIL appear to be written IMMEDIATELY w.r.t. interrupts. *)
+        do  \<comment> \<open> ET and PIL appear to be written IMMEDIATELY w.r.t. interrupts. \<close>
           pil_val \<leftarrow> gets (\<lambda>s. (get_PIL result));
           et_val \<leftarrow> gets (\<lambda>s. (get_ET result));
           new_psr_val \<leftarrow> gets (\<lambda>s. (update_PSR_et_pil et_val pil_val psr_val));
@@ -1598,19 +1598,19 @@ where "write_state_reg_instr instr \<equiv>
           return ()
         od
       else 
-        do (* Don't write bits corresponding to non-existent windows. *)
+        do  \<comment> \<open> Don't write bits corresponding to non-existent windows. \<close>
           result_f \<leftarrow> gets (\<lambda>s. ((result << nat (32 - NWINDOWS)) >> nat (32 - NWINDOWS)));
           modify (\<lambda>s. (delayed_pool_add (DELAYNUM, result_f, WIM) s));
           return ()
         od
-    else  (* Must be WRTBR *)
+    else   \<comment> \<open> Must be WRTBR \<close>
       if s_val = 0 then
         do
           raise_trap privileged_instruction;
           return ()
         od
       else 
-        do (* Only write the bits <31:12> of the result to TBR. *)
+        do  \<comment> \<open> Only write the bits <31:12> of the result to TBR. \<close>
           tbr_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val TBR s));
           tbr_val_11_0 \<leftarrow> gets (\<lambda>s. (bitAND tbr_val 0b00000000000000000000111111111111));
           result_tmp \<leftarrow> gets (\<lambda>s. (bitAND result 0b11111111111111111111000000000000));
@@ -1635,7 +1635,7 @@ where "logical_result instr_name rs1_val operand2 \<equiv>
                           bitOR rs1_val (bitNOT operand2)
                          else if instr_name \<in> {logic_type XORs,logic_type XORcc} then 
                           bitXOR rs1_val operand2
-                         else (* Must be XNOR or XNORcc *)
+                         else  \<comment> \<open> Must be XNOR or XNORcc \<close>
                           bitXOR rs1_val (bitNOT operand2)
 "
 
@@ -1768,7 +1768,7 @@ where "add_instr instr \<equiv>
     result \<leftarrow> gets (\<lambda>s. (if (instr_name = arith_type ADD) \<or> 
                             (instr_name = arith_type ADDcc) then
                           rs1_val + operand2
-                         else (* Must be ADDX or ADDXcc *) 
+                         else  \<comment> \<open> Must be ADDX or ADDXcc \<close> 
                           rs1_val + operand2 + (ucast c_val)));    
     write_reg result curr_win rd;
    add_instr_sub1 instr_name result rs1_val operand2
@@ -1824,7 +1824,7 @@ where "sub_instr instr \<equiv>
     result \<leftarrow> gets (\<lambda>s. (if (instr_name = arith_type SUB) \<or> 
                             (instr_name = arith_type SUBcc) then
                           rs1_val - operand2
-                         else (* Must be SUBX or SUBXcc *) 
+                         else  \<comment> \<open> Must be SUBX or SUBXcc \<close> 
                           rs1_val - operand2 - (ucast c_val)));   
     write_reg result curr_win rd;
     sub_instr_sub1 instr_name result rs1_val operand2
@@ -1866,10 +1866,10 @@ where "mul_instr instr \<equiv>
     result0 \<leftarrow> gets (\<lambda>s. (if instr_name \<in> {arith_type UMUL,arith_type UMULcc} then 
                             (word_of_int ((uint rs1_val) * 
                                           (uint operand2)))::word64
-                          else (* Must be SMUL or SMULcc *)
+                          else  \<comment> \<open> Must be SMUL or SMULcc \<close>
                             (word_of_int ((sint rs1_val) * 
                                           (sint operand2)))::word64));
-    (* whether to use ucast or scast does not matter below. *)    
+     \<comment> \<open> whether to use ucast or scast does not matter below. \<close>    
     write_cpu (ucast (result0 >> 32)) Y;    
     write_reg (ucast result0) curr_win rd;
     mul_instr_sub1 instr_name (ucast result0)
@@ -1881,19 +1881,19 @@ definition div_comp_temp_64bit :: "instruction \<Rightarrow> word64 \<Rightarrow
 where "div_comp_temp_64bit i y_rs1 operand2 \<equiv> 
   if ((fst i) = arith_type UDIV) \<or> ((fst i) = arith_type UDIVcc) then 
     (word_of_int ((uint y_rs1) div (uint operand2)))
-  else (* Must be SDIV or SDIVcc. *) 
-    (* Due to Isabelle's rounding method is not nearest to zero, 
-       we have to implement division in a different way. *)   
+  else  \<comment> \<open> Must be SDIV or SDIVcc. \<close> 
+     \<comment> \<open> Due to Isabelle's rounding method is not nearest to zero, 
+       we have to implement division in a different way. \<close>   
     if sgn  (sint y_rs1) \<noteq> sgn (sint operand2) then 
       word_of_int (- (\<bar>sint y_rs1\<bar> div \<bar>sint operand2\<bar>))
-    else (* sop1 < 0 \<and> sop2 < 0 *)
+    else  \<comment> \<open> sop1 < 0 \<and> sop2 < 0 \<close>
       (word_of_int (uint y_rs1 div uint operand2))"
 
 definition div_comp_temp_V :: "instruction \<Rightarrow> word32 \<Rightarrow> word33 \<Rightarrow> word1"
 where "div_comp_temp_V i w32 w33 \<equiv> 
   if ((fst i) = arith_type UDIV) \<or> ((fst i) = arith_type UDIVcc) then
     if w32 = 0 then 0 else 1
-  else (* Must be SDIV or SDIVcc. *) 
+  else  \<comment> \<open> Must be SDIV or SDIVcc. \<close> 
     if (w33 = 0) \<or> (w33 = (0b111111111111111111111111111111111::word33)) 
     then 0 else 1"
 
@@ -1937,7 +1937,7 @@ where "div_comp instr rs1 rd operand2 \<equiv>
     y_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val Y s));
     y_rs1 \<leftarrow> gets (\<lambda>s. ((word_cat y_val rs1_val)));
     temp_64bit \<leftarrow> gets (\<lambda>s. (div_comp_temp_64bit instr y_rs1 operand2));
-    (*result \<leftarrow>  gets (\<lambda>s. ((ucast temp_64bit)::word32));*)
+     \<comment> \<open>result \<leftarrow>  gets (\<lambda>s. ((ucast temp_64bit)::word32));\<close>
     temp_high32 \<leftarrow> gets (\<lambda>s. ((ucast (temp_64bit >> 32))));
     temp_high33 \<leftarrow> gets (\<lambda>s. ((ucast (temp_64bit >> 31))));
     temp_V \<leftarrow> gets (\<lambda>s. (div_comp_temp_V instr temp_high32 temp_high33));
@@ -1975,7 +1975,7 @@ where "ld_word0 instr data_word address \<equiv>
                  (ucast (data_word >> 16))::word8
                else if (uint ((ucast address)::word2)) = 2 then
                  (ucast (data_word >> 8))::word8
-               else (* Must be 3. *) 
+               else  \<comment> \<open> Must be 3. \<close> 
                  (ucast data_word)::word8
     in
     if (fst instr) = load_store_type LDSB \<or> (fst instr) = load_store_type LDSBA then
@@ -1987,14 +1987,14 @@ where "ld_word0 instr data_word address \<equiv>
        then  
     let halfword = if (uint ((ucast address)::word2)) = 0 then
                      (ucast (data_word >> 16))::word16
-                   else (* Must be 2. *) 
+                   else  \<comment> \<open> Must be 2. \<close> 
                      (ucast data_word)::word16
     in
     if (fst instr) = load_store_type LDSH \<or> (fst instr) = load_store_type LDSHA then
       sign_ext16 halfword
     else
       zero_ext16 halfword
-  else (* Must be LDD*) 
+  else  \<comment> \<open> Must be LDD\<close> 
     data_word
 "
 
@@ -2004,7 +2004,7 @@ where "ld_asi instr s_val \<equiv>
     load_store_type LDSB,load_store_type LDUB,load_store_type LDSH} then
     if s_val = 0 then (word_of_int 10)::asi_type
     else (word_of_int 11)::asi_type
-  else (* Must be LDA, LDUBA, LDSBA, LDSHA, LDUHA, or LDDA. *)
+  else  \<comment> \<open> Must be LDA, LDUBA, LDSBA, LDSHA, LDUHA, or LDDA. \<close>
     get_operand_asi ((snd instr)!3)
 "
 
@@ -2052,7 +2052,7 @@ where "load_sub3 instr curr_win rd asi address \<equiv>
         write_reg word0 curr_win rd;
         return ()
       od
-      else (* Must be LDD or LDDA *)
+      else  \<comment> \<open> Must be LDD or LDDA \<close>
         load_sub2 address asi rd curr_win word0
     od
   od"
@@ -2088,9 +2088,9 @@ where "load_instr instr \<equiv>
       flagi = get_operand_flag (op_list!0);
       rd = if instr_name \<in> {load_store_type LDUBA,load_store_type LDA,
         load_store_type LDSBA,load_store_type LDSHA,
-        load_store_type LDSHA,load_store_type LDDA} then (* rd is member 4 *)
+        load_store_type LDSHA,load_store_type LDDA} then  \<comment> \<open> rd is member 4 \<close>
             get_operand_w5 (op_list!4)
-           else (* rd is member 3*)      
+           else  \<comment> \<open> rd is member 3\<close>      
             get_operand_w5 (op_list!3)
   in  
   do
@@ -2120,7 +2120,7 @@ where "st_asi instr s_val \<equiv>
     load_store_type STH,load_store_type STB} then
     if s_val = 0 then (word_of_int 10)::asi_type
     else (word_of_int 11)::asi_type
-  else (* Must be STA, STBA, STHA, STDA. *)
+  else  \<comment> \<open> Must be STA, STBA, STHA, STDA. \<close>
     get_operand_asi ((snd instr)!3)
 "
 
@@ -2132,16 +2132,16 @@ where "st_byte_mask instr address \<equiv>
   else if (fst instr) \<in> {load_store_type STH,load_store_type STHA} then
     if ((ucast address)::word2) = 0 then
       (0b1100::word4)
-    else (* Must be 2 . *)
+    else  \<comment> \<open> Must be 2 . \<close>
       (0b0011::word4)
-  else (* Must be STB or STBA. *)
+  else  \<comment> \<open> Must be STB or STBA. \<close>
     if ((ucast address)::word2) = 0 then 
       (0b1000::word4)
     else if ((ucast address)::word2) = 1 then 
       (0b0100::word4)
     else if ((ucast address)::word2) = 2 then 
       (0b0010::word4)
-    else (* Must be 3. *)
+    else  \<comment> \<open> Must be 3. \<close>
       (0b0001::word4)
 "
 
@@ -2155,16 +2155,16 @@ where "st_data0 instr curr_win rd address s \<equiv>
   else if (fst instr) \<in> {load_store_type STH,load_store_type STHA} then
     if ((ucast address)::word2) = 0 then 
       (user_reg_val curr_win rd s) << 16
-    else (* Must be 2. *)
+    else  \<comment> \<open> Must be 2. \<close>
       user_reg_val curr_win rd s
-  else (* Must be STB or STBA. *)
+  else  \<comment> \<open> Must be STB or STBA. \<close>
     if ((ucast address)::word2) = 0 then 
        (user_reg_val curr_win rd s) << 24
     else if ((ucast address)::word2) = 1 then
        (user_reg_val curr_win rd s) << 16
     else if ((ucast address)::word2) = 2 then
         (user_reg_val curr_win rd s) << 8
-    else (* Must be 3. *) 
+    else  \<comment> \<open> Must be 3. \<close> 
         user_reg_val curr_win rd s
 "
 
@@ -2213,7 +2213,7 @@ where "store_sub1 instr rd s_val \<equiv>
     curr_win \<leftarrow> get_curr_win();
     address \<leftarrow> gets (\<lambda>s. (get_addr (snd instr) s));
     asi \<leftarrow> gets (\<lambda>s. (st_asi instr s_val));
-    (* The following code is intentionally long to match the definitions in SPARCv8. *)
+     \<comment> \<open> The following code is intentionally long to match the definitions in SPARCv8. \<close>
     if ((fst instr) = load_store_type STH \<or> (fst instr) = load_store_type STHA) 
        \<and> ((ucast address)::word1) \<noteq> 0 then
     do  
@@ -2244,9 +2244,9 @@ where "store_instr instr \<equiv>
       op_list = snd instr;
       flagi = get_operand_flag (op_list!0);
       rd = if instr_name \<in> {load_store_type STA,load_store_type STBA,
-            load_store_type STHA,load_store_type STDA} then (* rd is member 4 *)
+            load_store_type STHA,load_store_type STDA} then  \<comment> \<open> rd is member 4 \<close>
             get_operand_w5 (op_list!4)
-           else (* rd is member 3*)      
+           else  \<comment> \<open> rd is member 3\<close>      
             get_operand_w5 (op_list!3)
   in
   do   
@@ -2276,7 +2276,7 @@ where "ldst_asi instr s_val \<equiv>
   if (fst instr) \<in> {load_store_type LDSTUB} then
     if s_val = 0 then (word_of_int 10)::asi_type
     else (word_of_int 11)::asi_type
-  else (* Must be LDSTUBA. *)
+  else  \<comment> \<open> Must be LDSTUBA. \<close>
     get_operand_asi ((snd instr)!3)
 "
 
@@ -2288,7 +2288,7 @@ where "ldst_word0 instr data_word address \<equiv>
                  (ucast (data_word >> 16))::word8
                else if (uint ((ucast address)::word2)) = 2 then
                  (ucast (data_word >> 8))::word8
-               else (* Must be 3. *) 
+               else  \<comment> \<open> Must be 3. \<close> 
                  (ucast data_word)::word8
   in
   zero_ext8 byte
@@ -2302,7 +2302,7 @@ where "ldst_byte_mask instr address \<equiv>
       (0b0100::word4)
     else if ((ucast address)::word2) = 2 then 
       (0b0010::word4)
-    else (* Must be 3. *)
+    else  \<comment> \<open> Must be 3. \<close>
       (0b0001::word4)
 "
 
@@ -2313,14 +2313,14 @@ where "load_store_sub1 instr rd s_val \<equiv>
     curr_win \<leftarrow> get_curr_win();
     address \<leftarrow> gets (\<lambda>s. (get_addr (snd instr) s));
     asi \<leftarrow> gets (\<lambda>s. (ldst_asi instr s_val));
-    (* wait for locks to be lifted. *)
-    (* an implementation actually need only block when another LDSTUB or SWAP
-      is pending on the same byte in memory as the one addressed by this LDSTUB*)
-    (* Should wait when block_type = 1 \<or> block_word = 1 *)
-    (* until another processes write both to be 0. *)
-    (* We implement this as setting pc as npc when the instruction 
+     \<comment> \<open> wait for locks to be lifted. \<close>
+     \<comment> \<open> an implementation actually need only block when another LDSTUB or SWAP
+      is pending on the same byte in memory as the one addressed by this LDSTUB\<close>
+     \<comment> \<open> Should wait when block_type = 1 \<or> block_word = 1 \<close>
+     \<comment> \<open> until another processes write both to be 0. \<close>
+     \<comment> \<open> We implement this as setting pc as npc when the instruction 
       is blocked. This way, in the next iteration, we will still execution
-      the current instruction. *)
+      the current instruction. \<close>
     block_byte \<leftarrow> gets (\<lambda>s. (pb_block_ldst_byte_val address s));
     block_word \<leftarrow> gets (\<lambda>s. (pb_block_ldst_word_val address s));
     if block_byte \<or> block_word then 
@@ -2374,9 +2374,9 @@ where "load_store_instr instr \<equiv>
   let instr_name = fst instr;
       op_list = snd instr;
       flagi = get_operand_flag (op_list!0);
-      rd = if instr_name \<in> {load_store_type LDSTUBA} then (* rd is member 4 *)
+      rd = if instr_name \<in> {load_store_type LDSTUBA} then  \<comment> \<open> rd is member 4 \<close>
             get_operand_w5 (op_list!4)
-           else (* rd is member 3*)      
+           else  \<comment> \<open> rd is member 3\<close>      
             get_operand_w5 (op_list!3)
   in
   do
@@ -2404,14 +2404,14 @@ where "swap_sub1 instr rd s_val \<equiv>
     address \<leftarrow> gets (\<lambda>s. (get_addr (snd instr) s));
     asi \<leftarrow> gets (\<lambda>s. (ldst_asi instr s_val));    
     temp \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win rd s));
-    (* wait for locks to be lifted. *)
-    (* an implementation actually need only block when another LDSTUB or SWAP
-      is pending on the same byte in memory as the one addressed by this LDSTUB*)
-    (* Should wait when block_type = 1 \<or> block_word = 1 *)
-    (* until another processes write both to be 0. *)
-    (* We implement this as setting pc as npc when the instruction 
+     \<comment> \<open> wait for locks to be lifted. \<close>
+     \<comment> \<open> an implementation actually need only block when another LDSTUB or SWAP
+      is pending on the same byte in memory as the one addressed by this LDSTUB\<close>
+     \<comment> \<open> Should wait when block_type = 1 \<or> block_word = 1 \<close>
+     \<comment> \<open> until another processes write both to be 0. \<close>
+     \<comment> \<open> We implement this as setting pc as npc when the instruction 
       is blocked. This way, in the next iteration, we will still execution
-      the current instruction. *)
+      the current instruction. \<close>
     block_byte \<leftarrow> gets (\<lambda>s. (pb_block_ldst_byte_val address s));
     block_word \<leftarrow> gets (\<lambda>s. (pb_block_ldst_word_val address s));
     if block_byte \<or> block_word then 
@@ -2463,9 +2463,9 @@ where "swap_instr instr \<equiv>
   let instr_name = fst instr;
       op_list = snd instr;
       flagi = get_operand_flag (op_list!0);
-      rd = if instr_name \<in> {load_store_type SWAPA} then (* rd is member 4 *)
+      rd = if instr_name \<in> {load_store_type SWAPA} then  \<comment> \<open> rd is member 4 \<close>
             get_operand_w5 (op_list!4)
-           else (* rd is member 3*)      
+           else  \<comment> \<open> rd is member 3\<close>      
             get_operand_w5 (op_list!3)
   in
   do
@@ -2514,7 +2514,7 @@ where "comp_swap_sub2 address asi rs2 rd curr_win word0 \<equiv>
       rs2_val1 \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win (bitOR rs2 0b00001) s));
       rd_val0 \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win (bitAND rd 0b11110) s));
       rd_val1 \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win (bitOR rd 0b00001) s));
-      if word0 = rs2_val0 \<and> word1 = rs2_val1 then (* swap the values in address and rd *)
+      if word0 = rs2_val0 \<and> word1 = rs2_val1 then  \<comment> \<open> swap the values in address and rd \<close>
       do
         byte_mask \<leftarrow> gets (\<lambda>s. (0b1111::word4));
         result0 \<leftarrow> gets (\<lambda>s. (memory_write asi address byte_mask rd_val0 s));        
@@ -2547,7 +2547,7 @@ where "comp_swap_sub2 address asi rs2 rd curr_win word0 \<equiv>
           od
         od
       od  
-      else (* only write the values in address to rd *)
+      else  \<comment> \<open> only write the values in address to rd \<close>
       do
         write_reg word1 curr_win (bitOR rd 0b00001);
         if rd \<noteq> 0 then
@@ -2575,7 +2575,7 @@ definition comp_swap_sub1 :: "instruction \<Rightarrow> word5 \<Rightarrow> word
     od
     else
     do      
-      (* SPARCv9 manual says CASA and CASXA don't involve memory barrier semantics. *)
+       \<comment> \<open> SPARCv9 manual says CASA and CASXA don't involve memory barrier semantics. \<close>
       (result,new_state) \<leftarrow> gets (\<lambda>s. (memory_read asi address s));
       if result = None then
       do
@@ -2589,7 +2589,7 @@ definition comp_swap_sub1 :: "instruction \<Rightarrow> word5 \<Rightarrow> word
         rs2_val \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win rs2 s));
         rd_val \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win rd s)); 
         if (fst instr) = load_store_type CASA then
-          if word = rs2_val then (* swap the value in memory address and rd *)
+          if word = rs2_val then  \<comment> \<open> swap the value in memory address and rd \<close>
           do
             byte_mask \<leftarrow> gets (\<lambda>s. (0b1111::word4));
             result0 \<leftarrow> gets (\<lambda>s. (memory_write asi address byte_mask rd_val s));
@@ -2611,7 +2611,7 @@ definition comp_swap_sub1 :: "instruction \<Rightarrow> word5 \<Rightarrow> word
                 return ()
             od
           od
-          else (* only write the value in memory address to rd *)
+          else  \<comment> \<open> only write the value in memory address to rd \<close>
             if rd \<noteq> 0 then 
             do
               write_reg word curr_win rd;
@@ -2619,7 +2619,7 @@ definition comp_swap_sub1 :: "instruction \<Rightarrow> word5 \<Rightarrow> word
             od
             else 
               return () 
-        else (* CASXA *)
+        else  \<comment> \<open> CASXA \<close>
           comp_swap_sub2 address asi rs2 rd curr_win word 
       od
     od
@@ -2639,13 +2639,13 @@ where "comp_swap_instr instr \<equiv>
     psr_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val PSR s));
     s_val \<leftarrow> gets (\<lambda>s. (get_S psr_val));
     asi \<leftarrow> gets (\<lambda>s. (ldst_asi instr s_val)); 
-    if asi \<noteq> 10 \<and> s_val = 0 then (* We require that if the instruction is executed in user mode, the ASI must be 10/0xA (user data). *)
+    if asi \<noteq> 10 \<and> s_val = 0 then  \<comment> \<open> We require that if the instruction is executed in user mode, the ASI must be 10/0xA (user data). \<close>
       do
         raise_trap privileged_instruction;
         return ()
       od
-    else if flagi = 1 then (* SPARCv9 uses ASI register when i = 1. There are no ASI registers 
-    for SPARCv8 processors, so we forbid this case. *)
+    else if flagi = 1 then  \<comment> \<open> SPARCv9 uses ASI register when i = 1. There are no ASI registers 
+    for SPARCv8 processors, so we forbid this case. \<close>
       do
         raise_trap illegal_instruction;
         return ()
@@ -2910,7 +2910,7 @@ where "ticc_instr instr \<equiv>
         modify (\<lambda>s. (ticc_trap_type_mod trap_number7 s)); 
         return ()
       od
-    else (* icc_val = 0 *) 
+    else  \<comment> \<open> icc_val = 0 \<close> 
       do
         write_cpu npc_val PC;
         write_cpu (npc_val + 4) nPC;

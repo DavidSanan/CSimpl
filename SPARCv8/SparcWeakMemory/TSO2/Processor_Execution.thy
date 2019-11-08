@@ -155,7 +155,7 @@ primrec seq_proc_blk_exe_except_last:: "proc \<Rightarrow> program_order \<Right
   let next_pos = proc_exe_pos s p in
   if next_pos < (List.length (po p)) then 
     let opid = List.nth (po p) next_pos in
-    if n = 0 then (* The last block. Don't execute the last instruction. *)
+    if n = 0 then \<comment> \<open> The last block. Don't execute the last instruction. \<close>
       seq_proc_blk_exe p po pbm n a v (seq_proc_exe p (butlast (insts (pbm opid))) opid a v s)
     else
       seq_proc_blk_exe p po pbm n a v (next_proc_op_pos_mod p (Suc next_pos) 

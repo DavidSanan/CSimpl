@@ -189,7 +189,7 @@ where
 definition get_S :: "word32 \<Rightarrow> word1"
 where
 "get_S psr \<equiv> 
-(*  ucast ((bitAND psr 0b00000000000000000000000010000000) >> 7) *)
+\<comment> \<open> ucast ((bitAND psr 0b00000000000000000000000010000000) >> 7) \<close>
   if (bitAND psr (0b00000000000000000000000010000000::word32)) = 0 then 0
   else 1
 "
@@ -776,15 +776,15 @@ reset
 |Annul
 
 datatype Exception =
-(* The following are processor states that are not in the instruction model,
+\<comment> \<open> The following are processor states that are not in the instruction model,
    but we MAY want to deal with these from hardware perspective. 
 |execute_mode
 |reset_mode
-|error_mode*)
-(* The following are self-defined exceptions. *)
+|error_mode \<close>
+\<comment> \<open> The following are self-defined exceptions. \<close>
 invalid_cond_f2
 |invalid_op2_f2
-|illegal_instruction2 (* when i = 0 for load/store not from alternate space *)
+|illegal_instruction2 \<comment> \<open>when i = 0 for load/store not from alternate space \<close>
 |invalid_op3_f3_op11
 |case_impossible
 |invalid_op3_f3_op10

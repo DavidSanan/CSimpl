@@ -1,4 +1,4 @@
-(*
+\<comment>\<open>
  * Copyright 2016, NTU
  *
  * This software may be distributed and modified according to the terms of
@@ -6,7 +6,7 @@
  * See "LICENSE_BSD2.txt" for details.
  *
  * Author: Zhe Hou, David Sanan.
- *)
+ \<close>
 
 text \<open>SPARC instruction model\<close>
 text \<open>This file takes the instructions represented as monads in Sparc\_Instructions  
@@ -279,11 +279,11 @@ shows "\<lbrace> (\<lambda>\<sigma>. ( fst instr \<noteq> ctrl_type SAVE \<and>
    apply (wp add: raisetrap_wp  get_curr_win_wp save_retore_sub1_wp)
    by (auto simp add: cpu_reg_val_def CWP'_def CWP_def) 
    
-(* definition flush_cache_line :: "word32 \<Rightarrow> ('a,unit) sparc_state_monad"
+\<comment>\<open> definition flush_cache_line :: "word32 \<Rightarrow> ('a,unit) sparc_state_monad"
 where "flush_cache_line \<equiv> undefined"
 
 definition flush_Ibuf_and_pipeline :: "word32 \<Rightarrow> ('a,unit) sparc_state_monad"
-where "flush_Ibuf_and_pipeline \<equiv> undefined" *)
+where "flush_Ibuf_and_pipeline \<equiv> undefined" \<close>
 
 text \<open>Operational semantics for FLUSH. 
         Flush the all the caches.\<close>
@@ -2731,7 +2731,13 @@ unfolding  new_psr_def op2_def get_operand2_def rd_def flag_def rs1_def CWP_def 
             div_instr_def  div_write_new_val_def  cpu_reg_val_def    div_comp_temp_V_def  div_comp_result_def
   apply (wp add: div_comp_sdivcc_div_y_1_eq_sign_wp write_reg_wp get_curr_win_wp write_cpu_wp raisetrap_wp)   
   by  (auto simp add: cpu_reg_val_def uint_0_iff)
-
+\<comment>\<open>Semantics for memory access instructions models the MMU, making difficult to 
+reason about them. We need an abstraction of the MMU to be able to provide rules for these 
+instructions.
+  An option can be to distinguish between memory operations modifying the mmu area, which will 
+be straightforward, and those modifying the mmu area, which will require to change
+the abstracted MMU
+\<close>
 definition ld_word0 :: "instruction \<Rightarrow> word32 \<Rightarrow> virtua_address \<Rightarrow>  word32"
 where "ld_word0 instr data_word address \<equiv>
   if (fst instr) \<in> {load_store_type LDSB,load_store_type LDUB,
@@ -2742,7 +2748,7 @@ where "ld_word0 instr data_word address \<equiv>
                  (ucast (data_word >> 16))::word8
                else if (uint ((ucast address)::word2)) = 2 then
                  (ucast (data_word >> 8))::word8
-               else (* Must be 3. *) 
+               else \<comment>\<open> Must be 3. \<close> 
                  (ucast data_word)::word8
     in
     if (fst instr) = load_store_type LDSB \<or> (fst instr) = load_store_type LDSBA then
@@ -2754,14 +2760,14 @@ where "ld_word0 instr data_word address \<equiv>
        then  
     let halfword = if (uint ((ucast address)::word2)) = 0 then
                      (ucast (data_word >> 16))::word16
-                   else (* Must be 2. *) 
+                   else \<comment>\<open> Must be 2. \<close> 
                      (ucast data_word)::word16
     in
     if (fst instr) = load_store_type LDSH \<or> (fst instr) = load_store_type LDSHA then
       sign_ext16 halfword
     else
       zero_ext16 halfword
-  else (* Must be LDD*) 
+  else \<comment>\<open> Must be LDD\<close> 
     data_word
 "
 
@@ -2771,7 +2777,7 @@ where "ld_asi instr s_val \<equiv>
     load_store_type LDSB,load_store_type LDUB,load_store_type LDSH} then
     if s_val = 0 then (word_of_int 10)::asi_type
     else (word_of_int 11)::asi_type
-  else (* Must be LDA, LDUBA, LDSBA, LDSHA, LDUHA, or LDDA. *)
+  else \<comment>\<open> Must be LDA, LDUBA, LDSBA, LDSHA, LDUHA, or LDDA. \<close>
     get_operand_asi ((snd instr)!3)
 "
 
@@ -2819,7 +2825,7 @@ where "load_sub3 instr curr_win rd asi address \<equiv>
         write_reg word0 curr_win rd;
         return ()
       od
-      else (* Must be LDD or LDDA *)
+      else \<comment>\<open> Must be LDD or LDDA \<close>
         load_sub2 address asi rd curr_win word0
     od
   od"
@@ -2855,9 +2861,9 @@ where "load_instr instr \<equiv>
       flagi = get_operand_flag (op_list!0);
       rd = if instr_name \<in> {load_store_type LDUBA,load_store_type LDA,
         load_store_type LDSBA,load_store_type LDSHA,
-        load_store_type LDSHA,load_store_type LDDA} then (* rd is member 4 *)
+        load_store_type LDSHA,load_store_type LDDA} then \<comment>\<open> rd is member 4 \<close>
             get_operand_w5 (op_list!4)
-           else (* rd is member 3*)      
+           else \<comment>\<open> rd is member 3\<close>      
             get_operand_w5 (op_list!3)
   in  
   do
@@ -2887,7 +2893,7 @@ where "st_asi instr s_val \<equiv>
     load_store_type STH,load_store_type STB} then
     if s_val = 0 then (word_of_int 10)::asi_type
     else (word_of_int 11)::asi_type
-  else (* Must be STA, STBA, STHA, STDA. *)
+  else \<comment>\<open> Must be STA, STBA, STHA, STDA. \<close>
     get_operand_asi ((snd instr)!3)
 "
 
@@ -2899,16 +2905,16 @@ where "st_byte_mask instr address \<equiv>
   else if (fst instr) \<in> {load_store_type STH,load_store_type STHA} then
     if ((ucast address)::word2) = 0 then
       (0b1100::word4)
-    else (* Must be 2 . *)
+    else \<comment>\<open> Must be 2 . \<close>
       (0b0011::word4)
-  else (* Must be STB or STBA. *)
+  else \<comment>\<open> Must be STB or STBA. \<close>
     if ((ucast address)::word2) = 0 then 
       (0b1000::word4)
     else if ((ucast address)::word2) = 1 then 
       (0b0100::word4)
     else if ((ucast address)::word2) = 2 then 
       (0b0010::word4)
-    else (* Must be 3. *)
+    else \<comment>\<open> Must be 3. \<close>
       (0b0001::word4)
 "
 
@@ -2922,16 +2928,16 @@ where "st_data0 instr curr_win rd address s \<equiv>
   else if (fst instr) \<in> {load_store_type STH,load_store_type STHA} then
     if ((ucast address)::word2) = 0 then 
       (user_reg_val curr_win rd s) << 16
-    else (* Must be 2. *)
+    else \<comment>\<open> Must be 2. \<close>
       user_reg_val curr_win rd s
-  else (* Must be STB or STBA. *)
+  else \<comment>\<open> Must be STB or STBA. \<close>
     if ((ucast address)::word2) = 0 then 
        (user_reg_val curr_win rd s) << 24
     else if ((ucast address)::word2) = 1 then
        (user_reg_val curr_win rd s) << 16
     else if ((ucast address)::word2) = 2 then
         (user_reg_val curr_win rd s) << 8
-    else (* Must be 3. *) 
+    else \<comment>\<open> Must be 3. \<close> 
         user_reg_val curr_win rd s
 "
 
@@ -2980,7 +2986,7 @@ where "store_sub1 instr rd s_val \<equiv>
     curr_win \<leftarrow> get_curr_win();
     address \<leftarrow> gets (\<lambda>s. (get_addr (snd instr) s));
     asi \<leftarrow> gets (\<lambda>s. (st_asi instr s_val));
-    (* The following code is intentionally long to match the definitions in SPARCv8. *)
+    \<comment>\<open> The following code is intentionally long to match the definitions in SPARCv8. \<close>
     if ((fst instr) = load_store_type STH \<or> (fst instr) = load_store_type STHA) 
        \<and> ((ucast address)::word1) \<noteq> 0 then
     do  
@@ -3011,9 +3017,9 @@ where "store_instr instr \<equiv>
       op_list = snd instr;
       flagi = get_operand_flag (op_list!0);
       rd = if instr_name \<in> {load_store_type STA,load_store_type STBA,
-            load_store_type STHA,load_store_type STDA} then (* rd is member 4 *)
+            load_store_type STHA,load_store_type STDA} then \<comment>\<open> rd is member 4 \<close>
             get_operand_w5 (op_list!4)
-           else (* rd is member 3*)      
+           else \<comment>\<open> rd is member 3\<close>      
             get_operand_w5 (op_list!3)
   in
   do   
@@ -3043,7 +3049,7 @@ where "ldst_asi instr s_val \<equiv>
   if (fst instr) \<in> {load_store_type LDSTUB} then
     if s_val = 0 then (word_of_int 10)::asi_type
     else (word_of_int 11)::asi_type
-  else (* Must be LDSTUBA. *)
+  else \<comment>\<open> Must be LDSTUBA. \<close>
     get_operand_asi ((snd instr)!3)
 "
 
@@ -3055,7 +3061,7 @@ where "ldst_word0 instr data_word address \<equiv>
                  (ucast (data_word >> 16))::word8
                else if (uint ((ucast address)::word2)) = 2 then
                  (ucast (data_word >> 8))::word8
-               else (* Must be 3. *) 
+               else \<comment>\<open> Must be 3. \<close> 
                  (ucast data_word)::word8
   in
   zero_ext8 byte
@@ -3069,7 +3075,7 @@ where "ldst_byte_mask instr address \<equiv>
       (0b0100::word4)
     else if ((ucast address)::word2) = 2 then 
       (0b0010::word4)
-    else (* Must be 3. *)
+    else \<comment>\<open> Must be 3. \<close>
       (0b0001::word4)
 "
 
@@ -3080,14 +3086,14 @@ where "load_store_sub1 instr rd s_val \<equiv>
     curr_win \<leftarrow> get_curr_win();
     address \<leftarrow> gets (\<lambda>s. (get_addr (snd instr) s));
     asi \<leftarrow> gets (\<lambda>s. (ldst_asi instr s_val));
-    (* wait for locks to be lifted. *)
-    (* an implementation actually need only block when another LDSTUB or SWAP
-      is pending on the same byte in memory as the one addressed by this LDSTUB*)
-    (* Should wait when block_type = 1 \<or> block_word = 1 *)
-    (* until another processes write both to be 0. *)
-    (* We implement this as setting pc as npc when the instruction 
+    \<comment>\<open> wait for locks to be lifted. \<close>
+    \<comment>\<open> an implementation actually need only block when another LDSTUB or SWAP
+      is pending on the same byte in memory as the one addressed by this LDSTUB\<close>
+    \<comment>\<open> Should wait when block_type = 1 \<or> block_word = 1 \<close>
+    \<comment>\<open> until another processes write both to be 0. \<close>
+    \<comment>\<open> We implement this as setting pc as npc when the instruction 
       is blocked. This way, in the next iteration, we will still execution
-      the current instruction. *)
+      the current instruction. \<close>
     block_byte \<leftarrow> gets (\<lambda>s. (pb_block_ldst_byte_val address s));
     block_word \<leftarrow> gets (\<lambda>s. (pb_block_ldst_word_val address s));
     if block_byte \<or> block_word then 
@@ -3141,9 +3147,9 @@ where "load_store_instr instr \<equiv>
   let instr_name = fst instr;
       op_list = snd instr;
       flagi = get_operand_flag (op_list!0);
-      rd = if instr_name \<in> {load_store_type LDSTUBA} then (* rd is member 4 *)
+      rd = if instr_name \<in> {load_store_type LDSTUBA} then \<comment>\<open> rd is member 4 \<close>
             get_operand_w5 (op_list!4)
-           else (* rd is member 3*)      
+           else \<comment>\<open> rd is member 3\<close>      
             get_operand_w5 (op_list!3)
   in
   do
@@ -3171,14 +3177,14 @@ where "swap_sub1 instr rd s_val \<equiv>
     address \<leftarrow> gets (\<lambda>s. (get_addr (snd instr) s));
     asi \<leftarrow> gets (\<lambda>s. (ldst_asi instr s_val));    
     temp \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win rd s));
-    (* wait for locks to be lifted. *)
-    (* an implementation actually need only block when another LDSTUB or SWAP
-      is pending on the same byte in memory as the one addressed by this LDSTUB*)
-    (* Should wait when block_type = 1 \<or> block_word = 1 *)
-    (* until another processes write both to be 0. *)
-    (* We implement this as setting pc as npc when the instruction 
+    \<comment>\<open> wait for locks to be lifted. \<close>
+    \<comment>\<open> an implementation actually need only block when another LDSTUB or SWAP
+      is pending on the same byte in memory as the one addressed by this LDSTUB\<close>
+    \<comment>\<open> Should wait when block_type = 1 \<or> block_word = 1 \<close>
+    \<comment>\<open> until another processes write both to be 0. \<close>
+    \<comment>\<open> We implement this as setting pc as npc when the instruction 
       is blocked. This way, in the next iteration, we will still execution
-      the current instruction. *)
+      the current instruction. \<close>
     block_byte \<leftarrow> gets (\<lambda>s. (pb_block_ldst_byte_val address s));
     block_word \<leftarrow> gets (\<lambda>s. (pb_block_ldst_word_val address s));
     if block_byte \<or> block_word then 
@@ -3230,9 +3236,9 @@ where "swap_instr instr \<equiv>
   let instr_name = fst instr;
       op_list = snd instr;
       flagi = get_operand_flag (op_list!0);
-      rd = if instr_name \<in> {load_store_type SWAPA} then (* rd is member 4 *)
+      rd = if instr_name \<in> {load_store_type SWAPA} then \<comment>\<open> rd is member 4 \<close>
             get_operand_w5 (op_list!4)
-           else (* rd is member 3*)      
+           else \<comment>\<open> rd is member 3\<close>      
             get_operand_w5 (op_list!3)
   in
   do
@@ -3281,7 +3287,7 @@ where "comp_swap_sub2 address asi rs2 rd curr_win word0 \<equiv>
       rs2_val1 \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win (bitOR rs2 0b00001) s));
       rd_val0 \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win (bitAND rd 0b11110) s));
       rd_val1 \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win (bitOR rd 0b00001) s));
-      if word0 = rs2_val0 \<and> word1 = rs2_val1 then (* swap the values in address and rd *)
+      if word0 = rs2_val0 \<and> word1 = rs2_val1 then \<comment>\<open> swap the values in address and rd \<close>
       do
         byte_mask \<leftarrow> gets (\<lambda>s. (0b1111::word4));
         result0 \<leftarrow> gets (\<lambda>s. (memory_write asi address byte_mask rd_val0 s));        
@@ -3314,7 +3320,7 @@ where "comp_swap_sub2 address asi rs2 rd curr_win word0 \<equiv>
           od
         od
       od  
-      else (* only write the values in address to rd *)
+      else \<comment>\<open> only write the values in address to rd \<close>
       do
         write_reg word1 curr_win (bitOR rd 0b00001);
         if rd \<noteq> 0 then
@@ -3342,7 +3348,7 @@ definition comp_swap_sub1 :: "instruction \<Rightarrow> word5 \<Rightarrow> word
     od
     else
     do      
-      (* SPARCv9 manual says CASA and CASXA don't involve memory barrier semantics. *)
+      \<comment>\<open> SPARCv9 manual says CASA and CASXA don't involve memory barrier semantics. \<close>
       (result,new_state) \<leftarrow> gets (\<lambda>s. (memory_read asi address s));
       if result = None then
       do
@@ -3356,7 +3362,7 @@ definition comp_swap_sub1 :: "instruction \<Rightarrow> word5 \<Rightarrow> word
         rs2_val \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win rs2 s));
         rd_val \<leftarrow> gets (\<lambda>s. (user_reg_val curr_win rd s)); 
         if (fst instr) = load_store_type CASA then
-          if word = rs2_val then (* swap the value in memory address and rd *)
+          if word = rs2_val then \<comment>\<open> swap the value in memory address and rd \<close>
           do
             byte_mask \<leftarrow> gets (\<lambda>s. (0b1111::word4));
             result0 \<leftarrow> gets (\<lambda>s. (memory_write asi address byte_mask rd_val s));
@@ -3378,7 +3384,7 @@ definition comp_swap_sub1 :: "instruction \<Rightarrow> word5 \<Rightarrow> word
                 return ()
             od
           od
-          else (* only write the value in memory address to rd *)
+          else \<comment>\<open> only write the value in memory address to rd \<close>
             if rd \<noteq> 0 then 
             do
               write_reg word curr_win rd;
@@ -3386,7 +3392,7 @@ definition comp_swap_sub1 :: "instruction \<Rightarrow> word5 \<Rightarrow> word
             od
             else 
               return () 
-        else (* CASXA *)
+        else \<comment>\<open> CASXA \<close>
           comp_swap_sub2 address asi rs2 rd curr_win word 
       od
     od
@@ -3406,13 +3412,13 @@ where "comp_swap_instr instr \<equiv>
     psr_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val PSR s));
     s_val \<leftarrow> gets (\<lambda>s. (get_S psr_val));
     asi \<leftarrow> gets (\<lambda>s. (ldst_asi instr s_val)); 
-    if asi \<noteq> 10 \<and> s_val = 0 then (* We require that if the instruction is executed in user mode, the ASI must be 10/0xA (user data). *)
+    if asi \<noteq> 10 \<and> s_val = 0 then \<comment>\<open> We require that if the instruction is executed in user mode, the ASI must be 10/0xA (user data). \<close>
       do
         raise_trap privileged_instruction;
         return ()
       od
-    else if flagi = 1 then (* SPARCv9 uses ASI register when i = 1. There are no ASI registers 
-    for SPARCv8 processors, so we forbid this case. *)
+    else if flagi = 1 then \<comment>\<open> SPARCv9 uses ASI register when i = 1. There are no ASI registers 
+    for SPARCv8 processors, so we forbid this case. \<close>
       do
         raise_trap illegal_instruction;
         return ()
@@ -3677,7 +3683,7 @@ where "ticc_instr instr \<equiv>
         modify (\<lambda>s. (ticc_trap_type_mod trap_number7 s)); 
         return ()
       od
-    else (* icc_val = 0 *) 
+    else \<comment>\<open> icc_val = 0 \<close>
       do
         write_cpu npc_val PC;
         write_cpu (npc_val + 4) nPC;

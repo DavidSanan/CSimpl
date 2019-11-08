@@ -23,9 +23,9 @@ where "select_trap \<equiv>
     psr_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val PSR s));
     et_val \<leftarrow> gets (\<lambda>s. (get_ET psr_val));
     modify (\<lambda>s. (emp_trap_set s));
-    if rt_val = True then (* ignore ET, and leave tt unchaged *)
+    if rt_val = True then \<comment> \<open> ignore ET, and leave tt unchaged \<close>
       return (reset)
-    else if et_val = 0 then (* go to error mode, machine needs reset *)
+    else if et_val = 0 then \<comment> \<open> go to error mode, machine needs reset \<close>
       do                
         set_exe_mode False;
         fail
@@ -127,8 +127,8 @@ where "select_trap \<equiv>
         write_cpu_tt (word_cat (1::word1) ticc_trap_type);
         return (trap_instruction)
       od
-    (*else if interrupt_level > 0 then *)
-    (* We don't consider interrupt_level *)
+    \<comment> \<open>else if interrupt_level > 0 then \<close>
+    \<comment> \<open> We don't consider interrupt_level \<close>
     else return (No_Trap)
   od"
 
@@ -183,7 +183,7 @@ where "execute_trap \<equiv>
     trap \<leftarrow> select_trap; 
     err_mode \<leftarrow> gets (\<lambda>s. (err_mode_val s));
     if err_mode = True then 
-      (* The SparcV8 manual doesn't say what to do. *)
+      \<comment> \<open> The SparcV8 manual doesn't say what to do. \<close>
       return None
     else
       do 
@@ -321,15 +321,15 @@ definition execute_instruction :: " ('a::len0,(instruction + Trap) option) sparc
         modify (\<lambda>s. (delayed_pool_write s));
         fetch_result \<leftarrow> gets (\<lambda>s. (fetch_instruction s));
         case fetch_result of 
-        Inl e1 \<Rightarrow> (do (* Memory address in PC is not aligned. *)
-                      (* Actually, SparcV8 manual doens't check alignment here. *)
+        Inl e1 \<Rightarrow> (do \<comment> \<open> Memory address in PC is not aligned. \<close>
+                      \<comment> \<open> Actually, SparcV8 manual doens't check alignment here. \<close>
                     raise_trap instruction_access_exception;
                     return (Some (Inr add_instruction_access_exception))
                   od) 
         | Inr v1 \<Rightarrow> (do
           dec \<leftarrow> gets (\<lambda>s. (decode_instruction v1));
           case dec of 
-            Inl e2 \<Rightarrow> ( (* Instruction is ill-formatted. *)
+            Inl e2 \<Rightarrow> ( \<comment> \<open> Instruction is ill-formatted. \<close>
                         fail
                       )
             | Inr v2 \<Rightarrow> (do
@@ -341,7 +341,7 @@ definition execute_instruction :: " ('a::len0,(instruction + Trap) option) sparc
                 execute_instr_sub1 instr;
                 return (Some (Inl instr))
               od
-              else (* annul \<noteq> False *)
+              else \<comment> \<open> annul \<noteq> False \<close>
               do
                 set_annul False;
                 npc_val \<leftarrow> gets (\<lambda>s. (cpu_reg_val nPC s));
@@ -352,9 +352,9 @@ definition execute_instruction :: " ('a::len0,(instruction + Trap) option) sparc
             od)
         od) 
       od     
-      else return None (* Not in execute_mode. *) 
+      else return None \<comment> \<open> Not in execute_mode. \<close> 
     od
-    else (* traps is not empty, which means trap = 1. *)
+    else \<comment> \<open> traps is not empty, which means trap = 1. \<close>
     do             
       trap \<leftarrow> execute_trap;
       if trap = None then 
@@ -375,11 +375,11 @@ where "good_context s \<equiv>
       et_val = get_ET psr_val;
       rt_val = reset_trap_val s
   in
-  if traps \<noteq> {} \<and> rt_val = False \<and> et_val = 0 then False (* enter error_mode in select_traps. *)
+  if traps \<noteq> {} \<and> rt_val = False \<and> et_val = 0 then False \<comment> \<open> enter error_mode in select_traps. \<close>
   else
     let s' = delayed_pool_write s in
     case fetch_instruction s' of
-    (* instruction_access_exception is handled in the next state. *)
+    \<comment> \<open> instruction_access_exception is handled in the next state. \<close>
     Inl _ \<Rightarrow> True 
     |Inr v \<Rightarrow> (
       case decode_instruction v of 
@@ -387,9 +387,9 @@ where "good_context s \<equiv>
       |Inr instr \<Rightarrow> (
         let annul = annul_val s' in
         if annul = True then True
-        else (* annul = False *)
+        else \<comment> \<open> annul = False \<close>
           if supported_instruction (fst instr) then
-            (* The only instruction that could fail is RETT. *)
+            \<comment> \<open> The only instruction that could fail is RETT. \<close>
             if (fst instr) = ctrl_type RETT then
               let curr_win_r = (get_CWP (cpu_reg_val PSR s'));
                   new_cwp_int_r = (((uint curr_win_r) + 1) mod NWINDOWS);
@@ -406,7 +406,7 @@ where "good_context s \<equiv>
               else if (bitAND addr_r (0b00000000000000000000000000000011::word32)) \<noteq> 0 then False
               else True
             else True
-          else False (* Unsupported instruction. *)
+          else False \<comment> \<open> Unsupported instruction. \<close>
       )  
     )
 "
@@ -414,13 +414,13 @@ where "good_context s \<equiv>
 
 type_synonym ('a)config = "((instruction + Trap) list \<times> 'a sparc_state) \<times> bool"
 
-(* inductive seq_exec_i:: "('a::len0) config \<Rightarrow>('a::len0) config \<Rightarrow> bool"
+\<comment> \<open> inductive seq_exec_i:: "('a::len0) config \<Rightarrow>('a::len0) config \<Rightarrow> bool"
 ("\<turnstile> (_ \<rightarrow>/ _)" [81,81] 100) 
   where "seq_exec_i 0 l ((i, s),v)"
   |"seq_exec_i n l ((i, s),True)"
   |"l\<noteq>[]  \<Longrightarrow> last l = (load_store_type u,ops) \<Longrightarrow> seq_exec_i n l ((i, s),v)"
   | "\<lbrakk>seq_exec_i (n+1) l ((i, s),False); l=[] \<or> last l \<noteq> (load_store_type u,ops);       
-      ((Some i1, s1),v) = (execute_instruction1  s) \<rbrakk> \<Longrightarrow> seq_exec_i n (l@[i1]) ((i, s1),v)" *)
+      ((Some i1, s1),v) = (execute_instruction1  s) \<rbrakk> \<Longrightarrow> seq_exec_i n (l@[i1]) ((i, s1),v)" \<close>
 
 
 definition mem_access :: "(instruction + Trap) \<Rightarrow> bool"
@@ -459,7 +459,7 @@ lemma
   assumes a0:"({(Some (Inl (ins,opns)), \<sigma>')},v) = (execute_instruction  \<sigma>)" and
           a1:"\<nexists>i. ins = load_store_type i"        
         shows "mem \<sigma>' = mem \<sigma>"
-  using a0 unfolding execute_instruction_def  (* apply wp *)
+  using a0 unfolding execute_instruction_def  \<comment> \<open> apply wp \<close>
   sorry        
 
 abbreviation 
@@ -534,7 +534,7 @@ lemma par_exec_state_i:
 proof-
   obtain i \<sigma>\<^sub>l' \<alpha>\<^sub>l where "i< length (cpus \<sigma>)  \<and> 
                         ((\<Gamma> i)\<turnstile>\<^sub>f (([],(sparc_multi_to_seq i \<sigma>)),st) \<rightarrow>\<^sup>+ ((\<alpha>\<^sub>l,\<sigma>\<^sub>l'),st')) \<and> 
-                        \<sigma>' = \<lparr>cpus = cpus \<sigma>[i := sparc_seq_to_local \<sigma>\<^sub>l'], memg = mem \<sigma>\<^sub>l'\<rparr> " 
+                        \<sigma>' = \<lparr>cpus = (cpus \<sigma>)[i := sparc_seq_to_local \<sigma>\<^sub>l'], memg = mem \<sigma>\<^sub>l'\<rparr> " 
     using par_exec_ind_cases[OF a1] a0 by fastforce 
   moreover have "memg \<sigma>' = mem \<sigma>\<^sub>l'" and 
                 "(cpus \<sigma>')!i = sparc_seq_to_local \<sigma>\<^sub>l'"  and "(\<forall>j. j\<noteq>i \<longrightarrow> (cpus \<sigma>')!j = (cpus \<sigma>)!j)"
@@ -553,7 +553,7 @@ lemma par_exec_i:
 proof-
   obtain i \<sigma>\<^sub>l' \<alpha>\<^sub>l where "i< max_proc  \<and> \<alpha>' = \<alpha>[i := \<alpha> ! i @ \<alpha>\<^sub>l] \<and>
                         ((\<Gamma> i)\<turnstile>\<^sub>f (([],(sparc_multi_to_seq i \<sigma>)),st) \<rightarrow>\<^sup>+ ((\<alpha>\<^sub>l,\<sigma>\<^sub>l'),st')) \<and> 
-                        \<sigma>' = \<lparr>cpus = cpus \<sigma>[i := sparc_seq_to_local \<sigma>\<^sub>l'], memg = mem \<sigma>\<^sub>l'\<rparr> " 
+                        \<sigma>' = \<lparr>cpus = (cpus \<sigma>)[i := sparc_seq_to_local \<sigma>\<^sub>l'], memg = mem \<sigma>\<^sub>l'\<rparr> " 
     by (auto intro:par_exec_ind_cases[OF a1] )
   moreover have "i< length \<alpha>" and "\<alpha>'!i = \<alpha>!i@\<alpha>\<^sub>l"  and "\<forall>j. j\<noteq>i \<longrightarrow> \<alpha>'!j = \<alpha>!j" and 
                 "memg \<sigma>' = mem \<sigma>\<^sub>l'" and "(cpus \<sigma>')!i = sparc_seq_to_local \<sigma>\<^sub>l'"  and 
@@ -576,10 +576,10 @@ type_synonym leon3_state = "(5) sparc_state"
 
 type_synonym ('e) leon3_state_monad = "(leon3_state, 'e) nondet_monad"
 
-(* definition execute_leon3_instruction:: " (unit) leon3_state_monad"
+\<comment> \<open> definition execute_leon3_instruction:: " (unit) leon3_state_monad"
 where "execute_leon3_instruction \<equiv> execute_instruction"
 
 definition seq_exec_leon3:: "nat \<Rightarrow> (unit) leon3_state_monad"
-where "seq_exec_leon3 \<equiv> seq_exec" *)
+where "seq_exec_leon3 \<equiv> seq_exec" \<close>
 
 end

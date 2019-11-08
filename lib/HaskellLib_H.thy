@@ -16,6 +16,7 @@
 theory HaskellLib_H
 imports
   Lib
+  NatBitwise
   "More_Numeral_Type"
   "Monad_WP/NonDetMonadVCG"
 begin
@@ -203,27 +204,7 @@ lemma either_simp[simp]: "either = case_sum"
   apply (simp add: either_def)
   done
 
-
-instantiation nat :: bit
-begin
-
-definition
-  "bitNOT = nat o bitNOT o int"
-
-definition
-  "bitAND x y = nat (bitAND (int x) (int y))"
-
-definition
-  "bitOR x y = nat (bitOR (int x) (int y))"
-
-definition
-  "bitXOR x y = nat (bitXOR (int x) (int y))"
-
-instance ..
-
-end
-
-class HS_bit = bit +
+class HS_bit = bit_operations +
   fixes shiftL :: "'a \<Rightarrow> nat \<Rightarrow> 'a"
   fixes shiftR :: "'a \<Rightarrow> nat \<Rightarrow> 'a"
   fixes bitSize :: "'a \<Rightarrow> nat"
@@ -253,13 +234,13 @@ definition
 definition
   shiftR_nat: "shiftR (x :: nat) n \<equiv> x div (2 ^ n)"
 
-text {* bitSize not defined for nat *}
+text \<open>bitSize not defined for nat\<close>
 
 instance ..
 
 end
 
-class finiteBit = bit +
+class finiteBit = bit_operations +
   fixes finiteBitSize :: "'a \<Rightarrow> nat"
 
 instantiation word :: (len0) finiteBit
@@ -452,7 +433,7 @@ lemma finite_inv_card_less:
    "(card (UNIV - insert (a :: ('a :: finite)) s) < card (UNIV - s)) = (a \<notin> s)"
   by (simp add: finite_inv_card_less')
 
-text {* Support for defining enumerations on datatypes derived from enumerations *}
+text \<open>Support for defining enumerations on datatypes derived from enumerations\<close>
 lemma distinct_map_enum: "\<lbrakk> (\<forall> x y. (F x = F y \<longrightarrow> x = y )) \<rbrakk> \<Longrightarrow> distinct (map F (enum :: 'a :: enum list))"
   apply (simp add: distinct_map)
   apply (rule inj_onI)
