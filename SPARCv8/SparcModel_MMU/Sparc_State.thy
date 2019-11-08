@@ -10,7 +10,7 @@
 
 text \<open>SPARC V8 state model\<close>
 theory Sparc_State
-imports Main Sparc_Types  "../lib/wp/DetMonadLemmas" "MMU" 
+imports Main  "../lib/wp/DetMonadLemmas" "MMU" 
 begin                                                                    
 section \<open>state as a function\<close>
 
