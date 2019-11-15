@@ -3,3 +3,5 @@
 *.THY~
 *.ML~
 
+
+CParser/tools/c-parser/testfiles/#test.thy#

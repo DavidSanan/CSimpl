@@ -12,13 +12,14 @@ theory test
 imports "CParser.CTranslation"
 begin
 
-external_file "test.c"    
+external_file "test.c"   
 
 install_C_file "test.c"
 
 context test_global_addresses
 begin
-  thm f_body_def
+  thm SpinLock_body_def
+  thm main_body_def
 end
 ML {*
 val thy ="test.c"
