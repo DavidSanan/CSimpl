@@ -115,18 +115,6 @@ fun mk_list [] = Syntax.const @{const_syntax Nil}
 fun unsuffix' sfx a = unsuffix sfx a handle Fail _ => raise Match;
 fun unsuffixI sfx a = unsuffix sfx a handle Fail _ => a;
 
-fun mk_nib n = "Nibble" ^ chr (n + (if n <= 9 then ord "0" else ord "A" - 10));
-
-fun mk_char c =
-  if Char.isAscii c andalso Char.isPrint c then
-    Syntax.const @{const_syntax Char} $
-      Syntax.const (mk_nib (Char.ord c div 16)) $
-      Syntax.const (mk_nib (Char.ord c mod 16))
-  else raise TERM ("call_tr: printable procedure name expected: " ^ str c, []);
-
-fun mk_string [] = Syntax.const @{const_syntax Nil}
-  | mk_string (c::cs) = Syntax.const @{const_syntax Cons} $ mk_char c $ mk_string cs;
-
 fun is_prefix_or_suffix s t =
   can (unprefix s) t orelse can (unsuffix s) t;
 
@@ -188,9 +176,12 @@ fun statespace_update_tr ctxt ps id n v s =
   end;
 
 local
-  fun is_record_sel ctxt =
-    let val consts = Proof_Context.consts_of ctxt;
-    in can (Consts.the_const consts) o intern_const_syntax consts end;
+  fun is_record_sel ctxt nm =
+    let
+      val consts = Proof_Context.consts_of ctxt;
+      val exists_const = can (Consts.the_const consts) o intern_const_syntax consts;
+      val exists_abbrev = can (Consts.the_abbreviation consts) o intern_const_syntax consts;
+    in (exists_const nm) orelse (exists_abbrev nm) end;
 in
 
 fun lookup_comp ctxt ps name =
@@ -328,7 +319,7 @@ fun antiquote_applied_only_to P =
                else test i t andalso test i u
            | u => test i t andalso test i u)
        | test i (Abs (x, T, t)) = test (i + 1) t
-       | test i a = true;
+       | test i _ = true;
   in test 0 end;
 
 
@@ -341,12 +332,12 @@ fun antiquote_mult_tr' ctxt is_selector current old  =
                   else if is_selector t (* other quantified states *)
                   then Syntax.const old $ Bound j $ tr' i (Hoare.undeco ctxt t)
                   else  tr' i t $ tr' i u
-              | pre as ((Const (m,_) $ (s as Free _))) (* pre state *) =>
+              | pre as ((Const (m,_) $ Free _)) (* pre state *) =>
                   if (m = @{syntax_const "_bound"} orelse m = @{syntax_const "_free"})
                     andalso is_selector t
                   then Syntax.const old $ pre $ tr' i (Hoare.undeco ctxt t)
                   else tr' i t $ pre
-              | pre as ((Const (m,_) $ (s as Var _))) (* pre state *) =>
+              | pre as ((Const (m,_) $ Var _)) (* pre state *) =>
                   if m = @{syntax_const "_var"} andalso is_selector t
                   then Syntax.const old $ pre $ tr' i (Hoare.undeco ctxt t)
                   else tr' i t $ pre
@@ -463,9 +454,9 @@ fun update_tr ctxt ps off_var off_val e
   | update_tr _ _ _ _ e t = raise TERM ("update_tr", [t])
 
 
-fun app_assign_tr f ctxt (ts as [v, e]) =
+fun app_assign_tr f ctxt [v, e] =
       let
-        fun offset v = 0;
+        fun offset _ = 0;
       in f $ Abs ("s", dummyT, update_tr ctxt [] offset offset (antiquoteCur_tr ctxt e) v (Bound 0))
       end
   | app_assign_tr _ _ ts = raise TERM ("assign_tr", ts);
@@ -735,7 +726,7 @@ fun guard ctxt Ts (add as (Const (@{const_name Groups.plus},_) $ l $ r)) =
       guard ctxt Ts l & mk_imp (HOLogic.Not $ l,guard ctxt Ts r)
   | guard ctxt Ts (dv as (Const (@{const_name Rings.divide},_) $ l $ r)) =
       guard ctxt Ts l & guard ctxt Ts r & SOME (not_zero r) & SOME (in_range dv) (* FIXME: Make more concrete guard...*)
-  | guard ctxt Ts (Const (@{const_name Divides.div_class.mod},_) $ l $ r) =
+  | guard ctxt Ts (Const (@{const_name Rings.modulo},_) $ l $ r) =
       guard ctxt Ts l & guard ctxt Ts r & SOME (not_zero r)
   | guard ctxt Ts (un as (Const (@{const_name Groups.uminus},_) $ n)) =
       guard ctxt Ts n & SOME (in_range un)
@@ -960,7 +951,7 @@ fun mk_call_tr ctxt grd Call formals pn pt actuals has_args cont =
 
 (* FIXME: What is prfx for, maybe unused *)
 fun dest_procname ctxt prfx false (Const (p, _)) =
-      (prfx ^ suffix Hoare.proc_deco p, mk_string (String.explode p))
+      (prfx ^ suffix Hoare.proc_deco p, HOLogic.mk_string p)
   | dest_procname ctxt prfx false (t as Free (p, T)) =
       (prfx ^ suffix Hoare.proc_deco p, Free (suffix Hoare.proc_deco p, T))
   | dest_procname ctxt prfx false (Const (@{syntax_const "_free"},_) $ Free (p,T)) =
@@ -1201,7 +1192,7 @@ fun init_tr' ctxt [Abs (_,_,t)] =
     val vals = map mk_set (transpose (map (dest_list o snd) upds));
     val v = case vals of [v] => v | vs => mk_list vs;
   in
-    Syntax.const @{syntax_const "_Init"} $
+    Syntax.const @{syntax_const "_Init_s"} $
       Syntax.const (implode (fst (split_last prfx))) $ comp $ v
   end;
 
@@ -1224,8 +1215,8 @@ fun app_assign_tr' c ctxt (Abs (s, _, upd $ v $ Bound 0) :: ts) =
   | app_assign_tr' _ _ _ = raise Match;
 end;
 
-val assign_tr' = app_assign_tr' (Syntax.const @{syntax_const "_Assign"});
-val raise_tr' = app_assign_tr' (Syntax.const @{syntax_const "_raise"});
+val assign_tr' = app_assign_tr' (Syntax.const @{syntax_const "_Assign_s"});
+val raise_tr' = app_assign_tr' (Syntax.const @{syntax_const "_raise_s"});
 
 fun split_Let' ((l as Const (@{const_syntax Let'}, _)) $ x $ t) =
       let val (recomb,t') = split_Let' t
@@ -1255,7 +1246,7 @@ fun basic_tr' ctxt [Abs (s, T, t)] =
             [Abs ("s",dummyT,u$v$Bound 0)]) upds;
     val basics = foldr1 (fn (x, ys) => Syntax.const @{syntax_const "_basics"} $ x $ ys) (rev ass);
   in
-    Syntax.const @{syntax_const "_Basic"} $
+    Syntax.const @{syntax_const "_Basic_s"} $
       quote_tr' ctxt @{syntax_const "_antiquoteCur"} (Abs (s, T, recomb basics))
   end;
 
@@ -1295,7 +1286,7 @@ fun loc_tr' ctxt [init, bdy, return, c] =
         val inits =
           foldr1 (fn (t, u) => Syntax.const @{syntax_const "_locinits"} $ t $ u)
             (map mk_init (rev upds));
-      in Syntax.const @{syntax_const "_Loc"} $ inits $ bdy end handle Fail _ => raise Match)
+      in Syntax.const @{syntax_const "_Loc_s"} $ inits $ bdy end handle Fail _ => raise Match)
   | loc_tr' _ _ = raise Match;
 
 
@@ -1361,7 +1352,7 @@ fun gen_fcall_tr' ctxt init p return result c =
       | _ => raise Match);
   in
     if Config.get ctxt use_call_tr' then
-      Syntax.const @{syntax_const "_FCall"} $ p $ actuals_tr' init_actuals $ v $ c'
+      Syntax.const @{syntax_const "_FCall_s"} $ p $ actuals_tr' init_actuals $ v $ c'
     else raise Match
   end;
 
@@ -1396,8 +1387,8 @@ fun pname_tr' ctxt ((f as Const (@{syntax_const "_free"}, _)) $ Free (p, T)) =
 
 fun call_tr' ctxt [init, p, return, result] =
       gen_call_tr' ctxt
-        (Const (@{syntax_const "_Call"}, dummyT))
-        (Const (@{syntax_const "_CallAss"}, dummyT)) init (pname_tr' ctxt p) return result
+        (Const (@{syntax_const "_Call_s"}, dummyT))
+        (Const (@{syntax_const "_CallAss_s"}, dummyT)) init (pname_tr' ctxt p) return result
   | call_tr' _ _ = raise Match;
 
 
@@ -1405,8 +1396,8 @@ fun dyn_call_tr' ctxt [init, p, return, result] =
       let val p' = quote_tr' ctxt antiquoteCur p
       in
         gen_call_tr' ctxt
-          (Const (@{syntax_const "_DynCall"}, dummyT))
-          (Const (@{syntax_const "_DynCallAss"}, dummyT)) init p' return result
+          (Const (@{syntax_const "_DynCall_s"}, dummyT))
+          (Const (@{syntax_const "_DynCallAss_s"}, dummyT)) init p' return result
       end
   | dyn_call_tr' _ _ = raise Match;
 
@@ -1425,12 +1416,12 @@ fun proc_tr' ctxt [p] =
         then
           (case res_formals of
             [r] =>
-              Syntax.const @{syntax_const "_ProcAss"} $
+              Syntax.const @{syntax_const "_ProcAss_s"} $
                 (Syntax.const antiquoteCur $
                   Syntax.const (Hoare.remdeco ctxt r)) $
                 p' $ actuals_tr' (map mkpar val_formals)
           | _ =>
-              Syntax.const @{syntax_const "_Proc"} $ p' $
+              Syntax.const @{syntax_const "_Proc_s"} $ p' $
                 actuals_tr' (map mkpar (val_formals @ res_formals)))
          else raise Match
       end
@@ -1503,7 +1494,7 @@ fun new_tr' ctxt
 
         val l = tr' (global_upd_tr' upd' null);
 
-      in Syntax.const @{syntax_const "_New"} $ l $ size $ inits' end
+      in Syntax.const @{syntax_const "_New_s"} $ l $ size $ inits' end
   | new_tr' _ _ = raise Match;
 
 fun nnew_tr' ctxt
@@ -1536,14 +1527,14 @@ fun nnew_tr' ctxt
 
         val l = tr' (global_upd_tr' upd' null);
 
-      in Syntax.const @{syntax_const "_NNew"} $ l $ size $ inits' end
+      in Syntax.const @{syntax_const "_NNew_s"} $ l $ size $ inits' end
   | nnew_tr' _ _ = raise Match;
 
 
 fun switch_tr' ctxt [v, vs] =
   let
     fun case_tr' (Const (@{const_syntax Pair}, _) $ V $ c) =
-          Syntax.const @{syntax_const "_switchcase"} $ V $ c
+          Syntax.const @{syntax_const "_switchcase_s"} $ V $ c
       | case_tr' _ = raise Match;
 
     fun dest_list (Const (@{const_syntax Nil}, _)) = []
@@ -1551,10 +1542,10 @@ fun switch_tr' ctxt [v, vs] =
       | dest_list t = raise Match;
 
     fun ltr' [] = raise Match
-      | ltr' [Vc] = Syntax.const @{syntax_const "_switchcasesSingle"} $ case_tr' Vc
-      | ltr' (Vc :: xs) = Syntax.const @{syntax_const "_switchcasesCons"} $ case_tr' Vc $ ltr' xs;
+      | ltr' [Vc] = Syntax.const @{syntax_const "_switchcasesSingle_s"} $ case_tr' Vc
+      | ltr' (Vc :: xs) = Syntax.const @{syntax_const "_switchcasesCons_s"} $ case_tr' Vc $ ltr' xs;
 
-   in app_quote_tr' ctxt (Syntax.const @{syntax_const "_Switch"}) (v :: [ltr' (dest_list vs)]) end;
+   in app_quote_tr' ctxt (Syntax.const @{syntax_const "_Switch_s"}) (v :: [ltr' (dest_list vs)]) end;
 
 fun bind_tr' ctxt [e, Abs abs] =
       let
@@ -1564,7 +1555,7 @@ fun bind_tr' ctxt [e, Abs abs] =
             Abs a => e
           | t as Const _ => Abs ("s", dummyT, t $ Bound 0)
           | _ => raise Match;
-      in app_quote_tr' ctxt (Syntax.const @{syntax_const "_Bind"}) [e', v, c] end
+      in app_quote_tr' ctxt (Syntax.const @{syntax_const "_Bind_s"}) [e', v, c] end
   | bind_tr' _ _ = raise Match;
 
 
@@ -1591,7 +1582,7 @@ local
     else guards_lst_tr' ts;
 in
   fun guards_tr' ctxt [gs, c] =
-        Syntax.const @{syntax_const "_guards"} $ cond_guards_lst_tr' ctxt (dest_list gs) $ c
+        Syntax.const @{syntax_const "_guards_s"} $ cond_guards_lst_tr' ctxt (dest_list gs) $ c
     | guards_tr' _ _ = raise Match;
 
   fun whileAnnoG_tr' ctxt [gs, cond as (Const (@{const_syntax Collect}, _) $ b), I, V, c] =
@@ -1602,9 +1593,9 @@ in
             | _ => cond) handle Match => cond;
 
         in
-          Syntax.const @{syntax_const "_While_guard_inv_var"} $
+          Syntax.const @{syntax_const "_While_guard_inv_var_s"} $
             cond_guards_lst_tr' ctxt (dest_list gs) $ b' $ I $ V $
-            (Syntax.const @{syntax_const "_DoPre"} $ c)
+            (Syntax.const @{syntax_const "_DoPre_s"} $ c)
         end
     | whileAnnoG_tr' _ _ = raise Match;
 
@@ -1623,9 +1614,9 @@ in
             val (_ , V') = Syntax_Trans.atomic_abs_tr' (x, T, strip_abs_body V);
             val (_ , c') = Syntax_Trans.atomic_abs_tr' (x, T, strip_abs_body c);
           in
-            Syntax.const @{syntax_const "_WhileFix_guard_inv_var"} $
+            Syntax.const @{syntax_const "_WhileFix_guard_inv_var_s"} $
               cond_guards_lst_tr' ctxt (dest_list gs) $ b' $ x' $ I' $ V' $
-              (Syntax.const @{syntax_const "_DoPre"} $ c')
+              (Syntax.const @{syntax_const "_DoPre_s"} $ c')
           end)
     end;
 end

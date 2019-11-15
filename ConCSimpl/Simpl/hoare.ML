@@ -1236,7 +1236,10 @@ val _ =
                            decls
           in Toplevel.theory (procedures_definition loc decls')
           end));
-
+val show_types_ctxt = Config.put show_types true @{context}
+val pretty_term = Syntax.pretty_term
+val pwriteln = Pretty.writeln
+val _ = pwriteln (pretty_term @{context} @{term "1::nat"})
 
 val _ =
   Outer_Syntax.command @{command_keyword hoarestate\<^sub>s} "define state space for hoare logic"

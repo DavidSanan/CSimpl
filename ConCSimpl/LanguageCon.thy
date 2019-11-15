@@ -176,9 +176,12 @@ definition
   "whileAnnoG gs b I V c = while gs b c"
  
 definition
-  specAnno::  "('a \<Rightarrow> 's assn) \<Rightarrow> ('a \<Rightarrow> ('s, 'p, 'f, 'e) com) \<Rightarrow> 
-                         ('a \<Rightarrow> 's assn) \<Rightarrow> ('a \<Rightarrow> 's assn) \<Rightarrow> ('s, 'p, 'f, 'e) com"
-  where "specAnno P c Q A = (c undefined)"
+  specAnno::  "('a \<Rightarrow> ('s, 'p, 'f, 'e) com) \<Rightarrow> 
+              ('a \<Rightarrow> ('s\<times>'l) assn) \<Rightarrow> ('a \<Rightarrow> ('c\<times>'c) assn) \<Rightarrow> 
+              ('a \<Rightarrow> ('c\<times>'c) assn) \<Rightarrow> 
+              ('a \<Rightarrow> ('s\<times>'l) assn) \<Rightarrow> ('a \<Rightarrow> ('s\<times>'l) assn) \<Rightarrow>
+              ('s, 'p, 'f, 'e) com"
+  where "specAnno c P R G Q A = (c undefined)"
 
 definition
   whileAnnoFix:: 
@@ -374,8 +377,8 @@ proof (induct c1) print_cases
    by auto 
   finally show ?case
   then 
-qed(auto)
-*)
+qed(auto) *)
+
 
 lemma flattenc_sequence_flattenc: "flattenc (sequence Catch (flattenc c)) = flattenc c"
   apply (induct c)
@@ -532,7 +535,7 @@ lemma flatten_whileAnnoG [simp]:
   by (simp add: whileAnnoG_def)
 
 lemma flatten_specAnno [simp]:
-  "flatten (specAnno P c Q A) = flatten (c undefined)"
+  "flatten (specAnno c P R G Q A) = flatten (c undefined)"
   by (simp add: specAnno_def)
 
 lemmas flatten_simps = flatten.simps flatten_raise flatten_condCatch flatten_bind
@@ -626,7 +629,7 @@ lemma normalize_whileAnnoG [simp]:
   by (simp add: whileAnnoG_def)
 
 lemma normalize_specAnno [simp]:
-  "normalize (specAnno P c Q A) = specAnno P (\<lambda>s. normalize (c undefined)) Q A"
+  "normalize (specAnno c P R G Q A) = specAnno (\<lambda>s. normalize (c undefined)) P R G Q A"
   by (simp add: specAnno_def)
 
 lemmas normalize_simps = 
@@ -682,7 +685,7 @@ lemma flattenc_whileAnnoG [simp]:
   by (simp add: whileAnnoG_def)
 
 lemma flattenc_specAnno [simp]:
-  "flattenc (specAnno P c Q A) = flattenc (c undefined)"
+  "flattenc (specAnno c P R G Q A) = flattenc (c undefined)"
   by (simp add: specAnno_def)
 
 lemmas flattenc_simps = flattenc.simps  flattenc_condCatch flattenc_bind
@@ -755,7 +758,7 @@ lemma normalizec_whileAnnoG :
   by (simp add: whileAnnoG_def normalizec_while)
 
 lemma normalizec_specAnno:
-  "normalizec (specAnno P c Q A) = specAnno P (\<lambda>s. normalizec (c undefined)) Q A"
+  "normalizec (specAnno c P R G Q A) = specAnno (\<lambda>s. normalizec (c undefined)) P R G Q A"
   by (simp add: specAnno_def)
 
 (* lemmas normalizec_simps = 
@@ -880,8 +883,8 @@ lemma strip_guards_whileAnnoG [simp]:
   by (simp add: whileAnnoG_def)
 
 lemma strip_guards_specAnno [simp]:
-  "strip_guards F (specAnno P c Q A) = 
-    specAnno P (\<lambda>s. strip_guards F (c undefined)) Q A"
+  "strip_guards F (specAnno c P R G Q A) = 
+    specAnno (\<lambda>s. strip_guards F (c undefined)) P R G Q A"
   by (simp add: specAnno_def)
 
 lemmas strip_guards_simps = strip_guards.simps strip_guards_raise 
@@ -972,8 +975,8 @@ lemma mark_guards_whileAnnoG [simp]:
   by (simp add: whileAnno_def whileAnnoG_def while_def) 
 
 lemma mark_guards_specAnno [simp]:
-  "mark_guards f (specAnno P c Q A) = 
-    specAnno P (\<lambda>s. mark_guards f (c undefined)) Q A"
+  "mark_guards f (specAnno c P R G Q A) = 
+    specAnno (\<lambda>s. mark_guards f (c undefined)) P R G Q A"
   by (simp add: specAnno_def)
 
 lemmas mark_guards_simps = mark_guards.simps mark_guards_raise 
@@ -1161,8 +1164,8 @@ lemma merge_guards_whileAnno [simp]:
   by (simp add: whileAnno_def while_def)
 
 lemma merge_guards_specAnno [simp]:
-  "merge_guards (specAnno P c Q A) = 
-    specAnno P (\<lambda>s. merge_guards (c undefined)) Q A"
+  "merge_guards (specAnno c P R G Q A) = 
+    specAnno (\<lambda>s. merge_guards (c undefined)) P R G Q A"
   by (simp add: specAnno_def)
 
 text {* @{term "merge_guards"} for guard-lists as in @{const guards}, @{const while}

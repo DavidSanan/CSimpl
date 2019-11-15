@@ -64,7 +64,7 @@ sig
   val vcg: (Proof.context -> Proof.method) context_parser
   val vcg_step: (Proof.context -> Proof.method) context_parser
   val hoare_rule: (Proof.context -> Proof.method) context_parser
-  
+
   val add_foldcongsimps: thm list -> theory -> theory
   val get_foldcong_ss : theory -> simpset
   val add_foldcongs : thm list -> theory -> theory
@@ -132,7 +132,7 @@ fun mk_Un T (A, B) = Const (@{const_name Lattices.sup}, T --> T --> T) $ A $ B;
 fun dest_Un (Const (@{const_name Lattices.sup}, _) $ t1 $ t2) = dest_Un t1 @ dest_Un t2
   | dest_Un t = [t]
 
-fun mk_UN' dT rT t = 
+fun mk_UN' dT rT t =
   let
     val dTs = HOLogic.mk_setT dT;
     val rTs = HOLogic.mk_setT rT;
@@ -574,7 +574,7 @@ structure Hoare_Data = Generic_Data
   type T = hoare_data;
 
   val empty = make_hoare_data
-               (Symtab.empty: proc_info Symtab.table) (* smlnj needs typing *)
+               (Symtab.empty: proc_info Symtab.table)
                ([]:string list list)
                (Function)
                (stamp (),(K (K NONE)): Proof.context -> term -> term option)
@@ -794,8 +794,8 @@ fun add_parameter_info phi cname (name,(inpars,outpars,state_kind)) ctxt =
     in ctxt_decl
     end;
 
-fun mk_loc_exp xs = 
-   let fun mk_expr s = (s,(("",false),(Expression.Named [],[])))
+fun mk_loc_exp xs =
+  let fun mk_expr s = (s,(("",false),(Expression.Named [],[])))
   in (map mk_expr xs,[]) end;
 
 val parametersN = "_parameters";
@@ -805,7 +805,7 @@ val bodyN      = "_body";
 val implementationN = "_impl";
 val cliqueN = "_clique";
 val clique_namesN = "_clique_names";
-val NoBodyN = @{const_name VcgSeq.NoBody};
+val NoBodyN = @{const_name VcgSeq.NoBodyS};
 val statetypeN = "StateType";
 val proc_nameT = HOLogic.stringT;
 
@@ -813,18 +813,18 @@ fun expression_no_pos (expr, fixes) : Expression.expression =
   (map (fn (name, inst) => ((name, Position.none), inst)) expr, fixes);
 
 fun add_locale name expr elems thy =
-  thy 
+  thy
   |> Expression.add_locale (Binding.name name) (Binding.name name) expr elems
   |> snd
   |> Local_Theory.exit;
 
 fun add_locale' name expr elems thy =
-  thy 
+  thy
   |> Expression.add_locale (Binding.name name) (Binding.name name) expr elems
   ||> Local_Theory.exit;
 
 fun add_locale_cmd name expr elems thy =
-  thy 
+  thy
   |> Expression.add_locale_cmd (Binding.name name) (Binding.name name)
     (expression_no_pos expr) elems
   |> snd
@@ -1129,7 +1129,7 @@ fun procedures_definition locname procs thy =
                   (mk_loc_exp [intern_locale thy implN]) [] thy)
              |> Proof.global_terminal_proof
                  ((Method.Basic (fn ctxt => Method.SIMPLE_METHOD
-                                 (Locale.intro_locales_tac {strict = false, eager = false} ctxt [])), Position.no_range), NONE)
+                   (Locale.intro_locales_tac {strict = true, eager = false} ctxt [])), Position.no_range), NONE)
              |> Proof_Context.theory_of
           end;
 
@@ -1227,7 +1227,7 @@ val par_loc =
 
 
 val _ =
-  Outer_Syntax.command @{command_keyword procedures_s} "define procedures"
+  Outer_Syntax.command @{command_keyword procedures\<^sub>s} "define procedures"
     (par_loc -- (Parse.and_list1 (proc_decl -- loc_decl -- proc_body -- proc_specs))
       >> (fn (loc,decls) =>
           let
@@ -1239,7 +1239,7 @@ val _ =
 
 
 val _ =
-  Outer_Syntax.command @{command_keyword hoarestate_s} "define state space for hoare logic"
+  Outer_Syntax.command @{command_keyword hoarestate\<^sub>s} "define state space for hoare logic"
     (StateSpace.statespace_decl >> (fn ((args,name),(parents,comps)) =>
       Toplevel.theory
         (StateSpace.define_statespace args name parents (map (apfst (suffix deco)) comps))));
@@ -1586,9 +1586,8 @@ fun assertion_simp_tac ctxt state_kind thms i =
 (* simplify equality test on strings (and datatype-constructors) and propagate result*)
 fun string_eq_simp_tac ctxt =
   simp_tac (put_simpset HOL_basic_ss ctxt
-   addsimps @{thms list.inject list.distinct char.inject
+    addsimps @{thms list.inject list.distinct char.inject
       cong_exp_iff_simps simp_thms});
-    
 
 
 fun assertion_string_eq_simp_tac ctxt state_kind thms i =
@@ -3300,7 +3299,7 @@ fun get_state_space_in_subset_eq ctxt t =
         (strip_comb o HOLogic.dest_Trueprop o strip_qnt_body @{const_name Pure.all}) t;
       val Ts = map snd (strip_vars t);
       val T = fastype_of1 (Ts,subset_eq);
-      val Type (_, [_,Type (_, [Type (_, [state_spaceT]), _])]) = T; 
+      val Type (_, [_,Type (_, [Type (_, [state_spaceT]), _])]) = T;
               (* also works for "in": x : P *)
       val SOME Tids = stateT_ids state_spaceT;
     in (Tids,Partial, state_kind_of ctxt state_spaceT) end) ();
@@ -3359,8 +3358,8 @@ val argsP = Scan.repeat argP
 val default_args = [("spec","spec"),("strip_guards","false")]
 
 val vcg_simp_modifiers =
-  [Args.add -- Args.colon >> K (Method.modifier vcg_simp_add @{here}),
-   Args.del -- Args.colon >> K (Method.modifier vcg_simp_del @{here})];
+  [Args.add -- Args.colon >> K (Method.modifier vcg_simp_add \<^here>),
+   Args.del -- Args.colon >> K (Method.modifier vcg_simp_del \<^here>)];
 
 fun assocs2 key = map snd o filter (curry (op =) key o fst);
 
