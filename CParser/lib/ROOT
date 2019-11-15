@@ -1,0 +1,101 @@
+(*
+ * Copyright 2018, Data61/CSIRO
+ *
+ * This software may be distributed and modified according to the terms of
+ * the BSD 2-Clause license. Note that NO WARRANTY is provided.
+ * See "LICENSE_BSD2.txt" for details.
+ *
+ * @TAG(DATA61_BSD)
+ *)
+
+chapter Lib
+
+session Lib (lib) = Word_Lib +
+  sessions
+    "HOL-Library"
+    "HOL-Eisbach"
+  theories
+    Lib
+    Apply_Trace_Cmd
+    AddUpdSimps
+    EmptyFailLib
+    List_Lib
+    SubMonadLib
+    Simulation
+    MonadEq
+    SimpStrategy
+    Extract_Conjunct
+    GenericLib
+    ProvePart
+    Corres_Adjust_Preconds
+    AutoLevity_Base
+    Requalify
+    Value_Abbreviation
+    Eisbach_Methods
+    HaskellLib_H
+    Eval_Bool
+    Bisim_UL
+    Extend_Locale
+    Solves_Tac
+    Crunch
+    Crunch_Instances_NonDet
+    Crunch_Instances_Trace
+    StateMonad
+    Corres_UL
+    Find_Names
+    LemmaBucket
+    Try_Methods
+    ListLibLemmas
+    Time_Methods_Cmd
+    Apply_Debug
+    MonadicRewrite
+    HaskellLemmaBucket
+    "ml-helpers/TermPatternAntiquote"
+    "ml-helpers/TacticAntiquotation"
+    "subgoal_focus/Subgoal_Methods"
+    Insulin
+    ExtraCorres
+    NICTATools
+    BCorres_UL
+    Qualify
+    LexordList
+    Rule_By_Method
+    Defs
+    AutoLevity_Hooks
+    Distinct_Cmd
+    Match_Abbreviation
+    ShowTypes
+    SpecValid_R
+    EquivValid
+    SplitRule
+    DataMap
+    FastMap
+    Corres_Method
+    Conjuncts
+    DetWPLib
+
+    (* should really be a separate session, but too entangled atm: *)
+    NonDetMonadLemmaBucket
+    "Monad_WP/WhileLoopRules"
+    "Monad_WP/TraceMonad"
+    "Monad_WP/OptionMonadND"
+    "Monad_WP/OptionMonadWP"
+    "Monad_WP/Strengthen_Demo"
+    "Monad_WP/TraceMonadLemmas"
+    "Monad_WP/wp/WPBang"
+    "Monad_WP/wp/WPFix"
+    "Monad_WP/wp/Eisbach_WP"
+    "Monad_WP/wp/WPI"
+    "Monad_WP/wp/WPC"
+    "Monad_WP/wp/WPEx"
+    "Monad_WP/wp/WP_Pre"
+    "Monad_WP/wp/WP"
+    "Monad_WP/Datatype_Schematic"
+    "Monad_WP/WhileLoopRulesCompleteness"
+    "Monad_WP/Strengthen"
+    "Monad_WP/OptionMonad"
+    "Monad_WP/TraceMonadVCG"
+    "Monad_WP/NonDetMonadVCG"
+    "Monad_WP/NonDetMonad"
+    "Monad_WP/NonDetMonadLemmas"
+

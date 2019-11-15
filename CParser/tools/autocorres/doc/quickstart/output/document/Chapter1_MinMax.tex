@@ -1,0 +1,638 @@
+%
+\begin{isabellebody}%
+\setisabellecontext{Chapter{\isadigit{1}}{\isacharunderscore}MinMax}%
+%
+\isadelimtheory
+\isanewline
+%
+\endisadelimtheory
+%
+\isatagtheory
+%
+\endisatagtheory
+{\isafoldtheory}%
+%
+\isadelimtheory
+%
+\endisadelimtheory
+%
+\isadelimdocument
+%
+\endisadelimdocument
+%
+\isatagdocument
+%
+\isamarkupsection{Introduction%
+}
+\isamarkuptrue%
+%
+\endisatagdocument
+{\isafolddocument}%
+%
+\isadelimdocument
+%
+\endisadelimdocument
+%
+\begin{isamarkuptext}%
+AutoCorres is a tool that attempts to simplify the formal verification of C
+  programs in the Isabelle/HOL theorem prover. It allows C code
+  to be automatically abstracted to produce a higher-level functional
+  specification.
+
+  AutoCorres relies on the C-Parser~\cite{CParser_download} developed by Michael Norrish
+  at NICTA. This tool takes raw C code as input and produces a translation in
+  SIMPL~\cite{Simpl-AFP}, an imperative language written by Norbert Schirmer on top
+  of Isabelle. AutoCorres takes this SIMPL code to produce a "monadic"
+  specification, which is intended to be simpler to reason about in Isabelle.
+  The composition of these two tools (AutoCorres applied after the C-Parser) can
+  then be used to reason about C programs.
+
+  This guide is written for users of Isabelle/HOL, with some knowledge of C, to
+  get started proving properties of C programs. Using AutoCorres in conjunction
+  with the verification condition generator (VCG) \texttt{wp}, one
+  should be able to do this without an understanding of SIMPL nor of the monadic
+  representation produced by AutoCorres. We will see how this is possible in the
+  next chapter.%
+\end{isamarkuptext}\isamarkuptrue%
+%
+\isadelimdocument
+%
+\endisadelimdocument
+%
+\isatagdocument
+%
+\isamarkupsection{A First Proof with AutoCorres%
+}
+\isamarkuptrue%
+%
+\endisatagdocument
+{\isafolddocument}%
+%
+\isadelimdocument
+%
+\endisadelimdocument
+%
+\begin{isamarkuptext}%
+We will now show how to use these tools to prove correctness of some very
+  simple C functions.%
+\end{isamarkuptext}\isamarkuptrue%
+%
+\isadelimdocument
+%
+\endisadelimdocument
+%
+\isatagdocument
+%
+\isamarkupsubsection{Two simple functions: \texttt{min} and \texttt{max}%
+}
+\isamarkuptrue%
+%
+\endisatagdocument
+{\isafolddocument}%
+%
+\isadelimdocument
+%
+\endisadelimdocument
+%
+\begin{isamarkuptext}%
+Consider the following two functions, defined in a file \texttt{minmax.c},
+  which (we expect) return the minimum and maximum respectively of two unsigned
+  integers.
+
+  \lstinputlisting[language=C, firstline=17]{../../minmax.c}
+
+  It is easy to see that \texttt{min} is correct, but perhaps less obvious why
+  \texttt{max} is correct. AutoCorres will hopefully allow us to prove these
+  claims without too much effort.%
+\end{isamarkuptext}\isamarkuptrue%
+%
+\isadelimdocument
+%
+\endisadelimdocument
+%
+\isatagdocument
+%
+\isamarkupsubsection{Invoking the C-parser%
+}
+\isamarkuptrue%
+%
+\endisatagdocument
+{\isafolddocument}%
+%
+\isadelimdocument
+%
+\endisadelimdocument
+%
+\begin{isamarkuptext}%
+As mentioned earlier, AutoCorres does not handle C code directly. The first
+  step is to apply the
+  C-Parser\footnote{\url{https://ts.data61.csiro.au/software/TS/c-parser}} to
+  obtain a SIMPL translation. We do this using the \texttt{install-C-file}
+  command in Isabelle, as shown.%
+\end{isamarkuptext}\isamarkuptrue%
+\isacommand{install{\isacharunderscore}C{\isacharunderscore}file}\isamarkupfalse%
+\ {\isachardoublequoteopen}minmax{\isachardot}c{\isachardoublequoteclose}%
+\begin{isamarkuptext}%
+For every function in the C source file, the C-Parser generates a
+  corresponding Isabelle definition. These definitions are placed in an Isabelle
+  "locale", whose name matches the input filename. For our file \emph{minmax.c},
+  the C-Parser will place definitions in the locale \emph{minmax}.\footnote{The
+  C-parser uses locales to avoid having to make certain assumptions about the
+  behaviour of the linker, such as the concrete addresses of symbols in your
+  program.}
+
+  For our purposes, we just have to remember to enter the appropriate locale
+  before writing our proofs. This is done using the \texttt{context} keyword in
+  Isabelle.
+
+  Let's look at the C-Parser's outputs for \texttt{min} and \texttt{max}, which
+  are contained in the theorems \texttt{min\_body\_def} and \texttt{max\_body\_def}.
+  These are simply definitions of the generated names \emph{min\_body} and
+  \emph{max\_body}. We can also see here how our work is wrapped within the
+  \emph{minmax} context.%
+\end{isamarkuptext}\isamarkuptrue%
+\isacommand{context}\isamarkupfalse%
+\ minmax\ \isakeyword{begin}\isanewline
+\isanewline
+\ \ \isacommand{thm}\isamarkupfalse%
+\ min{\isacharunderscore}body{\isacharunderscore}def%
+\begin{isamarkuptext}%
+%
+\begin{isabelle}%
+min{\isacharunderscore}body\ {\isasymequiv}\ TRY\isanewline
+\isaindent{min{\isacharunderscore}body\ {\isasymequiv}\ }\ \ IF\ {\isasymacute}a\ {\isasymle}\ {\isasymacute}b\ THEN\isanewline
+\isaindent{min{\isacharunderscore}body\ {\isasymequiv}\ \ \ }\ \ creturn\ global{\isacharunderscore}exn{\isacharunderscore}var{\isacharunderscore}{\isacharprime}{\isacharunderscore}update\ ret{\isacharunderscore}{\isacharunderscore}unsigned{\isacharunderscore}{\isacharprime}{\isacharunderscore}update\ a{\isacharunderscore}{\isacharprime}\isanewline
+\isaindent{min{\isacharunderscore}body\ {\isasymequiv}\ \ \ }ELSE\isanewline
+\isaindent{min{\isacharunderscore}body\ {\isasymequiv}\ \ \ }\ \ creturn\ global{\isacharunderscore}exn{\isacharunderscore}var{\isacharunderscore}{\isacharprime}{\isacharunderscore}update\ ret{\isacharunderscore}{\isacharunderscore}unsigned{\isacharunderscore}{\isacharprime}{\isacharunderscore}update\ b{\isacharunderscore}{\isacharprime}\isanewline
+\isaindent{min{\isacharunderscore}body\ {\isasymequiv}\ \ \ }FI{\isacharsemicolon}{\isacharsemicolon}\isanewline
+\isaindent{min{\isacharunderscore}body\ {\isasymequiv}\ \ \ }Guard\ DontReach\ {\isacharbraceleft}{\isacharbraceright}\ SKIP\isanewline
+\isaindent{min{\isacharunderscore}body\ {\isasymequiv}\ }CATCH\ SKIP\isanewline
+\isaindent{min{\isacharunderscore}body\ {\isasymequiv}\ }END%
+\end{isabelle}%
+\end{isamarkuptext}\isamarkuptrue%
+\ \ \isacommand{thm}\isamarkupfalse%
+\ max{\isacharunderscore}body{\isacharunderscore}def%
+\begin{isamarkuptext}%
+%
+\begin{isabelle}%
+max{\isacharunderscore}body\ {\isasymequiv}\isanewline
+TRY\isanewline
+\ \ {\isasymacute}ret{\isacharunderscore}{\isacharunderscore}unsigned\ {\isacharcolon}{\isacharequal}{\isacharequal}\ CALL\ min{\isacharunderscore}{\isacharprime}proc{\isacharparenleft}{\isacharminus}\ {\isadigit{1}}\ {\isacharminus}\ {\isasymacute}a{\isacharcomma}{\isacharminus}\ {\isadigit{1}}\ {\isacharminus}\ {\isasymacute}b{\isacharparenright}{\isacharsemicolon}{\isacharsemicolon}\isanewline
+\isaindent{\ \ }creturn\ global{\isacharunderscore}exn{\isacharunderscore}var{\isacharunderscore}{\isacharprime}{\isacharunderscore}update\ ret{\isacharunderscore}{\isacharunderscore}unsigned{\isacharunderscore}{\isacharprime}{\isacharunderscore}update\isanewline
+\isaindent{\ \ \ }{\isacharparenleft}{\isasymlambda}s{\isachardot}\ {\isacharminus}\ {\isadigit{1}}\ {\isacharminus}\ ret{\isacharunderscore}{\isacharunderscore}unsigned{\isacharunderscore}{\isacharprime}\ s{\isacharparenright}{\isacharsemicolon}{\isacharsemicolon}\isanewline
+\isaindent{\ \ }Guard\ DontReach\ {\isacharbraceleft}{\isacharbraceright}\ SKIP\isanewline
+CATCH\ SKIP\isanewline
+END%
+\end{isabelle}%
+\end{isamarkuptext}\isamarkuptrue%
+\isacommand{end}\isamarkupfalse%
+%
+\begin{isamarkuptext}%
+The definitions above show us the SIMPL generated for each of the
+  functions; we can see that C-parser has translated \texttt{min} and
+  \texttt{max} very literally and no detail of the C language has been
+  omitted. For example:
+
+  \begin{itemize}
+    \item  C \texttt{return} statements have been translated into
+           exceptions which are caught at the outside of the
+           function's body;
+
+    \item  \emph{Guard} statements are used to ensure that behaviour
+           deemed `undefined' by the C standard does not occur. In the
+           above functions, we see that a guard statement is emitted
+           that ensures that program execution does not hit the end
+           of the function, ensuring that we always return a value
+           (as is required by all non-\texttt{void} functions).
+
+    \item  Function parameters are modelled as local variables, which
+           are setup prior to a function being called. Return variables
+           are also modelled as local variables, which are then
+           read by the caller.
+  \end{itemize}
+
+  While a literal translation of C helps to improve confidence that the
+  translation is sound, it does tend to make formal reasoning an arduous
+  task.%
+\end{isamarkuptext}\isamarkuptrue%
+%
+\isadelimdocument
+%
+\endisadelimdocument
+%
+\isatagdocument
+%
+\isamarkupsubsection{Invoking AutoCorres%
+}
+\isamarkuptrue%
+%
+\endisatagdocument
+{\isafolddocument}%
+%
+\isadelimdocument
+%
+\endisadelimdocument
+%
+\begin{isamarkuptext}%
+Now let's use AutoCorres to simplify our functions. This is done using
+  the \texttt{autocorres} command, in a similar manner to the
+  \texttt{install\_C\_file} command:%
+\end{isamarkuptext}\isamarkuptrue%
+\isacommand{autocorres}\isamarkupfalse%
+\ {\isachardoublequoteopen}minmax{\isachardot}c{\isachardoublequoteclose}%
+\begin{isamarkuptext}%
+AutoCorres produces a definition in the \texttt{minmax} locale
+  for each function body produced by the C parser. For example,
+  our \texttt{min} function is defined as follows:%
+\end{isamarkuptext}\isamarkuptrue%
+\isacommand{context}\isamarkupfalse%
+\ minmax\ \isakeyword{begin}\isanewline
+\isacommand{thm}\isamarkupfalse%
+\ min{\isacharprime}{\isacharunderscore}def%
+\begin{isamarkuptext}%
+%
+\begin{isabelle}%
+min{\isacharprime}\ a\ b\ {\isasymequiv}\ if\ a\ {\isasymle}\ b\ then\ a\ else\ b%
+\end{isabelle}%
+\end{isamarkuptext}\isamarkuptrue%
+%
+\begin{isamarkuptext}%
+Each function's definition is named identically to its name in
+  C, but with a prime mark (\texttt{'}) appended. For example,
+  our functions \texttt{min} above was named \isa{min{\isacharprime}}, while
+  the function \texttt{foo\_Bar} would be named \isa{foo{\isacharunderscore}Bar{\isacharprime}}.
+
+  AutoCorres does not require you to trust its translation is sound,
+  but also emits a \emph{correspondence} or \emph{refinement} proof,
+  as follows:%
+\end{isamarkuptext}\isamarkuptrue%
+%
+\begin{isamarkuptext}%
+Informally, this theorem states that, assuming the abstract function
+  \isa{min{\isacharprime}} can be proven to not fail for a partciular input, then
+  for the associated input, the concrete C SIMPL program also will not
+  fault, will always terminate, and will have a corresponding end state
+  to the generated abstract program.
+
+  For more technical details, see~\cite{Greenaway_AK_12} and~\cite{Greenaway_LAK_14}.%
+\end{isamarkuptext}\isamarkuptrue%
+%
+\isadelimdocument
+%
+\endisadelimdocument
+%
+\isatagdocument
+%
+\isamarkupsubsection{Verifying \texttt{min}%
+}
+\isamarkuptrue%
+%
+\endisatagdocument
+{\isafolddocument}%
+%
+\isadelimdocument
+%
+\endisadelimdocument
+%
+\begin{isamarkuptext}%
+In the abstracted version of \isa{min{\isacharprime}}, we can see that AutoCorres
+  has simplified away the local variable reads and writes in the
+  C-parser translation of \texttt{min}, simplified away the exception
+  throwing and handling code, and also simplified away the unreachable
+  guard statement at the end of the function. In fact, \isa{min{\isacharprime}} has
+  been simplified to the point that it exactly matches Isabelle's
+  built-in function \isa{min}:%
+\end{isamarkuptext}\isamarkuptrue%
+\isacommand{thm}\isamarkupfalse%
+\ min{\isacharunderscore}def%
+\begin{isamarkuptext}%
+%
+\begin{isabelle}%
+min\ a\ b\ {\isacharequal}\ {\isacharparenleft}if\ a\ {\isasymle}\ b\ then\ a\ else\ b{\isacharparenright}%
+\end{isabelle}%
+\end{isamarkuptext}\isamarkuptrue%
+%
+\begin{isamarkuptext}%
+So, verifying \isa{min{\isacharprime}} (and by extension, the C function
+  \texttt{min}) should be easy:%
+\end{isamarkuptext}\isamarkuptrue%
+\isacommand{lemma}\isamarkupfalse%
+\ min{\isacharprime}{\isacharunderscore}is{\isacharunderscore}min{\isacharcolon}\ {\isachardoublequoteopen}min{\isacharprime}\ a\ b\ {\isacharequal}\ min\ a\ b{\isachardoublequoteclose}\isanewline
+%
+\isadelimproof
+\ \ %
+\endisadelimproof
+%
+\isatagproof
+\isacommand{unfolding}\isamarkupfalse%
+\ min{\isacharunderscore}def\ min{\isacharprime}{\isacharunderscore}def\isanewline
+\ \ \isacommand{by}\isamarkupfalse%
+\ {\isacharparenleft}rule\ refl{\isacharparenright}%
+\endisatagproof
+{\isafoldproof}%
+%
+\isadelimproof
+%
+\endisadelimproof
+%
+\isadelimdocument
+%
+\endisadelimdocument
+%
+\isatagdocument
+%
+\isamarkupsubsection{Verifying \texttt{max}%
+}
+\isamarkuptrue%
+%
+\endisatagdocument
+{\isafolddocument}%
+%
+\isadelimdocument
+%
+\endisadelimdocument
+%
+\begin{isamarkuptext}%
+Now we also wish to verify that \isa{max{\isacharprime}} implements the built-in
+  function \isa{max}. \isa{min{\isacharprime}} was nearly too simple to bother
+  verifying, but \isa{max{\isacharprime}} is a bit more complicated. Let's look at
+  AutoCorres' output for \texttt{max}:%
+\end{isamarkuptext}\isamarkuptrue%
+\isacommand{thm}\isamarkupfalse%
+\ max{\isacharprime}{\isacharunderscore}def%
+\begin{isamarkuptext}%
+%
+\begin{isabelle}%
+max{\isacharprime}\ a\ b\ {\isasymequiv}\ {\isacharminus}\ {\isadigit{1}}\ {\isacharminus}\ min{\isacharprime}\ {\isacharparenleft}{\isacharminus}\ {\isadigit{1}}\ {\isacharminus}\ a{\isacharparenright}\ {\isacharparenleft}{\isacharminus}\ {\isadigit{1}}\ {\isacharminus}\ b{\isacharparenright}%
+\end{isabelle}%
+\end{isamarkuptext}\isamarkuptrue%
+%
+\begin{isamarkuptext}%
+At this point, you might still doubt that \isa{max{\isacharprime}} is indeed
+  correct, so perhaps a proof is in order. The basic idea is that
+  subtracting from \texttt{UINT\_MAX} flips the ordering of unsigned
+  ints. We can then use \isa{min{\isacharprime}} on the flipped numbers to compute
+  the maximum.
+
+  The next lemma proves that subtracting from \texttt{UINT\_MAX} flips
+  the ordering. To prove it, we convert all words to \isa{int}'s, which
+  does not change the meaning of the statement.%
+\end{isamarkuptext}\isamarkuptrue%
+\ \ \isacommand{lemma}\isamarkupfalse%
+\ n{\isadigit{1}}{\isacharunderscore}minus{\isacharunderscore}flips{\isacharunderscore}ord{\isacharcolon}\isanewline
+\ \ \ \ {\isachardoublequoteopen}{\isacharparenleft}{\isacharparenleft}a\ {\isacharcolon}{\isacharcolon}\ word{\isadigit{3}}{\isadigit{2}}{\isacharparenright}\ {\isasymle}\ b{\isacharparenright}\ {\isacharequal}\ {\isacharparenleft}{\isacharparenleft}{\isacharminus}{\isadigit{1}}\ {\isacharminus}\ a{\isacharparenright}\ {\isasymge}\ {\isacharparenleft}{\isacharminus}{\isadigit{1}}\ {\isacharminus}\ b{\isacharparenright}{\isacharparenright}{\isachardoublequoteclose}\isanewline
+%
+\isadelimproof
+\ \ \ \ %
+\endisadelimproof
+%
+\isatagproof
+\isacommand{apply}\isamarkupfalse%
+\ {\isacharparenleft}subst\ word{\isacharunderscore}le{\isacharunderscore}def{\isacharparenright}{\isacharplus}\isanewline
+\ \ \ \ \isacommand{apply}\isamarkupfalse%
+\ {\isacharparenleft}subst\ word{\isacharunderscore}n{\isadigit{1}}{\isacharunderscore}ge\ {\isacharbrackleft}simplified\ uint{\isacharunderscore}minus{\isacharunderscore}simple{\isacharunderscore}alt{\isacharbrackright}{\isacharparenright}{\isacharplus}%
+\begin{isamarkuptxt}%
+Now that our statement uses \isa{int}, we can apply Isabelle's built-in \texttt{arith} method.%
+\end{isamarkuptxt}\isamarkuptrue%
+\ \ \ \ \isacommand{apply}\isamarkupfalse%
+\ arith\isanewline
+\ \ \ \ \isacommand{done}\isamarkupfalse%
+%
+\endisatagproof
+{\isafoldproof}%
+%
+\isadelimproof
+%
+\endisadelimproof
+%
+\begin{isamarkuptext}%
+And now for the main proof:%
+\end{isamarkuptext}\isamarkuptrue%
+\ \ \isacommand{lemma}\isamarkupfalse%
+\ max{\isacharprime}{\isacharunderscore}is{\isacharunderscore}max{\isacharcolon}\ {\isachardoublequoteopen}max{\isacharprime}\ a\ b\ {\isacharequal}\ max\ a\ b{\isachardoublequoteclose}\isanewline
+%
+\isadelimproof
+\ \ \ \ %
+\endisadelimproof
+%
+\isatagproof
+\isacommand{unfolding}\isamarkupfalse%
+\ max{\isacharprime}{\isacharunderscore}def\ min{\isacharprime}{\isacharunderscore}def\ max{\isacharunderscore}def\isanewline
+\ \ \ \ \isacommand{using}\isamarkupfalse%
+\ n{\isadigit{1}}{\isacharunderscore}minus{\isacharunderscore}flips{\isacharunderscore}ord\isanewline
+\ \ \ \ \isacommand{by}\isamarkupfalse%
+\ force%
+\endisatagproof
+{\isafoldproof}%
+%
+\isadelimproof
+\isanewline
+%
+\endisadelimproof
+\isanewline
+\isacommand{end}\isamarkupfalse%
+%
+\begin{isamarkuptext}%
+In the next section, we will see how to use AutoCorres to simplify
+  larger, more realistic C programs.%
+\end{isamarkuptext}\isamarkuptrue%
+%
+\isadelimtheory
+%
+\endisadelimtheory
+%
+\isatagtheory
+%
+\endisatagtheory
+{\isafoldtheory}%
+%
+\isadelimtheory
+%
+\endisadelimtheory
+%
+\end{isabellebody}%
+\endinput
+%:%file=~/work/verification/l4v/tools/autocorres/doc/quickstart/Chapter1_MinMax.thy%:%
+%:%6=9%:%
+%:%25=19%:%
+%:%37=23%:%
+%:%38=24%:%
+%:%39=25%:%
+%:%40=26%:%
+%:%41=27%:%
+%:%42=28%:%
+%:%43=29%:%
+%:%44=30%:%
+%:%45=31%:%
+%:%46=32%:%
+%:%47=33%:%
+%:%48=34%:%
+%:%49=35%:%
+%:%50=36%:%
+%:%51=37%:%
+%:%52=38%:%
+%:%53=39%:%
+%:%54=40%:%
+%:%55=41%:%
+%:%64=45%:%
+%:%76=49%:%
+%:%77=50%:%
+%:%86=54%:%
+%:%98=58%:%
+%:%99=59%:%
+%:%100=60%:%
+%:%101=61%:%
+%:%102=62%:%
+%:%103=63%:%
+%:%104=64%:%
+%:%105=65%:%
+%:%106=66%:%
+%:%115=70%:%
+%:%127=74%:%
+%:%128=75%:%
+%:%129=76%:%
+%:%130=77%:%
+%:%131=78%:%
+%:%133=82%:%
+%:%134=82%:%
+%:%136=87%:%
+%:%137=88%:%
+%:%138=89%:%
+%:%139=90%:%
+%:%140=91%:%
+%:%141=92%:%
+%:%142=93%:%
+%:%143=94%:%
+%:%144=95%:%
+%:%145=96%:%
+%:%146=97%:%
+%:%147=98%:%
+%:%148=99%:%
+%:%149=100%:%
+%:%150=101%:%
+%:%151=102%:%
+%:%152=103%:%
+%:%154=107%:%
+%:%155=107%:%
+%:%156=108%:%
+%:%157=109%:%
+%:%158=109%:%
+%:%173=111%:%
+%:%174=111%:%
+%:%188=114%:%
+%:%191=118%:%
+%:%192=119%:%
+%:%193=120%:%
+%:%194=121%:%
+%:%195=122%:%
+%:%196=123%:%
+%:%197=124%:%
+%:%198=125%:%
+%:%199=126%:%
+%:%200=127%:%
+%:%201=128%:%
+%:%202=129%:%
+%:%203=130%:%
+%:%204=131%:%
+%:%205=132%:%
+%:%206=133%:%
+%:%207=134%:%
+%:%208=135%:%
+%:%209=136%:%
+%:%210=137%:%
+%:%211=138%:%
+%:%212=139%:%
+%:%213=140%:%
+%:%214=141%:%
+%:%215=142%:%
+%:%216=143%:%
+%:%225=147%:%
+%:%237=151%:%
+%:%238=152%:%
+%:%239=153%:%
+%:%241=157%:%
+%:%242=157%:%
+%:%244=161%:%
+%:%245=162%:%
+%:%246=163%:%
+%:%248=166%:%
+%:%249=166%:%
+%:%250=167%:%
+%:%251=167%:%
+%:%260=172%:%
+%:%261=173%:%
+%:%262=174%:%
+%:%263=175%:%
+%:%264=176%:%
+%:%265=177%:%
+%:%266=178%:%
+%:%267=179%:%
+%:%271=188%:%
+%:%272=189%:%
+%:%273=190%:%
+%:%274=191%:%
+%:%275=192%:%
+%:%276=193%:%
+%:%277=194%:%
+%:%286=198%:%
+%:%298=202%:%
+%:%299=203%:%
+%:%300=204%:%
+%:%301=205%:%
+%:%302=206%:%
+%:%303=207%:%
+%:%304=208%:%
+%:%306=211%:%
+%:%307=211%:%
+%:%316=215%:%
+%:%317=216%:%
+%:%319=218%:%
+%:%320=218%:%
+%:%323=219%:%
+%:%327=219%:%
+%:%328=219%:%
+%:%329=220%:%
+%:%330=220%:%
+%:%344=222%:%
+%:%356=226%:%
+%:%357=227%:%
+%:%358=228%:%
+%:%359=229%:%
+%:%361=232%:%
+%:%362=232%:%
+%:%371=237%:%
+%:%372=238%:%
+%:%373=239%:%
+%:%374=240%:%
+%:%375=241%:%
+%:%376=242%:%
+%:%377=243%:%
+%:%378=244%:%
+%:%379=245%:%
+%:%381=249%:%
+%:%382=249%:%
+%:%383=250%:%
+%:%386=251%:%
+%:%390=251%:%
+%:%391=251%:%
+%:%392=252%:%
+%:%393=252%:%
+%:%395=253%:%
+%:%397=254%:%
+%:%398=254%:%
+%:%399=255%:%
+%:%409=258%:%
+%:%411=260%:%
+%:%412=260%:%
+%:%415=261%:%
+%:%419=261%:%
+%:%420=261%:%
+%:%421=262%:%
+%:%422=262%:%
+%:%423=263%:%
+%:%424=263%:%
+%:%429=263%:%
+%:%432=264%:%
+%:%433=265%:%
+%:%436=268%:%
+%:%437=269%:%

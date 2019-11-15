@@ -1,0 +1,936 @@
+Subgoal: L2Tcorres trace_demo.lift_global_heap ?A
+  (L2_seq
+    (L2_guard
+      (\<lambda>s.
+          c_guard p \<and>
+          0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p) \<and>
+          sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646))
+    (\<lambda>_.
+        L2_modify
+         (\<lambda>s.
+             t_hrs_'_update
+              (hrs_mem_update
+                (heap_update p (h_val (hrs_mem (t_hrs_' s)) p + 1)))
+              s)))
+Output:  L2Tcorres trace_demo.lift_global_heap
+  (L2_seq
+    (L2_guard
+      (\<lambda>s.
+          (True \<and> is_valid_w32 s (ptr_coerce p)) \<and>
+          ((True \<and> True \<and> True \<and> True) \<and>
+           (True \<and>
+            True \<and>
+            True \<and> True \<and> is_valid_w32 s (ptr_coerce p)) \<and>
+           0 \<le> 2147483649 +
+                   sint
+                    (UCAST(32 \<rightarrow> 32 signed)
+                      (heap_w32 s (ptr_coerce p)))) \<and>
+          ((True \<and> True \<and> True) \<and> True) \<and>
+          ((True \<and>
+            True \<and> True \<and> is_valid_w32 s (ptr_coerce p)) \<and>
+           True) \<and>
+          sint
+           (UCAST(32 \<rightarrow> 32 signed) (heap_w32 s (ptr_coerce p)))
+          \<le> 2147483646))
+    (\<lambda>_.
+        L2_seq
+         (L2_guard
+           (\<lambda>s.
+               (True \<and> (True \<and> True) \<and> True) \<and>
+               True \<and>
+               ((True \<and>
+                 True \<and> is_valid_w32 s (ptr_coerce p)) \<and>
+                True) \<and>
+               is_valid_w32 s (ptr_coerce p)))
+         (\<lambda>_.
+             L2_modify
+              (\<lambda>s.
+                  heap_w32_update
+                   (\<lambda>x pa.
+                       SCAST(32 signed \<rightarrow> 32)
+                        (((\<lambda>p.
+                              UCAST(32 \<rightarrow> 32 signed)
+                               (x (ptr_coerce p)))
+                          (p := UCAST(32 \<rightarrow> 32 signed)
+                                 (heap_w32 s (ptr_coerce p)) +
+                                1))
+                          (ptr_coerce pa)))
+                   s))))
+  (L2_seq
+    (L2_guard
+      (\<lambda>s.
+          c_guard p \<and>
+          0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p) \<and>
+          sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646))
+    (\<lambda>_.
+        L2_modify
+         (\<lambda>s.
+             t_hrs_'_update
+              (hrs_mem_update
+                (heap_update p (h_val (hrs_mem (t_hrs_' s)) p + 1)))
+              s)))
+Proof:
+  Step: \<lbrakk>L2Tcorres ?st ?L ?L'; L2Tcorres ?st ?R ?R'\<rbrakk>
+ \<Longrightarrow> L2Tcorres ?st (L2_seq ?L (\<lambda>_. ?R))
+                    (L2_seq ?L' (\<lambda>_. ?R'))
+
+  Subgoal: L2Tcorres trace_demo.lift_global_heap ?L1
+  (L2_guard
+    (\<lambda>s.
+        c_guard p \<and>
+        0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p) \<and>
+        sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646))
+  Output:  L2Tcorres trace_demo.lift_global_heap
+  (L2_guard
+    (\<lambda>s.
+        (True \<and> is_valid_w32 s (ptr_coerce p)) \<and>
+        ((True \<and> True \<and> True \<and> True) \<and>
+         (True \<and>
+          True \<and>
+          True \<and> True \<and> is_valid_w32 s (ptr_coerce p)) \<and>
+         0 \<le> 2147483649 +
+                 sint
+                  (UCAST(32 \<rightarrow> 32 signed)
+                    (heap_w32 s (ptr_coerce p)))) \<and>
+        ((True \<and> True \<and> True) \<and> True) \<and>
+        ((True \<and>
+          True \<and> True \<and> is_valid_w32 s (ptr_coerce p)) \<and>
+         True) \<and>
+        sint (UCAST(32 \<rightarrow> 32 signed) (heap_w32 s (ptr_coerce p)))
+        \<le> 2147483646))
+  (L2_guard
+    (\<lambda>s.
+        c_guard p \<and>
+        0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p) \<and>
+        sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646))
+  Proof:
+    Step: \<lbrakk>struct_rewrite_guard ?b ?c; abs_guard ?st ?a ?b\<rbrakk>
+ \<Longrightarrow> L2Tcorres ?st (L2_guard ?a) (L2_guard ?c)
+
+    Subgoal: struct_rewrite_guard ?b2
+  (\<lambda>s.
+      c_guard p \<and>
+      0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p) \<and>
+      sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646)
+    Output:  struct_rewrite_guard
+  (\<lambda>s.
+      c_guard p \<and>
+      ((True \<and> True \<and> True \<and> True) \<and>
+       0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p)) \<and>
+      ((True \<and> True \<and> True) \<and> True) \<and>
+      sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646)
+  (\<lambda>s.
+      c_guard p \<and>
+      0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p) \<and>
+      sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646)
+    Proof:
+      Step: \<lbrakk>struct_rewrite_guard ?b' ?b; struct_rewrite_guard ?a' ?a\<rbrakk>
+ \<Longrightarrow> struct_rewrite_guard (\<lambda>s. ?a' s \<and> ?b' s)
+                    (\<lambda>s. ?a s \<and> ?b s)
+
+      Subgoal: struct_rewrite_guard ?b'3
+  (\<lambda>s.
+      0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p) \<and>
+      sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646)
+      Output:  struct_rewrite_guard
+  (\<lambda>s.
+      ((True \<and> True \<and> True \<and> True) \<and>
+       0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p)) \<and>
+      ((True \<and> True \<and> True) \<and> True) \<and>
+      sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646)
+  (\<lambda>s.
+      0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p) \<and>
+      sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646)
+      Proof:
+        Step: \<lbrakk>struct_rewrite_guard ?b' ?b; struct_rewrite_guard ?a' ?a\<rbrakk>
+ \<Longrightarrow> struct_rewrite_guard (\<lambda>s. ?a' s \<and> ?b' s)
+                    (\<lambda>s. ?a s \<and> ?b s)
+
+        Subgoal: struct_rewrite_guard ?b'4
+  (\<lambda>s. sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646)
+        Output:  struct_rewrite_guard
+  (\<lambda>s.
+      ((True \<and> True \<and> True) \<and> True) \<and>
+      sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646)
+  (\<lambda>s. sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646)
+        Proof:
+          Step: struct_rewrite_expr ?P ?a' ?a \<Longrightarrow>
+ struct_rewrite_guard (\<lambda>s. ?P s \<and> ?a' s) ?a
+
+          Subgoal: struct_rewrite_expr ?P5 ?a'5
+  (\<lambda>s. sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646)
+          Output:  struct_rewrite_expr
+  (\<lambda>s. (True \<and> True \<and> True) \<and> True)
+  (\<lambda>s. sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646)
+  (\<lambda>s. sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646)
+          Proof:
+            Step: ?f $ ?x \<equiv> ?f ?x
+
+            Subgoal: struct_rewrite_expr ?Y6 ?b'6 (\<lambda>s. 2147483646)
+            Output:  struct_rewrite_expr (\<lambda>_. True) (\<lambda>_. 2147483646)
+  (\<lambda>s. 2147483646)
+            Proof: struct_rewrite_expr (\<lambda>_. True) (\<lambda>_. ?a) (\<lambda>_. ?a)
+
+            Subgoal: struct_rewrite_expr ?X6 ?a'6
+  (\<lambda>s. (\<le>) (sint (h_val (hrs_mem (t_hrs_' s)) p)))
+            Output:  struct_rewrite_expr (\<lambda>s. True \<and> True \<and> True)
+  (\<lambda>s. (\<le>) (sint (h_val (hrs_mem (t_hrs_' s)) p)))
+  (\<lambda>s. (\<le>) (sint (h_val (hrs_mem (t_hrs_' s)) p)))
+            Proof:
+              Step: ?f $ ?x \<equiv> ?f ?x
+
+              Subgoal: struct_rewrite_expr ?Y7 ?b'7
+  (\<lambda>a. sint (h_val (hrs_mem (t_hrs_' a)) p))
+              Output:  struct_rewrite_expr (\<lambda>s. True \<and> True)
+  (\<lambda>s. sint (h_val (hrs_mem (t_hrs_' s)) p))
+  (\<lambda>a. sint (h_val (hrs_mem (t_hrs_' a)) p))
+              Proof:
+                Step: ?f $ ?x \<equiv> ?f ?x
+
+                Subgoal: struct_rewrite_expr ?Y8 ?b'8 (\<lambda>s. h_val (hrs_mem (t_hrs_' s)) p)
+                Output:  struct_rewrite_expr (\<lambda>_. True)
+  (\<lambda>s. h_val (hrs_mem (t_hrs_' s)) p)
+  (\<lambda>s. h_val (hrs_mem (t_hrs_' s)) p)
+                Proof: struct_rewrite_expr (\<lambda>_. True) (\<lambda>s. h_val (?h s) (?p s))
+  (\<lambda>s. h_val (?h s) (?p s))
+
+                Subgoal: struct_rewrite_expr ?X8 ?a'8 (\<lambda>s. sint)
+                Output:  struct_rewrite_expr (\<lambda>_. True) (\<lambda>_. sint)
+  (\<lambda>s. sint)
+                Proof: struct_rewrite_expr (\<lambda>_. True) (\<lambda>_. ?a) (\<lambda>_. ?a)
+
+              Subgoal: struct_rewrite_expr ?X7 ?a'7 (\<lambda>a. (\<le>))
+              Output:  struct_rewrite_expr (\<lambda>_. True) (\<lambda>_. (\<le>))
+  (\<lambda>a. (\<le>))
+              Proof: struct_rewrite_expr (\<lambda>_. True) (\<lambda>_. ?a) (\<lambda>_. ?a)
+
+        Subgoal: struct_rewrite_guard ?a'4
+  (\<lambda>s. 0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p))
+        Output:  struct_rewrite_guard
+  (\<lambda>s.
+      (True \<and> True \<and> True \<and> True) \<and>
+      0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p))
+  (\<lambda>s. 0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p))
+        Proof:
+          Step: struct_rewrite_expr ?P ?a' ?a \<Longrightarrow>
+ struct_rewrite_guard (\<lambda>s. ?P s \<and> ?a' s) ?a
+
+          Subgoal: struct_rewrite_expr ?P5 ?a'5
+  (\<lambda>s. 0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p))
+          Output:  struct_rewrite_expr (\<lambda>s. True \<and> True \<and> True \<and> True)
+  (\<lambda>s. 0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p))
+  (\<lambda>s. 0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p))
+          Proof:
+            Step: ?f $ ?x \<equiv> ?f ?x
+
+            Subgoal: struct_rewrite_expr ?Y6 ?b'6
+  (\<lambda>s. 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p))
+            Output:  struct_rewrite_expr (\<lambda>s. True \<and> True \<and> True)
+  (\<lambda>s. 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p))
+  (\<lambda>s. 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p))
+            Proof:
+              Step: ?f $ ?x \<equiv> ?f ?x
+
+              Subgoal: struct_rewrite_expr ?Y7 ?b'7
+  (\<lambda>s. sint (h_val (hrs_mem (t_hrs_' s)) p))
+              Output:  struct_rewrite_expr (\<lambda>s. True \<and> True)
+  (\<lambda>s. sint (h_val (hrs_mem (t_hrs_' s)) p))
+  (\<lambda>s. sint (h_val (hrs_mem (t_hrs_' s)) p))
+              Proof:
+                Step: ?f $ ?x \<equiv> ?f ?x
+
+                Subgoal: struct_rewrite_expr ?Y8 ?b'8 (\<lambda>s. h_val (hrs_mem (t_hrs_' s)) p)
+                Output:  struct_rewrite_expr (\<lambda>_. True)
+  (\<lambda>s. h_val (hrs_mem (t_hrs_' s)) p)
+  (\<lambda>s. h_val (hrs_mem (t_hrs_' s)) p)
+                Proof: struct_rewrite_expr (\<lambda>_. True) (\<lambda>s. h_val (?h s) (?p s))
+  (\<lambda>s. h_val (?h s) (?p s))
+
+                Subgoal: struct_rewrite_expr ?X8 ?a'8 (\<lambda>s. sint)
+                Output:  struct_rewrite_expr (\<lambda>_. True) (\<lambda>_. sint)
+  (\<lambda>s. sint)
+                Proof: struct_rewrite_expr (\<lambda>_. True) (\<lambda>_. ?a) (\<lambda>_. ?a)
+
+              Subgoal: struct_rewrite_expr ?X7 ?a'7 (\<lambda>s. (+) 2147483649)
+              Output:  struct_rewrite_expr (\<lambda>_. True) (\<lambda>_. (+) 2147483649)
+  (\<lambda>s. (+) 2147483649)
+              Proof: struct_rewrite_expr (\<lambda>_. True) (\<lambda>_. ?a) (\<lambda>_. ?a)
+
+            Subgoal: struct_rewrite_expr ?X6 ?a'6 (\<lambda>s. (\<le>) 0)
+            Output:  struct_rewrite_expr (\<lambda>_. True) (\<lambda>_. (\<le>) 0)
+  (\<lambda>s. (\<le>) 0)
+            Proof: struct_rewrite_expr (\<lambda>_. True) (\<lambda>_. ?a) (\<lambda>_. ?a)
+
+      Subgoal: struct_rewrite_guard ?a'3 (\<lambda>s. c_guard p)
+      Output:  struct_rewrite_guard (\<lambda>_. c_guard p) (\<lambda>s. c_guard p)
+      Proof: struct_rewrite_guard (\<lambda>_. ?P) (\<lambda>_. ?P)
+
+    Subgoal: abs_guard trace_demo.lift_global_heap ?a2
+  (\<lambda>s.
+      c_guard p \<and>
+      ((True \<and> True \<and> True \<and> True) \<and>
+       0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p)) \<and>
+      ((True \<and> True \<and> True) \<and> True) \<and>
+      sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646)
+    Output:  abs_guard trace_demo.lift_global_heap
+  (\<lambda>s.
+      (True \<and> is_valid_w32 s (ptr_coerce p)) \<and>
+      ((True \<and> True \<and> True \<and> True) \<and>
+       (True \<and>
+        True \<and>
+        True \<and> True \<and> is_valid_w32 s (ptr_coerce p)) \<and>
+       0 \<le> 2147483649 +
+               sint
+                (UCAST(32 \<rightarrow> 32 signed)
+                  (heap_w32 s (ptr_coerce p)))) \<and>
+      ((True \<and> True \<and> True) \<and> True) \<and>
+      ((True \<and>
+        True \<and> True \<and> is_valid_w32 s (ptr_coerce p)) \<and>
+       True) \<and>
+      sint (UCAST(32 \<rightarrow> 32 signed) (heap_w32 s (ptr_coerce p)))
+      \<le> 2147483646)
+  (\<lambda>s.
+      c_guard p \<and>
+      ((True \<and> True \<and> True \<and> True) \<and>
+       0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p)) \<and>
+      ((True \<and> True \<and> True) \<and> True) \<and>
+      sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646)
+    Proof:
+      Step: \<lbrakk>abs_guard ?st ?G ?G'; abs_guard ?st ?H ?H'\<rbrakk>
+ \<Longrightarrow> abs_guard ?st (\<lambda>s. ?G s \<and> ?H s)
+                    (\<lambda>s. ?G' s \<and> ?H' s)
+
+      Subgoal: abs_guard trace_demo.lift_global_heap ?G3 (\<lambda>s. c_guard p)
+      Output:  abs_guard trace_demo.lift_global_heap
+  (\<lambda>s. True \<and> is_valid_w32 s (ptr_coerce p))
+  (\<lambda>s. c_guard p)
+      Proof:
+        Step: abs_expr trace_demo.lift_global_heap ?P ?x' ?x \<Longrightarrow>
+ abs_guard trace_demo.lift_global_heap
+  (\<lambda>s. ?P s \<and> is_valid_w32 s (ptr_coerce (?x' s)))
+  (\<lambda>s. c_guard (?x s))
+
+        Subgoal: abs_expr trace_demo.lift_global_heap ?P4 ?x'4 (\<lambda>s. p)
+        Output:  abs_expr trace_demo.lift_global_heap (\<lambda>_. True) (\<lambda>s. p)
+  (\<lambda>s. p)
+        Proof: abs_expr ?st (\<lambda>_. True) (\<lambda>s. ?a) (\<lambda>s. ?a)
+
+      Subgoal: abs_guard trace_demo.lift_global_heap ?H3
+  (\<lambda>s.
+      ((True \<and> True \<and> True \<and> True) \<and>
+       0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p)) \<and>
+      ((True \<and> True \<and> True) \<and> True) \<and>
+      sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646)
+      Output:  abs_guard trace_demo.lift_global_heap
+  (\<lambda>s.
+      ((True \<and> True \<and> True \<and> True) \<and>
+       (True \<and>
+        True \<and>
+        True \<and> True \<and> is_valid_w32 s (ptr_coerce p)) \<and>
+       0 \<le> 2147483649 +
+               sint
+                (UCAST(32 \<rightarrow> 32 signed)
+                  (heap_w32 s (ptr_coerce p)))) \<and>
+      ((True \<and> True \<and> True) \<and> True) \<and>
+      ((True \<and>
+        True \<and> True \<and> is_valid_w32 s (ptr_coerce p)) \<and>
+       True) \<and>
+      sint (UCAST(32 \<rightarrow> 32 signed) (heap_w32 s (ptr_coerce p)))
+      \<le> 2147483646)
+  (\<lambda>s.
+      ((True \<and> True \<and> True \<and> True) \<and>
+       0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p)) \<and>
+      ((True \<and> True \<and> True) \<and> True) \<and>
+      sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646)
+      Proof:
+        Step: \<lbrakk>abs_guard ?st ?G ?G'; abs_guard ?st ?H ?H'\<rbrakk>
+ \<Longrightarrow> abs_guard ?st (\<lambda>s. ?G s \<and> ?H s)
+                    (\<lambda>s. ?G' s \<and> ?H' s)
+
+        Subgoal: abs_guard trace_demo.lift_global_heap ?G4
+  (\<lambda>s.
+      (True \<and> True \<and> True \<and> True) \<and>
+      0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p))
+        Output:  abs_guard trace_demo.lift_global_heap
+  (\<lambda>s.
+      (True \<and> True \<and> True \<and> True) \<and>
+      (True \<and>
+       True \<and>
+       True \<and> True \<and> is_valid_w32 s (ptr_coerce p)) \<and>
+      0 \<le> 2147483649 +
+              sint
+               (UCAST(32 \<rightarrow> 32 signed)
+                 (heap_w32 s (ptr_coerce p))))
+  (\<lambda>s.
+      (True \<and> True \<and> True \<and> True) \<and>
+      0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p))
+        Proof:
+          Step: \<lbrakk>abs_guard ?st ?G ?G'; abs_guard ?st ?H ?H'\<rbrakk>
+ \<Longrightarrow> abs_guard ?st (\<lambda>s. ?G s \<and> ?H s)
+                    (\<lambda>s. ?G' s \<and> ?H' s)
+
+          Subgoal: abs_guard trace_demo.lift_global_heap ?G5
+  (\<lambda>s. True \<and> True \<and> True \<and> True)
+          Output:  abs_guard trace_demo.lift_global_heap
+  (\<lambda>s. True \<and> True \<and> True \<and> True)
+  (\<lambda>s. True \<and> True \<and> True \<and> True)
+          Proof:
+            Step: \<lbrakk>abs_guard ?st ?G ?G'; abs_guard ?st ?H ?H'\<rbrakk>
+ \<Longrightarrow> abs_guard ?st (\<lambda>s. ?G s \<and> ?H s)
+                    (\<lambda>s. ?G' s \<and> ?H' s)
+
+            Subgoal: abs_guard trace_demo.lift_global_heap ?G6 (\<lambda>s. True)
+            Output:  abs_guard trace_demo.lift_global_heap (\<lambda>_. True)
+  (\<lambda>s. True)
+            Proof: abs_guard ?st (\<lambda>_. ?P) (\<lambda>_. ?P)
+
+            Subgoal: abs_guard trace_demo.lift_global_heap ?H6
+  (\<lambda>s. True \<and> True \<and> True)
+            Output:  abs_guard trace_demo.lift_global_heap
+  (\<lambda>s. True \<and> True \<and> True)
+  (\<lambda>s. True \<and> True \<and> True)
+            Proof:
+              Step: \<lbrakk>abs_guard ?st ?G ?G'; abs_guard ?st ?H ?H'\<rbrakk>
+ \<Longrightarrow> abs_guard ?st (\<lambda>s. ?G s \<and> ?H s)
+                    (\<lambda>s. ?G' s \<and> ?H' s)
+
+              Subgoal: abs_guard trace_demo.lift_global_heap ?G7 (\<lambda>s. True)
+              Output:  abs_guard trace_demo.lift_global_heap (\<lambda>_. True)
+  (\<lambda>s. True)
+              Proof: abs_guard ?st (\<lambda>_. ?P) (\<lambda>_. ?P)
+
+              Subgoal: abs_guard trace_demo.lift_global_heap ?H7 (\<lambda>s. True \<and> True)
+              Output:  abs_guard trace_demo.lift_global_heap (\<lambda>s. True \<and> True)
+  (\<lambda>s. True \<and> True)
+              Proof:
+                Step: \<lbrakk>abs_guard ?st ?G ?G'; abs_guard ?st ?H ?H'\<rbrakk>
+ \<Longrightarrow> abs_guard ?st (\<lambda>s. ?G s \<and> ?H s)
+                    (\<lambda>s. ?G' s \<and> ?H' s)
+
+                Subgoal: abs_guard trace_demo.lift_global_heap ?G8 (\<lambda>s. True)
+                Output:  abs_guard trace_demo.lift_global_heap (\<lambda>_. True)
+  (\<lambda>s. True)
+                Proof: abs_guard ?st (\<lambda>_. ?P) (\<lambda>_. ?P)
+
+                Subgoal: abs_guard trace_demo.lift_global_heap ?H8 (\<lambda>s. True)
+                Output:  abs_guard trace_demo.lift_global_heap (\<lambda>_. True)
+  (\<lambda>s. True)
+                Proof: abs_guard ?st (\<lambda>_. ?P) (\<lambda>_. ?P)
+
+          Subgoal: abs_guard trace_demo.lift_global_heap ?H5
+  (\<lambda>s. 0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p))
+          Output:  abs_guard trace_demo.lift_global_heap
+  (\<lambda>s.
+      (True \<and>
+       True \<and>
+       True \<and> True \<and> is_valid_w32 s (ptr_coerce p)) \<and>
+      0 \<le> 2147483649 +
+              sint
+               (UCAST(32 \<rightarrow> 32 signed)
+                 (heap_w32 s (ptr_coerce p))))
+  (\<lambda>s. 0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p))
+          Proof:
+            Step: abs_expr ?st ?P ?a' ?a \<Longrightarrow>
+ abs_guard ?st (\<lambda>s. ?P s \<and> ?a' s) ?a
+
+            Subgoal: abs_expr trace_demo.lift_global_heap ?P6 ?a'6
+  (\<lambda>s. 0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p))
+            Output:  abs_expr trace_demo.lift_global_heap
+  (\<lambda>s.
+      True \<and>
+      True \<and> True \<and> True \<and> is_valid_w32 s (ptr_coerce p))
+  (\<lambda>s.
+      0 \<le> 2147483649 +
+              sint
+               (UCAST(32 \<rightarrow> 32 signed)
+                 (heap_w32 s (ptr_coerce p))))
+  (\<lambda>s. 0 \<le> 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p))
+            Proof:
+              Step: ?f $ ?x \<equiv> ?f ?x
+
+              Subgoal: abs_expr trace_demo.lift_global_heap ?Y7 ?b'7
+  (\<lambda>s. 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p))
+              Output:  abs_expr trace_demo.lift_global_heap
+  (\<lambda>s.
+      True \<and> True \<and> True \<and> is_valid_w32 s (ptr_coerce p))
+  (\<lambda>s.
+      2147483649 +
+      sint (UCAST(32 \<rightarrow> 32 signed) (heap_w32 s (ptr_coerce p))))
+  (\<lambda>s. 2147483649 + sint (h_val (hrs_mem (t_hrs_' s)) p))
+              Proof:
+                Step: ?f $ ?x \<equiv> ?f ?x
+
+                Subgoal: abs_expr trace_demo.lift_global_heap ?Y8 ?b'8
+  (\<lambda>s. sint (h_val (hrs_mem (t_hrs_' s)) p))
+                Output:  abs_expr trace_demo.lift_global_heap
+  (\<lambda>s. True \<and> True \<and> is_valid_w32 s (ptr_coerce p))
+  (\<lambda>s.
+      sint (UCAST(32 \<rightarrow> 32 signed) (heap_w32 s (ptr_coerce p))))
+  (\<lambda>s. sint (h_val (hrs_mem (t_hrs_' s)) p))
+                Proof:
+                  Step: ?f $ ?x \<equiv> ?f ?x
+
+                  Subgoal: abs_expr trace_demo.lift_global_heap ?Y9 ?b'9
+  (\<lambda>s. h_val (hrs_mem (t_hrs_' s)) p)
+                  Output:  abs_expr trace_demo.lift_global_heap
+  (\<lambda>s. True \<and> is_valid_w32 s (ptr_coerce p))
+  (\<lambda>s.
+      UCAST(32 \<rightarrow> 32 signed) (heap_w32 s (ptr_coerce p)))
+  (\<lambda>s. h_val (hrs_mem (t_hrs_' s)) p)
+                  Proof:
+                    Step: abs_expr trace_demo.lift_global_heap ?P ?x' ?x \<Longrightarrow>
+ abs_expr trace_demo.lift_global_heap
+  (\<lambda>s. ?P s \<and> is_valid_w32 s (ptr_coerce (?x' s)))
+  (\<lambda>s.
+      UCAST(32 \<rightarrow> 32 signed) (heap_w32 s (ptr_coerce (?x' s))))
+  (\<lambda>s. h_val (hrs_mem (t_hrs_' s)) (?x s))
+
+                    Subgoal: abs_expr trace_demo.lift_global_heap ?P10 ?x'10 (\<lambda>s. p)
+                    Output:  abs_expr trace_demo.lift_global_heap (\<lambda>_. True) (\<lambda>s. p)
+  (\<lambda>s. p)
+                    Proof: abs_expr ?st (\<lambda>_. True) (\<lambda>s. ?a) (\<lambda>s. ?a)
+
+                  Subgoal: abs_expr trace_demo.lift_global_heap ?X9 ?a'9 (\<lambda>s. sint)
+                  Output:  abs_expr trace_demo.lift_global_heap (\<lambda>_. True) (\<lambda>s. sint)
+  (\<lambda>s. sint)
+                  Proof: abs_expr ?st (\<lambda>_. True) (\<lambda>s. ?a) (\<lambda>s. ?a)
+
+                Subgoal: abs_expr trace_demo.lift_global_heap ?X8 ?a'8 (\<lambda>s. (+) 2147483649)
+                Output:  abs_expr trace_demo.lift_global_heap (\<lambda>_. True)
+  (\<lambda>s. (+) 2147483649) (\<lambda>s. (+) 2147483649)
+                Proof: abs_expr ?st (\<lambda>_. True) (\<lambda>s. ?a) (\<lambda>s. ?a)
+
+              Subgoal: abs_expr trace_demo.lift_global_heap ?X7 ?a'7 (\<lambda>s. (\<le>) 0)
+              Output:  abs_expr trace_demo.lift_global_heap (\<lambda>_. True)
+  (\<lambda>s. (\<le>) 0) (\<lambda>s. (\<le>) 0)
+              Proof: abs_expr ?st (\<lambda>_. True) (\<lambda>s. ?a) (\<lambda>s. ?a)
+
+        Subgoal: abs_guard trace_demo.lift_global_heap ?H4
+  (\<lambda>s.
+      ((True \<and> True \<and> True) \<and> True) \<and>
+      sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646)
+        Output:  abs_guard trace_demo.lift_global_heap
+  (\<lambda>s.
+      ((True \<and> True \<and> True) \<and> True) \<and>
+      ((True \<and>
+        True \<and> True \<and> is_valid_w32 s (ptr_coerce p)) \<and>
+       True) \<and>
+      sint (UCAST(32 \<rightarrow> 32 signed) (heap_w32 s (ptr_coerce p)))
+      \<le> 2147483646)
+  (\<lambda>s.
+      ((True \<and> True \<and> True) \<and> True) \<and>
+      sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646)
+        Proof:
+          Step: \<lbrakk>abs_guard ?st ?G ?G'; abs_guard ?st ?H ?H'\<rbrakk>
+ \<Longrightarrow> abs_guard ?st (\<lambda>s. ?G s \<and> ?H s)
+                    (\<lambda>s. ?G' s \<and> ?H' s)
+
+          Subgoal: abs_guard trace_demo.lift_global_heap ?G5
+  (\<lambda>s. (True \<and> True \<and> True) \<and> True)
+          Output:  abs_guard trace_demo.lift_global_heap
+  (\<lambda>s. (True \<and> True \<and> True) \<and> True)
+  (\<lambda>s. (True \<and> True \<and> True) \<and> True)
+          Proof:
+            Step: \<lbrakk>abs_guard ?st ?G ?G'; abs_guard ?st ?H ?H'\<rbrakk>
+ \<Longrightarrow> abs_guard ?st (\<lambda>s. ?G s \<and> ?H s)
+                    (\<lambda>s. ?G' s \<and> ?H' s)
+
+            Subgoal: abs_guard trace_demo.lift_global_heap ?G6
+  (\<lambda>s. True \<and> True \<and> True)
+            Output:  abs_guard trace_demo.lift_global_heap
+  (\<lambda>s. True \<and> True \<and> True)
+  (\<lambda>s. True \<and> True \<and> True)
+            Proof:
+              Step: \<lbrakk>abs_guard ?st ?G ?G'; abs_guard ?st ?H ?H'\<rbrakk>
+ \<Longrightarrow> abs_guard ?st (\<lambda>s. ?G s \<and> ?H s)
+                    (\<lambda>s. ?G' s \<and> ?H' s)
+
+              Subgoal: abs_guard trace_demo.lift_global_heap ?G7 (\<lambda>s. True)
+              Output:  abs_guard trace_demo.lift_global_heap (\<lambda>_. True)
+  (\<lambda>s. True)
+              Proof: abs_guard ?st (\<lambda>_. ?P) (\<lambda>_. ?P)
+
+              Subgoal: abs_guard trace_demo.lift_global_heap ?H7 (\<lambda>s. True \<and> True)
+              Output:  abs_guard trace_demo.lift_global_heap (\<lambda>s. True \<and> True)
+  (\<lambda>s. True \<and> True)
+              Proof:
+                Step: \<lbrakk>abs_guard ?st ?G ?G'; abs_guard ?st ?H ?H'\<rbrakk>
+ \<Longrightarrow> abs_guard ?st (\<lambda>s. ?G s \<and> ?H s)
+                    (\<lambda>s. ?G' s \<and> ?H' s)
+
+                Subgoal: abs_guard trace_demo.lift_global_heap ?G8 (\<lambda>s. True)
+                Output:  abs_guard trace_demo.lift_global_heap (\<lambda>_. True)
+  (\<lambda>s. True)
+                Proof: abs_guard ?st (\<lambda>_. ?P) (\<lambda>_. ?P)
+
+                Subgoal: abs_guard trace_demo.lift_global_heap ?H8 (\<lambda>s. True)
+                Output:  abs_guard trace_demo.lift_global_heap (\<lambda>_. True)
+  (\<lambda>s. True)
+                Proof: abs_guard ?st (\<lambda>_. ?P) (\<lambda>_. ?P)
+
+            Subgoal: abs_guard trace_demo.lift_global_heap ?H6 (\<lambda>s. True)
+            Output:  abs_guard trace_demo.lift_global_heap (\<lambda>_. True)
+  (\<lambda>s. True)
+            Proof: abs_guard ?st (\<lambda>_. ?P) (\<lambda>_. ?P)
+
+          Subgoal: abs_guard trace_demo.lift_global_heap ?H5
+  (\<lambda>s. sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646)
+          Output:  abs_guard trace_demo.lift_global_heap
+  (\<lambda>s.
+      ((True \<and>
+        True \<and> True \<and> is_valid_w32 s (ptr_coerce p)) \<and>
+       True) \<and>
+      sint (UCAST(32 \<rightarrow> 32 signed) (heap_w32 s (ptr_coerce p)))
+      \<le> 2147483646)
+  (\<lambda>s. sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646)
+          Proof:
+            Step: abs_expr ?st ?P ?a' ?a \<Longrightarrow>
+ abs_guard ?st (\<lambda>s. ?P s \<and> ?a' s) ?a
+
+            Subgoal: abs_expr trace_demo.lift_global_heap ?P6 ?a'6
+  (\<lambda>s. sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646)
+            Output:  abs_expr trace_demo.lift_global_heap
+  (\<lambda>s.
+      (True \<and>
+       True \<and> True \<and> is_valid_w32 s (ptr_coerce p)) \<and>
+      True)
+  (\<lambda>s.
+      sint (UCAST(32 \<rightarrow> 32 signed) (heap_w32 s (ptr_coerce p)))
+      \<le> 2147483646)
+  (\<lambda>s. sint (h_val (hrs_mem (t_hrs_' s)) p) \<le> 2147483646)
+            Proof:
+              Step: ?f $ ?x \<equiv> ?f ?x
+
+              Subgoal: abs_expr trace_demo.lift_global_heap ?Y7 ?b'7 (\<lambda>s. 2147483646)
+              Output:  abs_expr trace_demo.lift_global_heap (\<lambda>_. True)
+  (\<lambda>s. 2147483646) (\<lambda>s. 2147483646)
+              Proof: abs_expr ?st (\<lambda>_. True) (\<lambda>s. ?a) (\<lambda>s. ?a)
+
+              Subgoal: abs_expr trace_demo.lift_global_heap ?X7 ?a'7
+  (\<lambda>s. (\<le>) (sint (h_val (hrs_mem (t_hrs_' s)) p)))
+              Output:  abs_expr trace_demo.lift_global_heap
+  (\<lambda>s.
+      True \<and> True \<and> True \<and> is_valid_w32 s (ptr_coerce p))
+  (\<lambda>s.
+      (\<le>)
+       (sint
+         (UCAST(32 \<rightarrow> 32 signed) (heap_w32 s (ptr_coerce p)))))
+  (\<lambda>s. (\<le>) (sint (h_val (hrs_mem (t_hrs_' s)) p)))
+              Proof:
+                Step: ?f $ ?x \<equiv> ?f ?x
+
+                Subgoal: abs_expr trace_demo.lift_global_heap ?Y8 ?b'8
+  (\<lambda>a. sint (h_val (hrs_mem (t_hrs_' a)) p))
+                Output:  abs_expr trace_demo.lift_global_heap
+  (\<lambda>s. True \<and> True \<and> is_valid_w32 s (ptr_coerce p))
+  (\<lambda>s.
+      sint (UCAST(32 \<rightarrow> 32 signed) (heap_w32 s (ptr_coerce p))))
+  (\<lambda>a. sint (h_val (hrs_mem (t_hrs_' a)) p))
+                Proof:
+                  Step: ?f $ ?x \<equiv> ?f ?x
+
+                  Subgoal: abs_expr trace_demo.lift_global_heap ?Y9 ?b'9
+  (\<lambda>s. h_val (hrs_mem (t_hrs_' s)) p)
+                  Output:  abs_expr trace_demo.lift_global_heap
+  (\<lambda>s. True \<and> is_valid_w32 s (ptr_coerce p))
+  (\<lambda>s.
+      UCAST(32 \<rightarrow> 32 signed) (heap_w32 s (ptr_coerce p)))
+  (\<lambda>s. h_val (hrs_mem (t_hrs_' s)) p)
+                  Proof:
+                    Step: abs_expr trace_demo.lift_global_heap ?P ?x' ?x \<Longrightarrow>
+ abs_expr trace_demo.lift_global_heap
+  (\<lambda>s. ?P s \<and> is_valid_w32 s (ptr_coerce (?x' s)))
+  (\<lambda>s.
+      UCAST(32 \<rightarrow> 32 signed) (heap_w32 s (ptr_coerce (?x' s))))
+  (\<lambda>s. h_val (hrs_mem (t_hrs_' s)) (?x s))
+
+                    Subgoal: abs_expr trace_demo.lift_global_heap ?P10 ?x'10 (\<lambda>s. p)
+                    Output:  abs_expr trace_demo.lift_global_heap (\<lambda>_. True) (\<lambda>s. p)
+  (\<lambda>s. p)
+                    Proof: abs_expr ?st (\<lambda>_. True) (\<lambda>s. ?a) (\<lambda>s. ?a)
+
+                  Subgoal: abs_expr trace_demo.lift_global_heap ?X9 ?a'9 (\<lambda>s. sint)
+                  Output:  abs_expr trace_demo.lift_global_heap (\<lambda>_. True) (\<lambda>s. sint)
+  (\<lambda>s. sint)
+                  Proof: abs_expr ?st (\<lambda>_. True) (\<lambda>s. ?a) (\<lambda>s. ?a)
+
+                Subgoal: abs_expr trace_demo.lift_global_heap ?X8 ?a'8 (\<lambda>a. (\<le>))
+                Output:  abs_expr trace_demo.lift_global_heap (\<lambda>_. True)
+  (\<lambda>s. (\<le>)) (\<lambda>a. (\<le>))
+                Proof: abs_expr ?st (\<lambda>_. True) (\<lambda>s. ?a) (\<lambda>s. ?a)
+
+  Subgoal: L2Tcorres trace_demo.lift_global_heap ?R1
+  (L2_modify
+    (\<lambda>s.
+        t_hrs_'_update
+         (hrs_mem_update
+           (heap_update p (h_val (hrs_mem (t_hrs_' s)) p + 1)))
+         s))
+  Output:  L2Tcorres trace_demo.lift_global_heap
+  (L2_seq
+    (L2_guard
+      (\<lambda>s.
+          (True \<and> (True \<and> True) \<and> True) \<and>
+          True \<and>
+          ((True \<and> True \<and> is_valid_w32 s (ptr_coerce p)) \<and>
+           True) \<and>
+          is_valid_w32 s (ptr_coerce p)))
+    (\<lambda>_.
+        L2_modify
+         (\<lambda>s.
+             heap_w32_update
+              (\<lambda>x pa.
+                  SCAST(32 signed \<rightarrow> 32)
+                   (((\<lambda>p.
+                         UCAST(32 \<rightarrow> 32 signed)
+                          (x (ptr_coerce p)))
+                     (p := UCAST(32 \<rightarrow> 32 signed)
+                            (heap_w32 s (ptr_coerce p)) +
+                           1))
+                     (ptr_coerce pa)))
+              s)))
+  (L2_modify
+    (\<lambda>s.
+        t_hrs_'_update
+         (hrs_mem_update
+           (heap_update p (h_val (hrs_mem (t_hrs_' s)) p + 1)))
+         s))
+  Proof:
+    Step: \<lbrakk>struct_rewrite_modifies ?P ?b ?c; abs_guard ?st ?P' ?P;
+  abs_modifies ?st ?Q ?a ?b\<rbrakk>
+ \<Longrightarrow> L2Tcorres ?st
+                    (L2_seq (L2_guard (\<lambda>s. ?P' s \<and> ?Q s))
+                      (\<lambda>_. L2_modify ?a))
+                    (L2_modify ?c)
+
+    Subgoal: struct_rewrite_modifies ?P2 ?b2
+  (\<lambda>s.
+      t_hrs_'_update
+       (hrs_mem_update (heap_update p (h_val (hrs_mem (t_hrs_' s)) p + 1)))
+       s)
+    Output:  struct_rewrite_modifies
+  (\<lambda>s. True \<and> (True \<and> True) \<and> True)
+  (\<lambda>s.
+      t_hrs_'_update
+       (hrs_mem_update (heap_update p (h_val (hrs_mem (t_hrs_' s)) p + 1)))
+       s)
+  (\<lambda>s.
+      t_hrs_'_update
+       (hrs_mem_update (heap_update p (h_val (hrs_mem (t_hrs_' s)) p + 1)))
+       s)
+    Proof:
+      Step: \<lbrakk>struct_rewrite_expr ?P ?p' ?p;
+  struct_rewrite_expr ?Q ?v' ?v\<rbrakk>
+ \<Longrightarrow> struct_rewrite_modifies (\<lambda>s. ?P s \<and> ?Q s)
+                    (\<lambda>s.
+                        t_hrs_'_update
+                         (hrs_mem_update (heap_update (?p' s) (?v' s))) s)
+                    (\<lambda>s.
+                        t_hrs_'_update
+                         (hrs_mem_update (heap_update (?p s) (?v s))) s)
+
+      Subgoal: struct_rewrite_expr ?P3 ?p'3 (\<lambda>s. p)
+      Output:  struct_rewrite_expr (\<lambda>_. True) (\<lambda>_. p) (\<lambda>s. p)
+      Proof: struct_rewrite_expr (\<lambda>_. True) (\<lambda>_. ?a) (\<lambda>_. ?a)
+
+      Subgoal: struct_rewrite_expr ?Q3 ?v'3
+  (\<lambda>s. h_val (hrs_mem (t_hrs_' s)) p + 1)
+      Output:  struct_rewrite_expr (\<lambda>s. (True \<and> True) \<and> True)
+  (\<lambda>s. h_val (hrs_mem (t_hrs_' s)) p + 1)
+  (\<lambda>s. h_val (hrs_mem (t_hrs_' s)) p + 1)
+      Proof:
+        Step: ?f $ ?x \<equiv> ?f ?x
+
+        Subgoal: struct_rewrite_expr ?Y4 ?b'4 (\<lambda>s. 1)
+        Output:  struct_rewrite_expr (\<lambda>_. True) (\<lambda>_. 1) (\<lambda>s. 1)
+        Proof: struct_rewrite_expr (\<lambda>_. True) (\<lambda>_. ?a) (\<lambda>_. ?a)
+
+        Subgoal: struct_rewrite_expr ?X4 ?a'4
+  (\<lambda>s. (+) (h_val (hrs_mem (t_hrs_' s)) p))
+        Output:  struct_rewrite_expr (\<lambda>s. True \<and> True)
+  (\<lambda>s. (+) (h_val (hrs_mem (t_hrs_' s)) p))
+  (\<lambda>s. (+) (h_val (hrs_mem (t_hrs_' s)) p))
+        Proof:
+          Step: ?f $ ?x \<equiv> ?f ?x
+
+          Subgoal: struct_rewrite_expr ?Y5 ?b'5 (\<lambda>a. h_val (hrs_mem (t_hrs_' a)) p)
+          Output:  struct_rewrite_expr (\<lambda>_. True)
+  (\<lambda>s. h_val (hrs_mem (t_hrs_' s)) p)
+  (\<lambda>a. h_val (hrs_mem (t_hrs_' a)) p)
+          Proof: struct_rewrite_expr (\<lambda>_. True) (\<lambda>s. h_val (?h s) (?p s))
+  (\<lambda>s. h_val (?h s) (?p s))
+
+          Subgoal: struct_rewrite_expr ?X5 ?a'5 (\<lambda>a. (+))
+          Output:  struct_rewrite_expr (\<lambda>_. True) (\<lambda>_. (+)) (\<lambda>a. (+))
+          Proof: struct_rewrite_expr (\<lambda>_. True) (\<lambda>_. ?a) (\<lambda>_. ?a)
+
+    Subgoal: abs_guard trace_demo.lift_global_heap ?P'2
+  (\<lambda>s. True \<and> (True \<and> True) \<and> True)
+    Output:  abs_guard trace_demo.lift_global_heap
+  (\<lambda>s. True \<and> (True \<and> True) \<and> True)
+  (\<lambda>s. True \<and> (True \<and> True) \<and> True)
+    Proof:
+      Step: \<lbrakk>abs_guard ?st ?G ?G'; abs_guard ?st ?H ?H'\<rbrakk>
+ \<Longrightarrow> abs_guard ?st (\<lambda>s. ?G s \<and> ?H s)
+                    (\<lambda>s. ?G' s \<and> ?H' s)
+
+      Subgoal: abs_guard trace_demo.lift_global_heap ?G3 (\<lambda>s. True)
+      Output:  abs_guard trace_demo.lift_global_heap (\<lambda>_. True)
+  (\<lambda>s. True)
+      Proof: abs_guard ?st (\<lambda>_. ?P) (\<lambda>_. ?P)
+
+      Subgoal: abs_guard trace_demo.lift_global_heap ?H3
+  (\<lambda>s. (True \<and> True) \<and> True)
+      Output:  abs_guard trace_demo.lift_global_heap
+  (\<lambda>s. (True \<and> True) \<and> True)
+  (\<lambda>s. (True \<and> True) \<and> True)
+      Proof:
+        Step: \<lbrakk>abs_guard ?st ?G ?G'; abs_guard ?st ?H ?H'\<rbrakk>
+ \<Longrightarrow> abs_guard ?st (\<lambda>s. ?G s \<and> ?H s)
+                    (\<lambda>s. ?G' s \<and> ?H' s)
+
+        Subgoal: abs_guard trace_demo.lift_global_heap ?G4 (\<lambda>s. True \<and> True)
+        Output:  abs_guard trace_demo.lift_global_heap (\<lambda>s. True \<and> True)
+  (\<lambda>s. True \<and> True)
+        Proof:
+          Step: \<lbrakk>abs_guard ?st ?G ?G'; abs_guard ?st ?H ?H'\<rbrakk>
+ \<Longrightarrow> abs_guard ?st (\<lambda>s. ?G s \<and> ?H s)
+                    (\<lambda>s. ?G' s \<and> ?H' s)
+
+          Subgoal: abs_guard trace_demo.lift_global_heap ?G5 (\<lambda>s. True)
+          Output:  abs_guard trace_demo.lift_global_heap (\<lambda>_. True)
+  (\<lambda>s. True)
+          Proof: abs_guard ?st (\<lambda>_. ?P) (\<lambda>_. ?P)
+
+          Subgoal: abs_guard trace_demo.lift_global_heap ?H5 (\<lambda>s. True)
+          Output:  abs_guard trace_demo.lift_global_heap (\<lambda>_. True)
+  (\<lambda>s. True)
+          Proof: abs_guard ?st (\<lambda>_. ?P) (\<lambda>_. ?P)
+
+        Subgoal: abs_guard trace_demo.lift_global_heap ?H4 (\<lambda>s. True)
+        Output:  abs_guard trace_demo.lift_global_heap (\<lambda>_. True)
+  (\<lambda>s. True)
+        Proof: abs_guard ?st (\<lambda>_. ?P) (\<lambda>_. ?P)
+
+    Subgoal: abs_modifies trace_demo.lift_global_heap ?Q2 ?a2
+  (\<lambda>s.
+      t_hrs_'_update
+       (hrs_mem_update (heap_update p (h_val (hrs_mem (t_hrs_' s)) p + 1)))
+       s)
+    Output:  abs_modifies trace_demo.lift_global_heap
+  (\<lambda>s.
+      True \<and>
+      ((True \<and> True \<and> is_valid_w32 s (ptr_coerce p)) \<and>
+       True) \<and>
+      is_valid_w32 s (ptr_coerce p))
+  (\<lambda>s.
+      heap_w32_update
+       (\<lambda>x pa.
+           SCAST(32 signed \<rightarrow> 32)
+            (((\<lambda>p.
+                  UCAST(32 \<rightarrow> 32 signed) (x (ptr_coerce p)))
+              (p := UCAST(32 \<rightarrow> 32 signed)
+                     (heap_w32 s (ptr_coerce p)) +
+                    1))
+              (ptr_coerce pa)))
+       s)
+  (\<lambda>s.
+      t_hrs_'_update
+       (hrs_mem_update (heap_update p (h_val (hrs_mem (t_hrs_' s)) p + 1)))
+       s)
+    Proof:
+      Step: \<lbrakk>abs_expr trace_demo.lift_global_heap ?Pb ?b' ?b;
+  \<And>v. abs_expr trace_demo.lift_global_heap ?Pc (?c' v) (?c v)\<rbrakk>
+ \<Longrightarrow> abs_modifies trace_demo.lift_global_heap
+                    (\<lambda>s.
+                        ?Pb s \<and>
+                        ?Pc s \<and> is_valid_w32 s (ptr_coerce (?b' s)))
+                    (\<lambda>s.
+                        heap_w32_update
+                         (\<lambda>x p.
+                             SCAST(32 signed \<rightarrow> 32)
+                              (((\<lambda>p.
+                                    UCAST(32 \<rightarrow> 32 signed)
+                                     (x (ptr_coerce p)))
+                                (?b' s :=
+                                   ?c' (UCAST(32 \<rightarrow> 32 signed)
+   (x (ptr_coerce (?b' s))))
+                                    s))
+                                (ptr_coerce p)))
+                         s)
+                    (\<lambda>s.
+                        t_hrs_'_update
+                         (hrs_mem_update
+                           (heap_update (?b s)
+                             (?c (heap_lift__h_val (hrs_mem (t_hrs_' s))
+                                   (?b s))
+                               s)))
+                         s)
+
+      Subgoal: abs_expr trace_demo.lift_global_heap ?Pb3 ?b'3 (\<lambda>a. p)
+      Output:  abs_expr trace_demo.lift_global_heap (\<lambda>_. True) (\<lambda>s. p)
+  (\<lambda>a. p)
+      Proof: abs_expr ?st (\<lambda>_. True) (\<lambda>s. ?a) (\<lambda>s. ?a)
+
+      Subgoal: \<And>v.
+    abs_expr trace_demo.lift_global_heap ?Pc3 (?c'3 v)
+     (\<lambda>a. h_val (hrs_mem (t_hrs_' a)) p + 1)
+      Output:  \<And>v.
+    abs_expr trace_demo.lift_global_heap
+     (\<lambda>a.
+         (True \<and> True \<and> is_valid_w32 a (ptr_coerce p)) \<and>
+         True)
+     (\<lambda>s.
+         UCAST(32 \<rightarrow> 32 signed) (heap_w32 s (ptr_coerce p)) + 1)
+     (\<lambda>a. h_val (hrs_mem (t_hrs_' a)) p + 1)
+      Proof:
+        Step: ?f $ ?x \<equiv> ?f ?x
+
+        Subgoal: \<And>v. abs_expr trace_demo.lift_global_heap ?Y7 (?b'4 v) (\<lambda>s. 1)
+        Output:  \<And>v.
+    abs_expr trace_demo.lift_global_heap (\<lambda>a. True) (\<lambda>s. 1)
+     (\<lambda>s. 1)
+        Proof: abs_expr ?st (\<lambda>_. True) (\<lambda>s. ?a) (\<lambda>s. ?a)
+
+        Subgoal: \<And>v.
+    abs_expr trace_demo.lift_global_heap ?X8 (?a'4 v)
+     (\<lambda>s. (+) (h_val (hrs_mem (t_hrs_' s)) p))
+        Output:  \<And>v.
+    abs_expr trace_demo.lift_global_heap
+     (\<lambda>a. True \<and> True \<and> is_valid_w32 a (ptr_coerce p))
+     (\<lambda>s.
+         (+) (UCAST(32 \<rightarrow> 32 signed)
+               (heap_w32 s (ptr_coerce p))))
+     (\<lambda>s. (+) (h_val (hrs_mem (t_hrs_' s)) p))
+        Proof:
+          Step: ?f $ ?x \<equiv> ?f ?x
+
+          Subgoal: \<And>v.
+    abs_expr trace_demo.lift_global_heap ?Y13 (?b'9 v)
+     (\<lambda>a. h_val (hrs_mem (t_hrs_' a)) p)
+          Output:  \<And>v.
+    abs_expr trace_demo.lift_global_heap
+     (\<lambda>a. True \<and> is_valid_w32 a (ptr_coerce p))
+     (\<lambda>s.
+         UCAST(32 \<rightarrow> 32 signed) (heap_w32 s (ptr_coerce p)))
+     (\<lambda>a. h_val (hrs_mem (t_hrs_' a)) p)
+          Proof:
+            Step: abs_expr trace_demo.lift_global_heap ?P ?x' ?x \<Longrightarrow>
+ abs_expr trace_demo.lift_global_heap
+  (\<lambda>s. ?P s \<and> is_valid_w32 s (ptr_coerce (?x' s)))
+  (\<lambda>s.
+      UCAST(32 \<rightarrow> 32 signed) (heap_w32 s (ptr_coerce (?x' s))))
+  (\<lambda>s. h_val (hrs_mem (t_hrs_' s)) (?x s))
+
+            Subgoal: \<And>v. abs_expr trace_demo.lift_global_heap ?P16 ?x'17 (\<lambda>s. p)
+            Output:  \<And>v.
+    abs_expr trace_demo.lift_global_heap (\<lambda>s. True) (\<lambda>s. p)
+     (\<lambda>s. p)
+            Proof: abs_expr ?st (\<lambda>_. True) (\<lambda>s. ?a) (\<lambda>s. ?a)
+
+          Subgoal: \<And>v.
+    abs_expr trace_demo.lift_global_heap ?X14 (?a'9 v) (\<lambda>a. (+))
+          Output:  \<And>v.
+    abs_expr trace_demo.lift_global_heap (\<lambda>a. True)
+     (\<lambda>s. (+)) (\<lambda>a. (+))
+          Proof: abs_expr ?st (\<lambda>_. True) (\<lambda>s. ?a) (\<lambda>s. ?a)
