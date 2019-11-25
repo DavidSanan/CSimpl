@@ -612,9 +612,7 @@ fun mk_thy_decls state {owners,mstate_ty=pmstate_ty,gstate_ty} thy = let
   val rest = state
   fun declare_vars thy = let
     val (lvars, gvars) = split_vars thy ([], []) rest
-    val gvars=(simple global_exn_var_name,
-                 c_exntype_ty, NONE,
-                 NSGlobal) ::gvars
+    val gvars=gvars
     open NameGeneration
     fun mk_globals_rcd thy = let
       val (_ (* utglobs *), nsglobs, _ (* adglobs *)) =
@@ -642,7 +640,9 @@ fun mk_thy_decls state {owners,mstate_ty=pmstate_ty,gstate_ty} thy = let
     in
       (thy'', locale_params owners)
     end
-    val lvars =  lvars
+    val lvars = (simple global_exn_var_name,
+                 c_exntype_ty, NONE,
+                 Local "cparser'internal") :: lvars
     val lvars = lvars @ [(simple "CPU_ID", nat , NONE, Local "cparser'internal")]
     fun mk_locals_rcd thy =
         let
@@ -658,7 +658,7 @@ fun mk_thy_decls state {owners,mstate_ty=pmstate_ty,gstate_ty} thy = let
                   in
                     if member (op =) seen nm' then map_elim_name seen rest
                     else (bnm nm',ty,NoSyn) :: map_elim_name (nm'::seen) rest
-                  end
+                  end;
             val lflds = map_elim_name [] lvars
             val _ = pretty_recdef thy "myvars" lvars
             val thy = Record.add_record {overloaded=false}
