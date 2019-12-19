@@ -17,13 +17,13 @@ where
 "channel_messages ch_id aux ls  \<equiv>       
       fold (\<lambda>m ms. ms + m)  [((aux i) ch_id). i <-ls] {#}
 "
-
+thm add.foldl_assoc
 lemma union_fold: 
   "fold (\<lambda>m ms. ms + m)  ((l::'a multiset)#ls) s = (l::'a multiset) + (fold (\<lambda>m ms. ms + m)  ls s)"
 proof -
-  have "\<forall>ms m ma. foldl op + ((ma::'a multiset) + m) ms = foldl op + ma ms + m"
+  have "\<forall>ms m ma. foldl (+) ((ma::'a multiset) + m) ms = foldl (+) ma ms + m"
     by (simp add: foldl_assoc union_commute)
-  then have "foldl op + s (l # ls) = foldl op + s ls + l"
+  then have "foldl (+) s (l # ls) = foldl (+) s ls + l"
     by simp
   then show ?thesis
     by (simp add: foldl_conv_fold union_commute)
@@ -3181,7 +3181,7 @@ lemma stable_state:"i < Sys_Config.procs conf \<Longrightarrow>
   (Rely_Send_ReceiveQ i)"
   using stable_state_conf stable_post by (fastforce intro:Sta_intro)
  
-    lemma sta_event:"LocalRG_HoareDef.Sta (\<lbrace>evnt (\<acute>locals ! i) = x\<rbrace>) (Rely_Send_ReceiveQ i)"
+lemma sta_event:"LocalRG_HoareDef.Sta (\<lbrace>evnt (\<acute>locals ! i) = x\<rbrace>) (Rely_Send_ReceiveQ i)"
   unfolding Rely_Send_ReceiveQ_def Rely_Send_Receive_def Sta_def
   by fastforce
     

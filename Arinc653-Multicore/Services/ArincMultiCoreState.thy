@@ -37,9 +37,9 @@ section {* Definitions *}
 subsection {* basic data type and components *}
 datatype Events = EV ("E\<^sub>V")
 
-datatype Evnt = Write_Message_S | Read_Message_S | Send_Message_Q | 
-                Receive_Message_Q | Clear_Message_Q |
-                Create_Port | 
+datatype Evnt = Write_Message_S | Read_Message_S |
+                Send_Message_Q | Receive_Message_Q | Clear_Message_Q |
+                Create_Port |
                 Get_Partition_Status | Set_Partition_Mode |
                 Scheduler |
                 Get_System_Time | Get_Partition_Time |
@@ -51,6 +51,10 @@ type_synonym partition_duration = nat
 type_synonym partition_name = "string"
 type_synonym partition_start = nat
 type_synonym pattition_mem = nat
+
+datatype partition_type = USER_PARTITION | SYSTEM_PARTITION
+datatype partition_mode_type = IDLE | WARM_START | COLD_START | NORMAL
+datatype partition_restart_type = NORMAL_START | PARTITION_RESTART | HM_MODULE_RESTART | HM_PARTITION_RESTART
 
 type_synonym timer = nat
 type_synonym mutex = nat
@@ -78,12 +82,11 @@ datatype Port = Port_Que  port_name port_direction
 datatype Channel = Channel_Sampling channel_id port_name "port_name set" msg_size timer
                   | Channel_Queuing channel_id max_buffer_size port_name port_name msg_size
 
-typedecl hmevent
-typedecl hmaction
-record hmlog = hm_pid :: partition_id
-               timestamp :: timer
-               hme :: hmevent
-               hac :: hmaction
+type_synonym hmevent = nat
+datatype hmaction = IGNORE | SYS_COLD_RESET | SYS_WARM_RESET |
+                    MAINTENANCE | HALT | SUSPEND |
+                    PAR_COLD_RESET | PAR_WARM_RESET |
+                    PROPAGATE | DEFAULT
 
 (*--------------------------------------------------------------------------------------------------*)
 subsection {* System Configuration *}
@@ -93,9 +96,6 @@ record Communication_Config = ports_conf :: "Port set"
                               channels_conf :: "Channel set"
 
 subsubsection {* Partition Configuration *}
-datatype partition_type = USER_PARTITION | SYSTEM_PARTITION
-datatype partition_mode_type = IDLE | WARM_START | COLD_START | NORMAL
-datatype partition_restart_type = NORMAL_START | PARTITION_RESTART | HM_MODULE_RESTART | HM_PARTITION_RESTART
 datatype Partition_Conf = PartConf partition_id
                                    partition_period
                                    partition_duration
@@ -113,6 +113,11 @@ type_synonym static_sche = "(((partition_id \<times> timer \<times> vid) list) \
 
 subsubsection {* Health Monitor Configuration *}
 datatype Health_Monitor_Conf = HMConf hmevent partition_type hmaction
+
+subsubsection {* Health Log Configuration *}
+record hmlog = hm_pid :: partition_id
+               timestamp :: timer
+               hme :: hmevent
 
 subsubsection {* System Configuration *}
 record Sys_Config = partconf :: "Partition_Conf set"
@@ -178,27 +183,29 @@ record syshmlogs = logs :: "hmlog multiset"
 subsubsection {* local state *}
 record locals = evnt :: Evnt
                 pt :: port_id
+                pt_name :: port_name
                 msg :: Message
                 msg_t :: timer
                 ret_t :: timer
                 ret_n :: nat
                 ret_p_s :: Partition_Status
                 ret_msg :: "Message option"
-                ret_hmlog :: hmlog
+                ret_hmlog :: "hmlog multiset"
                 a_hmlog_aux :: "hmlog multiset"
                 r_hmlog_aux :: "hmlog multiset"
                 a_que_aux :: "channel_id \<Rightarrow> Message multiset"
                 r_que_aux :: "channel_id \<Rightarrow> Message multiset"
                 core_timer :: timer
                 schedule :: ptw_id
-                port_name_' :: port_name
                 in_p_mode :: partition_mode_type
                 in_r_mode :: partition_restart_type
                 i_partition :: partition_id
-                eve :: hmevent
+                i_log :: hmlog
+                i_hmlog_size :: nat
  
 record vars_locals = locals_' :: "locals list"
                      timer_' :: timer
+                     hmlogs_' :: "syshmlogs"
 
 record vars_commu = vars_locals +
                     communication_' :: "communication"    
@@ -208,9 +215,6 @@ record vars_part = vars_locals +
 
 record vars_vcpu = vars_locals +
                    vcpus_' :: "vcpus"
-
-record vars_eve = vars_locals +
-                  hmlogs_' :: "syshmlogs"
 
 (*--------------------------------------------------------------------------------------------------*)
 section {* Utility Functions used for Event Specification *}
@@ -551,6 +555,9 @@ definition syslog_get_mutex :: "syshmlogs \<Rightarrow> mutex"
 
 definition syslog_set_mutex :: "syshmlogs \<Rightarrow> mutex \<Rightarrow> syshmlogs"
   where "syslog_set_mutex syslog m \<equiv> syslog\<lparr>logs_mutex := m\<rparr>"
+
+definition hm_exists :: "Sys_Config \<Rightarrow> hmevent \<Rightarrow> bool"
+  where "hm_exists cfg h_id \<equiv> \<exists>h\<in> hmconf cfg. hm_event h = h_id"
 
 (*--------------------------------------------------------------------------------------------------*)
 subsection {* Channel Functions *}
