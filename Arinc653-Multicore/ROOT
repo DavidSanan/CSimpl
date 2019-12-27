@@ -1,4 +1,4 @@
-session "Arinc653-Multicore" = ConCSimpl +
+session "Arinc653-Multicore" = CSimpl +
   options [document = pdf, document_output = "output", document_variants="document:outline=/proof,/ML"]
   sessions "HOL-Library"
   theories
