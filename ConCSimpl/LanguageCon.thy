@@ -69,6 +69,21 @@ where
 "sequential (Catch c\<^sub>1 c\<^sub>2) = Language.Catch (sequential c\<^sub>1) (sequential c\<^sub>2)" |
 "sequential (Await b ca e) = Language.Skip"
 
+primrec parallel:: "('s,'p,'f)  Language.com \<Rightarrow> ('s,'p,'f,'e) com"
+where
+"parallel Language.Skip = Skip" |
+"parallel (Language.Basic f) = Basic f None" |
+"parallel (Language.Spec r) = Spec r None" |
+"parallel (Language.Seq c\<^sub>1 c\<^sub>2)  = Seq (parallel c\<^sub>1) (parallel c\<^sub>2)" |
+"parallel (Language.Cond b c\<^sub>1 c\<^sub>2) = Cond b (parallel c\<^sub>1) (parallel c\<^sub>2)" |
+"parallel (Language.While b c) = While b (parallel c)" |
+"parallel (Language.Call p) = Call p" |
+"parallel (Language.DynCom c) = DynCom (\<lambda>s. (parallel (c s)))" |
+"parallel (Language.Guard f g c) = Guard f g (parallel c)" |
+"parallel Language.Throw = Throw" |
+"parallel (Language.Catch c\<^sub>1 c\<^sub>2) = Catch (parallel c\<^sub>1) (parallel c\<^sub>2)"
+
+
 primrec noawaits:: "('s, 'p, 'f, 'e) com \<Rightarrow> bool"
 where
 "noawaits Skip = True" |

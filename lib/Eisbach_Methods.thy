@@ -64,7 +64,24 @@ method_setup determ =
      fun tac st' = method_evaluate m ctxt facts st'
 
    in SIMPLE_METHOD (DETERM tac) facts end)
+\<close> \<open>Run the given method, but only yield the first result\<close>
+
+ML \<open>
+fun require_determ (method : Method.method) facts st =
+  case method facts st |> Seq.filter_results |> Seq.pull of
+    NONE => Seq.empty
+  | SOME (r1, rs) =>
+      (case Seq.pull rs of
+         NONE => Seq.single r1 |> Seq.make_results
+       | _ => Method.fail facts st);
+
+fun require_determ_method text ctxt =
+  require_determ (Method.evaluate_runtime text ctxt);
 \<close>
+
+method_setup require_determ =
+  \<open>Method.text_closure >> require_determ_method\<close>
+  \<open>Run the given method, but fail if it returns more than one result\<close>
 
 method_setup changed =
  \<open>Method.text_closure >> (fn m => fn ctxt => fn facts =>
@@ -157,12 +174,12 @@ text \<open>
   - Fails if \<open>text\<close> can't be applied n times.
 \<close>
 
-ML {*
+ML \<open>
   fun repeat_tac count tactic =
     if count = 0
     then all_tac
     else tactic THEN (repeat_tac (count - 1) tactic)
-*}
+\<close>
 
 method_setup repeat = \<open>
   Scan.lift Parse.nat -- Method.text_closure >> (fn (count, text) => fn ctxt => fn facts =>
@@ -190,6 +207,45 @@ notepad begin
     apply (rule conjI, (rule assms)+)
     done
 
+end
+
+text \<open>
+  Literally a copy of the parser for @{method subgoal_tac} composed with an analogue of
+  @{command prefer}.
+
+  Useful if you find yourself introducing many new facts via `subgoal_tac`, but prefer to prove
+  them immediately rather than after they're used.
+\<close>
+setup \<open>
+  Method.setup \<^binding>\<open>prop_tac\<close>
+    (Args.goal_spec -- Scan.lift (Scan.repeat1 Args.embedded_inner_syntax -- Parse.for_fixes) >>
+      (fn (quant, (props, fixes)) => fn ctxt =>
+        (SIMPLE_METHOD'' quant
+          (EVERY' (map (fn prop => Rule_Insts.subgoal_tac ctxt prop fixes) props)
+            THEN'
+            (K (prefer_tac 2))))))
+    "insert prop (dynamic instantiation), introducing prop subgoal first"
+\<close>
+
+notepad begin {
+  fix xs
+  assume assms: "list_all even (xs :: nat list)"
+
+  from assms have "even (sum_list xs)"
+    apply (induct xs)
+     apply simp
+    text \<open>Inserts the desired proposition as the current subgoal.\<close>
+    apply (prop_tac "list_all even xs")
+     subgoal by simp
+    text \<open>
+      The prop @{term "list_all even xs"} is now available as an assumption.
+      Let's add another one.\<close>
+    apply (prop_tac "even (sum_list xs)")
+     subgoal by simp
+    text \<open>Now that we've proven our introduced props, use them!\<close>
+    apply clarsimp
+    done
+}
 end
 
 section \<open>Advanced combinators\<close>

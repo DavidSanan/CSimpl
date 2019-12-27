@@ -29,8 +29,8 @@ section {* Small-Step Semantics and Infinite Computations*}
 
 theory SmallStepCon imports "EmbSimpl.SmallStep" "SemanticCon"  
                             "TerminationCon"
-                            "Sep_Algebra.Sep_Heap_Instance" 
-                            "Actions.ActionsSemantics" 
+                            (* "Sep_Algebra.Sep_Heap_Instance" 
+                            "Actions.ActionsSemantics" *)
 begin
 
 text {* The redex of a statement is the substatement, which is actually altered
@@ -296,17 +296,15 @@ inductive_cases stepc_Normal_elim_cases [cases set]:
  "\<Gamma>\<turnstile>\<^sub>c(Catch c1 c2,Normal s) \<rightarrow> u"
 
 
-text {* The final configuration is either of the form @{text "(Skip,_)"} for normal
+text \<open> The final configuration is either of the form @{text "(Skip,_)"} for normal
 termination, or @{term "(Throw,Normal s)"} in case the program was started in 
 a @{term "Normal"} state and terminated abruptly. The @{const "Abrupt"} state is not used to
 model abrupt termination, in contrast to the big-step semantics. Only if the
 program starts in an @{const "Abrupt"} states it ends in the same @{term "Abrupt"}
-state.*}
+state.\<close>
 
 definition final:: "('s,'p,'f,'e) config \<Rightarrow> bool" where
-"final cfg \<equiv> (fst cfg=Skip \<or> ((fst cfg=Throw) \<and> (\<exists>s. snd cfg=Normal s)))
-             (* ((fst cfg=Skip \<or> fst cfg=Throw) \<and> (\<exists>s. snd cfg=Normal s)) \<or> *) 
-             (*\<or> (\<exists>b c. (redex (fst cfg) = Await b c) \<and> (\<exists>s. snd cfg=Normal s \<and> s\<notin>b)) *)" 
+"final cfg \<equiv> (fst cfg=Skip \<or> ((fst cfg=Throw) \<and> (\<exists>s. snd cfg=Normal s)))"
 
 definition final_valid::"('s,'p,'f,'e) config \<Rightarrow> bool" where
 "final_valid cfg = ((fst cfg=Skip \<or> fst cfg=Throw) \<and> (\<exists>s. snd cfg=Normal s))"
@@ -3042,8 +3040,6 @@ where
     (n,\<Gamma>,(P1, snd(last ((P0, s)#xs)))#ys) \<in> cptn_mod_nest_call;
     zs=(map (lift P1) xs)@((P1, snd(last ((P0, s)#xs)))#ys) \<rbrakk> \<Longrightarrow> 
    (n,\<Gamma>,((Seq P0 P1), s)#zs) \<in> cptn_mod_nest_call"
-(*| CptnModNestSeq3:
-  "\<lbrakk> (\<Gamma>,(P1, s)#xs) \<in> cptn_mod_nest_call\<rbrakk> \<Longrightarrow> (\<Gamma>,((Seq Skip P1), s)#(P1, s)#xs) \<in> cptn_mod_nest_call"*)
 
 | CptnModNestSeq3: 
   "\<lbrakk>(n,\<Gamma>, (P0, Normal s)#xs) \<in> cptn_mod_nest_call; 
@@ -3145,7 +3141,11 @@ inductive_cases  CptnModNest_elim_cases_Call_Stuck [cases set]:
 inductive_cases  CptnModNest_elim_cases_Call [cases set]:
 "(0, \<Gamma>,((Call p), Normal s)#(bdy, Normal s)#ys) \<in> cptn_mod_nest_call"
 
+inductive_cases  CptnEmpty [cases set]:
+"(n, \<Gamma>,[]) \<in> cptn_mod_nest_call"
 
+inductive_cases  CptnModNest_elim_cases_Call_normal [cases set]:
+"(Suc n, \<Gamma>,((Call p), Normal s)#(bdy, Normal s)#ys) \<in> cptn_mod_nest_call"
 
 lemma cptn_mod_nest_mono1: "(n,\<Gamma>,cfs) \<in>  cptn_mod_nest_call  \<Longrightarrow> (Suc n,\<Gamma>,cfs)\<in> cptn_mod_nest_call"
 proof (induct rule:cptn_mod_nest_call.induct)
@@ -3253,27 +3253,6 @@ proof(induct rule:stepc_induct)
 
 subsection \<open>Equivalence of comp mod semantics and comp mod nested\<close>
 
-(*lemma 
-assumes a0: "(n, \<Gamma>, xsa) \<in> cptn_mod_nest_call" and      
-        a1:"xsa = (P, Normal sn) # xs" and
-        a2: "P = Seq p1 p2 \<and> redex p1 = Call f" and
-        a3: "(\<Gamma> f) = Some (Call f)" 
-shows "\<forall>i<length xsa. fst (xsa!i) = P"
-proof -
-  have "(\<Gamma>, xsa) \<in> cptn" using a0 cptn_mod_nest_cptn_mod
-  using cptn_eq_cptn_mod_set by auto
-  then show ?thesis using a1 a2 a3
-  proof(induct arbitrary: p1 p2 xs) 
-    case (CptnOne \<Gamma> P0 s p1 p2) thus ?case
-      by simp
-  next
-    case (CptnEnv)
-      thus ?case sorry
-  next
-    case (CptnComp) thus ?case sorry
-  qed
-qed
-*)
 definition catch_cond_nest
 where
 "catch_cond_nest zs Q xs P s s'' s' \<Gamma> n \<equiv> (zs=(map (lift_catch Q) xs) \<or>
@@ -4158,7 +4137,7 @@ next
         by blast        
    } thus ?thesis using l ass by auto
 qed
-
+ 
 lemma Catch_P_Ends_Skip:
  assumes
    a0:"zs = map (lift_catch Q) xs @ (Skip, snd (last ((P, s) # xs))) # ys" and
@@ -4217,473 +4196,6 @@ next
         by (metis LanguageCon.com.distinct(17) LanguageCon.com.distinct(19))               
    } thus ?thesis using l ass by auto
 qed
-
-
-lemma func_redex_cptn_mod_nest_inc: 
-assumes a0:"\<Gamma>\<turnstile>\<^sub>c (P,s) \<rightarrow> (Q, t)" and
-        a1:"(n,\<Gamma>,(Q,t)#xs) \<in>  cptn_mod_nest_call" and 
-        a2:"redex P = Call fn \<and> \<Gamma> fn = Some bdy \<and> s =Normal sa"
-shows "(n+1,\<Gamma>,(P,s)#(Q,t)#xs) \<in>  cptn_mod_nest_call"
-using a0 a1 a2
-proof (induct arbitrary: xs) 
-  case (Basicc f s)   
-  thus ?case by (simp add: Basicc cptn_mod_nest_call.CptnModNestSkip stepc.Basicc)
-next
-  case (Specc s t r)
-  thus ?case by (simp add: Specc cptn_mod_nest_call.CptnModNestSkip stepc.Specc)
-next
-  case (SpecStuckc s r)
-  thus ?case by (simp add: SpecStuckc cptn_mod_nest_call.CptnModNestSkip stepc.SpecStuckc)
-next
-  case (Guardc s g f c) 
-    thus ?case by (simp add: cptn_mod_nest_call.CptnModNestGuard) 
-next
-
-  case (GuardFaultc s g f c)
-  thus ?case by (simp add: GuardFaultc cptn_mod_nest_call.CptnModNestSkip stepc.GuardFaultc)
-next
-case (Seqc c1 s c1' s' c2)
-  have step: "\<Gamma>\<turnstile>\<^sub>c (c1, s) \<rightarrow> (c1', s')" by (simp add: Seqc.hyps(1))
-  then have nsc1: "c1\<noteq>Skip" using stepc_elim_cases(1) by blast 
-  have assum: "(n, \<Gamma>, (Seq c1' c2, s') # xs) \<in> cptn_mod_nest_call" using Seqc.prems by blast
-  have divseq:"(\<forall>s P Q zs. (Seq c1' c2, s') # xs=(Seq P Q, s)#zs \<longrightarrow>
-                (\<exists>xs sv' sv''. ((n,\<Gamma>,(P, s)#xs) \<in> cptn_mod_nest_call  \<and> 
-                           (zs=(map (lift Q) xs) \<or>
-                           ((fst(((P, s)#xs)!length xs)=Skip \<and> 
-                             (\<exists>ys. (n,\<Gamma>,(Q, snd(((P, s)#xs)!length xs))#ys) \<in> cptn_mod_nest_call \<and> 
-                              zs=(map (lift (Q)) xs)@((Q, snd(((P, s)#xs)!length xs))#ys)))) \<or>
-                           ((fst(((P, s)#xs)!length xs)=Throw \<and> 
-                               snd(last ((P, s)#xs)) = Normal sv' \<and>  s'=Normal sv''\<and>
-                             (\<exists>ys.  (n,\<Gamma>,(Throw,Normal sv')#ys) \<in> cptn_mod_nest_call \<and>
-                              zs=(map (lift Q) xs)@((Throw,Normal sv')#ys))
-                               ))))
-                            
-                 ))"  using div_seq_nest [OF assum] unfolding seq_cond_nest_def by auto
-   {fix sa P Q zsa
-       assume ass:"(Seq c1' c2, s') # xs = (Seq P Q, sa) # zsa"
-       then have eqs:"c1' = P \<and> c2 = Q \<and> s' = sa \<and> xs = zsa" by auto
-       then have "(\<exists>xs sv' sv''. (n,\<Gamma>, (P, sa) # xs) \<in> cptn_mod_nest_call \<and>
-                        (zsa = map (lift Q) xs \<or>              
-                         fst (((P, sa) # xs) ! length xs) = Skip \<and>
-                             (\<exists>ys. (n,\<Gamma>, (Q, snd (((P, sa) # xs) ! length xs)) # ys) \<in> cptn_mod_nest_call \<and>
-                             zsa = map (lift Q) xs @ (Q, snd (((P, sa) # xs) ! length xs)) # ys) \<or>
-                        ((fst(((P, sa)#xs)!length xs)=Throw \<and> 
-                          snd(last ((P, sa)#xs)) = Normal sv' \<and>  s'=Normal sv''\<and>
-                          (\<exists>ys.  (n,\<Gamma>,(Throw,Normal sv')#ys) \<in> cptn_mod_nest_call \<and>
-                              zsa=(map (lift Q) xs)@((Throw,Normal sv')#ys))))))" 
-             using ass divseq by blast
-    } note conc=this [of c1' c2 s' xs]    
-     then obtain xs' sa' sa''
-       where  split:"(n,\<Gamma>, (c1', s') # xs') \<in> cptn_mod_nest_call \<and>
-                     (xs = map (lift c2) xs' \<or>                   
-                     fst (((c1', s') # xs') ! length xs') = Skip \<and>
-                        (\<exists>ys. (n,\<Gamma>, (c2, snd (((c1', s') # xs') ! length xs')) # ys) \<in> cptn_mod_nest_call \<and>
-                         xs = map (lift c2) xs' @ (c2, snd (((c1', s') # xs') ! length xs')) # ys) \<or>
-                     ((fst(((c1', s')#xs')!length xs')=Throw \<and> 
-                         snd(last ((c1', s')#xs')) = Normal sa' \<and> s'=Normal sa''\<and>
-                         (\<exists>ys.  (n,\<Gamma>,(Throw,Normal sa')#ys) \<in> cptn_mod_nest_call \<and>
-                              xs=(map (lift c2) xs')@((Throw,Normal sa')#ys))
-                         )))"  by blast
-  then have "(xs = map (lift c2) xs' \<or>                   
-                   fst (((c1', s') # xs') ! length xs') = Skip \<and>
-                      (\<exists>ys. (n,\<Gamma>, (c2, snd (((c1', s') # xs') ! length xs')) # ys) \<in> cptn_mod_nest_call \<and>
-                       xs = map (lift c2) xs' @ (c2, snd (((c1', s') # xs') ! length xs')) # ys) \<or>
-                   ((fst(((c1', s')#xs')!length xs')=Throw \<and> 
-                       snd(last ((c1', s')#xs')) = Normal sa' \<and> s'=Normal sa''\<and>
-                       (\<exists>ys.  (n,\<Gamma>,(Throw,Normal sa')#ys) \<in> cptn_mod_nest_call \<and>
-                            xs=(map (lift c2) xs')@((Throw,Normal sa')#ys)))))" 
-    by auto
-  thus ?case 
-  proof{           
-       assume c1'nonf:"xs = map (lift c2) xs'"
-       then have c1'cptn:"(n,\<Gamma>, (c1', s') # xs') \<in> cptn_mod_nest_call" using split by blast
-       then have induct_step: "(n+1,\<Gamma>, (c1, s) # (c1', s')#xs') \<in> cptn_mod_nest_call"
-         using Seqc.hyps(2) Seqc.prems(2) by auto  
-       then have "(Seq c1' c2, s')#xs = map (lift c2) ((c1', s')#xs')"
-         using c1'nonf
-         by (simp add: lift_def)
-       thus ?thesis 
-         using c1'nonf c1'cptn induct_step by (auto simp add: CptnModNestSeq1)
-    next
-      assume "fst (((c1', s') # xs') ! length xs') = Skip \<and>
-              (\<exists>ys. (n,\<Gamma>, (c2, snd (((c1', s') # xs') ! length xs')) # ys) \<in> cptn_mod_nest_call \<and>
-                  xs = map (lift c2) xs' @ (c2, snd (((c1', s') # xs') ! length xs')) # ys) \<or>
-             ((fst(((c1', s')#xs')!length xs')=Throw \<and> 
-                snd(last ((c1', s')#xs')) = Normal sa' \<and>  s'=Normal sa''\<and>
-                (\<exists>ys.  (n,\<Gamma>,(Throw,Normal sa')#ys) \<in> cptn_mod_nest_call \<and>
-                              xs=(map (lift c2) xs')@((Throw,Normal sa')#ys))))"  
-      thus ?thesis
-      proof
-       assume assth:"fst (((c1', s') # xs') ! length xs') = Skip \<and>
-            (\<exists>ys. (n,\<Gamma>, (c2, snd (((c1', s') # xs') ! length xs')) # ys) \<in> cptn_mod_nest_call \<and>
-                xs = map (lift c2) xs' @ (c2, snd (((c1', s') # xs') ! length xs')) # ys)"
-       then obtain ys 
-           where split':"(n+1,\<Gamma>, (c2, snd (((c1', s') # xs') ! length xs')) # ys) \<in> cptn_mod_nest_call \<and>
-                xs = map (lift c2) xs' @ (c2, snd (((c1', s') # xs') ! length xs')) # ys"
-            by (metis Suc_eq_plus1 cptn_mod_nest_mono1)
-           
-       then have c1'cptn:"(n,\<Gamma>, (c1', s') # xs') \<in> cptn_mod_nest_call" using split by blast
-       then have induct_step: "(n+1,\<Gamma>, (c1, s) # (c1', s')#xs') \<in> cptn_mod_nest_call"
-       using Seqc.hyps(2) Seqc.prems(2) SmallStepCon.redex.simps(4) by auto                
-       then have seqmap:"(Seq c1 c2, s)#(Seq c1' c2, s')#xs = map (lift c2) ((c1,s)#(c1', s')#xs') @ (c2, snd (((c1', s') # xs') ! length xs')) # ys"
-      using split' by (simp add:  lift_def) 
-      then have lastc1:"last ((c1, s) # (c1', s') # xs') = ((c1', s') # xs') ! length xs'"
-        by (simp add: last_length) 
-      then have lastc1skip:"fst (last ((c1, s) # (c1', s') # xs')) = Skip" 
-           using assth by fastforce          
-      thus ?thesis 
-        using seqmap split' cptn_mod_nest_call.CptnModNestSeq2
-              induct_step lastc1 lastc1skip
-        by (metis (no_types) Cons_lift_append )               
-    next
-        assume assm:"((fst(((c1', s')#xs')!length xs')=Throw \<and> 
-                snd(last ((c1', s')#xs')) = Normal sa' \<and>  s'=Normal sa''\<and>
-                (\<exists>ys.(n,\<Gamma>,(Throw,Normal sa')#ys) \<in> cptn_mod_nest_call \<and>
-                 xs=(map (lift c2) xs')@((Throw,Normal sa')#ys))))"
-        then have s'eqsa'': "s'=Normal sa''" by auto
-        then have snormal: "\<exists>ns. s=Normal ns" by (metis Seqc.hyps(1) step_Abrupt_prop step_Fault_prop step_Stuck_prop xstate.exhaust)
-        then have c1'cptn:"(n,\<Gamma>, (c1', s') # xs') \<in> cptn_mod_nest_call" using split by blast        
-        then have induct_step: "(n+1,\<Gamma>, (c1, s) # (c1', s')#xs') \<in> cptn_mod_nest_call"
-        using Seqc.hyps(2) Seqc.prems(2) SmallStepCon.redex.simps(4) by auto 
-        then obtain ys where seqmap:"(Seq c1' c2, s')#xs = (map (lift c2) ((c1', s')#xs'))@((Throw,Normal sa')#ys)"
-        using assm
-        proof -
-          assume a1: "\<And>ys. (LanguageCon.com.Seq c1' c2, s') # xs = map (lift c2) ((c1', s') # xs') @ (LanguageCon.com.Throw, Normal sa') # ys \<Longrightarrow> thesis"
-          have "(LanguageCon.com.Seq c1' c2, Normal sa'') # map (lift c2) xs' = map (lift c2) ((c1', s') # xs')"
-            by (simp add: assm lift_def)
-          thus ?thesis
-            using a1 assm by moura
-        qed  
-        then have lastc1:"last ((c1, s) # (c1', s') # xs') = ((c1', s') # xs') ! length xs'"
-                   by (simp add: last_length) 
-        then have lastc1skip:"fst (last ((c1, s) # (c1', s') # xs')) = Throw" 
-             using assm by fastforce
-        then have "snd (last ((c1, s) # (c1', s') # xs')) = Normal sa'"
-             using assm by force        
-        thus ?thesis
-          using assm c1'cptn induct_step lastc1skip snormal seqmap s'eqsa''
-          by (metis (no_types, lifting) Cons_lift_append One_nat_def add.right_neutral add_Suc_right 
-              cptn_mod_nest_call.CptnModNestSeq3 cptn_mod_nest_mono1)             
-   qed
-  }qed    
-next
-  case (SeqSkipc c2 s xs)
-  have c2incptn:"(n+1,\<Gamma>, (c2, s) # xs) \<in> cptn_mod_nest_call"
-    using SeqSkipc.prems(1) cptn_mod_nest_mono1 by auto
-  then have 1:"(n+1,\<Gamma>, [(Skip, s)]) \<in> cptn_mod_nest_call"
-    by (simp add: cptn_mod_nest_call.CptnModNestOne)
-  then have 2:"fst(last ([(Skip, s)])) = Skip" by fastforce
-  then have 3:"(n+1,\<Gamma>,(c2, snd(last [(Skip, s)]))#xs) \<in> cptn_mod_nest_call" 
-      using c2incptn by auto  
-  then have "(c2,s)#xs=(map (lift c2) [])@(c2, snd(last [(Skip, s)]))#xs" 
-       by (auto simp add:lift_def)
-  thus ?case using 1 2 3 by (simp add: CptnModNestSeq2)   
-next
-  case (SeqThrowc c2 s xs)  
-  have "(n+1,\<Gamma>, [(Throw, Normal s)]) \<in> cptn_mod_nest_call" 
-    by (simp add: cptn_mod_nest_call.CptnModNestOne) 
-  then obtain ys where 
-    ys_nil:"ys=[]" and 
-    last:"(n+1, \<Gamma>, (Throw, Normal s)#ys)\<in> cptn_mod_nest_call"
-   by auto
-  moreover have "fst (last ((Throw, Normal s)#ys)) = Throw" using ys_nil last by auto
-  moreover have "snd (last ((Throw, Normal s)#ys)) = Normal s" using ys_nil last by auto
-  moreover from ys_nil have "(map (lift c2) ys) = []" by auto  
-  ultimately show ?case using SeqThrowc.prems cptn_mod_nest_call.CptnModNestSeq3 by fastforce      
-
-next
-  case (CondTruec s b c1 c2)
-  thus ?case by (simp add: cptn_mod_nest_call.CptnModNestCondT)
-next
-  case (CondFalsec s b c1 c2)
-  thus ?case by (simp add: cptn_mod_nest_call.CptnModNestCondF)
-next
- case (WhileTruec s1 b c)
- have sinb: "s1\<in>b" by fact
- have SeqcWhile: "(n,\<Gamma>, (Seq c (While b c), Normal s1) # xs) \<in> cptn_mod_nest_call" 
-   by fact  
- have divseq:"(\<forall>s P Q zs. (Seq c (While b c), Normal s1) # xs=(Seq P Q, s)#zs \<longrightarrow>
-                (\<exists>xs s'. ((n,\<Gamma>,(P, s)#xs) \<in> cptn_mod_nest_call  \<and> 
-                           (zs=(map (lift Q) xs) \<or>
-                           ((fst(((P, s)#xs)!length xs)=Skip \<and> 
-                             (\<exists>ys. (n,\<Gamma>,(Q, snd(((P, s)#xs)!length xs))#ys) \<in> cptn_mod_nest_call \<and> 
-                              zs=(map (lift (Q)) xs)@((Q, snd(((P, s)#xs)!length xs))#ys)))) \<or>
-                           ((fst(((P, s)#xs)!length xs)=Throw \<and> 
-                               snd(last ((P, s)#xs)) = Normal s' \<and>
-                              (\<exists>ys.  (n,\<Gamma>,(Throw,Normal s')#ys) \<in> cptn_mod_nest_call \<and>
-                      zs=(map (lift Q) xs)@((Throw,Normal s')#ys))))))                            
-                 ))" using div_seq_nest [OF SeqcWhile] by (auto simp add: seq_cond_nest_def)
-{fix sa P Q zsa
-       assume ass:"(Seq c (While b c), Normal s1) # xs = (Seq P Q, sa) # zsa"
-       then have eqs:"c = P \<and> (While b c) = Q \<and> Normal s1 = sa \<and> xs = zsa" by auto
-       then have "(\<exists>xs s'. (n,\<Gamma>, (P, sa) # xs) \<in> cptn_mod_nest_call \<and>
-                        (zsa = map (lift Q) xs \<or>              
-                         fst (((P, sa) # xs) ! length xs) = Skip \<and>
-                             (\<exists>ys. (n,\<Gamma>, (Q, snd (((P, sa) # xs) ! length xs)) # ys) \<in> cptn_mod_nest_call \<and>
-                             zsa = map (lift Q) xs @ (Q, snd (((P, sa) # xs) ! length xs)) # ys) \<or>
-                        ((fst(((P, sa)#xs)!length xs)=Throw \<and> 
-                          snd(last ((P, sa)#xs)) = Normal s' \<and>
-                          (\<exists>ys.  (n,\<Gamma>,(Throw,Normal s')#ys) \<in> cptn_mod_nest_call \<and>
-                      zsa=(map (lift Q) xs)@((Throw,Normal s')#ys))
-                        ))))" 
-             using ass divseq by auto
-    } note conc=this [of c "While b c" "Normal s1" xs] 
-   then obtain xs' s' 
-        where  split:"(n,\<Gamma>, (c, Normal s1) # xs') \<in> cptn_mod_nest_call \<and>
-     (xs = map (lift (While b c)) xs' \<or>
-      fst (((c, Normal s1) # xs') ! length xs') = Skip \<and>
-      (\<exists>ys. (n,\<Gamma>, (While b c, snd (((c, Normal s1) # xs') ! length xs')) # ys)
-            \<in> cptn_mod_nest_call \<and>
-            xs =
-            map (lift (While b c)) xs' @
-            (While b c, snd (((c, Normal s1) # xs') ! length xs')) # ys) \<or>
-      fst (((c, Normal s1) # xs') ! length xs') = Throw \<and>
-      snd (last ((c, Normal s1) # xs')) = Normal s' \<and> 
-      (\<exists>ys.  (n,\<Gamma>, ((Throw, Normal s')#ys)) \<in> cptn_mod_nest_call \<and>
-      xs = map (lift (While b c)) xs' @ ((Throw, Normal s')#ys)))"  by auto
- then have "(xs = map (lift (While b c)) xs' \<or>
-            fst (((c, Normal s1) # xs') ! length xs') = Skip \<and>
-            (\<exists>ys. (n,\<Gamma>, (While b c, snd (((c, Normal s1) # xs') ! length xs')) # ys)
-                  \<in> cptn_mod_nest_call \<and>
-                  xs =
-                  map (lift (While b c)) xs' @
-                  (While b c, snd (((c, Normal s1) # xs') ! length xs')) # ys) \<or>
-            fst (((c, Normal s1) # xs') ! length xs') = Throw \<and>
-            snd (last ((c, Normal s1) # xs')) = Normal s' \<and>
-            (\<exists>ys.  (n,\<Gamma>, ((Throw, Normal s')#ys)) \<in> cptn_mod_nest_call \<and>
-          xs = map (lift (While b c)) xs' @ ((Throw, Normal s')#ys)))" ..
- thus ?case
- proof{ 
-   assume 1:"xs = map (lift (While b c)) xs'"  
-   have 3:"(n, \<Gamma>, (c, Normal s1) # xs') \<in> cptn_mod_nest_call" using split by auto   
-   then show ?thesis 
-     using "1" cptn_mod_nest_call.CptnModNestWhile1 sinb
-     using WhileTruec.prems(2) by auto 
- next
-   assume "fst (((c, Normal s1) # xs') ! length xs') = Skip \<and>
-          (\<exists>ys. (n,\<Gamma>, (While b c, snd (((c, Normal s1) # xs') ! length xs')) # ys)
-                \<in> cptn_mod_nest_call \<and>
-                xs =
-                map (lift (While b c)) xs' @
-                (While b c, snd (((c, Normal s1) # xs') ! length xs')) # ys) \<or>
-          fst (((c, Normal s1) # xs') ! length xs') = Throw \<and>
-          snd (last ((c, Normal s1) # xs')) = Normal s' \<and>
-          (\<exists>ys.  (n,\<Gamma>, ((Throw, Normal s')#ys)) \<in> cptn_mod_nest_call \<and>
-          xs = map (lift (While b c)) xs' @ ((Throw, Normal s')#ys))"
-   thus ?case
-   proof
-     assume asm:"fst (((c, Normal s1) # xs') ! length xs') = Skip \<and>
-             (\<exists>ys. (n,\<Gamma>, (While b c, snd (((c, Normal s1) # xs') ! length xs')) # ys)
-             \<in> cptn_mod_nest_call \<and>
-             xs =
-             map (lift (While b c)) xs' @
-             (While b c, snd (((c, Normal s1) # xs') ! length xs')) # ys)"
-     then obtain ys 
-       where asm':"(n,\<Gamma>, (While b c, snd (last ((c, Normal s1) # xs'))) # ys)
-                   \<in> cptn_mod_nest_call 
-                   \<and> xs = map (lift (While b c)) xs' @
-                       (While b c, snd (last ((c, Normal s1) # xs'))) # ys" 
-              by (auto simp add: last_length)
-     moreover have 3:"(n,\<Gamma>, (c, Normal s1) # xs') \<in> cptn_mod_nest_call" using split by auto
-     moreover from asm have "fst (last ((c, Normal s1) # xs'))  = Skip"
-          by (simp add: last_length) 
-     ultimately show ?case using sinb using WhileTruec.prems(2) by auto 
-   next
-    assume asm:" fst (((c, Normal s1) # xs') ! length xs') = Throw \<and>
-          snd (last ((c, Normal s1) # xs')) = Normal s' \<and>
-          (\<exists>ys.  (n,\<Gamma>, ((Throw, Normal s')#ys)) \<in> cptn_mod_nest_call \<and>
-          xs = map (lift (While b c)) xs' @ ((Throw, Normal s')#ys))"   
-     moreover have 3:"(n,\<Gamma>, (c, Normal s1) # xs') \<in> cptn_mod_nest_call" 
-       using split by auto
-     moreover from asm have "fst (last ((c, Normal s1) # xs'))  = Throw"
-          by (simp add: last_length) 
-     ultimately show ?case using sinb using WhileTruec.prems(2) by auto 
-   qed
- }qed  
-next
- case (WhileFalsec s b c)
- thus ?case by (simp add: cptn_mod_nest_call.CptnModNestSkip stepc.WhileFalsec)
-next
-  case (Awaitc s b c t)
-  thus ?case by (simp add: cptn_mod_nest_call.CptnModNestSkip stepc.Awaitc)
-next
-  case (AwaitAbruptc s b c t t')
-  thus ?case by (simp add: cptn_mod_nest_call.CptnModNestThrow stepc.AwaitAbruptc) 
-next
-  case (Callc p bdy s)
-  thus ?case using SmallStepCon.redex.simps(7)
-    by (simp add:cptn_mod_nest_call.CptnModNestCall)  
-next
-  case (CallUndefinedc p s)
-  thus ?case by (simp add: cptn_mod_nest_call.CptnModNestSkip stepc.CallUndefinedc)
-next
-  case (DynComc c s)
-  thus ?case by (simp add: cptn_mod_nest_call.CptnModNestDynCom) 
-next
-  case (Catchc c1 s c1' s' c2)
-   have step: "\<Gamma>\<turnstile>\<^sub>c (c1, s) \<rightarrow> (c1', s')" by (simp add: Catchc.hyps(1))
-  then have nsc1: "c1\<noteq>Skip" using stepc_elim_cases(1) by blast 
-  have assum: "(n,\<Gamma>, (Catch c1' c2, s') # xs) \<in> cptn_mod_nest_call" 
-  using Catchc.prems by blast
-  have divcatch:"(\<forall>s P Q zs. (Catch c1' c2, s') # xs=(Catch P Q, s)#zs \<longrightarrow>
-  (\<exists>xs s' s''. ((n,\<Gamma>,(P, s)#xs) \<in> cptn_mod_nest_call  \<and> 
-             (zs=(map (lift_catch Q) xs) \<or>
-             ((fst(((P, s)#xs)!length xs)=Throw \<and>
-               snd(last ((P, s)#xs)) = Normal s' \<and>  s=Normal s''\<and>
-               (\<exists>ys. (n,\<Gamma>,(Q, snd(((P, s)#xs)!length xs))#ys) \<in> cptn_mod_nest_call \<and> 
-                zs=(map (lift_catch Q) xs)@((Q, snd(((P, s)#xs)!length xs))#ys)))) \<or>
-                ((fst(((P, s)#xs)!length xs)=Skip \<and>  
-                  (\<exists>ys. (n,\<Gamma>,(Skip,snd(last ((P, s)#xs)))#ys) \<in> cptn_mod_nest_call \<and>                   
-                 zs=(map (lift_catch Q) xs)@((Skip,snd(last ((P, s)#xs)))#ys))                
-                 ))))
-   ))" using div_catch_nest [OF assum] by (auto simp add: catch_cond_nest_def)
-   {fix sa P Q zsa
-       assume ass:"(Catch c1' c2, s') # xs = (Catch P Q, sa) # zsa"
-       then have eqs:"c1' = P \<and> c2 = Q \<and> s' = sa \<and> xs = zsa" by auto
-       then have "(\<exists>xs sv' sv''. ((n, \<Gamma>,(P, sa)#xs) \<in> cptn_mod_nest_call  \<and> 
-             (zsa=(map (lift_catch Q) xs) \<or>
-             ((fst(((P, sa)#xs)!length xs)=Throw \<and>
-               snd(last ((P, sa)#xs)) = Normal sv' \<and>  s'=Normal sv''\<and>
-               (\<exists>ys. (n,\<Gamma>,(Q, snd(((P, sa)#xs)!length xs))#ys) \<in> cptn_mod_nest_call \<and> 
-                zsa=(map (lift_catch Q) xs)@((Q, snd(((P, sa)#xs)!length xs))#ys)))) \<or>
-                ((fst(((P, sa)#xs)!length xs)=Skip \<and>                  
-                 (\<exists>ys. (n,\<Gamma>,(Skip,snd(last ((P, sa)#xs)))#ys) \<in> cptn_mod_nest_call \<and>                   
-                 zsa=(map (lift_catch Q) xs)@((Skip,snd(last ((P, sa)#xs)))#ys))))))
-   )"   using ass divcatch by blast
-    } note conc=this [of c1' c2 s' xs]    
-     then obtain xs' sa' sa''
-       where split:
-         "(n,\<Gamma>, (c1', s') # xs') \<in> cptn_mod_nest_call \<and> 
-          (xs = map (lift_catch c2) xs' \<or>
-          fst (((c1', s') # xs') ! length xs') = Throw \<and>
-          snd (last ((c1', s') # xs')) = Normal sa' \<and> s' = Normal sa'' \<and>
-          (\<exists>ys. (n,\<Gamma>, (c2, snd (((c1', s') # xs') ! length xs')) # ys) \<in> cptn_mod_nest_call \<and>
-                xs = map (lift_catch c2) xs' @
-                (c2, snd (((c1', s') # xs') ! length xs')) # ys) \<or>
-          fst (((c1', s') # xs') ! length xs') = Skip \<and>
-          (\<exists>ys. (n,\<Gamma>,(Skip,snd(last ((c1', s')#xs')))#ys) \<in> cptn_mod_nest_call \<and>                   
-                 xs=(map (lift_catch c2) xs')@((Skip,snd(last ((c1', s')#xs')))#ys)))"          
-        by blast
-  then have "(xs = map (lift_catch c2) xs' \<or>
-          fst (((c1', s') # xs') ! length xs') = Throw \<and>
-          snd (last ((c1', s') # xs')) = Normal sa' \<and> s' = Normal sa'' \<and>
-          (\<exists>ys. (n,\<Gamma>, (c2, snd (((c1', s') # xs') ! length xs')) # ys) \<in> cptn_mod_nest_call \<and>
-                xs = map (lift_catch c2) xs' @
-                (c2, snd (((c1', s') # xs') ! length xs')) # ys) \<or>
-          fst (((c1', s') # xs') ! length xs') = Skip \<and>
-          (\<exists>ys. (n,\<Gamma>,(Skip,snd(last ((c1', s')#xs')))#ys) \<in> cptn_mod_nest_call \<and>                   
-                 xs=(map (lift_catch c2) xs')@((Skip,snd(last ((c1', s')#xs')))#ys)))"          
-        by auto
-  thus ?case 
-  proof{           
-       assume c1'nonf:"xs = map (lift_catch c2) xs'"
-       then have c1'cptn:"(n,\<Gamma>, (c1', s') # xs') \<in> cptn_mod_nest_call" using split by blast
-       then have induct_step: "(n+1, \<Gamma>, (c1, s) # (c1', s')#xs') \<in> cptn_mod_nest_call"
-         using Catchc.hyps(2) Catchc.prems(2) SmallStepCon.redex.simps(11) by auto  
-       then have "(Catch c1' c2, s')#xs = map (lift_catch c2) ((c1', s')#xs')"
-            using c1'nonf
-            by (simp add: CptnModCatch1 lift_catch_def)
-       thus ?thesis 
-            using c1'nonf c1'cptn induct_step 
-       by (auto simp add: CptnModNestCatch1)
-    next
-      assume "fst (((c1', s') # xs') ! length xs') = Throw \<and>
-                snd (last ((c1', s') # xs')) = Normal sa' \<and> s' = Normal sa'' \<and>
-                (\<exists>ys. (n,\<Gamma>, (c2, snd (((c1', s') # xs') ! length xs')) # ys) \<in> cptn_mod_nest_call \<and>
-                xs =map (lift_catch c2) xs' @ (c2, snd (((c1', s') # xs') ! length xs')) # ys) \<or>
-               fst (((c1', s') # xs') ! length xs') = Skip \<and>
-                (\<exists>ys. (n,\<Gamma>,(Skip,snd(last ((c1', s')#xs')))#ys) \<in> cptn_mod_nest_call \<and>                   
-                 xs=(map (lift_catch c2) xs')@((Skip,snd(last ((c1', s')#xs')))#ys))"  
-      thus ?thesis
-      proof
-         assume assth:
-               "fst (((c1', s') # xs') ! length xs') = Throw \<and>
-                snd (last ((c1', s') # xs')) = Normal sa' \<and> s' = Normal sa'' \<and>
-                (\<exists>ys. (n,\<Gamma>, (c2, snd (((c1', s') # xs') ! length xs')) # ys) \<in> cptn_mod_nest_call \<and>
-                xs =map (lift_catch c2) xs' @ (c2, snd (((c1', s') # xs') ! length xs')) # ys)"
-             then have s'eqsa'': "s'=Normal sa''" by auto
-             then have snormal: "\<exists>ns. s=Normal ns" by (metis Catchc.hyps(1) step_Abrupt_prop step_Fault_prop step_Stuck_prop xstate.exhaust)
-             then obtain ys 
-             where split':"(n+1,\<Gamma>, (c2, snd (((c1', s') # xs') ! length xs')) # ys) \<in> cptn_mod_nest_call \<and>
-                xs =map (lift_catch c2) xs' @ (c2, snd (((c1', s') # xs') ! length xs')) # ys"
-                using assth by (metis Suc_eq_plus1 cptn_mod_nest_mono1)
-         then have c1'cptn:"(n,\<Gamma>, (c1', s') # xs') \<in> cptn_mod_nest_call" 
-              using split by blast
-         then have induct_step: "(n+1,\<Gamma>, (c1, s) # (c1', s')#xs') \<in> cptn_mod_nest_call"
-              using Catchc.hyps(2) Catchc.prems(2) SmallStepCon.redex.simps(11) by auto                
-         then have seqmap:"(Catch c1 c2, s)#(Catch c1' c2, s')#xs = map (lift_catch c2) ((c1,s)#(c1', s')#xs') @ (c2, snd (((c1', s') # xs') ! length xs')) # ys"
-              using split' by (simp add: CptnModCatch3 lift_catch_def) 
-        then have lastc1:"last ((c1, s) # (c1', s') # xs') = ((c1', s') # xs') ! length xs'"
-             by (simp add: last_length) 
-        then have lastc1skip:"fst (last ((c1, s) # (c1', s') # xs')) = Throw" 
-             using assth by fastforce
-        then have "snd (last ((c1, s) # (c1', s') # xs')) = Normal sa'"
-             using assth by force
-        thus ?thesis using snormal seqmap s'eqsa'' split' 
-              last_length  cptn_mod_nest_call.CptnModNestCatch3 
-              induct_step lastc1 lastc1skip
-              using Cons_lift_catch_append by fastforce           
-    next
-        assume assm:" fst (((c1', s') # xs') ! length xs') = Skip \<and> 
-                       (\<exists>ys. (n,\<Gamma>,(Skip,snd(last ((c1', s')#xs')))#ys) \<in> cptn_mod_nest_call \<and>                   
-                      xs=(map (lift_catch c2) xs')@((Skip,snd(last ((c1', s')#xs')))#ys))"
-        then have c1'cptn:"(n,\<Gamma>, (c1', s') # xs') \<in> cptn_mod_nest_call" using split by blast
-        then have induct_step: "(n+1,\<Gamma>, (c1, s) # (c1', s')#xs') \<in> cptn_mod_nest_call"
-        using Catchc.hyps(2) Catchc.prems(2) SmallStepCon.redex.simps(11) by auto 
-        then have "map (lift_catch c2) ((c1', s') # xs') = (Catch c1' c2, s') # map (lift_catch c2) xs'" 
-          by (auto simp add: lift_catch_def)
-        then obtain ys 
-             where seqmap:"(Catch c1' c2, s')#xs = (map (lift_catch c2) ((c1', s')#xs'))@((Skip,snd(last ((c1', s')#xs')))#ys)"
-        using assm by fastforce
-        then have lastc1:"last ((c1, s) # (c1', s') # xs') = ((c1', s') # xs') ! length xs'"
-                   by (simp add: last_length) 
-        then have lastc1skip:"fst (last ((c1, s) # (c1', s') # xs')) = Skip" 
-             using assm by fastforce
-        then have "snd (last ((c1, s) # (c1', s') # xs')) = snd (last ((c1', s') # xs'))"
-             using assm by force
-        thus ?thesis 
-          using assm c1'cptn induct_step lastc1skip seqmap
-          by (metis (no_types, lifting) Cons_lift_catch_append One_nat_def add.right_neutral add_Suc_right cptn_mod_nest_call.CptnModNestCatch2 cptn_mod_nest_mono1) 
-            
-    qed
-  }qed              
-next
-  case (CatchThrowc c2 s)
-  have c2incptn:"(n,\<Gamma>, (c2, Normal s) # xs) \<in> cptn_mod_nest_call" by fact
-  then have 1:"(n+1,\<Gamma>, [(Throw, Normal s)]) \<in> cptn_mod_nest_call" 
-    by (simp add: cptn_mod_nest_call.CptnModNestOne)
-  then have 2:"fst(last ([(Throw, Normal s)])) = Throw" by fastforce
-  then have 3:"(n+1,\<Gamma>,(c2, snd(last [(Throw, Normal s)]))#xs) \<in> cptn_mod_nest_call" 
-      using c2incptn cptn_mod_nest_mono1 by auto  
-  then have "(c2,Normal s)#xs=(map (lift c2) [])@(c2, snd(last [(Throw, Normal s)]))#xs" 
-       by (auto simp add:lift_def)
-  thus ?case using 1 2 3 by (simp add: CptnModNestCatch3)
-next
-  case (CatchSkipc c2 s)
-  have "(n+1,\<Gamma>, [(Skip, s)]) \<in> cptn_mod_nest_call" 
-    by (simp add: cptn_mod_nest_call.CptnModNestOne)
-  then obtain ys where 
-    ys_nil:"ys=[]" and 
-    last:"(n+1,\<Gamma>, (Skip,  s)#ys)\<in> cptn_mod_nest_call"
-    by auto
-  moreover have "fst (last ((Skip,  s)#ys)) = Skip" using ys_nil last by auto
-  moreover have "snd (last ((Skip,  s)#ys)) = s" using ys_nil last by auto
-  moreover from ys_nil have "(map (lift_catch c2) ys) = []" by auto  
-  ultimately show ?case using CatchSkipc.prems cptn_mod_nest_mono1
-   using CatchSkipc by fastforce
-next
-  case (FaultPropc c f)
-  thus ?case 
-    by (simp add: CptnModNestCall stepc.FaultPropc)    
-next
-  case (AbruptPropc c f)
-  thus ?case 
-    by (simp add: CptnModNestSkip stepc.AbruptPropc)
-next
-  case (StuckPropc c)
-  thus ?case 
-    by (simp add: CptnModNestSkip stepc.StuckPropc)
-qed 
 
 
 lemma not_func_redex_cptn_mod_nest_n': 
@@ -5150,99 +4662,8 @@ next
 next
   case (StuckPropc c)
   thus ?case by (simp add: cptn_mod_nest_call.CptnModNestSkip stepc.StuckPropc)
-qed  
-
-
-lemma not_func_redex_cptn_mod_nest_seq_n: 
-assumes a0:"\<Gamma>\<turnstile>\<^sub>c (P,s) \<rightarrow> (Q, t)" and
-        a1:"(n,\<Gamma>,(Q,t)#xs) \<in>  cptn_mod_nest_call" and 
-        a2:"(redex P = Call fn \<and> s = Normal sa \<and> \<Gamma> fn = Some bdy \<and> P=Seq P0 P1 \<and> Q=Seq Q0 Q1 \<and>
-            (m,\<Gamma>, (Q0, t)#qxs) \<in> cptn_mod_nest_call \<and> fst(last ((Q0, t)#qxs)) = Skip \<and>
-            (n,\<Gamma>,(Q1, snd(last ((Q0, t)#qxs)))#ys) \<in> cptn_mod_nest_call \<and>
-            xs=(map (lift Q1) qxs)@((Q1, snd(last ((Q0, t)#qxs)))#ys))" and
-        a3:"m<n"
-shows "(n,\<Gamma>,(P,s)#(Q,t)#xs) \<in>  cptn_mod_nest_call"
-proof-   
-  have step_seq:"\<Gamma>\<turnstile>\<^sub>c (Seq P0 P1,s) \<rightarrow> (Seq Q0 Q1, t)" using a0 a2 by fastforce
-  have P1_eq_Q1:"P1 = Q1" using a0 a2 stepc_elim_cases_Seq_Seq'[OF step_seq]
-    by (metis LanguageCon.com.distinct(11) SmallStepCon.redex.simps(1) SmallStepCon.redex.simps(4)) 
-  have step_p0:"\<Gamma>\<turnstile>\<^sub>c (P0,s) \<rightarrow> (Q0, t)" using a0 a1 a2 stepc_elim_cases_Seq_Seq'[OF step_seq]
-    using P1_eq_Q1 by auto 
-  have "(m+1,\<Gamma>, (P0,s)#(Q0, t)#qxs) \<in> cptn_mod_nest_call" 
-    using func_redex_cptn_mod_nest_inc[OF step_p0] a2 by fastforce
-  also have "m+1\<le>n" using a3 by fastforce
-  ultimately have cptn_mod_nest:"(n,\<Gamma>, (P0,s)#(Q0, t)#qxs) \<in> cptn_mod_nest_call"
-    using cptn_mod_nest_mono by blast 
-  have last_skip:"fst (last ((P0, s) # (Q0, t) # qxs)) = LanguageCon.com.Skip" using a2
-    by auto
-  have cptn_mod_nest_q1:
-    "(n, \<Gamma>, (Q1, snd (last ((P0, s) # (Q0, t) # qxs))) # ys) \<in> cptn_mod_nest_call "
-    using a2 by auto
-  have "(Q, t) # xs =  map (lift Q1) ((Q0,t)#qxs) @ (Q1, snd (last ((Q0, t) # qxs))) # ys" 
-    using a2 unfolding lift_def by auto
-  then have q_t_xs:"(Q, t) # xs = map (lift Q1) ((Q0, t) # qxs) @ (Q1, snd (last ((P0, s) # (Q0, t) # qxs))) # ys"
-    by auto
-  then have "P=Seq P0 P1" using a2 by auto
-  thus ?thesis using CptnModNestSeq2[OF cptn_mod_nest last_skip cptn_mod_nest_q1 q_t_xs] 
-    using P1_eq_Q1 by auto
 qed
 
-lemma not_func_redex_cptn_mod_nest_catch_n: 
-assumes a0:"\<Gamma>\<turnstile>\<^sub>c (P,s) \<rightarrow> (Q, t)" and
-        a1:"(n,\<Gamma>,(Q,t)#xs) \<in>  cptn_mod_nest_call" and 
-        a2:"(redex P = Call fn \<and> s = Normal sa \<and> \<Gamma> fn = Some bdy \<and> P=Catch P0 P1 \<and> Q=Catch Q0 Q1 \<and>
-            (m,\<Gamma>, (Q0, t)#qxs) \<in> cptn_mod_nest_call \<and> fst(last ((Q0, t)#qxs)) = Throw \<and>
-            snd(last ((Q0, t)#qxs)) = Normal sa' \<and>
-            (n,\<Gamma>,(Q1, snd(last ((Q0, t)#qxs)))#ys) \<in> cptn_mod_nest_call \<and>
-            xs=(map (lift_catch Q1) qxs)@((Q1, snd(last ((Q0, t)#qxs)))#ys))" and
-        a3:"m<n"
-shows "(n,\<Gamma>,(P,s)#(Q,t)#xs) \<in>  cptn_mod_nest_call"
-proof-   
-  have step_catch:"\<Gamma>\<turnstile>\<^sub>c (Catch P0 P1,s) \<rightarrow> (Catch Q0 Q1, t)" using a0 a2 by fastforce
-  have P1_eq_Q1:"P1 = Q1" using a0 a2 stepc_elim_cases_Catch_Catch'[OF step_catch]
-  proof -
-    have "LanguageCon.com.Throw \<noteq> P0"
-      using a2 by force
-    then show ?thesis
-      using stepc_elim_cases_Catch_Catch'[OF step_catch] by blast
-  qed   
-  have step_p0:"\<Gamma>\<turnstile>\<^sub>c (P0,s) \<rightarrow> (Q0, t)" using a0 a1 a2 stepc_elim_cases_Catch_Catch'[OF step_catch]
-    using P1_eq_Q1 by auto  
-  have "(m+1,\<Gamma>, (P0,s)#(Q0, t)#qxs) \<in> cptn_mod_nest_call" 
-    using func_redex_cptn_mod_nest_inc[OF step_p0] a2 by fastforce
-  also have "m+1\<le>n" using a3 by fastforce
-  ultimately have cptn_mod_nest:"(n,\<Gamma>, (P0,Normal sa)#(Q0, t)#qxs) \<in> cptn_mod_nest_call"
-    using cptn_mod_nest_mono a2 by blast 
-  have last_throw:"fst (last ((P0, Normal sa) # (Q0, t) # qxs)) = LanguageCon.com.Throw" using a2
-    by auto
-  have last_normal: "snd (last ((P0, Normal sa) # (Q0, t) # qxs)) = Normal sa'" using a2
-    by auto
-  have cptn_mod_nest_q1:
-    "(n, \<Gamma>, (Q1, snd (last ((P0, Normal sa) # (Q0, t) # qxs))) # ys) \<in> cptn_mod_nest_call "
-    using a2 by auto
-  have "(Q, t) # xs =  map (lift_catch Q1) ((Q0,t)#qxs) @ (Q1, snd (last ((Q0, t) # qxs))) # ys" 
-    using a2 unfolding lift_catch_def by auto
-  then have q_t_xs:"(Q, t) # xs = map (lift_catch Q1) ((Q0, t) # qxs) @ (Q1, snd (last ((P0, Normal sa) # (Q0, t) # qxs))) # ys"
-    by auto
-  then have "P=Catch P0 P1" using a2 by auto
-  thus ?thesis using CptnModNestCatch3[OF cptn_mod_nest last_throw last_normal cptn_mod_nest_q1 q_t_xs] 
-    a2 P1_eq_Q1 by auto
-qed
-
-lemma not_func_redex_cptn_mod_nest_n: 
-assumes a0:"\<Gamma>\<turnstile>\<^sub>c (P,s) \<rightarrow> (Q, t)" and
-        a1:"(n,\<Gamma>,(Q,t)#xs) \<in>  cptn_mod_nest_call" and 
-        a2:"(\<forall>fn. redex P \<noteq> Call fn) \<or> 
-            (redex P = Call fn \<and> \<Gamma> fn = None) \<or> 
-            (redex P = Call fn \<and> (\<forall>sa. s\<noteq>Normal sa)) \<or> 
-            ((redex P = Call fn \<and> s = Normal sa \<and> \<Gamma> fn = Some bdy \<and> P=Seq P0 P1 \<and> Q=Seq Q0 Q1 \<and>
-            (m,\<Gamma>, (Q0, t)#qxs) \<in> cptn_mod_nest_call \<and> fst(last ((Q0, t)#qxs)) = Skip \<and>
-            (n,\<Gamma>,(Q1, snd(last ((Q0, t)#qxs)))#ys) \<in> cptn_mod_nest_call \<and>
-            xs=(map (lift Q1) qxs)@((Q1, snd(last ((Q0, t)#qxs)))#ys)) \<and> m<n)" 
-shows "(n,\<Gamma>,(P,s)#(Q,t)#xs) \<in>  cptn_mod_nest_call"
-  using not_func_redex_cptn_mod_nest_n'[OF a0 a1] 
-      not_func_redex_cptn_mod_nest_seq_n[OF a0 a1] a2 
-  by blast
 
 
 
@@ -5251,15 +4672,6 @@ assumes a0:"\<Gamma>\<turnstile>\<^sub>c (P,s) \<rightarrow>\<^sub>e (P, t)" and
         a1:"(n,\<Gamma>,(P,t)#xs) \<in>  cptn_mod_nest_call"         
 shows "(n,\<Gamma>,(P,s)#(P,t)#xs) \<in>  cptn_mod_nest_call"
   by (simp add: a0 a1 cptn_mod_nest_call.CptnModNestEnv)
-
-(* 
-Call change the code now
-
-lemma func_redex_cptn_mod_nest: 
-assumes  a0:"(n,\<Gamma>,(P,s)#zs) \<in>  cptn_mod_nest_call" and
-         a1:"redex P = Call f \<and>  (\<exists>sn. s = Normal sn)"
-shows "(Suc n,\<Gamma>,(P,s)#(P,s)#zs) \<in>  cptn_mod_nest_call"
-using a0 a1 func_redex_cptn_mod_nest_inc  by fastforce *)
 
 
 lemma cptn_mod_nest_cptn_mod:"(n,\<Gamma>,cfs) \<in>  cptn_mod_nest_call  \<Longrightarrow> (\<Gamma>,cfs)\<in> cptn_mod"
@@ -5447,6 +4859,15 @@ lemma cptn_mod_eq_cptn_mod_nest:
 lemma cptn_mod_eq_cptn_mod_nest':
   "\<exists>n. ((\<Gamma>,cfs)\<in> cptn_mod \<longleftrightarrow> (n,\<Gamma>,cfs) \<in>  cptn_mod_nest_call)"
   using cptn_mod_eq_cptn_mod_nest by auto
+
+lemma cptn_mod_eq_cptn_mod_nest1:
+  "(\<Gamma>,cfs)\<in> cptn_mod = (\<exists>n. (n,\<Gamma>,cfs) \<in>  cptn_mod_nest_call)"
+  using cptn_mod_cptn_mod_nest cptn_mod_nest_cptn_mod by auto
+
+
+lemma cptn_eq_cptn_mod_nest:
+  "(\<Gamma>,cfs)\<in> cptn = (\<exists>n. (n,\<Gamma>,cfs) \<in>  cptn_mod_nest_call)"
+  using cptn_eq_cptn_mod_set cptn_mod_cptn_mod_nest cptn_mod_nest_cptn_mod by blast
 
 
 subsection \<open>computation on nested calls limit\<close>
@@ -5831,195 +5252,22 @@ lemma elim_cptn_mod_nest_call_0_False:
 shows "PP"
 using a0 a1 elim_cptn_mod_nest_call_n_greater_zero 
 by fastforce
-(* lemma elim_cptn_mod_nest_redex_call:
- assumes a0:"(n,\<Gamma>,cfg) \<in>  cptn_mod_nest_call" and
-         a1:"cfg = (P,s)#(Q,t)#cfg1" and
-         a2:"redex P = Call f \<and> \<Gamma> fn = Some bdy"  
- shows "(n-1,\<Gamma>,(Q,t)#cfg1) \<in>  cptn_mod_nest_call"
- using a0 a1 a2
-proof (induct arbitrary: P Q cfg1 s t rule:cptn_mod_nest_call.induct )
-case (CptnModNestSeq1 n \<Gamma> P0 s xs zs P1)
-   then obtain P0' xs' where "xs =  (P0', t)#xs'" unfolding lift_def by fastforce
-   then have step:"(n, \<Gamma>, (P0', t) # xs') \<in> cptn_mod_nest_call" using CptnModNestSeq1 by fastforce        
-   have Q:"(Q, t) = lift P1 (P0', t) \<and> cfg1 = map (lift P1) xs'"
-     using CptnModNestSeq1.hyps(3) CptnModNestSeq1.prems(1) \<open>xs = (P0', t) # xs'\<close> by auto
-   also then have "(n, \<Gamma>, (LanguageCon.com.Seq P0' P1, t) # cfg1) \<in> cptn_mod_nest_call"
-     by (meson cptn_mod_nest_call.CptnModNestSeq1 local.step)
-   ultimately show ?case
-     using CptnModNestSeq1.prems(1)
-     by (simp add: Cons_lift Q)   
-next
-  case (CptnModNestSeq2 n \<Gamma> P0 sa xs P1 ys zs) 
-  thus ?case 
-  proof (induct xs)
-    case Nil thus ?case using Nil.prems(6) Nil.prems(7) by force
-  next
-    case (Cons x xs')
-    then have x:"\<exists>P0'. x=(P0',t)" 
-    proof-
-      obtain P0'' where zs: "zs=(Seq P0'' P1,t)#cfg1" using Cons(7) Cons(8) 
-        unfolding lift_def by (simp add: Cons_eq_append_conv case_prod_beta') 
-      thus ?thesis using Cons(7) unfolding lift_def
-      proof -
-        assume "zs = map (\<lambda>a. case a of (P, s) \<Rightarrow> (LanguageCon.com.Seq P P1, s)) (x # xs') @ 
-                     (P1, snd (last ((P0, sa) # x # xs'))) # ys"
-        then have "LanguageCon.com.Seq (fst x) P1 = LanguageCon.com.Seq P0'' P1 \<and> snd x = t"
-          by (simp add: zs case_prod_beta)
-        also have "sa=s" using Cons by fastforce
-        ultimately show ?thesis by (meson eq_snd_iff)           
-      qed 
-    qed
-    then obtain P0' where x:"x=(P0',t)" by auto
-    then have step:"(n, \<Gamma>, (P0', t) # xs') \<in> cptn_mod_nest_call" using Cons by force
-    have "fst (last ((P0', t) # xs')) = LanguageCon.com.Skip"
-      using Cons.prems(3) x by force
-    then show ?case
-      using Cons.prems(4) Cons.prems(6) CptnModNestSeq2.prems(1) x 
-           local.step cptn_mod_nest_call.CptnModNestSeq2[of n \<Gamma> P0' t xs' P1 ys] Cons_lift_append
-           by (metis (no_types, lifting) last_ConsR list.inject list.simps(3))        
-  qed          
-next 
-  case (CptnModNestSeq3 n \<Gamma> P0 sa xs s' ys zs P1) 
-  thus ?case 
-  proof (induct xs)
-    case Nil thus ?case using Nil.prems(6) Nil.prems(7) by force
-  next
-    case (Cons x xs') 
-    then have x:"\<exists>P0'. x=(P0',t)"
-    proof-
-      obtain P0' where zs:"zs=(Seq P0' P1,t)#cfg1" using Cons(8) Cons(9) 
-        unfolding lift_def
-        unfolding lift_def by (simp add: Cons_eq_append_conv case_prod_beta')
-      have "(LanguageCon.com.Seq (fst x) P1, snd x) = lift P1 x"
-         by (simp add: lift_def prod.case_eq_if)
-      then have "LanguageCon.com.Seq (fst x) P1 = LanguageCon.com.Seq P0' P1 \<and> snd x = t"
-         using zs by (simp add: Cons.prems(7)) 
-      then show ?thesis by (meson eq_snd_iff)                        
-    qed
-    then obtain P0' where x:"x=(P0',t)" by auto
-    then have step:"(n, \<Gamma>, (P0', t) # xs') \<in> cptn_mod_nest_call" using Cons by fastforce         
-    then obtain t' where t:"t=Normal t'" 
-      using Normal_Normal Cons(2) Cons(5) cptn_mod_nest_cptn_mod cptn_eq_cptn_mod_set x
-      by (metis snd_eqD)
-    then show ?case using x Cons(5) Cons(6) cptn_mod_nest_call.CptnModNestSeq3 step
-    proof -
-      have "last ((P0', Normal t') # xs') = last ((P0, Normal sa) # x # xs')"
-        using t x by force
-      also then have "fst (last ((P0', Normal t') # xs')) = LanguageCon.com.Throw"
-        using Cons.prems(3) by presburger
-      ultimately show ?thesis
-        using Cons.prems(4) Cons.prems(5) Cons.prems(7) 
-              CptnModNestSeq3.prems(1) cptn_mod_nest_call.CptnModNestSeq3[of n \<Gamma> P0' t' xs' s' ys] 
-              local.step t x  Cons_lift_append
-      by (metis (no_types, lifting) list.sel(3))               
-    qed       
-  qed       
-next
-  case (CptnModNestCatch1 n \<Gamma> P0 s xs zs P1) 
-   then obtain P0' xs' where xs:"xs =  (P0', t)#xs'" unfolding lift_catch_def by fastforce
-   then have step:"(n, \<Gamma>, (P0', t) # xs') \<in> cptn_mod_nest_call" using CptnModNestCatch1 by fastforce        
-   have Q:"(Q, t) = lift_catch P1 (P0', t) \<and> cfg1 = map (lift_catch P1) xs'"
-      using CptnModNestCatch1.hyps(3) CptnModNestCatch1.prems(1) xs by auto
-    then have "(n, \<Gamma>, (Catch P0' P1, t) # cfg1) \<in> cptn_mod_nest_call"
-      by (meson cptn_mod_nest_call.CptnModNestCatch1 local.step)
-    then show ?case
-      using CptnModNestCatch1.prems(1) by (simp add:Cons_lift_catch Q)
-next
-  case (CptnModNestCatch2 n \<Gamma> P0 sa xs ys zs P1) 
-  thus ?case 
-  proof (induct xs)
-    case Nil thus ?case using Nil.prems(6) Nil.prems(7) by force
-  next
-    case (Cons x xs') 
-    then have x:"\<exists>P0'. x=(P0',t)" 
-    proof-
-      obtain P0' where zs:"zs=(Catch P0' P1,t)#cfg1" using Cons unfolding lift_catch_def
-        by (simp add: case_prod_unfold)
-      have "(LanguageCon.com.Catch (fst x) P1, snd x) = lift_catch P1 x"
-         by (simp add: lift_catch_def prod.case_eq_if)
-      then have "LanguageCon.com.Catch (fst x) P1 = LanguageCon.com.Catch P0' P1 \<and> snd x = t"
-         using Cons.prems(6) zs by fastforce           
-      then show ?thesis by (meson eq_snd_iff)          
-    qed
-    then obtain P0' where x:"x=(P0',t)" by auto
-    then have step:"(n, \<Gamma>, (P0', t) # xs') \<in> cptn_mod_nest_call" using Cons by fastforce             
-    have skip:"fst (last ((P0', t) # xs')) = LanguageCon.com.Skip"
-      using Cons.prems(3) x by auto
-    show ?case
-    proof -
-      have "(P, s) # (Q, t) # cfg1 = (LanguageCon.com.Catch P0 P1, sa) # map (lift_catch P1) (x # xs') @ 
-              (LanguageCon.com.Skip, snd (last ((P0, sa) # x # xs'))) # ys"
-        using CptnModNestCatch2.prems  Cons.prems(6) by auto
-      then show ?thesis 
-        using Cons_lift_catch_append Cons.prems(4) 
-              cptn_mod_nest_call.CptnModNestCatch2[OF local.step skip] last.simps list.distinct(1)
-              x 
-        by (metis (no_types)  list.sel(3) x)
-    qed
-  qed          
-next
-  case (CptnModNestCatch3 n \<Gamma> P0 sa xs s' P1 ys zs) 
-  thus ?case 
-  proof (induct xs)
-    case Nil thus ?case using Nil.prems(6) Nil.prems(7) by force
-  next
-    case (Cons x xs')
-    then have x:"\<exists>P0'. x=(P0',t)" 
-    proof-
-      obtain P0' where zs:"zs=(Catch P0' P1,t)#cfg1" using Cons unfolding lift_catch_def
-        by (simp add: case_prod_unfold)
-      thus ?thesis using Cons(8) lift_catch_def unfolding lift_def
-      proof -
-        assume "zs = map (lift_catch P1) (x # xs') @ (P1, snd (last ((P0, Normal sa) # x # xs'))) # ys"
-        then have "LanguageCon.com.Catch (fst x) P1 = LanguageCon.com.Catch P0' P1 \<and> snd x = t"
-          by (simp add: case_prod_unfold lift_catch_def zs)          
-        then show ?thesis by (meson eq_snd_iff)  
-      qed 
-    qed
-    then obtain P0' where x:"x=(P0',t)" by auto
-    then have step:"(n, \<Gamma>, (P0', t) # xs') \<in> cptn_mod_nest_call" using Cons by fastforce
-    then obtain t' where t:"t=Normal t'" 
-      using Normal_Normal Cons(2) Cons(5) cptn_mod_nest_cptn_mod cptn_eq_cptn_mod_set x
-      by (metis snd_eqD)
-    then show ?case 
-    proof -
-      have "last ((P0', Normal t') # xs') = last ((P0, Normal sa) # x # xs')"
-        using t x by force
-      also then have "fst (last ((P0', Normal t') # xs')) = LanguageCon.com.Throw"
-        using Cons.prems(3) by presburger
-      ultimately show ?thesis
-        using Cons.prems(4) Cons.prems(5) Cons.prems(7) 
-              CptnModNestCatch3.prems(1) cptn_mod_nest_call.CptnModNestCatch3[of n \<Gamma> P0' t' xs' s' P1] 
-              local.step t x by (metis Cons_lift_catch_append list.sel(3)) 
-    qed
-  qed
-next
-case (CptnModNestWhile1 n \<Gamma> P0 s' xs b zs) 
-  thus ?case
-   using cptn_mod_nest_call.CptnModNestSeq1 list.inject by blast   
-next
-  case (CptnModNestWhile2 n \<Gamma> P0 s' xs b zs ys)  
-  have "(LanguageCon.com.While b P0, Normal s') = (P, s) \<and> 
-        (LanguageCon.com.Seq P0 (LanguageCon.com.While b P0), Normal s') # zs = (Q, t) # cfg1"
-    using CptnModNestWhile2.prems by fastforce
-  then show ?case
-    using CptnModNestWhile2.hyps(1) CptnModNestWhile2.hyps(3) 
-          CptnModNestWhile2.hyps(5) CptnModNestWhile2.hyps(6) 
-          cptn_mod_nest_call.CptnModNestSeq2 by blast
-next
-  case (CptnModNestWhile3 n \<Gamma> P0 s' xs b zs) thus ?case
-    by (metis (no_types) CptnModNestWhile3.hyps(1) CptnModNestWhile3.hyps(3) CptnModNestWhile3.hyps(5) 
-                         CptnModNestWhile3.hyps(6) CptnModNestWhile3.hyps(8) CptnModNestWhile3.prems 
-                         cptn_mod_nest_call.CptnModNestSeq3 list.inject)  
-qed(fastforce+)
-*)
 
-lemma elim_cptn_mod_nest_call_n_dec:
+lemma elim_cptn_mod_nest_call_n_dec1:
  assumes a0:"(n,\<Gamma>,cfg) \<in>  cptn_mod_nest_call" and
          a1:"cfg = (P,Normal s)#(Q,t)#cfg1 \<and> P = Call f \<and> \<Gamma> f = Some Q \<and> t= Normal s \<and> P\<noteq>Q"
  shows "(n-1,\<Gamma>,(Q,t)#cfg1) \<in>  cptn_mod_nest_call"
  using a0 a1 
- by (induct rule:cptn_mod_nest_call.induct,fastforce+)
+  by (induct rule:cptn_mod_nest_call.induct,fastforce+)
+
+lemma elim_cptn_mod_nest_call_n_dec:
+ assumes a0:"(n,\<Gamma>,(Call f,Normal s)#(the (\<Gamma> f),Normal s)#cfg1) \<in>  cptn_mod_nest_call" and
+         a1:"\<Gamma> f = Some Q " and a2:"Call f\<noteq>the (\<Gamma> f)"
+       shows "(n-1,\<Gamma>,(the (\<Gamma> f),Normal s)#cfg1) \<in>  cptn_mod_nest_call"
+  using elim_cptn_mod_nest_call_n_dec1
+ using a0 a1 a2
+  by fastforce
+
 
 lemma elim_cptn_mod_nest_call_n:
  assumes a0:"(n,\<Gamma>,cfg) \<in>  cptn_mod_nest_call" and
@@ -6692,9 +5940,9 @@ proof -
        a2': "s= Normal s'" 
     using a0 a2 unfolding min_call_def by auto  
   then have "(n-1,\<Gamma>,(Q,t)#cfg1) \<in>  cptn_mod_nest_call" 
-    using a1 a2 a2' elim_cptn_mod_nest_call_n_dec[of n \<Gamma> cfg P s' Q t cfg1 f]
-    by (metis SmallStepCon.redex.simps(7) call_f_step_not_s_eq_t_false cptn_elim_cases(2) 
-              cptn_eq_cptn_mod_set cptn_mod_nest_cptn_mod elim_cptn_mod_nest_call_n_dec)
+    using a1 a2 a2' elim_cptn_mod_nest_call_n_dec[of n \<Gamma> f s' cfg1 Q]
+    by (metis (no_types, lifting) SmallStepCon.redex.simps(7) call_f_step_not_s_eq_t_false 
+         cptn_elim_cases(2) cptn_eq_cptn_mod_set cptn_mod_nest_cptn_mod option.sel)   
   thus ?thesis
   proof -
     obtain nn :: "(('b, 'a, 'c, 'd) LanguageCon.com \<times> ('b, 'c) xstate) list \<Rightarrow> 
@@ -8155,59 +7403,6 @@ then obtain xs s' s'' where
 qed (fastforce)+
 
 
-lemma elim_redex_call_cptn_mod_min_nest_call':
- assumes a0:"min_call n \<Gamma> cfg" and
-         a1:"cfg = (P,s)#(Q,t)#cfg1" and
-         a2:"redex P = Call f \<and>  
-             \<Gamma> f = Some bdy \<and> redex bdy = redex Q \<and> (\<exists>sa. s=Normal sa) \<and> t=s" and
-         a3:"\<not> (biggest_nest_call P s ((Q,t)#cfg1) \<Gamma> n)"  
- shows "min_call (n-1) \<Gamma> ((Q,t)#cfg1)"
-sorry
-
-lemma elim_cptn_mod_min_nest_call':
- assumes a0:"min_call n \<Gamma> cfg" and
-         a1:"cfg = (P,s)#(Q,t)#cfg1" and
-         a2:"redex P = Call f \<and>  
-             \<Gamma> fn \<noteq> None \<and> (\<exists>sa. s=Normal sa)"  
- shows "min_call n \<Gamma> ((Q,t)#cfg1)" sorry
-
-lemma elim_cptn_mod_nest_seq_call_n_dec:
- assumes a0:"(n,\<Gamma>,cfg) \<in>  cptn_mod_nest_call" and
-         a1:"cfg = (P,Normal s)#(Q,t)#cfg1" and
-         a2:"redex P = Call fn \<and> \<Gamma> fn = Some bdy \<and> P=Seq P0 P1 \<and>
-            (r,\<Gamma>, (P0, Normal s)#qxs) \<in> cptn_mod_nest_call \<and> fst(last ((P0, Normal s)#qxs)) = Skip \<and>
-            (s,\<Gamma>,(Q1, snd(last ((P0, Normal s)#qxs)))#ys) \<in> cptn_mod_nest_call \<and>
-            (Q,t)#cfg1=(map (lift Q1) qxs)@((Q1, snd(last ((P0, Normal s)#qxs)))#ys)" and
-         a3:"r\<le>n \<and> s \<le>n \<and> r>s"         
- shows "(n-1,\<Gamma>,(Q,t)#cfg1) \<in>  cptn_mod_nest_call"
- 
- sorry
-
-lemma elim_cptn_mod_nest_seq_call_n_dec1:
- assumes a0:"(n,\<Gamma>,cfg) \<in>  cptn_mod_nest_call" and
-         a1:"cfg = (P,Normal s)#(Q,t)#cfg1" and
-         a2:"(redex P = Call fn \<and> \<Gamma> fn = Some bdy \<and> P=Seq P0 P1 \<and> Q=Seq Q0 Q1 \<and>
-            (r,\<Gamma>, (Q0, t)#qxs) \<in> cptn_mod_nest_call \<and> fst(last ((Q0, t)#qxs)) = Skip \<and>
-            (s,\<Gamma>,(Q1, snd(last ((Q0, t)#qxs)))#ys) \<in> cptn_mod_nest_call \<and>
-            xs=(map (lift Q1) qxs)@((Q1, snd(last ((Q0, t)#qxs)))#ys))" and
-         a3:"r<n \<and> s <n \<and> r>s"         
- shows "(n-1,\<Gamma>,(Q,t)#cfg1) \<in>  cptn_mod_nest_call" sorry
-
-lemma elim_cptn_mod_nest_catch_call_n_dec:
- assumes a0:"(n,\<Gamma>,cfg) \<in>  cptn_mod_nest_call" and
-         a1:"cfg = (P,Normal s)#(Q,t)#cfg1" and
-         a2:"(redex P = Call fn \<and> \<Gamma> fn = Some bdy \<and> P=Catch P0 P1 \<and> Q=Catch Q0 Q1 \<and>
-            (r,\<Gamma>, (Q0, t)#qxs) \<in> cptn_mod_nest_call \<and> fst(last ((Q0, t)#qxs)) =Throw \<and>
-            snd(last ((Q0, t)#qxs)) =Normal sa' \<and>
-            (s,\<Gamma>,(Q1, snd(last ((Q0, t)#qxs)))#ys) \<in> cptn_mod_nest_call \<and>
-            xs=(map (lift_catch Q1) qxs)@((Q1, snd(last ((Q0, t)#qxs)))#ys))" and
-         a3:"r<n \<and> s <n \<and> r>s"         
- shows "(n-1,\<Gamma>,(Q,t)#cfg1) \<in>  cptn_mod_nest_call"
- using a0 a1 a3
- sorry
-
-
-
 lemma cptn_mod_nest_n_1:
   assumes a0:"(n,\<Gamma>,cfs) \<in>  cptn_mod_nest_call" and
           a1:"cfs=(p,s)#cfs'" and
@@ -8255,6 +7450,14 @@ where
 
 
 lemma cptn_mod_same_n:
+  assumes a0:"(\<Gamma>,cfs)\<in> cptn_mod" 
+  shows "\<exists>n. (n,\<Gamma>,cfs) \<in>  cptn_mod_nest_call"
+proof -
+ show ?thesis using cptn_mod_nest_mono cptn_mod_cptn_mod_nest
+ by (metis a0 cptn_mod_nest_mono2 leI)
+qed
+
+lemma cptn_mod_same_n1:
   assumes a0:"(\<Gamma>,cfs)\<in> cptn_mod" and 
           a1:"(\<Gamma>,cfs1)\<in> cptn_mod"
   shows "\<exists>n. (n,\<Gamma>,cfs) \<in>  cptn_mod_nest_call \<and> (n,\<Gamma>,cfs1) \<in>  cptn_mod_nest_call"
@@ -8262,106 +7465,6 @@ proof -
  show ?thesis using cptn_mod_nest_mono cptn_mod_cptn_mod_nest
  by (metis a0 a1 cptn_mod_nest_mono2 leI)
 qed
-
-thm elim_cptn_mod_nest_call_n_dec
-lemma takecptn_leq_cptn_n [rule_format, elim!]:
-  "(n,\<Gamma>,c) \<in> cptn_mod_nest_call \<Longrightarrow> \<exists>m. (m,\<Gamma>, take (Suc j) c) \<in> cptn_mod_nest_call \<and> m\<le>n"
- proof (induct j arbitrary: n c)
-  case 0 thus ?case
-    by (metis cptn_mod_nest_call.intros(1) order_refl surj_pair take.simps(1) take_0 take_Suc)    
-next
-  case (Suc j) thus ?case
-  proof (cases "Suc (Suc j) \<ge> length c")
-    case True thus ?thesis
-      using Suc.prems by auto 
-  next
-    case False 
-    then obtain a1 a2 a3 tc where c:"c= a1#a2#a3#tc" 
-      by (metis (no_types, lifting) Cons_nth_drop_Suc Suc_lessE drop_0 le_less_linear lessI less_trans_Suc zero_less_Suc)     
-    also then have "length (a2#a3#tc) > Suc j" using False by auto
-    from c have "\<exists>tc1 tc2. tc=tc1@tc2 \<and> length (a1#a2#a3#tc1) = Suc(Suc j)" using False 
-    proof (induct j)
-      case 0 then have "tc=Nil" using False Suc sorry
-        thus ?case sorry
-    next
-      case (Suc j) then show ?case sorry
-    qed
-    thus ?thesis using Suc sorry
-  qed   
-    (*
-   have not_empty:"c\<noteq>[]"
-     using Suc(2) cptn.simps cptn_if_cptn_mod cptn_mod_nest_cptn_mod by fastforce   
-   { assume a0:"tl c=[]"
-     then have "take (Suc (Suc j)) c = [c!0]" 
-        by (simp add: not_empty hd_conv_nth take_Suc)        
-     have ?case using Suc.hyps Suc.prems a0 not_empty take_Suc by fastforce   
-   } note l=this
-   {
-     assume a0:"tl c\<noteq>[]"
-     then obtain p q s t c' where "(p,s)#(q,t)#c' = c"
-       using not_empty a0 Suc by (metis list.exhaust_sel surjective_pairing) 
-     then have "(n,\<Gamma>,tl c)\<in>cptn_mod_nest_call" 
-       using Suc elim_cptn_mod_nest_call_n by fastforce
-     then have "\<exists>m. (m, \<Gamma>, take (Suc j) (tl c)) \<in> cptn_mod_nest_call \<and> m \<le> n"
-       using Suc by auto
-     then have ?case using Suc sorry
-   }  
-   thus ?case using l by auto *)
-qed
-
-   
-
-lemma takecptnn_is_cptnn [rule_format, elim!]:
-  "\<forall>j. (n,\<Gamma>,c) \<in> cptn_mod_nest_call \<longrightarrow> (n,\<Gamma>, take (Suc j) c) \<in> cptn_mod_nest_call"
-proof -
-{
-  fix j
-  assume a0:"(n,\<Gamma>,c) \<in> cptn_mod_nest_call" 
-  then obtain m where "(m,\<Gamma>,take (Suc j) c) \<in> cptn_mod_nest_call \<and> m\<le>n"
-    using  takecptn_leq_cptn_n[OF a0] by blast
-  then have "(n,\<Gamma>, take (Suc j) c) \<in> cptn_mod_nest_call"
-    using cptn_mod_nest_mono by blast 
-} thus ?thesis by auto
-qed
-
-
-(* \<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>\<And>! *)
-(* lemma takecptnn_is_cptnn [rule_format, elim!]:
-  "\<forall>j. (n,\<Gamma>,c) \<in> cptn_mod_nest_call \<longrightarrow> (n,\<Gamma>, take (Suc j) c) \<in> cptn_mod_nest_call"
-proof (induct c arbitrary: n)
-  case Nil thus ?case by auto
-next
-  case (Cons a as)
-  {fix j
-   assume a0:"(n, \<Gamma>, a # as) \<in> cptn_mod_nest_call"
-   then obtain ca sa where a:"a=(ca,sa)" by fastforce
-   have "(n, \<Gamma>, take (Suc j) (a # as)) \<in> cptn_mod_nest_call"
-   using a0
-   proof (cases rule:cptn_mod_nest_call.cases[of _ _ "a#as"]) 
-     case (CptnModNestOne) thus ?thesis using a0 take_Nil take_Suc_Cons by auto
-   next
-     case (CptnModNestEnv) thus ?thesis using a0 Cons(1)
-       by (simp add: cptn_mod_nest_call.CptnModNestEnv cptn_mod_nest_call.CptnModNestOne take_Cons')
-   next
-     case (CptnModNestSkip) thus ?thesis using a0 Cons(1)
-       by (simp add: cptn_mod_nest_call.CptnModNestSkip cptn_mod_nest_call.CptnModNestOne take_Cons')
-   next 
-     case (CptnModNestThrow) thus ?thesis using a0 Cons(1)
-        by (simp add: cptn_mod_nest_call.CptnModNestThrow cptn_mod_nest_call.CptnModNestOne take_Cons')     
-   next
-     case (CptnModNestCondT) thus ?thesis using a0 Cons(1)
-        by (simp add: cptn_mod_nest_call.CptnModNestCondT cptn_mod_nest_call.CptnModNestOne take_Cons')
-   next
-     case (CptnModNestCondF) thus ?thesis using a0 Cons(1)
-        by (simp add: cptn_mod_nest_call.CptnModNestCondF cptn_mod_nest_call.CptnModNestOne take_Cons')
-   next
-     case (CptnModNestSeq1) thus ?thesis using a0 Cons(1)
-        sorry   
-   qed
-  } thus ?thesis by auto
-} *)
-
-(* apply(fastforce intro:cptn_mod_nest_call.intros elim:cptn_mod_nest_call.cases) *)
 
 
 lemma dropcptn_is_cptn1 [rule_format,elim!]:
@@ -8440,8 +7543,6 @@ lemma compat_label_tran_0:
  by blast
   
   
-
-
 definition conjoin :: "(('s,'p,'f,'e) par_confs) \<Rightarrow> (('s,'p,'f,'e) confs) list \<Rightarrow> bool"  ("_ \<propto> _" [65,65] 64) where
   "c \<propto> clist \<equiv> (same_length c clist) \<and> (same_state c clist) \<and> (same_program c clist) \<and> 
                 (compat_label c clist) \<and> (same_functions c clist)"
@@ -9125,8 +8226,8 @@ proof -
    by auto   
   then have "(map (\<lambda>x. (fst x, s)#snd x) 
                (zip (map (\<lambda>x. fst (hd (snd x))) clist) 
-                    (map (\<lambda>x. tl (snd x)) clist))) =  ?clist" 
-    using map_clist  by (simp add: nth_equalityI)
+                    (map (\<lambda>x. tl (snd x)) clist))) =  ?clist"     
+    using map_clist  by (auto intro: nth_equalityI) 
   then have "\<forall>i<length clist. clist!i =  (\<Gamma>,(map (\<lambda>x. (fst x, s)#snd x) 
                (zip xs 
                    (map (\<lambda>x. tl (snd x)) clist)))!i)" 
