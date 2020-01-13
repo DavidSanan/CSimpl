@@ -26,7 +26,7 @@ USA
 *)
 
 theory ArincMultiCoreState
-imports "EmbSimpl.HeapList" "ConCSimpl.XVcgCon" "EmbSimpl.VcgSeq" 
+imports "EmbSimpl.HeapList" "CSimpl.XVcgCon" "EmbSimpl.VcgSeq" 
         "HOL-Library.Multiset" "HOL-Eisbach.Eisbach" 
 
 begin
@@ -109,6 +109,10 @@ subsubsection {* Vcpu Configuration *}
 datatype Vcpu_Conf = VcpuConf vid partition_id
 
 subsubsection {* Scheduler Configuration *}
+(*fst list number: partition time window
+  snd list number: core number
+  fst timer: partition offset
+  snd timer: major time frame *)
 type_synonym static_sche = "(((partition_id \<times> timer \<times> vid) list) \<times> timer) list"
 
 subsubsection {* Health Monitor Configuration *}
@@ -211,10 +215,15 @@ record vars_commu = vars_locals +
                     communication_' :: "communication"    
 
 record vars_part = vars_locals +
-                   partitions_' :: "partitions"
+                   partitions_' :: partitions
 
 record vars_vcpu = vars_locals +
                    vcpus_' :: "vcpus"
+(*
+record State =  vars_locals +
+                communication_' :: "communication"
+                partitions_' :: partitions
+                vcpus_' :: "vcpus" *)
 
 (*--------------------------------------------------------------------------------------------------*)
 section {* Utility Functions used for Event Specification *}
@@ -530,7 +539,7 @@ where
    sched_clock (the (v v_id))"
 
 definition vcpu_set_sched :: "vcpus \<Rightarrow> vid \<Rightarrow> timer \<Rightarrow> vcpus"
-where
+where                           
 "vcpu_set_sched v v_id sched  \<equiv>
   let vcpu = the (v v_id) in
       v (v_id := Some (vcpu\<lparr>sched_clock := sched\<rparr>))"
@@ -829,10 +838,12 @@ specification (conf)
   apply (rule exI[of _ conf_wit])   
   by (simp add: conf_wit_def)
         
+(*In: i: core num; ptw: time window
+  Out: current partition*)
 definition current :: "nat \<Rightarrow> ptw_id \<Rightarrow> partition_id"
 where
 "current i ptw \<equiv> fst ((fst ((schedule_order conf)!i)) ! ptw)"
-   
+            
 definition state_conf :: "'a vars_commu_scheme \<Rightarrow> bool"
 where
 "state_conf s \<equiv>
@@ -846,7 +857,7 @@ where
      portid (the (ports (communication_' s) p2)) = Some p_id \<longrightarrow>  
      p1 = p2)"
 
-definition part_state_conf :: "'b vars_part_scheme \<Rightarrow> bool"
+definition part_state_conf :: "'b vars_part_scheme \<Rightarrow> bool" (*"vars_part \<Rightarrow> bool" ? *)
 where
 "part_state_conf s \<equiv> 
   (\<forall>p \<in> (partconf conf). part_exists (partitions_' s) (part_id p)) \<and>

@@ -1,33 +1,33 @@
 theory TimeManagement
-  imports "../ArincMultiCoreStateO"
+  imports "../ArincMultiCoreState"
 begin
 
-definition Rely_time
-  where "Rely_time i x1 y1 \<equiv>
+definition Rely_time where
+  "Rely_time i x1 y1 \<equiv>
     length (locals_' x1) = length (locals_' y1) \<and>
     (locals_' x1)!i = (locals_' y1)!i \<and>
     (\<forall>j\<noteq>i. evnt ((locals_' x1)!j) = evnt ((locals_' y1)!j)) \<and>
     vcpus_' x1 = vcpus_' y1 \<and>
     timer_' x1  = timer_' y1"
 
-definition Guarantee_time
-  where "Guarantee_time i x1 y1 \<equiv>
+definition Guarantee_time where
+  "Guarantee_time i x1 y1 \<equiv>
     length (locals_' x1) = length (locals_' y1) \<and>
     evnt ((locals_' x1)!i) = evnt ((locals_' y1)!i) \<and>
     (\<forall>j\<noteq>i. (locals_' x1)!j = (locals_' y1)!j) \<and>
     vcpus_' x1 = vcpus_' y1 \<and>
     timer_' x1 = timer_' y1"
 
-definition Guarantee_part
-  where "Guarantee_part i \<equiv>
+definition Guarantee_part where
+  "Guarantee_part i \<equiv>
     {(x,y).
       (\<exists>x1 y1.
       x= Normal x1 \<and> y = Normal y1 \<and>
       Guarantee_time i x1 y1
     )}"
 
-definition Rely_part
-  where "Rely_part i \<equiv>
+definition Rely_part where
+  "Rely_part i \<equiv>
     {(x,y).
       (\<exists>x1 y1.
       x = Normal x1 \<and> y = Normal y1 \<and>
@@ -76,30 +76,30 @@ lemma Guar_Imp_Rely:
   apply simp
   by (metis (full_types))
 
-definition get_systime:: "nat \<Rightarrow> (vars_vcpu,(Evnt\<times>nat),Faults,Events) com"
-  where "get_systime i \<equiv>
+definition get_systime:: "nat \<Rightarrow> (vars_vcpu,(Evnt\<times>nat),Faults,Events) com" where
+  "get_systime i \<equiv>
         \<acute>locals :== \<acute>locals[i:= (\<acute>locals!i)\<lparr>ret_t:= \<acute>timer,
                                             ret_n:= 1\<rparr>]"
 
-definition get_exetime:: "nat \<Rightarrow> (vars_vcpu,(Evnt\<times>nat),Faults,Events) com"
-  where "get_exetime i \<equiv>
+definition get_exetime:: "nat \<Rightarrow> (vars_vcpu,(Evnt\<times>nat),Faults,Events) com" where
+  "get_exetime i \<equiv>
          let cur_vcpu = (\<lambda>l. snd(snd((fst((schedule_order conf)!i))!(schedule l)))) in
         \<acute>locals :== \<acute>locals[i:= (\<acute>locals!i)\<lparr>ret_t:= (vcpu_get_acc \<acute>vcpus (cur_vcpu (\<acute>locals!i))) + (\<acute>timer - (vcpu_get_sched \<acute>vcpus (cur_vcpu (\<acute>locals!i)))),
                                             ret_n:= 1\<rparr>]"
 
-primrec events:: "Evnt \<Rightarrow> nat \<Rightarrow> (vars_vcpu,(Evnt\<times>nat),Faults,Events) com"
-  where "events Get_System_Time m = (get_systime m)" |
+primrec events:: "Evnt \<Rightarrow> nat \<Rightarrow> (vars_vcpu,(Evnt\<times>nat),Faults,Events) com" where
+  "events Get_System_Time m = (get_systime m)" |
         "events Get_Partition_Time m = (get_exetime m)"
 
-definition execute_service:: "nat \<Rightarrow> (vars_vcpu,(Evnt\<times>nat),Faults,Events) com"
-  where "execute_service i \<equiv>
+definition execute_service:: "nat \<Rightarrow> (vars_vcpu,(Evnt\<times>nat),Faults,Events) com" where
+  "execute_service i \<equiv>
          IF evnt ((\<acute>locals)!i) = Get_System_Time THEN Call (Get_System_Time,i)
             ELSE IF evnt ((\<acute>locals)!i) = Get_Partition_Time THEN Call (Get_Partition_Time,i)
             FI
          FI"
 
-definition \<Gamma>:: "(Evnt\<times>nat) \<Rightarrow> ((vars_vcpu,(Evnt\<times>nat),Faults,Events) com) option"
-  where "\<Gamma> \<equiv> (\<lambda>(s,m). if (m<procs conf) then Some (events s m) else None)"
+definition \<Gamma>:: "(Evnt\<times>nat) \<Rightarrow> ((vars_vcpu,(Evnt\<times>nat),Faults,Events) com) option" where
+  "\<Gamma> \<equiv> (\<lambda>(s,m). if (m<procs conf) then Some (events s m) else None)"
 
 named_theorems body
 
@@ -174,7 +174,7 @@ lemma modify_ret_n_guarantee:
           (Normal s, Normal t) \<in> Guarantee_part i"
   unfolding Guarantee_part_def Guarantee_time_def vcpu_get_acc_def vcpu_get_sched_def Let_def
   apply clarify
-  by simp
+  by simp 
 
 lemma exetime_consistency:
   "i < procs conf \<Longrightarrow>

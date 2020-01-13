@@ -294,17 +294,18 @@ proof-
   then show ?thesis by auto
 qed
 
-definition partition_schedule:: "nat \<Rightarrow> (vars_vcpu,(Evnt\<times>nat),Faults,Events) com"
-  where "partition_schedule i \<equiv>
-         let offset_time = (\<lambda>l. (core_timer l) mod snd((schedule_order conf)!i));
-             next_ptw = (\<lambda>l. (Suc (get_offset_ptw (offset_time l) (fst((schedule_order conf)!i)))) mod (length(fst((schedule_order conf)!i))));
-             next_vcpu = (\<lambda>l. snd(snd((fst((schedule_order conf)!i))!(next_ptw l))));
-             cur_vcpu = (\<lambda>l. snd(snd((fst((schedule_order conf)!i))!(schedule l)))) in
-         \<acute>vcpus :== vcpu_set_sched (vcpu_set_acc \<acute>vcpus (cur_vcpu(\<acute>locals!i)) ((vcpu_get_acc \<acute>vcpus (cur_vcpu(\<acute>locals!i))) + \<acute>timer - (vcpu_get_sched \<acute>vcpus (cur_vcpu(\<acute>locals!i)))))
-                                   (next_vcpu(\<acute>locals!i))
-                                   \<acute>timer;;
-         \<acute>locals :== \<acute>locals[i:=(\<acute>locals!i)\<lparr>schedule := next_ptw(\<acute>locals!i),
-                                            ret_n := 1\<rparr>]"
+definition partition_schedule:: "nat \<Rightarrow> (vars_vcpu,(Evnt\<times>nat),Faults,Events) com" where 
+  "partition_schedule i \<equiv>
+     let offset_time = (\<lambda>l. (core_timer l) mod snd((schedule_order conf)!i));
+         next_ptw = (\<lambda>l. (Suc (get_offset_ptw (offset_time l) (fst((schedule_order conf)!i))))  
+                          mod (length(fst((schedule_order conf)!i))));
+         next_vcpu = (\<lambda>l. snd(snd((fst((schedule_order conf)!i))!(next_ptw l))));
+         cur_vcpu = (\<lambda>l. snd(snd((fst((schedule_order conf)!i))!(schedule l)))) in
+     \<acute>vcpus :== vcpu_set_sched (vcpu_set_acc \<acute>vcpus (cur_vcpu(\<acute>locals!i)) ((vcpu_get_acc \<acute>vcpus (cur_vcpu(\<acute>locals!i))) + \<acute>timer - (vcpu_get_sched \<acute>vcpus (cur_vcpu(\<acute>locals!i)))))
+                               (next_vcpu(\<acute>locals!i))
+                               \<acute>timer;;
+     \<acute>locals :== \<acute>locals[i:=(\<acute>locals!i)\<lparr>schedule := next_ptw(\<acute>locals!i),
+                                          ret_n := 1\<rparr>]"
 
 primrec events:: "Evnt \<Rightarrow> nat \<Rightarrow> (vars_vcpu,(Evnt\<times>nat),Faults,Events) com"
   where "events Scheduler m = (partition_schedule m)"
