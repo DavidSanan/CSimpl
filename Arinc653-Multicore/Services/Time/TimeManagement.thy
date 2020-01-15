@@ -150,11 +150,11 @@ lemma sta_post_rely:
   apply simp
   by (metis (no_types))
 
-lemma modify_ret_n_guarantee:
-  "i < Sys_Config.procs conf \<Longrightarrow>
+lemma modify_ret_n_guarantee:"i < Sys_Config.procs conf \<Longrightarrow>
     \<forall>s t. s \<in> \<lbrace>evnt (\<acute>locals ! i) = Get_Partition_Time\<rbrace> \<inter> \<lbrace>0 < length (fst (schedule_order conf ! i))\<rbrace> \<inter>
                \<lbrace>\<forall>m<length (fst (schedule_order conf ! i)).
-                   \<forall>n<length (fst (schedule_order conf ! i)). m < n \<longrightarrow> fst (snd (fst (schedule_order conf ! i) ! m)) < fst (snd (fst (schedule_order conf ! i) ! n))\<rbrace> \<inter>
+                   \<forall>n<length (fst (schedule_order conf ! i)).
+                      m < n \<longrightarrow> fst (snd (fst (schedule_order conf ! i) ! m)) < fst (snd (fst (schedule_order conf ! i) ! n))\<rbrace> \<inter>
                \<lbrace>schedule (\<acute>locals ! i) < length (fst (schedule_order conf ! i))\<rbrace> \<inter>
                \<lbrace>fst (snd (fst (schedule_order conf ! i) ! schedule (\<acute>locals ! i))) \<le> core_timer (\<acute>locals ! i) mod snd (schedule_order conf ! i)\<rbrace> \<inter>
                \<lbrace>Suc 0 < length (fst (schedule_order conf ! i)) \<and> schedule (\<acute>locals ! i) < length (fst (schedule_order conf ! i)) - Suc 0 \<longrightarrow>
@@ -165,16 +165,16 @@ lemma modify_ret_n_guarantee:
                \<lbrace>\<acute>timer - vcpu_get_sched \<acute>vcpus (snd (snd (fst (schedule_order conf ! i) ! schedule (\<acute>locals ! i)))) =
                 core_timer (\<acute>locals ! i) mod snd (schedule_order conf ! i) - fst (snd (fst (schedule_order conf ! i) ! schedule (\<acute>locals ! i)))\<rbrace> \<and>
           t = s
-          \<lparr>locals_' := locals_' s
+          \<lparr>locals_' := (locals_' s)
              [i := (locals_' s ! i)
                 \<lparr>ret_t :=
                    vcpu_get_acc (vcpus_' s) (snd (snd (fst (schedule_order conf ! i) ! schedule (locals_' s ! i)))) +
                    (timer_' s - vcpu_get_sched (vcpus_' s) (snd (snd (fst (schedule_order conf ! i) ! schedule (locals_' s ! i))))),
                    ret_n := 1\<rparr>]\<rparr> \<longrightarrow>
-          (Normal s, Normal t) \<in> Guarantee_part i"
+          (Normal s, Normal t) \<in> Guarantee_part i" 
   unfolding Guarantee_part_def Guarantee_time_def vcpu_get_acc_def vcpu_get_sched_def Let_def
   apply clarify
-  by simp 
+  by simp
 
 lemma exetime_consistency:
   "i < procs conf \<Longrightarrow>
@@ -201,10 +201,10 @@ lemma exetime_consistency:
   apply(rule Basic)
   using sta_pre_rely apply blast
   using sta_post_rely apply blast
-  using modify_ret_n_guarantee apply blast
+  using modify_ret_n_guarantee  apply blast
   unfolding vcpu_get_acc_def vcpu_get_sched_def Let_def
   apply clarify
-  by auto
+  by auto 
 
 lemma call_get_exetime:
   "j < Sys_Config.procs conf \<Longrightarrow>

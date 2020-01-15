@@ -59,12 +59,12 @@ section {* Event Specification *}
 
 subsection {* receive queuing message param *}
 
-definition read_s_message_i::"nat \<Rightarrow> (vars,(Evnt\<times>nat),Faults,Events) com"
+definition read_s_message_i::"nat \<Rightarrow> (vars_commu,(Evnt\<times>nat),Faults,Events) com"
 where
 "read_s_message_i i \<equiv>
    IF (\<not> (p_sampling conf \<acute>communication (pt (\<acute>locals!i)))) \<or>  
        (\<not> (p_destination conf \<acute>communication (pt (\<acute>locals!i)))) \<or>
-       (\<not> port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals!i))) (pt (\<acute>locals!i))) \<or> 
+       (\<not> port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals!i))) (pt (\<acute>locals!i))) \<or> 
        ( \<not> port_open \<acute>communication (pt (\<acute>locals!i)))  \<or>
        \<acute>timer - (port_get_msg_tim  conf \<acute>communication (pt (\<acute>locals!i))) > 
           port_refresh_tim conf \<acute>communication (pt (\<acute>locals!i))
@@ -117,7 +117,7 @@ using sta_ev sta_invariant_rely_send by (fastforce intro: Sta_intro)
 
 lemma sta_cond: "LocalRG_HoareDef.Sta
      (- \<lbrace>port_open \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
-         port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
+         port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
          p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
          \<not> p_sampling conf \<acute>communication (pt (\<acute>locals ! i))\<rbrace>)
      (Rely_sampling i)"  
@@ -129,7 +129,7 @@ lemma sta_cond: "LocalRG_HoareDef.Sta
   
 lemma Sta_inv_cond:"i < Sys_Config.procs conf \<Longrightarrow> 
   Sta ( Invariant_samp_spec i \<inter> \<lbrace>evnt (\<acute>locals ! i) = ev\<rbrace>  \<inter> - \<lbrace>port_open \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
-         port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
+         port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
          p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
          \<not> p_sampling conf \<acute>communication (pt (\<acute>locals ! i))\<rbrace>) (Rely_sampling i)"
   using sta_cond Sta_inv_ev by (fastforce intro: Sta_intro)    
@@ -159,14 +159,14 @@ lemma Sta_inv_cond_inv_mut:
     LocalRG_HoareDef.Sta
      (Invariant_samp_spec i \<inter> \<lbrace>evnt (\<acute>locals ! i) = ev\<rbrace> \<inter>
       - \<lbrace>port_open \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
-         port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
+         port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
          p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
          \<not> p_sampling conf \<acute>communication (pt (\<acute>locals ! i))\<rbrace> \<inter>
       \<lbrace>port_get_mutex conf \<acute>communication (pt (\<acute>locals ! i)) = Suc i\<rbrace>)
      (Rely_sampling i)"
    by (auto intro: subst[of "Invariant_samp_spec i \<inter> \<lbrace>evnt (\<acute>locals ! i) = ev\<rbrace> \<inter> 
       - \<lbrace>port_open \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
-         port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
+         port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
          p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
          \<not> p_sampling conf \<acute>communication (pt (\<acute>locals ! i))\<rbrace> \<inter>      
       (\<lbrace>port_open \<acute>communication (pt (\<acute>locals ! i))\<rbrace>  \<inter> 
@@ -199,14 +199,14 @@ apply (simp add: Norm_def read_s_message_i_def reflexive_Guarantee_Send)
          apply (auto simp add: state_conf_def Invariant_samp_spec_def samp_spec_def)[2]  
   apply (rule conseqPre[where p'="Invariant_samp_spec i  \<inter> \<lbrace>evnt (\<acute>locals ! i) = Read_Message_S\<rbrace> \<inter> 
                                     - \<lbrace>port_open \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
-                                       port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i)))
+                                       port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i)))
                                         (pt (\<acute>locals ! i)) \<longrightarrow>
                                        p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
                                        \<not> p_sampling conf \<acute>communication (pt (\<acute>locals ! i))\<rbrace>"]) 
    apply auto
 apply (rule Seq[where q=" Invariant_samp_spec i \<inter> \<lbrace>evnt (\<acute>locals ! i) = Read_Message_S\<rbrace> \<inter> 
                                     - \<lbrace>port_open \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
-                                       port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i)))
+                                       port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i)))
                                         (pt (\<acute>locals ! i)) \<longrightarrow>
                                        p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
                                        \<not> p_sampling conf \<acute>communication
@@ -253,43 +253,43 @@ lemma modify_mut_inv_not_i:
  
 lemma modify_inv_not_i:"i < Sys_Config.procs conf \<Longrightarrow>
          V \<in> Invariant_samp_spec_not_i ch_id \<Longrightarrow>
-         port_get_mutex conf (communication_' V) (pt (locals_' V ! i)) = Suc i \<Longrightarrow>                           
-         p_sampling conf (communication_' V) (pt (locals_' V ! i)) \<Longrightarrow>         
-         V\<lparr>locals_' := locals_' V
-             [i := (locals_' V
-                    [i := (locals_' V ! i)
-                       \<lparr>ret_msg := port_get_message conf (communication_' V) (pt (locals_' V ! i))\<rparr>] !
+         port_get_mutex conf (communication_' V) (pt ((locals_' V) ! i)) = Suc i \<Longrightarrow>                           
+         p_sampling conf (communication_' V) (pt ((locals_' V) ! i)) \<Longrightarrow>         
+         V\<lparr>locals_' := (locals_' V)
+             [i := ((locals_' V)
+                    [i := ((locals_' V) ! i)
+                       \<lparr>ret_msg := port_get_message conf (communication_' V) (pt ((locals_' V) ! i))\<rparr>] !
                     i)
                 \<lparr>ret_msg :=
                    Some (fst (the (ret_msg
-                                    (locals_' V
-                                     [i := (locals_' V ! i)
+                                    ((locals_' V)
+                                     [i := ((locals_' V) ! i)
                                         \<lparr>ret_msg :=
-                                           port_get_message conf (communication_' V) (pt (locals_' V ! i))\<rparr>] !
+                                           port_get_message conf (communication_' V) (pt ((locals_' V) ! i))\<rparr>] !
                                      i))),
-                         ret_n (locals_' V
-                                [i := (locals_' V ! i)
-                                   \<lparr>ret_msg := port_get_message conf (communication_' V) (pt (locals_' V ! i))\<rparr>] !
+                         ret_n ((locals_' V)
+                                [i := ((locals_' V) ! i)
+                                   \<lparr>ret_msg := port_get_message conf (communication_' V) (pt ((locals_' V) ! i))\<rparr>] !
                                 i))\<rparr>],
              communication_' :=
                port_set_mutex conf (communication_' V)
-                (pt (locals_' V
-                     [i := (locals_' V
-                            [i := (locals_' V ! i)
-                               \<lparr>ret_msg := port_get_message conf (communication_' V) (pt (locals_' V ! i))\<rparr>] !
+                (pt ((locals_' V)
+                     [i := ((locals_' V)
+                            [i := ((locals_' V) ! i)
+                               \<lparr>ret_msg := port_get_message conf (communication_' V) (pt ((locals_' V) ! i))\<rparr>] !
                             i)
                         \<lparr>ret_msg :=
                            Some (fst (the (ret_msg
-                                            (locals_' V
-                                             [i := (locals_' V ! i)
+                                            ((locals_' V)
+                                             [i := ((locals_' V) ! i)
                                                 \<lparr>ret_msg :=
                                                    port_get_message conf (communication_' V)
-                                                    (pt (locals_' V ! i))\<rparr>] !
+                                                    (pt ((locals_' V) ! i))\<rparr>] !
                                              i))),
-                                 ret_n (locals_' V
-                                        [i := (locals_' V ! i)
+                                 ret_n ((locals_' V)
+                                        [i := ((locals_' V) ! i)
                                            \<lparr>ret_msg :=
-                                              port_get_message conf (communication_' V) (pt (locals_' V ! i))\<rparr>] !
+                                              port_get_message conf (communication_' V) (pt ((locals_' V) ! i))\<rparr>] !
                                         i))\<rparr>] !
                      i))
                 0\<rparr>
@@ -301,15 +301,15 @@ lemma modify_inv_not_i:"i < Sys_Config.procs conf \<Longrightarrow>
     
 lemma modify_inv_not_i':"i < Sys_Config.procs conf \<Longrightarrow>
          V \<in> Invariant_samp_spec_not_i ch_id \<Longrightarrow>
-         port_get_mutex conf (communication_' V) (pt (locals_' V ! i)) = Suc i \<Longrightarrow>
-         p_sampling conf (communication_' V) (pt (locals_' V ! i)) \<Longrightarrow>         
-         V\<lparr>locals_' := locals_' V
-             [i := (locals_' V ! i)\<lparr>ret_msg := port_get_message conf (communication_' V) (pt (locals_' V ! i))\<rparr>],
+         port_get_mutex conf (communication_' V) (pt ((locals_' V) ! i)) = Suc i \<Longrightarrow>
+         p_sampling conf (communication_' V) (pt ((locals_' V) ! i)) \<Longrightarrow>         
+         V\<lparr>locals_' := (locals_' V)
+             [i := ((locals_' V) ! i)\<lparr>ret_msg := port_get_message conf (communication_' V) (pt ((locals_' V) ! i))\<rparr>],
              communication_' :=
                port_set_mutex conf (communication_' V)
-                (pt (locals_' V
-                     [i := (locals_' V ! i)
-                        \<lparr>ret_msg := port_get_message conf (communication_' V) (pt (locals_' V ! i))\<rparr>] !
+                (pt ((locals_' V)
+                     [i := ((locals_' V) ! i)
+                        \<lparr>ret_msg := port_get_message conf (communication_' V) (pt ((locals_' V) ! i))\<rparr>] !
                      i))
                 0\<rparr>
          \<in> Invariant_samp_spec_not_i ch_id"
@@ -321,8 +321,8 @@ lemma modify_inv_not_i':"i < Sys_Config.procs conf \<Longrightarrow>
     lemma  invariant_samp_spec_not_i_ret_upd: 
        "i < Sys_Config.procs conf \<Longrightarrow>
         x \<in> Invariant_samp_spec_not_i ch_id \<Longrightarrow>
-        evnt (locals_' x ! i) = ev \<Longrightarrow>
-        x\<lparr>locals_' := locals_' x[i := ret_msg_update Map.empty (locals_' x ! i)]\<rparr> \<in> 
+        evnt ((locals_' x) ! i) = ev \<Longrightarrow>
+        x\<lparr>locals_' := (locals_' x)[i := ret_msg_update Map.empty ((locals_' x) ! i)]\<rparr> \<in> 
            Invariant_samp_spec_not_i ch_id"
   unfolding state_conf_def Invariant_samp_spec_not_i_def samp_spec_def 
     apply clarsimp
@@ -337,7 +337,7 @@ lemma Sta_inv_not_i_cond: "i < Sys_Config.procs conf \<Longrightarrow>
     LocalRG_HoareDef.Sta
      (Invariant_samp_spec_not_i ch_id \<inter> \<lbrace>evnt (\<acute>locals ! i) = ev\<rbrace> \<inter>
       - \<lbrace>port_open \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
-         port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
+         port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
          p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
          \<not> p_sampling conf \<acute>communication (pt (\<acute>locals ! i))\<rbrace>)
      (Rely_sampling i)"
@@ -349,14 +349,14 @@ lemma Sta_inv_not_i_cond_inv_mut:"i < Sys_Config.procs conf \<Longrightarrow>
     LocalRG_HoareDef.Sta
      (Invariant_samp_spec_not_i ch_id \<inter> \<lbrace>evnt (\<acute>locals ! i) = ev\<rbrace> \<inter> 
       - \<lbrace>port_open \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
-         port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
+         port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
          p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
          \<not> p_sampling conf \<acute>communication (pt (\<acute>locals ! i))\<rbrace> \<inter>
       \<lbrace>port_get_mutex conf \<acute>communication (pt (\<acute>locals ! i)) = Suc i\<rbrace>)
      (Rely_sampling i) "
  by (auto intro: subst[of "Invariant_samp_spec_not_i ch_id \<inter> \<lbrace>evnt (\<acute>locals ! i) = ev\<rbrace> \<inter> 
       - \<lbrace>port_open \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
-         port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
+         port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i))) (pt (\<acute>locals ! i)) \<longrightarrow>
          p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
          \<not> p_sampling conf \<acute>communication (pt (\<acute>locals ! i))\<rbrace> \<inter>      
       (\<lbrace>port_open \<acute>communication (pt (\<acute>locals ! i))\<rbrace>  \<inter> 
@@ -382,14 +382,14 @@ apply (simp add: Norm_def read_s_message_i_def reflexive_Guarantee_Send)
     apply (auto simp add:  invariant_samp_spec_not_i_ret_upd)                        
   apply (rule conseqPre[where p'="(Invariant_samp_spec_not_i  ch_id)  \<inter> \<lbrace>evnt (\<acute>locals ! i) = Read_Message_S\<rbrace> \<inter>
                                     - \<lbrace>port_open \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
-                                       port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i)))
+                                       port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i)))
                                         (pt (\<acute>locals ! i)) \<longrightarrow>
                                        p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
                                        \<not> p_sampling conf \<acute>communication (pt (\<acute>locals ! i))\<rbrace>"]) 
    apply auto
 apply (rule Seq[where q="(Invariant_samp_spec_not_i  ch_id) \<inter> \<lbrace>evnt (\<acute>locals ! i) = Read_Message_S\<rbrace> \<inter>
                                     - \<lbrace>port_open \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
-                                       port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals ! i)))
+                                       port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals ! i)))
                                         (pt (\<acute>locals ! i)) \<longrightarrow>
                                        p_destination conf \<acute>communication (pt (\<acute>locals ! i)) \<longrightarrow>
                                        \<not> p_sampling conf \<acute>communication

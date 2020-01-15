@@ -178,7 +178,7 @@ proof(cases "length (li:: (partition_id \<times> timer \<times> vid) list) > 1")
     then have s1: "\<not> n < length li - 1"
       using b1 b0 obtain_n by blast
     ultimately have "n = length li - 1" using obtain_n by linarith 
-    then have ?thesis using obtain_n True a0 a1
+    then have ?thesis using obtain_n True a0 a1 s1
       by (smt Suc_diff_1 Suc_leI less_SucE less_imp_le_nat less_trans_Suc not_less_eq_eq)
   }
   moreover
@@ -534,22 +534,22 @@ lemma partition_schedule_next_ptw:
 
 lemma partition_schedule_correct:
   "j < Sys_Config.procs conf \<Longrightarrow>
-    \<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub> partition_schedule
-                  j sat [\<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace> \<inter>
-                         \<lbrace>evnt (\<acute>locals ! j) = Scheduler \<and>
-                          schedule (\<acute>locals ! j) = ptwid \<and>
-                          fst (schedule_order conf ! j) \<noteq> [] \<and>
-                          (\<forall>m<length (fst (schedule_order conf ! j)).
-                              \<forall>n<length (fst (schedule_order conf ! j)).
-                                 m < n \<longrightarrow> fst (snd (fst (schedule_order conf ! j) ! m)) < fst (snd (fst (schedule_order conf ! j) ! n))) \<and>
-                          schedule (\<acute>locals ! j) < length (fst (schedule_order conf ! j)) \<and>
-                          fst (snd (fst (schedule_order conf ! j) ! schedule (\<acute>locals ! j))) \<le> core_timer (\<acute>locals ! j) mod snd (schedule_order conf ! j) \<and>
-                          (Suc 0 < length (fst (schedule_order conf ! j)) \<and> schedule (\<acute>locals ! j) < length (fst (schedule_order conf ! j)) - Suc 0 \<longrightarrow>
-                           core_timer (\<acute>locals ! j) mod snd (schedule_order conf ! j) < fst (snd (fst (schedule_order conf ! j) ! Suc (schedule (\<acute>locals ! j)))))\<rbrace> \<inter>
-                         \<lbrace>evnt (\<acute>locals ! j) = Scheduler\<rbrace>,
-                         Rely_part j, Guarantee_part j,
-                         \<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace> \<inter>
-                         \<lbrace>evnt (\<acute>locals ! j) = Scheduler \<and> schedule (\<acute>locals ! j) = Suc ptwid mod length (fst (schedule_order conf ! j))\<rbrace>,UNIV]"
+    \<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub> partition_schedule j sat 
+      [\<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace> \<inter>
+       \<lbrace>evnt (\<acute>locals ! j) = Scheduler \<and>
+        schedule (\<acute>locals ! j) = ptwid \<and>
+        fst (schedule_order conf ! j) \<noteq> [] \<and>
+        (\<forall>m<length (fst (schedule_order conf ! j)).
+            \<forall>n<length (fst (schedule_order conf ! j)).
+               m < n \<longrightarrow> fst (snd (fst (schedule_order conf ! j) ! m)) < fst (snd (fst (schedule_order conf ! j) ! n))) \<and>
+        schedule (\<acute>locals ! j) < length (fst (schedule_order conf ! j)) \<and>
+        fst (snd (fst (schedule_order conf ! j) ! schedule (\<acute>locals ! j))) \<le> core_timer (\<acute>locals ! j) mod snd (schedule_order conf ! j) \<and>
+        (Suc 0 < length (fst (schedule_order conf ! j)) \<and> schedule (\<acute>locals ! j) < length (fst (schedule_order conf ! j)) - Suc 0 \<longrightarrow>
+         core_timer (\<acute>locals ! j) mod snd (schedule_order conf ! j) < fst (snd (fst (schedule_order conf ! j) ! Suc (schedule (\<acute>locals ! j)))))\<rbrace> \<inter>
+       \<lbrace>evnt (\<acute>locals ! j) = Scheduler\<rbrace>,
+       Rely_part j, Guarantee_part j,
+       \<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace> \<inter>
+       \<lbrace>evnt (\<acute>locals ! j) = Scheduler \<and> schedule (\<acute>locals ! j) = Suc ptwid mod length (fst (schedule_order conf ! j))\<rbrace>,UNIV]"
   unfolding partition_schedule_def Let_def
   apply(rule Seq[of _ _ _ _ _ _ _ _ "\<lbrace>evnt (\<acute>locals ! j) = Scheduler\<rbrace> \<inter>
                                     \<lbrace>schedule (\<acute>locals ! j) = ptwid\<rbrace> \<inter>
@@ -583,9 +583,9 @@ lemma partition_schedule_correct:
 
 lemma Sta_event:
   "i < Sys_Config.procs conf \<Longrightarrow>
-    \<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub> partition_schedule
-                  i sat [\<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace> \<inter>
-                         \<lbrace>evnt (\<acute>locals ! i) = Scheduler\<rbrace>, Rely_part i, Guarantee_part i, \<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace>,UNIV]"
+    \<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub> partition_schedule i sat 
+      [\<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace> \<inter>
+        \<lbrace>evnt (\<acute>locals ! i) = Scheduler\<rbrace>, Rely_part i, Guarantee_part i, \<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace>,UNIV]"
   unfolding partition_schedule_def Let_def
   apply(rule Seq[of _ _ _ _ _ _ _ _ "\<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace> \<inter>
                                      \<lbrace>evnt (\<acute>locals ! i) = Scheduler\<rbrace>"])
@@ -601,26 +601,25 @@ lemma Sta_event:
   by auto
 
 lemma execute_service_partition_schedule:
-  "j < Sys_Config.procs conf \<Longrightarrow>
-   i < Sys_Config.procs conf \<Longrightarrow>
-   \<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub> execute_service
-                 i sat [\<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace> \<inter>
-                        \<lbrace>i = j \<longrightarrow>
-                         evnt (\<acute>locals ! j) = Scheduler \<and>
-                         schedule (\<acute>locals ! j) = ptwid \<and>
-                         fst (schedule_order conf ! j) \<noteq> [] \<and>
-                         (\<forall>m<length (fst (schedule_order conf ! j)).
-                             \<forall>n<length (fst (schedule_order conf ! j)).
-                                m < n \<longrightarrow> fst (snd (fst (schedule_order conf ! j) ! m)) < fst (snd (fst (schedule_order conf ! j) ! n))) \<and>
-                         schedule (\<acute>locals ! j) < length (fst (schedule_order conf ! j)) \<and>
-                         fst (snd (fst (schedule_order conf ! j) ! schedule (\<acute>locals ! j))) \<le> core_timer (\<acute>locals ! j) mod snd (schedule_order conf ! j) \<and>
-                         (Suc 0 < length (fst (schedule_order conf ! j)) \<and> schedule (\<acute>locals ! j) < length (fst (schedule_order conf ! j)) - Suc 0 \<longrightarrow>
-                          core_timer (\<acute>locals ! j) mod snd (schedule_order conf ! j) < fst (snd (fst (schedule_order conf ! j) ! Suc (schedule (\<acute>locals ! j)))))\<rbrace>,
-                        Rely_part i, Guarantee_part i,
-                        \<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace> \<inter>
-                        \<lbrace>i = j \<longrightarrow>
-                         evnt (\<acute>locals ! j) = Scheduler \<and>
-                         schedule (\<acute>locals ! j) = Suc ptwid mod length (fst (schedule_order conf ! j))\<rbrace>,UNIV]"
+  "j < Sys_Config.procs conf \<Longrightarrow> i < Sys_Config.procs conf \<Longrightarrow>
+   \<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub> execute_service i sat 
+    [ \<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace> \<inter>
+      \<lbrace>i = j \<longrightarrow>
+       evnt (\<acute>locals ! j) = Scheduler \<and>
+       schedule (\<acute>locals ! j) = ptwid \<and>
+       fst (schedule_order conf ! j) \<noteq> [] \<and>
+       (\<forall>m<length (fst (schedule_order conf ! j)).
+           \<forall>n<length (fst (schedule_order conf ! j)).
+              m < n \<longrightarrow> fst (snd (fst (schedule_order conf ! j) ! m)) < fst (snd (fst (schedule_order conf ! j) ! n))) \<and>
+       schedule (\<acute>locals ! j) < length (fst (schedule_order conf ! j)) \<and>
+       fst (snd (fst (schedule_order conf ! j) ! schedule (\<acute>locals ! j))) \<le> core_timer (\<acute>locals ! j) mod snd (schedule_order conf ! j) \<and>
+       (Suc 0 < length (fst (schedule_order conf ! j)) \<and> schedule (\<acute>locals ! j) < length (fst (schedule_order conf ! j)) - Suc 0 \<longrightarrow>
+        core_timer (\<acute>locals ! j) mod snd (schedule_order conf ! j) < fst (snd (fst (schedule_order conf ! j) ! Suc (schedule (\<acute>locals ! j)))))\<rbrace>,
+      Rely_part i, Guarantee_part i,
+      \<lbrace>Sys_Config.procs conf = length \<acute>locals\<rbrace> \<inter>
+      \<lbrace>i = j \<longrightarrow>
+       evnt (\<acute>locals ! j) = Scheduler \<and>
+       schedule (\<acute>locals ! j) = Suc ptwid mod length (fst (schedule_order conf ! j))\<rbrace>,UNIV]"
   unfolding execute_service_def Let_def
   apply(cases "i = j")
   apply auto

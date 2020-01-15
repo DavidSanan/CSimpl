@@ -120,7 +120,7 @@ definition Guarantee_sampling_com
 where
 "Guarantee_sampling_com i   \<equiv> 
 {(x,y). 
-    let pch_id = port_channel conf (communication_' x) (pt (locals_' x !i)) in
+    let pch_id = port_channel conf (communication_' x) (pt ((locals_' x) !i)) in
     ports (communication_' x) = ports (communication_' y)  \<and>
    ({ch. chans (communication_' x) ch = None} = {ch. chans (communication_' y) ch = None}) \<and>
     ({ch. \<exists>ch1. chans (communication_' x) ch = Some ch1} = 
@@ -128,18 +128,15 @@ where
    ((\<exists>ch. chans (communication_' x) pch_id =  Some ch \<and> chan_queuing ch) \<longrightarrow>
      (\<exists>ch. chans (communication_' y) pch_id =  Some ch \<and> chan_queuing ch)) \<and>     
    (\<forall>ch_id. ch_id\<noteq>pch_id \<longrightarrow>
-            chans (communication_' x) ch_id = chans (communication_' y) ch_id) \<and>       
-     (* in the rely: no one changes the share variable with the mutex *)    
+            chans (communication_' x) ch_id = chans (communication_' y) ch_id) \<and>   
     (chans (communication_' x) pch_id\<noteq> chans (communication_' y) pch_id \<longrightarrow>
       (mut (the (chans (communication_' x) pch_id)) = i + 1 \<or> 
        mut (the (chans (communication_' y) pch_id)) = i + 1) \<and>
-       p_sampling conf (communication_' x) (pt (locals_' x !i)) (* \<and>
-       port_open (communication_' x) (pt (locals_' x !i)) *)) \<and> 
+       p_sampling conf (communication_' x) (pt ((locals_' x) !i))) \<and> 
    (mut (the (chans (communication_' x) pch_id)) \<noteq> 
      mut (the (chans (communication_' y) pch_id)) \<longrightarrow>
       (mut (the (chans (communication_' x) pch_id)) = 0 \<or> 
-      mut (the (chans (communication_' y) pch_id)) = 0)) \<and>   
-   (* in the rely: preserves changes of shared variables when the mutex is zero or becomes zero*)    
+      mut (the (chans (communication_' y) pch_id)) = 0)) \<and>      
    Guarantee_sampling_chan  x y i   
    }         
 "
@@ -149,8 +146,7 @@ where
 "Guarantee_sampling i   \<equiv> 
  {(x,y). (\<exists>x1 y1.      
     x=Normal x1 \<and> y=Normal y1 \<and> 
-    length (locals_' x1) = length (locals_' y1) \<and>   
-    (* partitions_' x1 = partitions_' y1 \<and> *)
+    length (locals_' x1) = length (locals_' y1) \<and> 
     evnt (locals_' x1 !i) = evnt (locals_' y1 !i) \<and> 
     pt (locals_' x1 !i) =  pt (locals_' y1 !i) \<and>
     a_que_aux (locals_' x1 !i) = a_que_aux (locals_' y1 !i) \<and> 
@@ -181,7 +177,7 @@ let ch = (port_channel conf  (communication_' x) (pt (locals_' x !i))) in
         \<and> (\<forall>k. k\<noteq>j \<longrightarrow> locals_' x !k = locals_' y !k))
  "  
                  
-definition Rely_sampling_com:: "nat \<Rightarrow> ('b vars_scheme \<times> 'b vars_scheme) set"
+definition Rely_sampling_com:: "nat \<Rightarrow> ('b vars_commu_scheme \<times> 'b vars_commu_scheme) set"
 where
 "Rely_sampling_com i   \<equiv>
  {(x,y).  
@@ -209,13 +205,12 @@ where
  }
 "
 
-definition Rely_sampling :: " nat \<Rightarrow> (('c vars_scheme, 'a) xstate \<times> ('c vars_scheme, 'a) xstate) set"
+definition Rely_sampling :: " nat \<Rightarrow> (('c vars_commu_scheme, 'a) xstate \<times> ('c vars_commu_scheme, 'a) xstate) set"
 where
 "Rely_sampling i   \<equiv>
   {(x,y). ((\<exists>x1 y1. 
            x=Normal x1 \<and> y = Normal y1 \<and>
            (locals_' x1)!i = (locals_' y1)!i \<and> 
-           (* (partitions_' x1) = (partitions_' y1) \<and> *)
            length (locals_' x1) = length (locals_' y1) \<and>
            (\<forall>j.  (evnt (locals_' x1 !j) = evnt (locals_' y1 !j)) \<and>
                   (pt (locals_' x1 !j) = pt (locals_' y1 !j)) \<and>
@@ -420,30 +415,29 @@ lemma Guarantee_samplingQ:
  then obtain x1 y1 where
 a3a:"a = Normal x1" and
  a3b:"b = Normal y1" and
-  a30:"length (locals_' x1) = length (locals_' y1)" and   
-  a3':"evnt (locals_' x1 !x) = evnt (locals_' y1 !x) \<and> 
-       pt (locals_' x1 !x) =  pt (locals_' y1 !x) \<and>
-       timer_' x1 = timer_' y1  \<and> (* partitions_' x1 = partitions_' y1 \<and> *)
-       a_que_aux (locals_' x1 !i) = a_que_aux (locals_' y1 !i) \<and> 
-       r_que_aux (locals_' x1 !i) = r_que_aux (locals_' y1 !i) \<and>
-       schedule (locals_' x1 !i) =  schedule (locals_' y1 !i) \<and>
+  a30:"length ((locals_' x1)) = length ((locals_' y1))" and   
+  a3':"evnt ((locals_' x1) !x) = evnt ((locals_' y1) !x) \<and> 
+       pt ((locals_' x1) !x) =  pt ((locals_' y1) !x) \<and>
+       timer_' x1 = timer_' y1  \<and> 
+       a_que_aux ((locals_' x1) !i) = a_que_aux ((locals_' y1) !i) \<and> 
+       r_que_aux ((locals_' x1) !i) = r_que_aux ((locals_' y1) !i) \<and>
+       schedule ((locals_' x1) !i) =  schedule ((locals_' y1) !i) \<and>
        state_conf x1 = state_conf y1 " and
-  a3c: "(\<forall>j. (j\<noteq>x) \<longrightarrow> (locals_' x1)!j = (locals_' y1)!j)"
+  a3c: "(\<forall>j. (j\<noteq>x) \<longrightarrow> ((locals_' x1))!j = ((locals_' y1))!j)"
    unfolding Guarantee_sampling_def by fastforce     
   then have a3'':"(x1,y1)\<in> Guarantee_sampling_com x"
     using  a3 unfolding Guarantee_sampling_def by auto
-  let ?pch_id = "(port_channel conf (communication_' x1) (pt (locals_' x1 !x)))"
+  let ?pch_id = "(port_channel conf (communication_' x1) (pt ((locals_' x1) !x)))"
   note g1 = case_prodD[OF CollectD[OF a3''[simplified Guarantee_sampling_com_def Let_def]]]
   then have
-  g1:"\<forall>ch_id. ch_id\<noteq>(port_channel conf (communication_' x1) (pt (locals_' x1 !x))) \<longrightarrow>
+  g1:"\<forall>ch_id. ch_id\<noteq>(port_channel conf (communication_' x1) (pt ((locals_' x1) !x))) \<longrightarrow>
             chans (communication_' x1) ch_id = chans (communication_' y1) ch_id" and     
   g2:"(\<forall>ch_id. ch_id\<noteq>?pch_id \<longrightarrow>
          chans (communication_' x1) ch_id = chans (communication_' y1) ch_id) \<and>                
     (chans (communication_' x1) ?pch_id\<noteq> chans (communication_' y1) ?pch_id \<longrightarrow>
       (mut (the (chans (communication_' x1) ?pch_id)) = x + 1 \<or> 
        mut (the (chans (communication_' y1) ?pch_id)) = x + 1) \<and>
-       p_sampling conf (communication_' x1) (pt (locals_' x1 !x)) (* \<and>
-       port_open (communication_' x1) (pt (locals_' x1 !x))*)) \<and> 
+       p_sampling conf (communication_' x1) (pt ((locals_' x1) !x)) ) \<and> 
    (mut (the (chans (communication_' x1) ?pch_id)) \<noteq> 
      mut (the (chans (communication_' y1) ?pch_id)) \<longrightarrow>
       (mut (the (chans (communication_' x1) ?pch_id)) = 0 \<or> 
@@ -466,24 +460,23 @@ a3a:"a = Normal x1" and
       (\<exists>ch. chans (communication_' y1) ch_id =  Some ch \<and> chan_queuing ch)))"
     using a3 a3' a3'' Guar_in_Rely_i4[OF a0 a1 a2 a3a a3b a3c] 
     unfolding Guarantee_sampling_com_def Let_def by auto
-  moreover have "(mut (the (chans (communication_' x1) (port_channel conf (communication_' x1) (pt (locals_' x1 !i))))) = i + 1 \<or> 
-   mut (the (chans (communication_' y1) (port_channel conf (communication_' x1) (pt (locals_' x1 !i))))) = i + 1)  \<longrightarrow>
-      chans (communication_' x1) (port_channel conf (communication_' x1) (pt (locals_' x1 !i))) =
-      chans (communication_' y1) (port_channel conf (communication_' x1) (pt (locals_' x1 !i)))
+  moreover have "(mut (the (chans (communication_' x1) (port_channel conf (communication_' x1) (pt ((locals_' x1) !i))))) = i + 1 \<or> 
+   mut (the (chans (communication_' y1) (port_channel conf (communication_' x1) (pt ((locals_' x1) !i))))) = i + 1)  \<longrightarrow>
+      chans (communication_' x1) (port_channel conf (communication_' x1) (pt ((locals_' x1) !i))) =
+      chans (communication_' y1) (port_channel conf (communication_' x1) (pt ((locals_' x1) !i)))
    " using g1 g2 a2 a3c
-    by (metis (no_types, lifting) add_right_cancel zero_eq_add_iff_both_eq_0 zero_neq_one)
+    by (smt a2 add_right_cancel g1 not_add_less2 zero_less_one)
   moreover have "(\<forall>ch_id. 
-      (\<nexists>j. j<procs conf \<and> ch_id = port_channel conf (communication_' x1) (pt (locals_' x1 !j))  (* \<and> 
-           port_open (communication_' x) (pt (locals_' x ! j)) *) ) \<or>
+      (\<nexists>j. j<procs conf \<and> ch_id = port_channel conf (communication_' x1) (pt ((locals_' x1) !j))  ) \<or>
       ch_id_queuing conf ch_id \<longrightarrow> 
       chans (communication_' x1) ch_id = chans (communication_' y1) ch_id)"
     unfolding Guarantee_sampling_com_def Let_def  
-    by (metis a1 a2' g2 not_ch_queuing_sampling p_sampling_def) 
+    by (metis (no_types, hide_lams) a1 a2' g1 g2 not_p_queing_sampling p_queuing_def)
   moreover have G:"Guarantee_sampling_chan x1  y1 x" using a3'' 
     unfolding Guarantee_sampling_com_def Let_def
     by clarsimp
   then have "Rely_sampling_chan x1 y1 i" 
-    unfolding Guarantee_sampling_chan_def  Let_def using a2 G a3c g1 g2 a2' 
+    unfolding Guarantee_sampling_chan_def  Let_def using a2 G a3c g1  a2' 
       eq_port_channel a1 guar_in_rely_i5[OF a2 _  G _  _ _ a3c] g1 g2  calculation(1)
     by simp  
   moreover have 
@@ -572,7 +565,7 @@ definition pre_s_write
    \<lbrace>evnt (\<acute>locals ! i) = Write_Message_S \<and> 
       ((\<not> (p_sampling conf \<acute>communication (pt (\<acute>locals!i)))) \<or>  
        (\<not> (p_source conf \<acute>communication (pt (\<acute>locals!i)))) \<or>
-       (\<not> port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals!i))) (pt (\<acute>locals!i))) \<or> 
+       (\<not> port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals!i))) (pt (\<acute>locals!i))) \<or> 
        ( \<not> port_open \<acute>communication (pt (\<acute>locals!i))) \<or>
        ( \<not> (snd (msg (\<acute>locals!i)) \<le> port_max_size conf \<acute>communication (pt (\<acute>locals!i)))) \<or>   
        ( \<not> (snd (msg (\<acute>locals!i)) > 0)))\<rbrace>"
@@ -583,7 +576,7 @@ definition pre_s_read
    \<lbrace>evnt (\<acute>locals ! i) = Read_Message_S \<and> 
       ((\<not> (p_queuing conf \<acute>communication (pt (\<acute>locals!i)))) \<or>  
        (\<not> (p_destination conf \<acute>communication (pt (\<acute>locals!i)))) \<or>
-       (\<not> port_id_in_part conf \<acute>communication (current (schedule (\<acute>locals!i))) (pt (\<acute>locals!i))) \<or> 
+       (\<not> port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals!i))) (pt (\<acute>locals!i))) \<or> 
        ( \<not> port_open \<acute>communication (pt (\<acute>locals!i)))  \<or>
        \<acute>timer - (port_get_msg_tim  conf \<acute>communication (pt (\<acute>locals!i))) > 
           port_refresh_tim conf \<acute>communication (pt (\<acute>locals!i)))\<rbrace>"
@@ -605,10 +598,10 @@ lemma sta_invariant_rely_send:
 unfolding Invariant_samp_spec_def Sta_def 
 proof clarify  
   fix y x'    
-  let ?ch_id = "port_channel conf (communication_' (x'::'a vars_scheme)) (pt (locals_' x' ! i))"
+  let ?ch_id = "port_channel conf (communication_' (x'::'a vars_commu_scheme)) (pt (locals_' x' ! i))"
   assume a0':"i< procs conf" and a0: "state_conf x'" and         
          a2:"samp_spec ?ch_id x'" and         
-         a3:"(Normal x', (y::('a vars_scheme, 'b) xstate)) \<in> Rely_sampling i"   
+         a3:"(Normal x', (y::('a vars_commu_scheme, 'b) xstate)) \<in> Rely_sampling i"   
   then obtain y' where y:"y=Normal y'" 
     unfolding Rely_sampling_def by auto 
   have i_len:"i<length (locals_' x')" 
@@ -662,7 +655,7 @@ proof clarify
   assume a0':"i< procs conf" and a0: "state_conf x'" and         
          a2:"\<not> (\<exists>j<Sys_Config.procs conf. ch_id = port_channel conf (communication_' x') (pt (locals_' x' ! j))) \<longrightarrow>
               samp_spec ch_id x'" and         
-         a3:"(Normal x', (y::('a vars_scheme, 'b) xstate)) \<in> Rely_sampling i"   
+         a3:"(Normal x', (y::('a vars_commu_scheme, 'b) xstate)) \<in> Rely_sampling i"   
   then obtain y' where y:"y=Normal y'" 
     unfolding Rely_sampling_def by auto 
   then have eq_ports: "ports (communication_' x') = ports (communication_' y')" 

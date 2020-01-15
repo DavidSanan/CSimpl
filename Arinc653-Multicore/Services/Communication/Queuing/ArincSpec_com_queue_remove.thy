@@ -98,18 +98,18 @@ where
 
 definition 
 "a1 i s \<equiv> s \<lparr> locals_' :=
-               locals_' s[i:=(locals_' s!i)
-                          \<lparr>ret_msg := port_get_message conf (communication_' s) (pt (locals_' s!i))  \<rparr>] \<rparr> "
+               (locals_' s)[i:=((locals_' s)!i)
+                          \<lparr>ret_msg := port_get_message conf (communication_' s) (pt ((locals_' s)!i))  \<rparr>] \<rparr> "
     
   
 subsection {* instructions preserving locals  *}
   
 lemma ret_msg_preserves_locals:
-  "i< length (locals_' x) \<Longrightarrow>
-   x' =  x\<lparr>locals_' := locals_' x[i := (locals_' x ! i)\<lparr>ret_msg := u\<rparr>]\<rparr> \<Longrightarrow>
+  "i< length ((locals_' x)) \<Longrightarrow>
+   x' =  x\<lparr>locals_' := (locals_' x)[i := ((locals_' x) ! i)\<lparr>ret_msg := u\<rparr>]\<rparr> \<Longrightarrow>
    (x,x',i) \<in> preserves_locals_constr \<and>
-   a_que_aux ((locals_' x)!i) = a_que_aux ((locals_' x')!i) \<and>
-   r_que_aux ((locals_' x)!i) = r_que_aux ((locals_' x')!i) \<and>
+   a_que_aux (((locals_' x))!i) = a_que_aux ((locals_' x')!i) \<and>
+   r_que_aux (((locals_' x))!i) = r_que_aux ((locals_' x')!i) \<and>
    chans (communication_' x) =chans(communication_' x') \<and>
    ports (communication_' x) = ports(communication_' x')"
  unfolding preserves_locals_constr_def by auto
@@ -135,19 +135,19 @@ lemma modify_mutex_preserves_locals:
  
        
  lemma modify_mutex_ret_msg_preserves_locals: 
-  " i<length (locals_' s) \<Longrightarrow> 
+  " i<length ((locals_' s)) \<Longrightarrow> 
     state_conf s \<Longrightarrow>
-    port_open (communication_' s) (pt (locals_' s ! i)) \<Longrightarrow>
-    port_in_channel conf (communication_' s) (pt (locals_' s ! i)) ch_id \<Longrightarrow>       
-   s' =  s\<lparr>locals_' := locals_' s[i := ret_msg_update Map.empty (locals_' s ! i)],
-             communication_' := port_set_mutex conf (communication_' s) (pt (locals_' s ! i)) v\<rparr> \<Longrightarrow>     
+    port_open (communication_' s) (pt ((locals_' s) ! i)) \<Longrightarrow>
+    port_in_channel conf (communication_' s) (pt ((locals_' s) ! i)) ch_id \<Longrightarrow>       
+   s' =  s\<lparr>locals_' := (locals_' s)[i := ret_msg_update Map.empty ((locals_' s) ! i)],
+             communication_' := port_set_mutex conf (communication_' s) (pt ((locals_' s) ! i)) v\<rparr> \<Longrightarrow>     
      (s,s', i) \<in> preserves_locals_constr \<and>
      (s,s',ch_id) \<in> preserves_comm_constr \<and>
      channel_get_messages (the (chans (communication_' s) ch_id)) = 
      channel_get_messages (the (chans (communication_' s') ch_id)) \<and> 
      channel_get_mutex (the (chans (communication_' s') ch_id)) = v \<and>
-     a_que_aux ((locals_' s)!i) = a_que_aux ((locals_' s')!i) \<and>
-     r_que_aux ((locals_' s)!i) = r_que_aux ((locals_' s')!i)"      
+     a_que_aux (((locals_' s))!i) = a_que_aux ((locals_' s')!i) \<and>
+     r_que_aux (((locals_' s))!i) = r_que_aux ((locals_' s')!i)"      
    apply (frule port_channel, assumption+)
   unfolding  Invariant_def  preserves_comm_constr_def port_set_mutex_def 
               Let_def preserves_locals_constr_def  
@@ -156,83 +156,83 @@ lemma modify_mutex_preserves_locals:
   by (cases "data (the (chans (communication_' s) ch_id))",auto)   
  
   
-lemma eq_insert:"i< length (locals_' s) \<Longrightarrow>
-                 s\<lparr>locals_' := locals_' s
-                [i := (locals_' s ! i)
+lemma eq_insert:"i< length ((locals_' s)) \<Longrightarrow>
+                 s\<lparr>locals_' := (locals_' s)
+                [i := ((locals_' s) ! i)
                    \<lparr>r_que_aux :=
                   set_que_aux conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i))
-                   (add_mset (the (port_get_message conf (communication_' s) (pt (locals_' s ! i))))
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i))
+                   (add_mset (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i))))
                      (get_que_aux conf
-                       (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                         (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                       (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i)))),
+                       (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                         (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                       (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i)))),
                       ret_msg :=
-                        Some (fst (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))),
-                              snd (msg (locals_' s ! i)))\<rparr>],
+                        Some (fst (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))),
+                              snd (msg ((locals_' s) ! i)))\<rparr>],
                 communication_' :=
                   port_set_mutex conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) 0\<rparr> = 
-        s\<lparr>locals_' := locals_' s
-          [i := (locals_' s ! i)
-             \<lparr>ret_msg := port_get_message conf (communication_' s) (pt (locals_' s ! i)),
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) 0\<rparr> = 
+        s\<lparr>locals_' := (locals_' s)
+          [i := ((locals_' s) ! i)
+             \<lparr>ret_msg := port_get_message conf (communication_' s) (pt ((locals_' s) ! i)),
                 r_que_aux :=
                   set_que_aux conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i))
-                   (add_mset (the (port_get_message conf (communication_' s) (pt (locals_' s ! i))))
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i))
+                   (add_mset (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i))))
                      (get_que_aux conf
-                       (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                         (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                       (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i))))\<rparr>],
+                       (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                         (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                       (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i))))\<rparr>],
           communication_' :=
             port_set_mutex conf
-             (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-               (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-             (pt (locals_' s ! i)) 0\<rparr>"  
+             (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+               (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+             (pt ((locals_' s) ! i)) 0\<rparr>"  
  sorry
    
  lemma transit_rec_que_preserve_locals:
-  "i< length (locals_' s) \<Longrightarrow>
+  "i< length ((locals_' s)) \<Longrightarrow>
   state_conf  s \<Longrightarrow>
-  port_open (communication_' s) (pt (locals_' s ! i)) \<Longrightarrow>
-  port_in_channel conf (communication_' s) (pt (locals_' s ! i)) ch_id \<Longrightarrow>
-  p_queuing conf (communication_' s) (pt (locals_' s ! i)) \<Longrightarrow>
-   port_get_mutex conf (communication_' s) (pt (locals_' s ! i)) = Suc i \<Longrightarrow>
-   s' =s\<lparr>locals_' := locals_' s
-                [i := (locals_' s ! i)
+  port_open (communication_' s) (pt ((locals_' s) ! i)) \<Longrightarrow>
+  port_in_channel conf (communication_' s) (pt ((locals_' s) ! i)) ch_id \<Longrightarrow>
+  p_queuing conf (communication_' s) (pt ((locals_' s) ! i)) \<Longrightarrow>
+   port_get_mutex conf (communication_' s) (pt ((locals_' s) ! i)) = Suc i \<Longrightarrow>
+   s' =s\<lparr>locals_' := (locals_' s)
+                [i := ((locals_' s) ! i)
                    \<lparr>r_que_aux :=
                   set_que_aux conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i))
-                   (add_mset (the (port_get_message conf (communication_' s) (pt (locals_' s ! i))))
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i))
+                   (add_mset (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i))))
                      (get_que_aux conf
-                       (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                         (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                       (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i)))),
+                       (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                         (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                       (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i)))),
                       ret_msg := x\<rparr>],
                 communication_' :=
                   port_set_mutex conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) 0\<rparr> \<Longrightarrow>
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) 0\<rparr> \<Longrightarrow>
    (s,s',i) \<in> preserves_locals_constr \<and> 
    (s,s', ch_id) \<in> preserves_comm_constr \<and>    
-    msg ((locals_' s)!i) = msg ((locals_' s')!i) \<and> 
-    r_que_aux ((locals_' s')!i) ch_id = r_que_aux ((locals_' s)!i) ch_id + 
-               ({# the (port_get_message conf (communication_' s) (pt (locals_' s ! i))) #}) \<and>
-    (\<forall>j. j\<noteq>ch_id \<longrightarrow> r_que_aux ((locals_' s')!i) j = r_que_aux ((locals_' s)!i) j) \<and>
-    a_que_aux ((locals_' s)!i) = a_que_aux ((locals_' s')!i)  \<and>
+    msg (((locals_' s))!i) = msg ((locals_' s')!i) \<and> 
+    r_que_aux ((locals_' s')!i) ch_id = r_que_aux (((locals_' s))!i) ch_id + 
+               ({# the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i))) #}) \<and>
+    (\<forall>j. j\<noteq>ch_id \<longrightarrow> r_que_aux ((locals_' s')!i) j = r_que_aux (((locals_' s))!i) j) \<and>
+    a_que_aux (((locals_' s))!i) = a_que_aux ((locals_' s')!i)  \<and>
     channel_get_mutex (the (chans (communication_' s) ch_id))  \<noteq> 0 \<and>    
     channel_get_mutex (the (chans (communication_' s') ch_id)) = 0 \<and>
      channel_get_messages (the (chans (communication_' s) ch_id)) - 
-        {#the (port_get_message conf (communication_' s) (pt (locals_' s ! i))) #} =  
+        {#the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i))) #} =  
           channel_get_messages (the (chans (communication_' s') ch_id))"
    apply (frule port_channel, assumption+)
      apply (frule p_queuing_chan_queuing, assumption+)
@@ -246,32 +246,32 @@ lemma eq_insert:"i< length (locals_' s) \<Longrightarrow>
   by (cases "data (the (chans (communication_' s) ch_id))",auto)  
 
 lemma transit_rec_que_preserve_locals':
-  "i< length (locals_' s) \<Longrightarrow>
+  "i< length ((locals_' s)) \<Longrightarrow>
   state_conf  s \<Longrightarrow>
-  port_open (communication_' s) (pt (locals_' s ! i)) \<Longrightarrow>
-  port_in_channel conf (communication_' s) (pt (locals_' s ! i)) ch_id \<Longrightarrow>
-  s' =s\<lparr>locals_' := locals_' s
-                [i := (locals_' s ! i)
+  port_open (communication_' s) (pt ((locals_' s) ! i)) \<Longrightarrow>
+  port_in_channel conf (communication_' s) (pt ((locals_' s) ! i)) ch_id \<Longrightarrow>
+  s' =s\<lparr>locals_' := (locals_' s)
+                [i := ((locals_' s) ! i)
                    \<lparr>r_que_aux :=
                   set_que_aux conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i))
-                   (add_mset (the (port_get_message conf (communication_' s) (pt (locals_' s ! i))))
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i))
+                   (add_mset (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i))))
                      (get_que_aux conf
-                       (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                         (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                       (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i)))),
+                       (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                         (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                       (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i)))),
                       ret_msg := x\<rparr>],
                 communication_' :=
                   port_set_mutex conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) 0\<rparr> \<Longrightarrow>
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) 0\<rparr> \<Longrightarrow>
    (s,s',i) \<in> preserves_locals_constr \<and> 
    (s,s', ch_id) \<in> preserves_comm_constr \<and>            
-    (\<forall>j. j\<noteq>ch_id \<longrightarrow> r_que_aux ((locals_' s')!i) j = r_que_aux ((locals_' s)!i) j) \<and>
-    a_que_aux ((locals_' s)!i) = a_que_aux ((locals_' s')!i)"
+    (\<forall>j. j\<noteq>ch_id \<longrightarrow> r_que_aux ((locals_' s')!i) j = r_que_aux (((locals_' s))!i) j) \<and>
+    a_que_aux (((locals_' s))!i) = a_que_aux ((locals_' s')!i)"
 apply (frule port_channel, assumption+)    
  unfolding  Invariant_def  preserves_comm_constr_def port_set_mutex_def 
               Let_def preserves_locals_constr_def  port_get_mutex_def
@@ -302,7 +302,7 @@ lemma modify_mut_chan:
   lemma modify_ret_msg_inv:"
   i< procs conf \<Longrightarrow>
   x \<in> Invariant B adds rems i \<Longrightarrow>
-   x\<lparr>locals_' := locals_' x[i := (locals_' x ! i)\<lparr>ret_msg := u\<rparr>]\<rparr>
+   x\<lparr>locals_' := (locals_' x)[i := ((locals_' x) ! i)\<lparr>ret_msg := u\<rparr>]\<rparr>
    \<in> Invariant B adds rems i"
     by (fast dest:Invariant_eq ret_msg_preserves_locals procs_len_locals)
       
@@ -352,36 +352,36 @@ lemma modify_mut_inv:
      
  lemma modify_mut_zero_ret_msg_chan:
    "state_conf  s \<Longrightarrow>
-   i<length (locals_' s) \<Longrightarrow>
+   i<length ((locals_' s)) \<Longrightarrow>
    channel_spec B adds rems ch_id s \<Longrightarrow> 
-  port_open (communication_' s) (pt (locals_' s !i)) \<Longrightarrow> 
-   port_in_channel conf (communication_' s) (pt (locals_' s ! i)) ch_id \<Longrightarrow>
-   s' = s\<lparr>locals_' := locals_' s[i := ret_msg_update Map.empty (locals_' s ! i)],
-             communication_' := port_set_mutex conf (communication_' s) (pt (locals_' s ! i)) v\<rparr> \<Longrightarrow>
+  port_open (communication_' s) (pt ((locals_' s) !i)) \<Longrightarrow> 
+   port_in_channel conf (communication_' s) (pt ((locals_' s) ! i)) ch_id \<Longrightarrow>
+   s' = s\<lparr>locals_' := (locals_' s)[i := ret_msg_update Map.empty ((locals_' s) ! i)],
+             communication_' := port_set_mutex conf (communication_' s) (pt ((locals_' s) ! i)) v\<rparr> \<Longrightarrow>
     channel_spec B adds rems ch_id s'"  
    apply (frule modify_mutex_ret_msg_preserves_locals,auto)
   apply (rule local_constr_ch_spec_channel_spec)
   using p_chan by auto
     
 lemma modify_mut_zero_ret_msg_inv':
- assumes a0: "i < length (locals_' x)" and
+ assumes a0: "i < length ((locals_' x))" and
   a1:" x \<in> Invariant B adds rems i" and  
-  a2:"port_open (communication_' x) (pt (locals_' x !i))" and
-  a3:"x' = x\<lparr>locals_' := locals_' x[i := ret_msg_update Map.empty (locals_' x ! i)],
-             communication_' := port_set_mutex conf (communication_' x) (pt (locals_' x ! i)) v\<rparr>"
+  a2:"port_open (communication_' x) (pt ((locals_' x) !i))" and
+  a3:"x' = x\<lparr>locals_' := (locals_' x)[i := ret_msg_update Map.empty ((locals_' x) ! i)],
+             communication_' := port_set_mutex conf (communication_' x) (pt ((locals_' x) ! i)) v\<rparr>"
   shows
    "channel_spec B adds rems (port_channel conf (communication_' x') (pt (locals_' x' !i))) x'"
 proof -
   have a1:"state_conf x" and 
-     a1':"channel_spec B adds rems (port_channel conf  (communication_' x)(pt (locals_' x !i))) x"
+     a1':"channel_spec B adds rems (port_channel conf  (communication_' x)(pt ((locals_' x) !i))) x"
     using a1 unfolding Invariant_def by auto
-  have "channel_spec B adds rems (port_channel conf  (communication_' x)(pt (locals_' x !i))) x'"
+  have "channel_spec B adds rems (port_channel conf  (communication_' x)(pt ((locals_' x) !i))) x'"
     using a3 a0 apply auto 
    using port_exist_unique_channel[OF a1 a2] 
     modify_mut_zero_ret_msg_chan[OF a1 a0 a1' a2] port_channel[OF a1 a2]
    by blast 
   moreover have "port_channel conf  (communication_' x')(pt (locals_' x' !i)) = 
-                 port_channel conf  (communication_' x)(pt (locals_' x !i))"  
+                 port_channel conf  (communication_' x)(pt ((locals_' x) !i))"  
    using  modify_mutex_ret_msg_preserves_locals[OF a0 a1 a2 _ a3]
    using a1 a2  preserves_locals_D3  exist_port_in_channel preserves_comm_D3
    by (metis port_channl_eq_ports)   
@@ -390,11 +390,11 @@ proof -
 qed      
 
 lemma modify_mut_ret_msg_inv'':
-   " i< length (locals_' x) \<Longrightarrow>
-   port_open (communication_' x) (pt (locals_' x !i)) \<Longrightarrow>
+   " i< length ((locals_' x)) \<Longrightarrow>
+   port_open (communication_' x) (pt ((locals_' x) !i)) \<Longrightarrow>
    x\<in>  Invariant B adds rems i \<Longrightarrow> 
-  x\<lparr>locals_' := locals_' x[i := ret_msg_update Map.empty (locals_' x ! i)],
-             communication_' := port_set_mutex conf (communication_' x) (pt (locals_' x ! i)) v\<rparr> \<in>
+  x\<lparr>locals_' := (locals_' x)[i := ret_msg_update Map.empty ((locals_' x) ! i)],
+             communication_' := port_set_mutex conf (communication_' x) (pt ((locals_' x) ! i)) v\<rparr> \<in>
       {s. state_conf s}
    "
   using port_exist_unique_channel port_channel
@@ -404,21 +404,21 @@ lemma modify_mut_ret_msg_inv'':
 by auto
  
 lemma modify_mut_ret_msg_inv''':
-assumes  a0: " i< length (locals_' x)" and
-    a1:"port_open (communication_' x) (pt (locals_' x !i))" and
+assumes  a0: " i< length ((locals_' x))" and
+    a1:"port_open (communication_' x) (pt ((locals_' x) !i))" and
   a2:"x\<in>  Invariant B adds rems i" 
-  shows "x\<lparr>locals_' := locals_' x[i := ret_msg_update Map.empty (locals_' x ! i)],
-             communication_' := port_set_mutex conf (communication_' x) (pt (locals_' x ! i)) v\<rparr> \<in>
+  shows "x\<lparr>locals_' := (locals_' x)[i := ret_msg_update Map.empty ((locals_' x) ! i)],
+             communication_' := port_set_mutex conf (communication_' x) (pt ((locals_' x) ! i)) v\<rparr> \<in>
       \<lbrace>channel_messages (port_channel conf  \<acute>communication (pt (\<acute>locals ! i))) rems [0..<length \<acute>locals] \<subseteq>#
         channel_messages (port_channel conf  \<acute>communication (pt (\<acute>locals ! i))) r_que_aux \<acute>locals \<and>
         channel_messages (port_channel conf  \<acute>communication (pt (\<acute>locals ! i))) adds [0..<length \<acute>locals] \<subseteq>#
         channel_messages (port_channel conf  \<acute>communication (pt (\<acute>locals ! i))) a_que_aux \<acute>locals\<rbrace>
    "
 proof-
-  let ?x' = "x\<lparr>locals_' := locals_' x[i := ret_msg_update Map.empty (locals_' x ! i)],
-             communication_' := port_set_mutex conf (communication_' x) (pt (locals_' x ! i)) v\<rparr>"
-  let ?p = "(port_channel conf (communication_' x) (pt (locals_' x ! i)))"
-  have "port_in_channel conf (communication_' x) (pt (locals_' x ! i)) ?p"
+  let ?x' = "x\<lparr>locals_' := (locals_' x)[i := ret_msg_update Map.empty ((locals_' x) ! i)],
+             communication_' := port_set_mutex conf (communication_' x) (pt ((locals_' x) ! i)) v\<rparr>"
+  let ?p = "(port_channel conf (communication_' x) (pt ((locals_' x) ! i)))"
+  have "port_in_channel conf (communication_' x) (pt ((locals_' x) ! i)) ?p"
     using port_exist_unique_channel port_channel a2 a1 unfolding Invariant_def by fastforce
   then have prev:"(x,?x', i) \<in> preserves_locals_constr \<and>
      (x,?x',?p) \<in> preserves_comm_constr \<and>
@@ -444,9 +444,9 @@ qed
 lemma modify_mut_zero_ret_msg_inv:
    "i<procs conf \<Longrightarrow>
    x \<in> Invariant B adds rems i\<Longrightarrow>     
-   port_open (communication_' x) (pt (locals_' x !i))    \<Longrightarrow>
-   x\<lparr>locals_' := locals_' x[i := ret_msg_update Map.empty (locals_' x ! i)],
-             communication_' := port_set_mutex conf (communication_' x) (pt (locals_' x ! i)) v\<rparr>
+   port_open (communication_' x) (pt ((locals_' x) !i))    \<Longrightarrow>
+   x\<lparr>locals_' := (locals_' x)[i := ret_msg_update Map.empty ((locals_' x) ! i)],
+             communication_' := port_set_mutex conf (communication_' x) (pt ((locals_' x) ! i)) v\<rparr>
        \<in> Invariant B adds rems i"
     apply (drule procs_len_locals,assumption)    
 using modify_mut_zero_ret_msg_inv'[of i x B adds rems _ v] 
@@ -455,7 +455,7 @@ using modify_mut_zero_ret_msg_inv'[of i x B adds rems _ v]
 
 lemma modify_ret_msg_guarantee: "i < procs conf \<Longrightarrow>
        state_conf s \<Longrightarrow>     
-       (Normal s, Normal (s\<lparr>locals_' := locals_' s[i := (locals_' s ! i)\<lparr>ret_msg := u\<rparr>]\<rparr>))
+       (Normal s, Normal (s\<lparr>locals_' := (locals_' s)[i := ((locals_' s) ! i)\<lparr>ret_msg := u\<rparr>]\<rparr>))
        \<in> Guarantee_Send_Receive i "
   unfolding Guarantee_Send_Receive_def Guarantee_Send_Receive'_def state_conf_def    
      Guarantee_mod_chan_def
@@ -480,12 +480,12 @@ unfolding state_conf_def Invariant_def Guarantee_Send_Receive'_def Guarantee_Sen
      
 lemma modify_ret_msg_mutex_zero_guarantee:" i < procs conf \<Longrightarrow>
          state_conf s   \<Longrightarrow>         
-         port_get_mutex conf (communication_' s) (pt (locals_' s ! i)) = Suc i \<Longrightarrow>               
-         p_queuing conf (communication_' s) (pt (locals_' s ! i)) \<Longrightarrow>
+         port_get_mutex conf (communication_' s) (pt ((locals_' s) ! i)) = Suc i \<Longrightarrow>               
+         p_queuing conf (communication_' s) (pt ((locals_' s) ! i)) \<Longrightarrow>
          (Normal s,
           Normal
-           (s\<lparr>locals_' := locals_' s[i := ret_msg_update Map.empty (locals_' s ! i)],
-                communication_' := port_set_mutex conf (communication_' s) (pt (locals_' s ! i)) 0\<rparr>))
+           (s\<lparr>locals_' := (locals_' s)[i := ret_msg_update Map.empty ((locals_' s) ! i)],
+                communication_' := port_set_mutex conf (communication_' s) (pt ((locals_' s) ! i)) 0\<rparr>))
          \<in> Guarantee_Send_Receive i"
    unfolding state_conf_def Guarantee_Send_Receive'_def Guarantee_Send_Receive_def  port_set_mutex_def 
                 port_get_mutex_def channel_get_mutex_def chan_queuing_def channel_get_messages_def
@@ -505,29 +505,29 @@ assumes a0:"i < length (locals_' s)" and
         a4:"evnt (locals_' s ! i) = ev" and
         a5:"p_destination conf  (communication_' s)  (pt (locals_' s ! i))" and
         a6:"p_queuing conf  (communication_' s)  (pt (locals_' s ! i))" and        
-        a8:"port_open (communication_' s) (pt (locals_' s ! i))" and
-        a9:"\<not> port_empty conf (communication_' s) (pt (locals_' s ! i))" and
-        a10:"t= s\<lparr>locals_' := locals_' s
-                [i := (locals_' s ! i)
+        a8:"port_open (communication_' s) (pt ((locals_' s) ! i))" and
+        a9:"\<not> port_empty conf (communication_' s) (pt ((locals_' s) ! i))" and
+        a10:"t= s\<lparr>locals_' := (locals_' s)
+                [i := ((locals_' s) ! i)
                    \<lparr>r_que_aux :=
                   set_que_aux conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i))
-                   (add_mset (the (port_get_message conf (communication_' s) (pt (locals_' s ! i))))
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i))
+                   (add_mset (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i))))
                      (get_que_aux conf
-                       (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                         (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                       (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i)))),
+                       (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                         (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                       (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i)))),
                       ret_msg := x\<rparr>],
                 communication_' :=
                   port_set_mutex conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) 0\<rparr>" 
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) 0\<rparr>" 
  shows "channel_spec B adds rems (port_channel conf (communication_' t) (pt (locals_' t !i))) t"  
 proof-    
-  have pt:"pt (locals_' s ! i) = pt (locals_' t ! i)" 
+  have pt:"pt ((locals_' s) ! i) = pt (locals_' t ! i)" 
     using a0 a10 by auto
   let ?ch = "port_channel conf (communication_' s) (pt (locals_' s!i))"
   let ?msg = "the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))"
@@ -596,28 +596,28 @@ proof-
 lemma rec_queue_preserves_aux_subset1:
 assumes a0:"i < length (locals_' s)" and
         a1:"s \<in> Invariant B adds rems i" and        
-        a3:"port_get_mutex conf (communication_' s) (pt (locals_' s ! i)) = Suc i" and         
-        a6:"p_queuing conf (communication_' s) (pt (locals_' s ! i))" and
-        a7:"port_open (communication_' s) (pt (locals_' s ! i))" and
-        a9:"\<not> port_empty conf  (communication_' s) (pt (locals_' s ! i))" and
-        a10:"t= s\<lparr>locals_' := locals_' s
-                [i := (locals_' s ! i)
+        a3:"port_get_mutex conf (communication_' s) (pt ((locals_' s) ! i)) = Suc i" and         
+        a6:"p_queuing conf (communication_' s) (pt ((locals_' s) ! i))" and
+        a7:"port_open (communication_' s) (pt ((locals_' s) ! i))" and
+        a9:"\<not> port_empty conf  (communication_' s) (pt ((locals_' s) ! i))" and
+        a10:"t= s\<lparr>locals_' := (locals_' s)
+                [i := ((locals_' s) ! i)
                    \<lparr>r_que_aux :=
                   set_que_aux conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i))
-                   (add_mset (the (port_get_message conf (communication_' s) (pt (locals_' s ! i))))
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i))
+                   (add_mset (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i))))
                      (get_que_aux conf
-                       (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                         (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                       (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i)))),
+                       (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                         (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                       (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i)))),
                       ret_msg := x\<rparr>],
                 communication_' :=
                   port_set_mutex conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) 0\<rparr>" 
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) 0\<rparr>" 
  shows "channel_messages (port_channel conf  (communication_' t)  (pt (locals_' t !i))) rems [0..<length (locals_' t)] \<subseteq># 
           channel_messages  (port_channel conf  (communication_' t)  (pt (locals_' t !i))) r_que_aux (locals_' t)"  
 proof-  
@@ -671,27 +671,27 @@ lemma rec_queue_preserves_aux_subset2:
 assumes a0:"i < length (locals_' s)" and
         a1:"s \<in> Invariant B adds rems i" and        
         a3:"port_get_mutex conf (communication_' s) (pt (locals_' s ! i)) = Suc i" and         
-        a6:"p_queuing conf (communication_' s) (pt (locals_' s ! i))" and
-        a7:"port_open (communication_' s) (pt (locals_' s ! i))" and
-        a9:"\<not> port_empty conf (communication_' s) (pt (locals_' s ! i))" and
-        a10:"t= s\<lparr>locals_' := locals_' s
-                [i := (locals_' s ! i)
+        a6:"p_queuing conf (communication_' s) (pt ((locals_' s) ! i))" and
+        a7:"port_open (communication_' s) (pt ((locals_' s) ! i))" and
+        a9:"\<not> port_empty conf (communication_' s) (pt ((locals_' s) ! i))" and
+        a10:"t= s\<lparr>locals_' := (locals_' s)
+                [i := ((locals_' s) ! i)
                    \<lparr>r_que_aux :=
                   set_que_aux conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i))
-                   (add_mset (the (port_get_message conf (communication_' s) (pt (locals_' s ! i))))
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i))
+                   (add_mset (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i))))
                      (get_que_aux conf
-                       (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                         (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                       (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i)))),
+                       (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                         (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                       (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i)))),
                       ret_msg := x\<rparr>],
                 communication_' :=
                   port_set_mutex conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) 0\<rparr>" 
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) 0\<rparr>" 
  shows "channel_messages (port_channel conf (communication_' t) (pt (locals_' t !i))) adds [0..<length (locals_' t)] \<subseteq># 
           channel_messages  (port_channel conf (communication_' t) (pt (locals_' t !i))) a_que_aux (locals_' t)"  
 proof-  
@@ -747,26 +747,26 @@ assumes a0:"i < length (locals_' s)" and
         a1:"s \<in> Invariant B adds rems i" and        
         a3:"port_get_mutex conf (communication_' s) (pt (locals_' s ! i)) = Suc i" and         
         a6:"p_queuing conf (communication_' s) (pt (locals_' s ! i))" and
-        a7:"port_open (communication_' s)  (pt (locals_' s ! i))" and
-        a9:"\<not> port_empty conf (communication_' s) (pt (locals_' s ! i))" and
-        a10:"t= s\<lparr>locals_' := locals_' s
-                [i := (locals_' s ! i)
+        a7:"port_open (communication_' s)  (pt ((locals_' s) ! i))" and
+        a9:"\<not> port_empty conf (communication_' s) (pt ((locals_' s) ! i))" and
+        a10:"t= s\<lparr>locals_' := (locals_' s)
+                [i := ((locals_' s) ! i)
                    \<lparr>r_que_aux :=
                   set_que_aux conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i))
-                   (add_mset (the (port_get_message conf (communication_' s) (pt (locals_' s ! i))))
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i))
+                   (add_mset (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i))))
                      (get_que_aux conf
-                       (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                         (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                       (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i)))),
+                       (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                         (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                       (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i)))),
                       ret_msg := x\<rparr>],
                 communication_' :=
                   port_set_mutex conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) 0\<rparr>" 
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) 0\<rparr>" 
  shows "t\<in>\<lbrace>channel_messages (port_channel conf \<acute>communication (pt (\<acute>locals ! i))) rems [0..<length \<acute>locals] \<subseteq>#
         channel_messages (port_channel conf \<acute>communication (pt (\<acute>locals ! i))) r_que_aux \<acute>locals \<and>
         channel_messages (port_channel conf \<acute>communication (pt (\<acute>locals ! i))) adds [0..<length \<acute>locals] \<subseteq>#
@@ -776,26 +776,26 @@ assumes a0:"i < length (locals_' s)" and
         by auto
      
 lemma tran_insert_state_conf: 
-      "i<length (locals_' s) \<Longrightarrow>
+      "i<length ((locals_' s)) \<Longrightarrow>
         state_conf  s \<Longrightarrow>              
-       t=s\<lparr>locals_' := locals_' s
-                [i := (locals_' s ! i)
+       t=s\<lparr>locals_' := (locals_' s)
+                [i := ((locals_' s) ! i)
                    \<lparr>r_que_aux :=
                   set_que_aux conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i))
-                   (add_mset (the (port_get_message conf (communication_' s) (pt (locals_' s ! i))))
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i))
+                   (add_mset (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i))))
                      (get_que_aux conf
-                       (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                         (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                       (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i)))),
+                       (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                         (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                       (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i)))),
                       ret_msg := x\<rparr>],
                 communication_' :=
                   port_set_mutex conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) 0\<rparr> \<Longrightarrow>
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) 0\<rparr> \<Longrightarrow>
        state_conf  t"        
   unfolding port_get_message_def channel_get_messages_def port_remove_message_def 
            channel_remove_message_def  Let_def port_set_mutex_def  channel_set_messages_def           
@@ -809,118 +809,118 @@ lemma tran_insert_state_conf:
 lemma rec_queue_preserves_inv:
         " i < Sys_Config.procs conf \<Longrightarrow>
          s \<in> Invariant B adds rems i \<Longrightarrow>
-         port_get_mutex conf (communication_' s) (pt (locals_' s ! i)) = Suc i \<Longrightarrow>
-         evnt (locals_' s ! i) = Receive_Message_Q \<Longrightarrow>
-         p_destination conf (communication_' s) (pt (locals_' s ! i)) \<Longrightarrow>
-         p_queuing conf (communication_' s) (pt (locals_' s ! i)) \<Longrightarrow>
-          port_open (communication_' s) (pt (locals_' s ! i)) \<Longrightarrow>         
-         \<not> port_empty conf (communication_' s) (pt (locals_' s ! i)) \<Longrightarrow>
-          s\<lparr>locals_' := locals_' s
-                [i := (locals_' s ! i)
+         port_get_mutex conf (communication_' s) (pt ((locals_' s) ! i)) = Suc i \<Longrightarrow>
+         evnt ((locals_' s) ! i) = Receive_Message_Q \<Longrightarrow>
+         p_destination conf (communication_' s) (pt ((locals_' s) ! i)) \<Longrightarrow>
+         p_queuing conf (communication_' s) (pt ((locals_' s) ! i)) \<Longrightarrow>
+          port_open (communication_' s) (pt ((locals_' s) ! i)) \<Longrightarrow>         
+         \<not> port_empty conf (communication_' s) (pt ((locals_' s) ! i)) \<Longrightarrow>
+          s\<lparr>locals_' := (locals_' s)
+                [i := ((locals_' s) ! i)
                    \<lparr>r_que_aux :=
                   set_que_aux conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i))
-                   (add_mset (the (port_get_message conf (communication_' s) (pt (locals_' s ! i))))
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i))
+                   (add_mset (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i))))
                      (get_que_aux conf
-                       (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                         (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                       (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i)))),
+                       (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                         (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                       (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i)))),
                       ret_msg := x\<rparr>],
                 communication_' :=
                   port_set_mutex conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) 0\<rparr> \<in> Invariant B adds rems i" 
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) 0\<rparr> \<in> Invariant B adds rems i" 
   apply (drule procs_len_locals,assumption)
   unfolding Invariant_def     
     apply rule
-  using tran_insert_state_conf[of i s "s\<lparr>locals_' := locals_' s
-                [i := (locals_' s ! i)
+  using tran_insert_state_conf[of i s "s\<lparr>locals_' := (locals_' s)
+                [i := ((locals_' s) ! i)
                    \<lparr>r_que_aux :=
                   set_que_aux conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i))
-                   (add_mset (the (port_get_message conf (communication_' s) (pt (locals_' s ! i))))
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i))
+                   (add_mset (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i))))
                      (get_que_aux conf
-                       (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                         (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                       (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i)))),
+                       (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                         (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                       (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i)))),
                       ret_msg := x\<rparr>],
                 communication_' :=
                   port_set_mutex conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) 0\<rparr>" ]  
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) 0\<rparr>" ]  
     apply auto
-  using rec_queue_preserves_ch_spec[of i s B adds rems Receive_Message_Q " s\<lparr>locals_' := locals_' s
-                [i := (locals_' s ! i)
+  using rec_queue_preserves_ch_spec[of i s B adds rems Receive_Message_Q " s\<lparr>locals_' := (locals_' s)
+                [i := ((locals_' s) ! i)
                    \<lparr>r_que_aux :=
                   set_que_aux conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i))
-                   (add_mset (the (port_get_message conf (communication_' s) (pt (locals_' s ! i))))
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i))
+                   (add_mset (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i))))
                      (get_que_aux conf
-                       (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                         (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                       (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i)))),
+                       (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                         (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                       (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i)))),
                       ret_msg := x\<rparr>],
                 communication_' :=
                   port_set_mutex conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) 0\<rparr>"]     
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) 0\<rparr>"]     
   unfolding Invariant_def 
     apply auto
-  using insert_queue_preserves_aux_subset[of i s B adds rems  " s\<lparr>locals_' := locals_' s
-                [i := (locals_' s ! i)
+  using insert_queue_preserves_aux_subset[of i s B adds rems  " s\<lparr>locals_' := (locals_' s)
+                [i := ((locals_' s) ! i)
                    \<lparr>r_que_aux :=
                   set_que_aux conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i))
-                   (add_mset (the (port_get_message conf (communication_' s) (pt (locals_' s ! i))))
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i))
+                   (add_mset (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i))))
                      (get_que_aux conf
-                       (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                         (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                       (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i)))),
+                       (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                         (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                       (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i)))),
                       ret_msg := x\<rparr>],
                 communication_' :=
                   port_set_mutex conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) 0\<rparr>"]
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) 0\<rparr>"]
       unfolding Invariant_def by fastforce+
         
 lemma rec_message_clear_mutex_temp_msg_guar:
     " i < Sys_Config.procs conf \<Longrightarrow>
          state_conf s \<Longrightarrow>       
-         port_get_mutex conf (communication_' s) (pt (locals_' s ! i)) = Suc i \<Longrightarrow>        
-         p_destination conf (communication_' s) (pt (locals_' s ! i)) \<Longrightarrow>
-         p_queuing conf (communication_' s) (pt (locals_' s ! i)) \<Longrightarrow>        
-          port_open (communication_' s) (pt (locals_' s ! i)) \<Longrightarrow>
-         \<not> port_empty conf (communication_' s) (pt (locals_' s ! i)) \<Longrightarrow>
-       t= s\<lparr>locals_' := locals_' s
-                [i := (locals_' s ! i)
+         port_get_mutex conf (communication_' s) (pt ((locals_' s) ! i)) = Suc i \<Longrightarrow>        
+         p_destination conf (communication_' s) (pt ((locals_' s) ! i)) \<Longrightarrow>
+         p_queuing conf (communication_' s) (pt ((locals_' s) ! i)) \<Longrightarrow>        
+          port_open (communication_' s) (pt ((locals_' s) ! i)) \<Longrightarrow>
+         \<not> port_empty conf (communication_' s) (pt ((locals_' s) ! i)) \<Longrightarrow>
+       t= s\<lparr>locals_' := (locals_' s)
+                [i := ((locals_' s) ! i)
                    \<lparr>r_que_aux :=
                   set_que_aux conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i))
-                   (add_mset (the (port_get_message conf (communication_' s) (pt (locals_' s ! i))))
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i))
+                   (add_mset (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i))))
                      (get_que_aux conf
-                       (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                         (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                       (pt (locals_' s ! i)) (r_que_aux (locals_' s ! i)))),
+                       (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                         (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                       (pt ((locals_' s) ! i)) (r_que_aux ((locals_' s) ! i)))),
                       ret_msg := x\<rparr>],
                 communication_' :=
                   port_set_mutex conf
-                   (port_remove_message conf (communication_' s) (pt (locals_' s ! i))
-                     (the (port_get_message conf (communication_' s) (pt (locals_' s ! i)))))
-                   (pt (locals_' s ! i)) 0\<rparr> \<Longrightarrow>
+                   (port_remove_message conf (communication_' s) (pt ((locals_' s) ! i))
+                     (the (port_get_message conf (communication_' s) (pt ((locals_' s) ! i)))))
+                   (pt ((locals_' s) ! i)) 0\<rparr> \<Longrightarrow>
          (Normal s, Normal t) \<in> Guarantee_Send_Receive i"    
    unfolding Guarantee_Send_Receive_def p_queuing_def ch_id_queuing_def  Guarantee_Send_Receive'_def
              port_get_mutex_def channel_get_mutex_def set_que_aux_def get_que_aux_def channel_set_messages_def 
@@ -1049,42 +1049,42 @@ lemma a1:" c = d \<Longrightarrow>
   by (rule refl)
 
 
-lemma reg_eq:"V\<lparr>locals_' := locals_' V
-                [i := (locals_' V ! i)
+lemma reg_eq:"V\<lparr>locals_' := (locals_' V)
+                [i := ((locals_' V) ! i)
                    \<lparr>ret_msg := x,
                       r_que_aux :=
                         set_que_aux conf
-                         (port_remove_message conf (communication_' V) (pt (locals_' V ! i))
-                           (the (port_get_message conf (communication_' V) (pt (locals_' V ! i)))))
-                         (pt (locals_' V ! i)) (r_que_aux (locals_' V ! i))
-                         (add_mset (the (port_get_message conf (communication_' V) (pt (locals_' V ! i))))
+                         (port_remove_message conf (communication_' V) (pt ((locals_' V) ! i))
+                           (the (port_get_message conf (communication_' V) (pt ((locals_' V) ! i)))))
+                         (pt ((locals_' V) ! i)) (r_que_aux ((locals_' V) ! i))
+                         (add_mset (the (port_get_message conf (communication_' V) (pt ((locals_' V) ! i))))
                            (get_que_aux conf
-                             (port_remove_message conf (communication_' V) (pt (locals_' V ! i))
-                               (the (port_get_message conf (communication_' V) (pt (locals_' V ! i)))))
-                             (pt (locals_' V ! i)) (r_que_aux (locals_' V ! i))))\<rparr>],
+                             (port_remove_message conf (communication_' V) (pt ((locals_' V) ! i))
+                               (the (port_get_message conf (communication_' V) (pt ((locals_' V) ! i)))))
+                             (pt ((locals_' V) ! i)) (r_que_aux ((locals_' V) ! i))))\<rparr>],
                 communication_' :=
                   port_set_mutex conf
-                   (port_remove_message conf (communication_' V) (pt (locals_' V ! i))
-                     (the (port_get_message conf (communication_' V) (pt (locals_' V ! i)))))
-                   (pt (locals_' V ! i)) 0\<rparr> =
-       V\<lparr>locals_' := locals_' V
-                [i := (locals_' V ! i)
+                   (port_remove_message conf (communication_' V) (pt ((locals_' V) ! i))
+                     (the (port_get_message conf (communication_' V) (pt ((locals_' V) ! i)))))
+                   (pt ((locals_' V) ! i)) 0\<rparr> =
+       V\<lparr>locals_' := (locals_' V)
+                [i := ((locals_' V) ! i)
                    \<lparr>r_que_aux :=
                       set_que_aux conf
-                       (port_remove_message conf (communication_' V) (pt (locals_' V ! i))
-                         (the (port_get_message conf (communication_' V) (pt (locals_' V ! i)))))
-                       (pt (locals_' V ! i)) (r_que_aux (locals_' V ! i))
-                       (add_mset (the (port_get_message conf (communication_' V) (pt (locals_' V ! i))))
+                       (port_remove_message conf (communication_' V) (pt ((locals_' V) ! i))
+                         (the (port_get_message conf (communication_' V) (pt ((locals_' V) ! i)))))
+                       (pt ((locals_' V) ! i)) (r_que_aux ((locals_' V) ! i))
+                       (add_mset (the (port_get_message conf (communication_' V) (pt ((locals_' V) ! i))))
                          (get_que_aux conf
-                           (port_remove_message conf (communication_' V) (pt (locals_' V ! i))
-                             (the (port_get_message conf (communication_' V) (pt (locals_' V ! i)))))
-                           (pt (locals_' V ! i)) (r_que_aux (locals_' V ! i)))),
+                           (port_remove_message conf (communication_' V) (pt ((locals_' V) ! i))
+                             (the (port_get_message conf (communication_' V) (pt ((locals_' V) ! i)))))
+                           (pt ((locals_' V) ! i)) (r_que_aux ((locals_' V) ! i)))),
                       ret_msg := x\<rparr>],
                 communication_' :=
                   port_set_mutex conf
-                   (port_remove_message conf (communication_' V) (pt (locals_' V ! i))
-                     (the (port_get_message conf (communication_' V) (pt (locals_' V ! i)))))
-                   (pt (locals_' V ! i)) 0\<rparr>"
+                   (port_remove_message conf (communication_' V) (pt ((locals_' V) ! i))
+                     (the (port_get_message conf (communication_' V) (pt ((locals_' V) ! i)))))
+                   (pt ((locals_' V) ! i)) 0\<rparr>"
     using [[simp_trace=true]]
     apply (rule a2[of _ _ _ _ communication_'_update])
      apply simp
@@ -1139,9 +1139,9 @@ apply (rule Seq[where q="Invariant B adds rems i \<inter>
   
 lemma modify_ret_m_QueCom:"i< procs conf \<Longrightarrow> 
       x \<in> Pre_QueCom_ch B adds rems ch_id \<Longrightarrow> 
-      x\<lparr>locals_' := locals_' x[i := (locals_' x ! i)\<lparr>ret_msg := u\<rparr>]\<rparr> \<in>  Pre_QueCom_ch B adds rems ch_id" 
+      x\<lparr>locals_' := (locals_' x)[i := ((locals_' x) ! i)\<lparr>ret_msg := u\<rparr>]\<rparr> \<in>  Pre_QueCom_ch B adds rems ch_id" 
 proof-
-  let ?x' = "x\<lparr>locals_' := locals_' x[i := (locals_' x ! i)\<lparr>ret_msg := u\<rparr>]\<rparr>"
+  let ?x' = "x\<lparr>locals_' := (locals_' x)[i := ((locals_' x) ! i)\<lparr>ret_msg := u\<rparr>]\<rparr>"
     let ?ch_id = "port_channel conf (communication_' x) (pt(locals_' x!i))"
    assume a0:"i< procs conf" and
          a1:"x\<in>Pre_QueCom_ch B adds rems ch_id"
@@ -1198,15 +1198,15 @@ lemma modify_mut_QueCom:
 lemma modify_mut_zero_ret_QueCom:
    "i<procs conf \<Longrightarrow>
    x \<in> Pre_QueCom_ch B adds rems ch_id \<Longrightarrow>   
-   port_get_mutex conf (communication_' x) (pt (locals_' x ! i)) = Suc i \<Longrightarrow>
-   port_open (communication_' x) (pt (locals_' x!i)) \<Longrightarrow>  
-   x\<lparr>locals_' := locals_' x[i := ret_msg_update Map.empty (locals_' x ! i)],
-       communication_' := port_set_mutex conf (communication_' x) (pt (locals_' x ! i)) v\<rparr>
+   port_get_mutex conf (communication_' x) (pt ((locals_' x) ! i)) = Suc i \<Longrightarrow>
+   port_open (communication_' x) (pt ((locals_' x)!i)) \<Longrightarrow>  
+   x\<lparr>locals_' := (locals_' x)[i := ret_msg_update Map.empty ((locals_' x) ! i)],
+       communication_' := port_set_mutex conf (communication_' x) (pt ((locals_' x) ! i)) v\<rparr>
        \<in> Pre_QueCom_ch B adds rems ch_id"
    proof-
-  let ?x' = "x\<lparr>locals_' := locals_' x[i := ret_msg_update Map.empty (locals_' x ! i)],
-       communication_' := port_set_mutex conf (communication_' x) (pt (locals_' x ! i)) v\<rparr>"
-    let ?ch_id = "port_channel conf  (communication_' x) (pt(locals_' x!i))"
+  let ?x' = "x\<lparr>locals_' := (locals_' x)[i := ret_msg_update Map.empty ((locals_' x) ! i)],
+       communication_' := port_set_mutex conf (communication_' x) (pt ((locals_' x) ! i)) v\<rparr>"
+    let ?ch_id = "port_channel conf  (communication_' x) (pt((locals_' x)!i))"
     assume a0:"i< procs conf" and
             a1':"port_open (communication_' x) (pt (locals_' x!i))" and
          a1:"x\<in>Pre_QueCom_ch B adds rems ch_id"    
@@ -1235,25 +1235,25 @@ lemma modify_mut_zero_ret_QueCom:
 lemma remove_queue_preserves_QueCom:
   assumes a0:"i < procs conf" and
          a1:"x \<in> Pre_QueCom_ch B adds rems ch_id" and
-         a2:" port_open (communication_' x) (pt (locals_' x!i))" and  
-         a3:"x' = x\<lparr>locals_' := locals_' x
-                [i := (locals_' x ! i)
+         a2:" port_open (communication_' x) (pt ((locals_' x)!i))" and  
+         a3:"x' = x\<lparr>locals_' := (locals_' x)
+                [i := ((locals_' x) ! i)
                    \<lparr>r_que_aux :=
                   set_que_aux conf
-                   (port_remove_message conf (communication_' x) (pt (locals_' x ! i))
-                     (the (port_get_message conf (communication_' x) (pt (locals_' x ! i)))))
-                   (pt (locals_' x ! i)) (r_que_aux (locals_' x ! i))
-                   (add_mset (the (port_get_message conf (communication_' x) (pt (locals_' x ! i))))
+                   (port_remove_message conf (communication_' x) (pt ((locals_' x) ! i))
+                     (the (port_get_message conf (communication_' x) (pt ((locals_' x) ! i)))))
+                   (pt ((locals_' x) ! i)) (r_que_aux ((locals_' x) ! i))
+                   (add_mset (the (port_get_message conf (communication_' x) (pt ((locals_' x) ! i))))
                      (get_que_aux conf
-                       (port_remove_message conf (communication_' x) (pt (locals_' x ! i))
-                         (the (port_get_message conf (communication_' x) (pt (locals_' x ! i)))))
-                       (pt (locals_' x ! i)) (r_que_aux (locals_' x ! i)))),
+                       (port_remove_message conf (communication_' x) (pt ((locals_' x) ! i))
+                         (the (port_get_message conf (communication_' x) (pt ((locals_' x) ! i)))))
+                       (pt ((locals_' x) ! i)) (r_que_aux ((locals_' x) ! i)))),
                       ret_msg := t\<rparr>],
                 communication_' :=
                   port_set_mutex conf
-                   (port_remove_message conf (communication_' x) (pt (locals_' x ! i))
-                     (the (port_get_message conf (communication_' x) (pt (locals_' x ! i)))))
-                   (pt (locals_' x ! i)) 0\<rparr>"          
+                   (port_remove_message conf (communication_' x) (pt ((locals_' x) ! i))
+                     (the (port_get_message conf (communication_' x) (pt ((locals_' x) ! i)))))
+                   (pt ((locals_' x) ! i)) 0\<rparr>"          
    shows  "x' \<in> Pre_QueCom_ch B adds rems ch_id"  
 proof-   
     let ?ch_id = "port_channel conf (communication_' x)  (pt(locals_' x!i))"    

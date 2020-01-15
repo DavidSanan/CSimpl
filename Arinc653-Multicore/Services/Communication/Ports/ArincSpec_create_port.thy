@@ -65,19 +65,19 @@ subsection {* receive queuing message param *}
 
 
 
-definition create_port::"nat \<Rightarrow> (vars,(Evnt\<times>nat),Faults,Events) com"
+definition create_port::"nat \<Rightarrow> (vars_commu,(Evnt\<times>nat),Faults,Events) com"
 where
 "create_port i \<equiv>
    IF (\<not> (snd (msg (\<acute>locals!i)) > 0) \<or> 
-          \<not> port_in_part conf (schedule (\<acute>locals!i)) (port_name_' (\<acute>locals!i))) THEN
+          \<not> port_in_part conf (schedule (\<acute>locals!i)) (pt_name (\<acute>locals!i))) THEN
         \<acute>locals :==\<^sub>E\<^sub>V \<acute>locals[i:=((\<acute>locals!i)\<lparr>ret_n := 0\<rparr>)]
    ELSE       
      (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (ports_mut \<acute>communication = 0)
         (\<acute>communication :==\<^sub>s \<acute>communication\<lparr>ports_mut:= i+1\<rparr>));;            
      AWAIT True
-     (IF\<^sub>s (portid (the ((ports (\<acute>communication)) (port_name_' (\<acute>locals!i)))) = None) THEN
+     (IF\<^sub>s (portid (the ((ports (\<acute>communication)) (pt_name (\<acute>locals!i)))) = None) THEN
       \<acute>communication :==\<^sub>s 
-            \<acute>communication\<lparr>ports := (ports (\<acute>communication))(port_name_' (\<acute>locals!i) :=
+            \<acute>communication\<lparr>ports := (ports (\<acute>communication))(pt_name (\<acute>locals!i) :=
                                        Some \<lparr>portid= Some (fresh_port_id \<acute>communication),  
                                             timer = snd (msg (\<acute>locals!i))\<rparr>)\<rparr>     
              
@@ -104,7 +104,7 @@ apply (simp add: Norm_def create_port_def reflexive_Guarantee_Port)
 apply (rule Seq[where q="Invariant_port i p \<inter> \<lbrace>evnt (\<acute>locals ! i) = Create_Port\<rbrace> \<inter>
                               - \<lbrace>snd (msg (\<acute>locals ! i)) = 0 \<or>
                                  \<not> port_in_part conf (schedule (\<acute>locals ! i))
-                                     (port_name_'
+                                     (pt_name
                                        (\<acute>locals ! i))\<rbrace>  \<inter> 
                                       \<lbrace>ports_mut \<acute>communication = (Suc i)\<rbrace> "], 
             (auto simp add: reflexive_Guarantee_Port))
@@ -123,8 +123,8 @@ apply (rule Seq[where q="Invariant_port i p \<inter> \<lbrace>evnt (\<acute>loca
 
 lemma "i< length (locals_' x) \<Longrightarrow>
        ja < length (locals_' x) \<Longrightarrow>
-       port_name_' (locals_' x[i := (locals_' x ! i)\<lparr>ret_n := 0\<rparr>] ! ja) = 
-       port_name_' (locals_' x! ja)"
+       pt_name ((locals_' x)[i := (locals_' x ! i)\<lparr>ret_n := 0\<rparr>] ! ja) = 
+       pt_name (locals_' x! ja)"
   apply (cases "i=ja") by auto 
     
 lemma "\<exists>x. y x \<Longrightarrow>
@@ -149,11 +149,11 @@ lemma exec_sysconf:
  a0:"i < Sys_Config.procs conf " and
  a1:"V \<in> Invariant_port_not_i p_n p " and
  a2:"port_in_part conf (schedule (locals_' V ! i))
-          (port_name_' (locals_' V ! i))" and
- a3:"V' = V\<lparr>locals_' := locals_' V[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>],
+          (pt_name (locals_' V ! i))" and
+ a3:"V' = V\<lparr>locals_' := (locals_' V)[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>],
              communication_' := communication_' V
                \<lparr>ports := (ports (communication_' V))
-                  (port_name_' (locals_' V ! i) :=
+                  (pt_name (locals_' V ! i) :=
                      Some \<lparr>portid = Some (fresh_port_id (communication_' V)),
                         timer = snd (msg (locals_' V ! i))\<rparr>),
                   ports_mut := 0\<rparr>\<rparr>"
@@ -192,13 +192,13 @@ proof-
         portid (the (ports (communication_' V') p2)) = Some p_id \<longrightarrow>  
         p1=p2)"
   proof-
-    {let ?pid = "the(portid (the (ports (communication_' V') (port_name_' (locals_' V' ! i)))))"
+    {let ?pid = "the(portid (the (ports (communication_' V') (pt_name (locals_' V' ! i)))))"
     fix p_id p1 p2
     assume p0:"port_exists (communication_' V') p1" and
            p1:"port_exists (communication_' V') p2" and
            p2:"portid (the (ports (communication_' V') p1)) = Some p_id" and
            p3:"portid (the (ports (communication_' V') p2)) = Some p_id"
-    have eq_name:"port_name_' (locals_' V ! i) = port_name_' (locals_' V' ! i)"
+    have eq_name:"pt_name (locals_' V ! i) = pt_name (locals_' V' ! i)"
       using a0 len a3 by auto
     have "\<forall>p_id p1 p2.
         port_exists (communication_' V) p1 \<and> port_exists (communication_' V) p2 \<and>  
@@ -206,13 +206,13 @@ proof-
         portid (the (ports (communication_' V) p2)) = Some p_id \<longrightarrow>  
         p1=p2"
       using state unfolding state_conf_def by auto 
-    moreover have eq_ports_no_p_name:"\<forall>p. p\<noteq>port_name_' (locals_' V ! i) \<longrightarrow>
+    moreover have eq_ports_no_p_name:"\<forall>p. p\<noteq>pt_name (locals_' V ! i) \<longrightarrow>
             ports (communication_' V) p = ports (communication_' V') p"
       using a3 by auto
-    moreover have p_exists:"port_exists (communication_' V) (port_name_' (locals_' V ! i))"                  
+    moreover have p_exists:"port_exists (communication_' V) (pt_name (locals_' V ! i))"                  
       using a2  state  port_in_part_port_exists 
         by blast
-    moreover have "port_exists (communication_' V') (port_name_' (locals_' V' ! i))"
+    moreover have "port_exists (communication_' V') (pt_name (locals_' V' ! i))"
       using a0 a3 state unfolding port_exists_def state_conf_def
       by auto
     have "?pid = fresh_port_id (communication_' V)"
@@ -223,7 +223,7 @@ proof-
                  portid (the ((ports (communication_' V)) p)) = Some ?pid)"
       using someI_ex[OF fresh_element[OF state]] unfolding fresh_port_id_def
       by auto
-    then have "(\<nexists>p. p\<noteq>port_name_' (locals_' V' ! i) \<and> port_exists (communication_' V') p \<and> 
+    then have "(\<nexists>p. p\<noteq>pt_name (locals_' V' ! i) \<and> port_exists (communication_' V') p \<and> 
                (\<exists>pid. portid (the ((ports (communication_' V')) p)) = Some pid) \<and> 
                  portid (the ((ports (communication_' V')) p)) = Some ?pid)"
     using someI_ex[OF fresh_element[OF state]] eq_ports_no_p_name eq_name unfolding port_exists_def
@@ -247,22 +247,22 @@ assumes
  a3:"evnt (locals_' V ! i) = Create_Port" and
  a4:"0 < snd (msg (locals_' V ! i))" and
  a5:"port_in_part conf (schedule (locals_' V ! i))
-          (port_name_' (locals_' V ! i))" and
- a6:"portid (the (ports (communication_' V) (port_name_' (locals_' V ! i)))) = None"
- shows"V\<lparr>locals_' := locals_' V[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>],
+          (pt_name (locals_' V ! i))" and
+ a6:"portid (the (ports (communication_' V) (pt_name (locals_' V ! i)))) = None"
+ shows"V\<lparr>locals_' := (locals_' V)[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>],
              communication_' := communication_' V
                \<lparr>ports := (ports (communication_' V))
-                  (port_name_' (locals_' V ! i) :=
+                  (pt_name (locals_' V ! i) :=
                      Some \<lparr>portid = Some (fresh_port_id (communication_' V)),
                         timer = snd (msg (locals_' V ! i))\<rparr>),
                   ports_mut := 0\<rparr>\<rparr>
          \<in> Invariant_port_not_i p p_n"  
    unfolding Invariant_port_not_i_def
  proof-
-   let ?v = " V\<lparr>locals_' := locals_' V[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>],
+   let ?v = " V\<lparr>locals_' := (locals_' V)[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>],
         communication_' := communication_' V
           \<lparr>ports := (ports (communication_' V))
-             (port_name_' (locals_' V ! i) :=
+             (pt_name (locals_' V ! i) :=
                Some \<lparr>portid = Some (fresh_port_id (communication_' V)),
                    timer = snd (msg (locals_' V ! i))\<rparr>),
              ports_mut := 0\<rparr>\<rparr>"
@@ -271,8 +271,8 @@ assumes
    have "state_conf ?v" using exec_sysconf[OF a0 a1 a5] by auto
        
    moreover {
-     assume b0:"\<not> (\<exists>j<Sys_Config.procs conf. p_n = port_name_' (locals_' ?v ! j))"     
-     have "\<forall>i. port_name_' (locals_' V ! i) = port_name_' (locals_' ?v ! i)"
+     assume b0:"\<not> (\<exists>j<Sys_Config.procs conf. p_n = pt_name (locals_' ?v ! j))"     
+     have "\<forall>i. pt_name (locals_' V ! i) = pt_name (locals_' ?v ! i)"
        using a0  len apply auto apply (case_tac "ia=i") by auto     
      then have pre_v:"(\<exists>v. portid (the (ports (communication_' V) p_n)) = Some v \<and>
                      ports  (communication_' V) p_n = Some p)"
@@ -283,7 +283,7 @@ assumes
       
      }
    ultimately show "?v\<in> {s. state_conf s} \<inter>
-       \<lbrace>\<not> (\<exists>j<Sys_Config.procs conf. p_n = port_name_' (\<acute>locals ! j)) \<longrightarrow>
+       \<lbrace>\<not> (\<exists>j<Sys_Config.procs conf. p_n = pt_name (\<acute>locals ! j)) \<longrightarrow>
         (\<exists>v. portid (the (ports \<acute>communication p_n)) = Some v \<and>
              ports \<acute>communication p_n = Some p)\<rbrace>" by auto
  qed  
@@ -291,7 +291,7 @@ assumes
  lemma Invariant_port_not_i_step1:
   "i < Sys_Config.procs conf \<Longrightarrow>
    V \<in> Invariant_port_not_i p p_n \<Longrightarrow>   
-  V\<lparr>locals_' := locals_' V[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>],
+  V\<lparr>locals_' := (locals_' V)[i := (locals_' V ! i)\<lparr>ret_n := Suc 0\<rparr>],
                communication_' := communication_' V\<lparr>ports_mut := 0\<rparr>\<rparr>
          \<in> Invariant_port_not_i p p_n"
    apply (auto simp add: Invariant_port_not_i_def)
@@ -305,7 +305,7 @@ assumes
     
 lemma inv_not_i:"i < Sys_Config.procs conf \<Longrightarrow>
     s\<in>Invariant_port_not_i p p_n \<Longrightarrow>
-    (s\<lparr>locals_' := locals_' s[i := (locals_' s ! i)\<lparr>ret_n := 0\<rparr>]\<rparr>)
+    (s\<lparr>locals_' := (locals_' s)[i := (locals_' s ! i)\<lparr>ret_n := 0\<rparr>]\<rparr>)
            \<in> Invariant_port_not_i p p_n"
   apply (auto simp add: Invariant_port_not_i_def)
      apply (simp add: state_conf_def)
@@ -332,7 +332,7 @@ apply (simp add: Norm_def create_port_def reflexive_Guarantee_Port)
 apply (rule Seq[where q="Invariant_port_not_i p p_n \<inter> \<lbrace>evnt (\<acute>locals ! i) = Create_Port\<rbrace> \<inter>
                               - \<lbrace>snd (msg (\<acute>locals ! i)) = 0 \<or>
                                  \<not> port_in_part conf (schedule (\<acute>locals ! i))
-                                     (port_name_'
+                                     (pt_name
                                        (\<acute>locals ! i))\<rbrace>  \<inter> 
                                       \<lbrace>ports_mut \<acute>communication = (Suc i)\<rbrace> "], 
             (auto simp add: reflexive_Guarantee_Port))
@@ -350,11 +350,11 @@ apply (rule Seq[where q="Invariant_port_not_i p p_n \<inter> \<lbrace>evnt (\<ac
   by (auto simp add: Guarantee_port_def  exec_sysconf, 
         auto simp add: state_conf_def port_exists_def Invariant_port_not_i_def)
       
-primrec events::"Evnt \<Rightarrow> nat \<Rightarrow> (vars,(Evnt\<times>nat),Faults,Events) com"
+primrec events::"Evnt \<Rightarrow> nat \<Rightarrow> (vars_commu,(Evnt\<times>nat),Faults,Events) com"
 where 
 "events Create_Port m = (create_port m)"
 
-definition execute_service :: "nat \<Rightarrow> (vars,(Evnt\<times>nat),Faults,Events) com"
+definition execute_service :: "nat \<Rightarrow> (vars_commu,(Evnt\<times>nat),Faults,Events) com"
 where
 "execute_service i \<equiv> 
   IF evnt ((\<acute>locals)!i) = Create_Port  THEN    
@@ -362,7 +362,7 @@ where
   FI
 "  
 
-definition \<Gamma> :: " (Evnt\<times>nat) \<Rightarrow> ((vars,(Evnt\<times>nat),Faults,Events) com) option"
+definition \<Gamma> :: " (Evnt\<times>nat) \<Rightarrow> ((vars_commu,(Evnt\<times>nat),Faults,Events) com) option"
 where
 "
 \<Gamma> \<equiv> (\<lambda> (s,m). if (m<procs conf) then Some (events s m) else None)

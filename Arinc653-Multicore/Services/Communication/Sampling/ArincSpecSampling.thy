@@ -30,7 +30,7 @@ begin
   
 section {* tests *}
  
-primrec events::"Evnt \<Rightarrow> nat \<Rightarrow> (vars,(Evnt\<times>nat),Faults,Events) com"
+primrec events::"Evnt \<Rightarrow> nat \<Rightarrow> (vars_commu,(Evnt\<times>nat),Faults,Events) com"
 where 
 "events Read_Message_S m = (read_s_message_i m)"
 |"events Write_Message_S m = (write_s_message_i m)"
@@ -39,7 +39,7 @@ where
 subsection {* mapping from parameterized event to list *}
 
 
-definition execute_service :: "nat \<Rightarrow> (vars,(Evnt\<times>nat),Faults,Events) com"
+definition execute_service :: "nat \<Rightarrow> (vars_commu,(Evnt\<times>nat),Faults,Events) com"
 where
 "execute_service i \<equiv> 
   IF evnt ((\<acute>locals)!i) = Read_Message_S  THEN    
@@ -50,7 +50,7 @@ where
 FI
 "  
   
-definition \<Gamma> :: " (Evnt\<times>nat) \<Rightarrow> ((vars,(Evnt\<times>nat),Faults,Events) com) option"
+definition \<Gamma> :: " (Evnt\<times>nat) \<Rightarrow> ((vars_commu,(Evnt\<times>nat),Faults,Events) com) option"
 where
 "
 \<Gamma> \<equiv> (\<lambda> (s,m). if (m<procs conf) then Some (events s m) else None)
@@ -163,7 +163,7 @@ proof-
                                        Rely_sampling i, 
                                        Guarantee_sampling i, Invariant_samp_spec_not_i ch_id,UNIV]"
     proof -
-      have "{v. \<forall>n. (v::vars) \<in> Invariant_samp_spec_not_i  n} \<subseteq> Invariant_samp_spec_not_i ch_id"
+      have "{v. \<forall>n. (v::vars_commu) \<in> Invariant_samp_spec_not_i  n} \<subseteq> Invariant_samp_spec_not_i ch_id"
         by force
       then show ?thesis
         by (meson f1 LocalRG_HoareDef.conseqPrePost subset_eq)
