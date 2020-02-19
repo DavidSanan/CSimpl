@@ -64,6 +64,7 @@ lemma Guar_Imp_Rely_exetime:
   apply clarify
   by metis
 *)
+
 lemma Guar_Imp_Rely:
   "i < n \<Longrightarrow>
    x < n \<Longrightarrow>

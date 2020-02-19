@@ -62,31 +62,6 @@ section {* Event Specification *}
 
 subsection {* receive queuing message param *}
 
-definition clear_q_message_i1::"nat \<Rightarrow> (vars_commu,(Evnt\<times>nat),Faults,Events) com"
-where
-"clear_q_message_i1 i \<equiv>
-    IF (\<not> (p_queuing conf  \<acute>communication (pt (\<acute>locals!i)))) \<or>  
-       (\<not> (p_destination conf  \<acute>communication (pt (\<acute>locals!i)))) \<or>
-       (\<not> port_id_in_part conf \<acute>communication (current i (schedule (\<acute>locals!i))) (pt (\<acute>locals!i))) \<or> 
-       ( \<not> port_open \<acute>communication (pt (\<acute>locals!i)))   
-   THEN
-        \<acute>locals :==\<^sub>E\<^sub>V \<acute>locals[i:=((\<acute>locals!i)\<lparr>ret_n := 0\<rparr>)]
-   ELSE       
-     (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (port_get_mutex conf \<acute>communication (pt ((\<acute>locals)!i)) = 0)
-        (\<acute>communication :==\<^sub>s (port_set_mutex conf \<acute>communication (pt ((\<acute>locals)!i)) (i+1))));;            
-      AWAIT True
-      (\<acute>locals :==\<^sub>s \<acute>locals[i:=((\<acute>locals!i) \<lparr>ret_n := 1  \<rparr>)];;\<^sub>s         
-      \<acute>locals :==\<^sub>s 
-          \<acute>locals[i:=((\<acute>locals!i)
-             \<lparr>r_que_aux := set_que_aux conf  \<acute>communication (pt ((\<acute>locals)!i)) (r_que_aux (\<acute>locals ! i)) 
-              (get_que_aux conf  \<acute>communication (pt ((\<acute>locals)!i)) (r_que_aux (\<acute>locals ! i)) + 
-                 port_get_messages conf \<acute>communication (pt (\<acute>locals!i)))  \<rparr>)];;\<^sub>s 
-       \<acute>communication :==\<^sub>s 
-        port_clear_messages conf \<acute>communication (pt (\<acute>locals!i));;\<^sub>s     
-       \<acute>communication :==\<^sub>s port_set_mutex conf \<acute>communication (pt ((\<acute>locals)!i)) 0 )    
-   FI                   
-"
-
 definition clear_q_message_i::"nat \<Rightarrow> (vars_commu,(Evnt\<times>nat),Faults,Events) com"
 where
 "clear_q_message_i i \<equiv>
@@ -106,11 +81,11 @@ where
              \<lparr>r_que_aux := set_que_aux conf  \<acute>communication (pt ((\<acute>locals)!i)) (r_que_aux (\<acute>locals ! i)) 
               (get_que_aux conf  \<acute>communication (pt ((\<acute>locals)!i)) (r_que_aux (\<acute>locals ! i)) + 
                  port_get_messages conf \<acute>communication (pt (\<acute>locals!i)))  \<rparr>)];;\<^sub>s 
-       \<acute>communication :==\<^sub>s 
-        port_clear_messages conf \<acute>communication (pt (\<acute>locals!i));;\<^sub>s     
+       \<acute>communication :==\<^sub>s port_clear_messages conf \<acute>communication (pt (\<acute>locals!i));;\<^sub>s     
        \<acute>communication :==\<^sub>s port_set_mutex conf \<acute>communication (pt ((\<acute>locals)!i)) 0 )    
    FI                   
 "
+
 definition 
 "a1 i s \<equiv> s \<lparr> locals_' :=
                (locals_' s)[i:=(locals_' s!i)

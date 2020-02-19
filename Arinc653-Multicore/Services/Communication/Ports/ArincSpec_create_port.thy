@@ -63,8 +63,6 @@ section {* Event Specification *}
 
 subsection {* receive queuing message param *}
 
-
-
 definition create_port::"nat \<Rightarrow> (vars_commu,(Evnt\<times>nat),Faults,Events) com"
 where
 "create_port i \<equiv>
@@ -79,11 +77,10 @@ where
       \<acute>communication :==\<^sub>s 
             \<acute>communication\<lparr>ports := (ports (\<acute>communication))(pt_name (\<acute>locals!i) :=
                                        Some \<lparr>portid= Some (fresh_port_id \<acute>communication),  
-                                            timer = snd (msg (\<acute>locals!i))\<rparr>)\<rparr>     
-             
-     FI;;\<^sub>s
-     \<acute>locals :==\<^sub>s \<acute>locals[i:=((\<acute>locals!i) \<lparr>ret_n := 1  \<rparr>)];;\<^sub>s 
-    \<acute>communication :==\<^sub>s \<acute>communication\<lparr>ports_mut:= 0\<rparr>)
+                                            timer = snd (msg (\<acute>locals!i))\<rparr>)\<rparr>                  
+      FI;;\<^sub>s
+      \<acute>locals :==\<^sub>s \<acute>locals[i:=((\<acute>locals!i) \<lparr>ret_n := 1  \<rparr>)];;\<^sub>s 
+      \<acute>communication :==\<^sub>s \<acute>communication\<lparr>ports_mut:= 0\<rparr>)
    FI                   
 "
 

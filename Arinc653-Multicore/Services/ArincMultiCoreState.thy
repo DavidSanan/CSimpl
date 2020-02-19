@@ -43,7 +43,7 @@ datatype Evnt = Write_Message_S | Read_Message_S |
                 Get_Partition_Status | Set_Partition_Mode |
                 Scheduler |
                 Get_System_Time | Get_Partition_Time |
-                Raise_Hm_Event | Read_Hm_Event | Ctrl_Hm_Event
+                ReportT_App_Message | Get_Error_Status | Raise_App_Error
 
 type_synonym partition_id = nat
 type_synonym partition_period = nat
@@ -209,13 +209,14 @@ record locals = evnt :: Evnt
  
 record vars_locals = locals_' :: "locals list"
                      timer_' :: timer
-                     hmlogs_' :: "syshmlogs"
 
 record vars_commu = vars_locals +
                     communication_' :: "communication"    
 
 record vars_part = vars_locals +
                    partitions_' :: partitions
+
+record vars_hm = vars_part + hmlogs_':: syshmlogs
 
 record vars_vcpu = vars_locals +
                    vcpus_' :: "vcpus"

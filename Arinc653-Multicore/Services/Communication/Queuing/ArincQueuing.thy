@@ -11,8 +11,8 @@ of the processes sending a message to the channel, minus the auxiliary variables
 of the processes removing/clearing messages from the channel. *}
 
 
-definition channel_messages :: "channel_id  \<Rightarrow> ('a \<Rightarrow> (channel_id \<Rightarrow> Message multiset)) \<Rightarrow> 
-                                  'a list \<Rightarrow> Message multiset" where
+definition channel_messages :: "channel_id \<Rightarrow> ('a \<Rightarrow> (channel_id \<Rightarrow> Message multiset)) 
+                                \<Rightarrow> 'a list \<Rightarrow> Message multiset" where
   "channel_messages ch_id aux ls  \<equiv>       
       fold (\<lambda>m ms. ms + m)  [((aux i) ch_id). i <-ls] {#}"
 
@@ -315,14 +315,15 @@ proof -
 qed
 
 
-definition channel_sent_messages :: "channel_id \<Rightarrow> (nat \<Rightarrow> channel_id \<Rightarrow> Message multiset) \<Rightarrow> locals list \<Rightarrow> Message multiset"
-where                                      
-"channel_sent_messages ch_id msgs ls \<equiv> (channel_messages ch_id a_que_aux ls) - (channel_messages ch_id msgs [0..< (length ls)])"
+definition channel_sent_messages :: "channel_id \<Rightarrow> (nat \<Rightarrow> channel_id \<Rightarrow> Message multiset)  
+                                      \<Rightarrow> locals list \<Rightarrow> Message multiset" where                                      
+"channel_sent_messages ch_id msgs ls \<equiv> (channel_messages ch_id a_que_aux ls) - 
+                                        (channel_messages ch_id msgs [0..< (length ls)])"
                                              
-definition channel_received_messages :: "channel_id \<Rightarrow>(nat => channel_id \<Rightarrow> Message multiset) \<Rightarrow> locals list \<Rightarrow> Message multiset"
-where
-"channel_received_messages ch_id msgs ls \<equiv> channel_messages  ch_id r_que_aux ls - (channel_messages ch_id msgs [0..< (length ls)])"
-
+definition channel_received_messages :: "channel_id \<Rightarrow>(nat => channel_id \<Rightarrow> Message multiset) 
+                                      \<Rightarrow> locals list \<Rightarrow> Message multiset" where
+"channel_received_messages ch_id msgs ls \<equiv> channel_messages  ch_id r_que_aux ls - 
+                                            (channel_messages ch_id msgs [0..< (length ls)])"
 
 definition ch_spec
 where

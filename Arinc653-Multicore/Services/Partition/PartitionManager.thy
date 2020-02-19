@@ -180,7 +180,7 @@ lemma Guar_Rely_Send_ReceiveQ:
    apply (fastforce intro: Guar_Rely_Send_ReceiveQ1)
   by (fastforce intro: h1)
 
-definition get_partition_status::"nat \<Rightarrow> (vars_part,(Evnt\<times>nat),Faults,Events) com" where
+definition get_partition_status::"nat \<Rightarrow> ('a vars_part_scheme,(Evnt\<times>nat),Faults,Events) com" where
   "get_partition_status i \<equiv>
     let p_cur = the o partition_conf conf o current i o schedule in
    \<acute>locals :==\<^sub>E\<^sub>V \<acute>locals[i:=(\<acute>locals!i)
@@ -200,7 +200,7 @@ lemma exist_ret:
             ps_restart = part_restart (the ((partitions_' s) (current i (schedule (locals_' s !i)))))\<rparr> "
   by blast     
 
-definition set_partition_mode::"nat \<Rightarrow> (vars_part,(Evnt\<times>nat),Faults,Events) com" where
+definition set_partition_mode::"nat \<Rightarrow> ('a vars_part_scheme,(Evnt\<times>nat),Faults,Events) com" where
   "set_partition_mode i \<equiv> 
  (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (part_get_mutex \<acute>partitions (i_partition (\<acute>locals!i)) = 0)
      (\<acute>partitions :==\<^sub>s part_set_mutex \<acute>partitions  (i_partition (\<acute>locals!i)) (i+1))) ;;
@@ -215,7 +215,7 @@ definition set_partition_mode::"nat \<Rightarrow> (vars_part,(Evnt\<times>nat),F
     FI);;\<^sub>s 
     (\<acute>partitions :==\<^sub>s part_set_mutex \<acute>partitions   (i_partition (\<acute>locals!i)) 0))) "
 
-definition set_partition_mode_system::"nat \<Rightarrow> (vars_part,(Evnt\<times>nat),Faults,Events) com" where
+definition set_partition_mode_system::"nat \<Rightarrow> ('a vars_part_scheme,(Evnt\<times>nat),Faults,Events) com" where
   "set_partition_mode_system i \<equiv> 
 let p_cur = the o partition_conf conf o current i o schedule in
  IF part_exists \<acute>partitions (i_partition (\<acute>locals!i)) \<and> 
@@ -226,13 +226,13 @@ let p_cur = the o partition_conf conf o current i o schedule in
    \<acute>locals :==\<^sub>E\<^sub>V \<acute>locals[i:=(\<acute>locals!i)\<lparr>ret_n := 0 \<rparr>]       
  FI"
  
-primrec events::"Evnt \<Rightarrow> nat \<Rightarrow> (vars_part,(Evnt\<times>nat),Faults,Events) com" where 
+primrec events::"Evnt \<Rightarrow> nat \<Rightarrow> ('a vars_part_scheme,(Evnt\<times>nat),Faults,Events) com" where 
   "events Get_Partition_Status m = (get_partition_status m)"
 | "events Set_Partition_Mode m = (set_partition_mode_system m)"
 
 subsection {* mapping from parameterized event to list *}
 
-definition execute_service :: "nat \<Rightarrow> (vars_part,(Evnt\<times>nat),Faults,Events) com" where
+definition execute_service :: "nat \<Rightarrow> ('a vars_part_scheme,(Evnt\<times>nat),Faults,Events) com" where
   "execute_service i \<equiv> 
   IF evnt ((\<acute>locals)!i) = Get_Partition_Status  THEN    
      Call (Get_Partition_Status,i)
@@ -843,9 +843,9 @@ lemma set_mutex_guarantee:
      " evnt (l ! i) = Set_Partition_Mode \<Longrightarrow>       
        part_get_mutex p (i_partition (l ! i)) = 0 \<Longrightarrow> 
        part_exists p (i_partition (l ! i)) \<Longrightarrow>       
-       (Normal \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = p\<rparr>,
+       (Normal \<lparr>locals_' = l, timer_' = t, partitions_' = p\<rparr>,
         Normal
-         \<lparr>locals_' = l, timer_' = t, hmlogs_' = h,
+         \<lparr>locals_' = l, timer_' = t, 
             partitions_' = part_set_mutex p (i_partition (l ! i)) (Suc i)\<rparr>)
        \<in> Guarantee_part i"
   unfolding Guarantee_part_def Guarantee_part_set_mode_def part_set_mutex_def part_get_mutex_def
@@ -853,13 +853,13 @@ lemma set_mutex_guarantee:
   by auto
   
 lemma set_v_guarantee:" i < Sys_Config.procs conf \<Longrightarrow>
-       part_state_conf \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = p\<rparr> \<Longrightarrow>
+       part_state_conf \<lparr>locals_' = l, timer_' = t,  partitions_' = p\<rparr> \<Longrightarrow>
        evnt (l ! i) = Set_Partition_Mode \<Longrightarrow> 
        part_exists p (i_partition (l ! i)) \<Longrightarrow>         
        part_get_mutex p (i_partition (l ! i)) = Suc i \<Longrightarrow>
-        (Normal \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = p\<rparr>,
+        (Normal \<lparr>locals_' = l, timer_' = t, partitions_' = p\<rparr>,
          Normal
-          \<lparr>locals_' = l[i := (l ! i)\<lparr>ret_n := 0\<rparr>], timer_' = t, hmlogs_' = h,
+          \<lparr>locals_' = l[i := (l ! i)\<lparr>ret_n := 0\<rparr>], timer_' = t, 
              partitions_' =
                part_set_mutex p (i_partition (l[i := (l ! i)\<lparr>ret_n := 0\<rparr>] ! i)) 0\<rparr>)
         \<in> Guarantee_part i 
@@ -869,16 +869,16 @@ unfolding Guarantee_part_def Guarantee_part_set_mode_def part_set_mutex_def part
   by auto
 
 lemma set_v_guarantee':"i < Sys_Config.procs conf \<Longrightarrow>
-         part_state_conf \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = p\<rparr> \<Longrightarrow>
+         part_state_conf \<lparr>locals_' = l, timer_' = t, partitions_' = p\<rparr> \<Longrightarrow>
          evnt (l ! i) = Set_Partition_Mode \<Longrightarrow>         
          part_exists p (i_partition (l ! i)) \<Longrightarrow>
          i_partition (l ! i) = current i (schedule (l ! i)) \<or>
          part_type (the (partition_conf conf (current i (schedule (l ! i))))) = SYSTEM_PARTITION \<Longrightarrow>
          part_get_mutex p (i_partition (l ! i)) = Suc i \<Longrightarrow>
          part_mode (the (p (i_partition (l ! i)))) = COLD_START \<longrightarrow> in_p_mode (l ! i) \<noteq> WARM_START \<Longrightarrow>
-         (Normal \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = p\<rparr>,
+         (Normal \<lparr>locals_' = l, timer_' = t, partitions_' = p\<rparr>,
           Normal
-           \<lparr>locals_' = l[i := (l ! i)\<lparr>ret_n := Suc 0\<rparr>], timer_' = t, hmlogs_' = h,
+           \<lparr>locals_' = l[i := (l ! i)\<lparr>ret_n := Suc 0\<rparr>], timer_' = t, 
               partitions_' =
                 part_set_mutex
                  (part_set_restart (part_set_mode p (i_partition (l ! i)) (in_p_mode (l ! i)))
@@ -890,16 +890,16 @@ unfolding Guarantee_part_def Guarantee_part_set_mode_def part_set_mutex_def part
   by auto
 
 lemma set_mutex_part_state_conf:"i < Sys_Config.procs conf \<Longrightarrow>
-       part_state_conf \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = p\<rparr> \<Longrightarrow>       
+       part_state_conf \<lparr>locals_' = l, timer_' = t, partitions_' = p\<rparr> \<Longrightarrow>       
        part_exists p (i_partition (l ! i)) \<Longrightarrow>
        part_state_conf
-        \<lparr>locals_' = l, timer_' = t, hmlogs_' = h,
+        \<lparr>locals_' = l, timer_' = t, 
            partitions_' = part_set_mutex p (i_partition (l ! i)) (Suc i)\<rparr>"
   unfolding part_state_conf_def part_set_mutex_def part_get_mutex_def part_exists_def
   by auto
 
 lemma exec:"\<And>locals timer hmlogs partitions.
-       \<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_' = locals, timer_' = timer, hmlogs_' = hmlogs, partitions_' = partitions\<rparr>;
+       \<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_' = locals, timer_' = timer,  partitions_' = partitions\<rparr>;
         part_exists partitions (i_partition (locals ! i)); evnt (locals ! i) = Set_Partition_Mode;
         part_mode (the (partitions (i_partition (locals ! i)))) = COLD_START \<or>
         (\<exists>j<Sys_Config.procs conf.
@@ -915,10 +915,10 @@ lemma exec:"\<And>locals timer hmlogs partitions.
         part_exists partitions (i_partition (locals ! i));
         i_partition (locals ! i) = current i (schedule (locals ! i)) \<or> part_type (the (partition_conf conf (current i (schedule (locals ! i))))) = SYSTEM_PARTITION;
         part_get_mutex partitions (i_partition (locals ! i)) = 0\<rbrakk>
-       \<Longrightarrow> (Normal \<lparr>locals_' = locals, timer_' = timer, hmlogs_' = hmlogs, partitions_' = partitions\<rparr>,
-            Normal \<lparr>locals_' = locals, timer_' = timer, hmlogs_' = hmlogs, partitions_' = part_set_mutex partitions (i_partition (locals ! i)) (Suc i)\<rparr>)
+       \<Longrightarrow> (Normal \<lparr>locals_' = locals, timer_' = timer,  partitions_' = partitions\<rparr>,
+            Normal \<lparr>locals_' = locals, timer_' = timer, partitions_' = part_set_mutex partitions (i_partition (locals ! i)) (Suc i)\<rparr>)
            \<in> Guarantee_part i \<and>
-           part_state_conf \<lparr>locals_' = locals, timer_' = timer, hmlogs_' = hmlogs, partitions_' = part_set_mutex partitions (i_partition (locals ! i)) (Suc i)\<rparr> \<and>
+           part_state_conf \<lparr>locals_' = locals, timer_' = timer, partitions_' = part_set_mutex partitions (i_partition (locals ! i)) (Suc i)\<rparr> \<and>
            part_exists (part_set_mutex partitions (i_partition (locals ! i)) (Suc i)) (i_partition (locals ! i)) \<and>
            evnt (locals ! i) = Set_Partition_Mode \<and>
            i_partition (locals ! i) = i_partition (locals ! i) \<and>
@@ -938,11 +938,10 @@ lemma exec:"\<And>locals timer hmlogs partitions.
            part_get_mutex (part_set_mutex partitions (i_partition (locals ! i)) (Suc i)) (i_partition (locals ! i)) = Suc i"
 using set_mutex_guarantee set_mutex_part_state_conf   
  apply auto
-   apply (fastforce intro: set_mutex_guarantee)
   unfolding part_exists_def part_set_mutex_def part_get_mutex_def  apply auto      
   by (metis option.sel)+ 
 
-lemma exec1:"\<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = p\<rparr>; 
+lemma exec1:"\<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_' = l, timer_' = t,  partitions_' = p\<rparr>; 
         part_exists p (i_partition (l ! i));
         evnt (l ! i) = Set_Partition_Mode;
         part_mode (the (p (i_partition (l ! i)))) = COLD_START \<or>
@@ -960,9 +959,9 @@ lemma exec1:"\<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_
         i_partition (l ! i) = current i (schedule (l ! i)) \<or> part_type (the (partition_conf conf (current i (schedule (l ! i))))) = SYSTEM_PARTITION;
         part_get_mutex p (i_partition (l ! i)) = Suc i\<rbrakk>
        \<Longrightarrow> (part_mode (the (p (i_partition (l ! i)))) = COLD_START \<and> in_p_mode (l ! i) = WARM_START \<longrightarrow>
-            (Normal \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = p\<rparr>,
+            (Normal \<lparr>locals_' = l, timer_' = t,  partitions_' = p\<rparr>,
              Normal
-              \<lparr>locals_' = l[i := (l ! i)\<lparr>ret_n := 0\<rparr>], timer_' = t, hmlogs_' = h,
+              \<lparr>locals_' = l[i := (l ! i)\<lparr>ret_n := 0\<rparr>], timer_' = t, 
                  partitions_' = part_set_mutex p (i_partition (l[i := (l ! i)\<lparr>ret_n := 0\<rparr>] ! i)) 0\<rparr>)
             \<in> Guarantee_part i \<and>
             part_exists (part_set_mutex p (i_partition (l[i := (l ! i)\<lparr>ret_n := 0\<rparr>] ! i)) 0) (i_partition (l ! i)) \<and>
@@ -976,9 +975,9 @@ lemma exec1:"\<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_
                  part_mode (the (part_set_mutex p (i_partition (l[i := (l ! i)\<lparr>ret_n := 0\<rparr>] ! i)) 0 (i_partition (l ! i)))) =
                  in_p_mode (l[i := (l ! i)\<lparr>ret_n := 0\<rparr>] ! j)))) \<and>
            (\<not> (part_mode (the (p (i_partition (l ! i)))) = COLD_START \<and> in_p_mode (l ! i) = WARM_START) \<longrightarrow>
-            (Normal \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = p\<rparr>,
+            (Normal \<lparr>locals_' = l, timer_' = t,  partitions_' = p\<rparr>,
              Normal
-              \<lparr>locals_' = l[i := (l ! i)\<lparr>ret_n := Suc 0\<rparr>], timer_' = t, hmlogs_' = h,
+              \<lparr>locals_' = l[i := (l ! i)\<lparr>ret_n := Suc 0\<rparr>], timer_' = t, 
                  partitions_' =
                    part_set_mutex (part_set_restart (part_set_mode p (i_partition (l ! i)) (in_p_mode (l ! i))) (i_partition (l ! i)) (in_r_mode (l ! i)))
                     (i_partition (l[i := (l ! i)\<lparr>ret_n := Suc 0\<rparr>] ! i)) 0\<rparr>)
@@ -1140,7 +1139,7 @@ lemma set_partition_mode_exists_cold_warm':
   using b by auto
 
 lemma exec_ivalid:"i < Sys_Config.procs conf \<Longrightarrow>
-       part_state_conf \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = p\<rparr> \<Longrightarrow>
+       part_state_conf \<lparr>locals_' = l, timer_' = t,  partitions_' = p\<rparr> \<Longrightarrow>
        evnt (l ! i) = Set_Partition_Mode \<Longrightarrow>
        part_mode (the (p (i_partition (l ! i)))) = COLD_START \<or>
        (\<exists>j<Sys_Config.procs conf.
@@ -1154,13 +1153,13 @@ lemma exec_ivalid:"i < Sys_Config.procs conf \<Longrightarrow>
        i_partition (l ! i) = current i (schedule (l ! i)) \<or>
        part_type (the (partition_conf conf (current i (schedule (l ! i))))) = SYSTEM_PARTITION \<Longrightarrow>
        part_get_mutex p (i_partition (l ! i)) = 0 \<Longrightarrow>
-       (Normal \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = p\<rparr>,
+       (Normal \<lparr>locals_' = l, timer_' = t,  partitions_' = p\<rparr>,
         Normal
-         \<lparr>locals_' = l, timer_' = t, hmlogs_' = h,
+         \<lparr>locals_' = l, timer_' = t, 
             partitions_' = part_set_mutex p (i_partition (l ! i)) (Suc i)\<rparr>)
        \<in> Guarantee_part i \<and>
        part_state_conf
-        \<lparr>locals_' = l, timer_' = t, hmlogs_' = h,
+        \<lparr>locals_' = l, timer_' = t, 
            partitions_' = part_set_mutex p (i_partition (l ! i)) (Suc i)\<rparr> \<and>
        part_exists (part_set_mutex p (i_partition (l ! i)) (Suc i)) (i_partition (l ! i)) \<and>
        (part_mode
@@ -1194,16 +1193,16 @@ apply (rule conjI)
  part_exists_def current_def part_state_conf_def apply simp by simp
   
 lemma set_v_guarantee_i_valid:"i < Sys_Config.procs conf \<Longrightarrow>
-    part_state_conf \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = p\<rparr> \<Longrightarrow>
+    part_state_conf \<lparr>locals_' = l, timer_' = t,  partitions_' = p\<rparr> \<Longrightarrow>
     evnt (l ! i) = Set_Partition_Mode \<Longrightarrow>    
     in_p_mode (l ! i) \<noteq> WARM_START \<Longrightarrow>
     part_exists p (i_partition (l ! i)) \<Longrightarrow>
     i_partition (l ! i) = current i (schedule (l ! i)) \<or>
     part_type (the (partition_conf conf (current i (schedule (l ! i))))) = SYSTEM_PARTITION \<Longrightarrow>
     part_get_mutex p (i_partition (l ! i)) = Suc i \<Longrightarrow>
-    (Normal \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = p\<rparr>,
+    (Normal \<lparr>locals_' = l, timer_' = t,  partitions_' = p\<rparr>,
      Normal
-      \<lparr>locals_' = l[i := (l ! i)\<lparr>ret_n := Suc 0\<rparr>], timer_' = t, hmlogs_' = h,
+      \<lparr>locals_' = l[i := (l ! i)\<lparr>ret_n := Suc 0\<rparr>], timer_' = t, 
          partitions_' =
            part_set_mutex
             (part_set_restart (part_set_mode p (i_partition (l ! i)) (in_p_mode (l ! i))) (i_partition (l ! i))
@@ -1213,8 +1212,8 @@ lemma set_v_guarantee_i_valid:"i < Sys_Config.procs conf \<Longrightarrow>
 unfolding Guarantee_part_def Guarantee_part_set_mode_def part_set_mutex_def part_get_mutex_def
  part_exists_def current_def part_state_conf_def part_set_restart_def part_set_mode_def by auto
 
-lemma exec1_ivalid:"\<And>locals timer hmlogs partitions.
-       \<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_' = locals, timer_' = timer, hmlogs_' = hmlogs, partitions_' = partitions\<rparr>;
+lemma exec1_ivalid:"\<And>locals timer  partitions.
+       \<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_' = locals, timer_' = timer,  partitions_' = partitions\<rparr>;
         part_mode (the (partitions (i_partition (locals ! i)))) = COLD_START \<or>
         (\<exists>j<Sys_Config.procs conf.
             evnt (locals ! j) = Set_Partition_Mode \<and>
@@ -1224,9 +1223,9 @@ lemma exec1_ivalid:"\<And>locals timer hmlogs partitions.
         evnt (locals ! i) = Set_Partition_Mode; in_p_mode (locals ! i) \<noteq> WARM_START; part_exists partitions (i_partition (locals ! i));
         i_partition (locals ! i) = current i (schedule (locals ! i)) \<or> part_type (the (partition_conf conf (current i (schedule (locals ! i))))) = SYSTEM_PARTITION;
         part_get_mutex partitions (i_partition (locals ! i)) = Suc i\<rbrakk>
-       \<Longrightarrow> (Normal \<lparr>locals_' = locals, timer_' = timer, hmlogs_' = hmlogs, partitions_' = partitions\<rparr>,
+       \<Longrightarrow> (Normal \<lparr>locals_' = locals, timer_' = timer,  partitions_' = partitions\<rparr>,
             Normal
-             \<lparr>locals_' = locals[i := (locals ! i)\<lparr>ret_n := Suc 0\<rparr>], timer_' = timer, hmlogs_' = hmlogs,
+             \<lparr>locals_' = locals[i := (locals ! i)\<lparr>ret_n := Suc 0\<rparr>], timer_' = timer, 
                 partitions_' =
                   part_set_mutex (part_set_restart (part_set_mode partitions (i_partition (locals ! i)) (in_p_mode (locals ! i))) (i_partition (locals ! i)) (in_r_mode (locals ! i)))
                    (i_partition (locals[i := (locals ! i)\<lparr>ret_n := Suc 0\<rparr>] ! i)) 0\<rparr>)
@@ -1364,7 +1363,7 @@ lemma False_sat:"\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> C sat [{}, R, 
   by (metis Collect_mem_eq empty_Collect_eq lrghoare.Conseq)
 
 lemma set_mutex_ivalid_not_cold_set_mutex_guarantee:"
-  \<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = p\<rparr>; 
+  \<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_' = l, timer_' = t,  partitions_' = p\<rparr>; 
     evnt (l ! i) = Set_Partition_Mode;
     part_mode (the (p (i_partition (l ! i)))) = COLD_START \<longrightarrow>
     (\<exists>j<Sys_Config.procs conf.
@@ -1375,15 +1374,15 @@ lemma set_mutex_ivalid_not_cold_set_mutex_guarantee:"
     part_exists p (i_partition (l ! i));
     i_partition (l ! i) = current i (schedule (l ! i)) \<or> part_type (the (partition_conf conf (current i (schedule (l ! i))))) = SYSTEM_PARTITION;
     part_get_mutex p (i_partition (l ! i)) = 0\<rbrakk>
-   \<Longrightarrow> (Normal \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = p\<rparr>,
-        Normal \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = part_set_mutex p (i_partition (l ! i)) (Suc i)\<rparr>)
+   \<Longrightarrow> (Normal \<lparr>locals_' = l, timer_' = t,  partitions_' = p\<rparr>,
+        Normal \<lparr>locals_' = l, timer_' = t,  partitions_' = part_set_mutex p (i_partition (l ! i)) (Suc i)\<rparr>)
        \<in> Guarantee_part i"
   unfolding Guarantee_part_def Guarantee_part_set_mode_def part_set_mutex_def part_get_mutex_def
  part_exists_def current_def
   by auto 
 
 lemma set_mutex_ivalid_not_cold:"
-  \<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = p\<rparr>; 
+  \<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_' = l, timer_' = t,  partitions_' = p\<rparr>; 
     evnt (l ! i) = Set_Partition_Mode;
     part_mode (the (p (i_partition (l ! i)))) = COLD_START \<longrightarrow>
     (\<exists>j<Sys_Config.procs conf.
@@ -1394,10 +1393,10 @@ lemma set_mutex_ivalid_not_cold:"
     part_exists p (i_partition (l ! i));
     i_partition (l ! i) = current i (schedule (l ! i)) \<or> part_type (the (partition_conf conf (current i (schedule (l ! i))))) = SYSTEM_PARTITION;
     part_get_mutex p (i_partition (l ! i)) = 0\<rbrakk>
-   \<Longrightarrow> (Normal \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = p\<rparr>,
-        Normal \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = part_set_mutex p (i_partition (l ! i)) (Suc i)\<rparr>)
+   \<Longrightarrow> (Normal \<lparr>locals_' = l, timer_' = t,  partitions_' = p\<rparr>,
+        Normal \<lparr>locals_' = l, timer_' = t,  partitions_' = part_set_mutex p (i_partition (l ! i)) (Suc i)\<rparr>)
        \<in> Guarantee_part i \<and>
-       part_state_conf \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = part_set_mutex p (i_partition (l ! i)) (Suc i)\<rparr> \<and>
+       part_state_conf \<lparr>locals_' = l, timer_' = t,  partitions_' = part_set_mutex p (i_partition (l ! i)) (Suc i)\<rparr> \<and>
        (part_mode (the (part_set_mutex p (i_partition (l ! i)) (Suc i) (i_partition (l ! i)))) = COLD_START \<longrightarrow>
         (\<exists>j<Sys_Config.procs conf.
             evnt (l ! j) = Set_Partition_Mode \<and>
@@ -1412,7 +1411,7 @@ apply (rule conjI) unfolding Guarantee_part_def Guarantee_part_set_mode_def part
 
 (*lemma set_mutex_ivalid_not_cold':
   "i < Sys_Config.procs conf \<Longrightarrow>
-     part_state_conf \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = p\<rparr> \<Longrightarrow>
+     part_state_conf \<lparr>locals_' = l, timer_' = t,  partitions_' = p\<rparr> \<Longrightarrow>
      part_mode (the (p (i_partition (l ! i)))) = COLD_START \<longrightarrow>
      (\<exists>j<Sys_Config.procs conf.
          evnt (l ! j) = Set_Partition_Mode \<and>
@@ -1425,10 +1424,10 @@ apply (rule conjI) unfolding Guarantee_part_def Guarantee_part_set_mode_def part
      i_partition (l ! i) = current i (schedule (l ! i)) \<or>
      part_type (the (partition_conf conf (current i (schedule (l ! i))))) = SYSTEM_PARTITION \<Longrightarrow>
      part_get_mutex p (i_partition (l ! i)) = 0 \<Longrightarrow>
-     (Normal \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = p\<rparr>,
-      Normal \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = part_set_mutex p (i_partition (l ! i)) (Suc i)\<rparr>)
+     (Normal \<lparr>locals_' = l, timer_' = t,  partitions_' = p\<rparr>,
+      Normal \<lparr>locals_' = l, timer_' = t,  partitions_' = part_set_mutex p (i_partition (l ! i)) (Suc i)\<rparr>)
      \<in> Guarantee_part i \<and>
-     part_state_conf \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = part_set_mutex p (i_partition (l ! i)) (Suc i)\<rparr> \<and>
+     part_state_conf \<lparr>locals_' = l, timer_' = t,  partitions_' = part_set_mutex p (i_partition (l ! i)) (Suc i)\<rparr> \<and>
      (part_mode (the (part_set_mutex p (i_partition (l ! i)) (Suc i) (i_partition (l ! i)))) = COLD_START \<longrightarrow>
       (\<exists>j<Sys_Config.procs conf.
           evnt (l ! j) = Set_Partition_Mode \<and>
@@ -1443,7 +1442,7 @@ apply (rule conjI) unfolding Guarantee_part_def Guarantee_part_set_mode_def part
   unfolding part_exists_def part_set_mutex_def part_get_mutex_def current_def by blast *)
 
 lemma set_v_guarantee_i_valid_not_cold:"\<And>locals timer hmlogs partitions more.
-       \<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_' = locals, timer_' = timer, hmlogs_' = hmlogs, partitions_' = partitions, \<dots> = more\<rparr>; evnt (locals ! i) = Set_Partition_Mode;
+       \<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_' = locals, timer_' = timer,  partitions_' = partitions, \<dots> = more\<rparr>; evnt (locals ! i) = Set_Partition_Mode;
         part_mode (the (partitions (i_partition (locals ! i)))) = COLD_START \<longrightarrow>
         (\<exists>j<Sys_Config.procs conf.
             evnt (locals ! j) = Set_Partition_Mode \<and>
@@ -1453,9 +1452,9 @@ lemma set_v_guarantee_i_valid_not_cold:"\<And>locals timer hmlogs partitions mor
         part_exists partitions (i_partition (locals ! i));
         i_partition (locals ! i) = current i (schedule (locals ! i)) \<or> part_type (the (partition_conf conf (current i (schedule (locals ! i))))) = SYSTEM_PARTITION;
         part_get_mutex partitions (i_partition (locals ! i)) = Suc i; part_mode (the (partitions (i_partition (locals ! i)))) = COLD_START \<longrightarrow> in_p_mode (locals ! i) \<noteq> WARM_START\<rbrakk>
-       \<Longrightarrow> (Normal \<lparr>locals_' = locals, timer_' = timer, hmlogs_' = hmlogs, partitions_' = partitions, \<dots> = more\<rparr>,
+       \<Longrightarrow> (Normal \<lparr>locals_' = locals, timer_' = timer,  partitions_' = partitions, \<dots> = more\<rparr>,
             Normal
-             \<lparr>locals_' = locals[i := (locals ! i)\<lparr>ret_n := Suc 0\<rparr>], timer_' = timer, hmlogs_' = hmlogs,
+             \<lparr>locals_' = locals[i := (locals ! i)\<lparr>ret_n := Suc 0\<rparr>], timer_' = timer, 
                 partitions_' =
                   part_set_mutex (part_set_restart (part_set_mode partitions (i_partition (locals ! i)) (in_p_mode (locals ! i))) (i_partition (locals ! i)) (in_r_mode (locals ! i)))
                    (i_partition (locals[i := (locals ! i)\<lparr>ret_n := Suc 0\<rparr>] ! i)) 0,
@@ -1465,7 +1464,7 @@ unfolding Guarantee_part_def Guarantee_part_set_mode_def part_set_mutex_def part
  part_exists_def current_def part_state_conf_def part_set_restart_def part_set_mode_def by auto
 
  lemma ret_n_satisfy_post_cond_cold_start:"\<And>locals timer hmlogs partitions more j.
-       \<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_' = locals, timer_' = timer, hmlogs_' = hmlogs, partitions_' = partitions, \<dots> = more\<rparr>; evnt (locals ! i) = Set_Partition_Mode;
+       \<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_' = locals, timer_' = timer,  partitions_' = partitions, \<dots> = more\<rparr>; evnt (locals ! i) = Set_Partition_Mode;
         part_exists partitions (i_partition (locals ! j));
         i_partition (locals ! j) = current i (schedule (locals ! i)) \<or> part_type (the (partition_conf conf (current i (schedule (locals ! i))))) = SYSTEM_PARTITION;
         part_get_mutex partitions (i_partition (locals ! j)) = Suc i; part_mode (the (partitions (i_partition (locals ! j)))) = COLD_START; in_p_mode (locals ! i) = WARM_START;
@@ -1484,16 +1483,16 @@ apply (auto simp add: part_exists_def part_set_mutex_def part_state_conf_def par
 by (metis (no_types, lifting) nth_list_update_neq partition_mode_type.simps(8)) +
 
 lemma set_v_guarantee'':"\<And>locals timer hmlogs partitions more j.
-       \<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_' = locals, timer_' = timer, hmlogs_' = hmlogs, partitions_' = partitions, \<dots> = more\<rparr>; evnt (locals ! i) = Set_Partition_Mode;
+       \<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_' = locals, timer_' = timer,  partitions_' = partitions, \<dots> = more\<rparr>; evnt (locals ! i) = Set_Partition_Mode;
         part_exists partitions (i_partition (locals ! i));
         i_partition (locals ! i) = current i (schedule (locals ! i)) \<or> part_type (the (partition_conf conf (current i (schedule (locals ! i))))) = SYSTEM_PARTITION;
         part_get_mutex partitions (i_partition (locals ! i)) = Suc i; part_mode (the (partitions (i_partition (locals ! i)))) = COLD_START; in_p_mode (locals ! i) = WARM_START;
         j < Sys_Config.procs conf; evnt (locals ! j) = Set_Partition_Mode; i_partition (locals ! i) = i_partition (locals ! j);
         i_partition (locals ! j) = current j (schedule (locals ! j)) \<or> part_type (the (partition_conf conf (current j (schedule (locals ! j))))) = SYSTEM_PARTITION;
         COLD_START = in_p_mode (locals ! j)\<rbrakk>
-       \<Longrightarrow> (Normal \<lparr>locals_' = locals, timer_' = timer, hmlogs_' = hmlogs, partitions_' = partitions, \<dots> = more\<rparr>,
+       \<Longrightarrow> (Normal \<lparr>locals_' = locals, timer_' = timer,  partitions_' = partitions, \<dots> = more\<rparr>,
             Normal
-             \<lparr>locals_' = locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>], timer_' = timer, hmlogs_' = hmlogs,
+             \<lparr>locals_' = locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>], timer_' = timer, 
                 partitions_' = part_set_mutex partitions (i_partition (locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>] ! i)) 0, \<dots> = more\<rparr>)
            \<in> Guarantee_part i" 
 unfolding Guarantee_part_def Guarantee_part_set_mode_def part_set_mutex_def part_get_mutex_def
@@ -1501,7 +1500,7 @@ unfolding Guarantee_part_def Guarantee_part_set_mode_def part_set_mutex_def part
   by auto
 
 lemma atomic_body_ivalid_not_cold:"\<And>locals timer hmlogs partitions more.
-       \<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_' = locals, timer_' = timer, hmlogs_' = hmlogs, partitions_' = partitions, \<dots> = more\<rparr>; evnt (locals ! i) = Set_Partition_Mode;
+       \<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_' = locals, timer_' = timer,  partitions_' = partitions, \<dots> = more\<rparr>; evnt (locals ! i) = Set_Partition_Mode;
         part_mode (the (partitions (i_partition (locals ! i)))) = COLD_START \<longrightarrow>
         (\<exists>j<Sys_Config.procs conf.
             evnt (locals ! j) = Set_Partition_Mode \<and>
@@ -1512,9 +1511,9 @@ lemma atomic_body_ivalid_not_cold:"\<And>locals timer hmlogs partitions more.
         i_partition (locals ! i) = current i (schedule (locals ! i)) \<or> part_type (the (partition_conf conf (current i (schedule (locals ! i))))) = SYSTEM_PARTITION;
         part_get_mutex partitions (i_partition (locals ! i)) = Suc i\<rbrakk>
        \<Longrightarrow> (part_mode (the (partitions (i_partition (locals ! i)))) = COLD_START \<and> in_p_mode (locals ! i) = WARM_START \<longrightarrow>
-            (Normal \<lparr>locals_' = locals, timer_' = timer, hmlogs_' = hmlogs, partitions_' = partitions, \<dots> = more\<rparr>,
+            (Normal \<lparr>locals_' = locals, timer_' = timer,  partitions_' = partitions, \<dots> = more\<rparr>,
              Normal
-              \<lparr>locals_' = locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>], timer_' = timer, hmlogs_' = hmlogs,
+              \<lparr>locals_' = locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>], timer_' = timer, 
                  partitions_' = part_set_mutex partitions (i_partition (locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>] ! i)) 0, \<dots> = more\<rparr>)
             \<in> Guarantee_part i \<and>
             part_exists (part_set_mutex partitions (i_partition (locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>] ! i)) 0) (i_partition (locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>] ! i)) \<and>
@@ -1526,9 +1525,9 @@ lemma atomic_body_ivalid_not_cold:"\<And>locals timer hmlogs partitions more.
                 part_mode (the (part_set_mutex partitions (i_partition (locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>] ! i)) 0 (i_partition (locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>] ! j)))) =
                 in_p_mode (locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>] ! j))) \<and>
            (\<not> (part_mode (the (partitions (i_partition (locals ! i)))) = COLD_START \<and> in_p_mode (locals ! i) = WARM_START) \<longrightarrow>
-            (Normal \<lparr>locals_' = locals, timer_' = timer, hmlogs_' = hmlogs, partitions_' = partitions, \<dots> = more\<rparr>,
+            (Normal \<lparr>locals_' = locals, timer_' = timer,  partitions_' = partitions, \<dots> = more\<rparr>,
              Normal
-              \<lparr>locals_' = locals[i := (locals ! i)\<lparr>ret_n := Suc 0\<rparr>], timer_' = timer, hmlogs_' = hmlogs,
+              \<lparr>locals_' = locals[i := (locals ! i)\<lparr>ret_n := Suc 0\<rparr>], timer_' = timer, 
                  partitions_' =
                    part_set_mutex (part_set_restart (part_set_mode partitions (i_partition (locals ! i)) (in_p_mode (locals ! i))) (i_partition (locals ! i)) (in_r_mode (locals ! i)))
                     (i_partition (locals[i := (locals ! i)\<lparr>ret_n := Suc 0\<rparr>] ! i)) 0,
@@ -1700,7 +1699,7 @@ lemma cold_start_comp4:
   by (auto simp add: current_def body)
 
 lemma exec_ivalid_cold1:"i < Sys_Config.procs conf \<Longrightarrow>
-       part_state_conf \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = part\<rparr> \<Longrightarrow>
+       part_state_conf \<lparr>locals_' = l, timer_' = t,  partitions_' = part\<rparr> \<Longrightarrow>
        part_exists part p \<Longrightarrow>
        evnt (l ! i) = Set_Partition_Mode \<Longrightarrow>
        i_partition (l ! i) = p \<longrightarrow>
@@ -1717,13 +1716,13 @@ lemma exec_ivalid_cold1:"i < Sys_Config.procs conf \<Longrightarrow>
        i_partition (l ! i) = current i (schedule (l ! i)) \<or>
        part_type (the (partition_conf conf (current i (schedule (l ! i))))) = SYSTEM_PARTITION \<Longrightarrow>
        part_get_mutex part (i_partition (l ! i)) = 0 \<Longrightarrow>
-       (Normal \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = part\<rparr>,
+       (Normal \<lparr>locals_' = l, timer_' = t,  partitions_' = part\<rparr>,
         Normal
-         \<lparr>locals_' = l, timer_' = t, hmlogs_' = h,
+         \<lparr>locals_' = l, timer_' = t, 
             partitions_' = part_set_mutex part (i_partition (l ! i)) (Suc i)\<rparr>)
        \<in> Guarantee_part i \<and>
        part_state_conf
-        \<lparr>locals_' = l, timer_' = t, hmlogs_' = h,
+        \<lparr>locals_' = l, timer_' = t, 
            partitions_' = part_set_mutex part (i_partition (l ! i)) (Suc i)\<rparr> \<and>
        part_exists (part_set_mutex part (i_partition (l ! i)) (Suc i)) p \<and>
        part_exists (part_set_mutex part (i_partition (l ! i)) (Suc i))
@@ -1735,7 +1734,7 @@ lemma exec_ivalid_cold1:"i < Sys_Config.procs conf \<Longrightarrow>
   unfolding part_exists_def part_set_mutex_def part_get_mutex_def  by auto 
 
 lemma exec_nop:" \<And>locals timer hmlogs partitions.
-       \<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_' = locals, timer_' = timer, hmlogs_' = hmlogs, partitions_' = partitions\<rparr>; part_exists partitions p;
+       \<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_' = locals, timer_' = timer,  partitions_' = partitions\<rparr>; part_exists partitions p;
         evnt (locals ! i) = Set_Partition_Mode; i_partition (locals ! i) = p \<longrightarrow> in_p_mode (locals ! i) = WARM_START;
         \<exists>j<Sys_Config.procs conf.
            evnt (locals ! j) = Set_Partition_Mode \<and>
@@ -1746,9 +1745,9 @@ lemma exec_nop:" \<And>locals timer hmlogs partitions.
         i_partition (locals ! i) = current i (schedule (locals ! i)) \<or> part_type (the (partition_conf conf (current i (schedule (locals ! i))))) = SYSTEM_PARTITION;
         part_get_mutex partitions (i_partition (locals ! i)) = Suc i\<rbrakk>
        \<Longrightarrow> (part_mode (the (partitions (i_partition (locals ! i)))) = COLD_START \<and> in_p_mode (locals ! i) = WARM_START \<longrightarrow>
-            (Normal \<lparr>locals_' = locals, timer_' = timer, hmlogs_' = hmlogs, partitions_' = partitions\<rparr>,
+            (Normal \<lparr>locals_' = locals, timer_' = timer,  partitions_' = partitions\<rparr>,
              Normal
-              \<lparr>locals_' = locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>], timer_' = timer, hmlogs_' = hmlogs,
+              \<lparr>locals_' = locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>], timer_' = timer, 
                  partitions_' = part_set_mutex partitions (i_partition (locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>] ! i)) 0\<rparr>)
             \<in> Guarantee_part i \<and>
             part_exists (part_set_mutex partitions (i_partition (locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>] ! i)) 0) p \<and>
@@ -1764,9 +1763,9 @@ lemma exec_nop:" \<And>locals timer hmlogs partitions.
              part_type (the (partition_conf conf (current i (schedule (locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>] ! i))))) \<noteq> SYSTEM_PARTITION \<or>
              in_p_mode (locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>] ! i) = WARM_START)) \<and>
            ((part_mode (the (partitions (i_partition (locals ! i)))) = COLD_START \<longrightarrow> in_p_mode (locals ! i) \<noteq> WARM_START) \<longrightarrow>
-            (Normal \<lparr>locals_' = locals, timer_' = timer, hmlogs_' = hmlogs, partitions_' = partitions\<rparr>,
+            (Normal \<lparr>locals_' = locals, timer_' = timer,  partitions_' = partitions\<rparr>,
              Normal
-              \<lparr>locals_' = locals[i := (locals ! i)\<lparr>ret_n := Suc 0\<rparr>], timer_' = timer, hmlogs_' = hmlogs,
+              \<lparr>locals_' = locals[i := (locals ! i)\<lparr>ret_n := Suc 0\<rparr>], timer_' = timer, 
                  partitions_' =
                    part_set_mutex (part_set_restart (part_set_mode partitions (i_partition (locals ! i)) (in_p_mode (locals ! i))) (i_partition (locals ! i)) (in_r_mode (locals ! i)))
                     (i_partition (locals[i := (locals ! i)\<lparr>ret_n := Suc 0\<rparr>] ! i)) 0\<rparr>)
@@ -2040,7 +2039,7 @@ apply (subgoal_tac "procs conf>0")
   by (blast intro:conseqPrePost[OF Pre_union[OF conseqPrePost[OF cold_start_comp4] cold_start_comp2]])    
 
 lemma exec_ivalid_not_cold1:"i < Sys_Config.procs conf \<Longrightarrow>
-       part_state_conf \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = part\<rparr> \<Longrightarrow>
+       part_state_conf \<lparr>locals_' = l, timer_' = t,  partitions_' = part\<rparr> \<Longrightarrow>
        part_exists part p \<Longrightarrow>
        evnt (l ! i) = Set_Partition_Mode \<Longrightarrow>
        i_partition (l ! i) = p \<longrightarrow>
@@ -2055,13 +2054,13 @@ lemma exec_ivalid_not_cold1:"i < Sys_Config.procs conf \<Longrightarrow>
        i_partition (l ! i) = current i (schedule (l ! i)) \<or>
        part_type (the (partition_conf conf (current i (schedule (l ! i))))) = SYSTEM_PARTITION \<Longrightarrow>
        part_get_mutex part (i_partition (l ! i)) = 0 \<Longrightarrow>
-       (Normal \<lparr>locals_' = l, timer_' = t, hmlogs_' = h, partitions_' = part\<rparr>,
+       (Normal \<lparr>locals_' = l, timer_' = t,  partitions_' = part\<rparr>,
         Normal
-         \<lparr>locals_' = l, timer_' = t, hmlogs_' = h,
+         \<lparr>locals_' = l, timer_' = t, 
             partitions_' = part_set_mutex part (i_partition (l ! i)) (Suc i)\<rparr>)
        \<in> Guarantee_part i \<and>
        part_state_conf
-        \<lparr>locals_' = l, timer_' = t, hmlogs_' = h,
+        \<lparr>locals_' = l, timer_' = t, 
            partitions_' = part_set_mutex part (i_partition (l ! i)) (Suc i)\<rparr> \<and>
        part_exists (part_set_mutex part (i_partition (l ! i)) (Suc i)) p \<and>
        part_exists (part_set_mutex part (i_partition (l ! i)) (Suc i))
@@ -2073,7 +2072,7 @@ lemma exec_ivalid_not_cold1:"i < Sys_Config.procs conf \<Longrightarrow>
   unfolding part_exists_def part_set_mutex_def part_get_mutex_def  by auto
 
 lemma exec_nop_not_cold1:"\<And>locals timer hmlogs partitions.
-       \<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_' = locals, timer_' = timer, hmlogs_' = hmlogs, partitions_' = partitions\<rparr>; part_exists partitions p;
+       \<lbrakk>i < Sys_Config.procs conf; part_state_conf \<lparr>locals_' = locals, timer_' = timer,  partitions_' = partitions\<rparr>; part_exists partitions p;
         evnt (locals ! i) = Set_Partition_Mode; i_partition (locals ! i) \<noteq> p;
         \<exists>j<Sys_Config.procs conf.
            evnt (locals ! j) = Set_Partition_Mode \<and>
@@ -2083,9 +2082,9 @@ lemma exec_nop_not_cold1:"\<And>locals timer hmlogs partitions.
         i_partition (locals ! i) = current i (schedule (locals ! i)) \<or> part_type (the (partition_conf conf (current i (schedule (locals ! i))))) = SYSTEM_PARTITION;
         part_get_mutex partitions (i_partition (locals ! i)) = Suc i\<rbrakk>
        \<Longrightarrow> (part_mode (the (partitions (i_partition (locals ! i)))) = COLD_START \<and> in_p_mode (locals ! i) = WARM_START \<longrightarrow>
-            (Normal \<lparr>locals_' = locals, timer_' = timer, hmlogs_' = hmlogs, partitions_' = partitions\<rparr>,
+            (Normal \<lparr>locals_' = locals, timer_' = timer,  partitions_' = partitions\<rparr>,
              Normal
-              \<lparr>locals_' = locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>], timer_' = timer, hmlogs_' = hmlogs,
+              \<lparr>locals_' = locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>], timer_' = timer, 
                  partitions_' = part_set_mutex partitions (i_partition (locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>] ! i)) 0\<rparr>)
             \<in> Guarantee_part i \<and>
             part_exists (part_set_mutex partitions (i_partition (locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>] ! i)) 0) p \<and>
@@ -2099,9 +2098,9 @@ lemma exec_nop_not_cold1:"\<And>locals timer hmlogs partitions.
              p \<noteq> current i (schedule (locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>] ! i)) \<and>
              part_type (the (partition_conf conf (current i (schedule (locals[i := (locals ! i)\<lparr>ret_n := 0\<rparr>] ! i))))) \<noteq> SYSTEM_PARTITION)) \<and>
            ((part_mode (the (partitions (i_partition (locals ! i)))) = COLD_START \<longrightarrow> in_p_mode (locals ! i) \<noteq> WARM_START) \<longrightarrow>
-            (Normal \<lparr>locals_' = locals, timer_' = timer, hmlogs_' = hmlogs, partitions_' = partitions\<rparr>,
+            (Normal \<lparr>locals_' = locals, timer_' = timer,  partitions_' = partitions\<rparr>,
              Normal
-              \<lparr>locals_' = locals[i := (locals ! i)\<lparr>ret_n := Suc 0\<rparr>], timer_' = timer, hmlogs_' = hmlogs,
+              \<lparr>locals_' = locals[i := (locals ! i)\<lparr>ret_n := Suc 0\<rparr>], timer_' = timer, 
                  partitions_' =
                    part_set_mutex (part_set_restart (part_set_mode partitions (i_partition (locals ! i)) (in_p_mode (locals ! i))) (i_partition (locals ! i)) (in_r_mode (locals ! i)))
                     (i_partition (locals[i := (locals ! i)\<lparr>ret_n := Suc 0\<rparr>] ! i)) 0\<rparr>)
@@ -2693,7 +2692,7 @@ lemma Part_not_conds:
 "\<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub> 
   (COBEGIN SCHEME [0 \<le> i < procs conf]
   (execute_service i, 
-    Collect part_state_conf \<inter>                  
+    {s. part_state_conf s} \<inter>                  
         \<lbrace>(i_partition (\<acute>locals!i)) = p\<rbrace> \<inter>
       \<lbrace>\<not>(\<exists>j. j < procs conf \<and>  
             (p = i_partition (\<acute>locals!j) \<and> evnt (\<acute>locals ! j) = Set_Partition_Mode \<longrightarrow>
@@ -2712,14 +2711,13 @@ lemma Part_not_conds:
             (p = i_partition (\<acute>locals!j) \<and> evnt (\<acute>locals ! j) = Set_Partition_Mode \<longrightarrow>
              (i_partition (\<acute>locals ! j) = current j (schedule (\<acute>locals ! j)) \<or>
               part_type (the (partition_conf conf (current j (schedule (\<acute>locals ! j))))) = SYSTEM_PARTITION) \<or> 
-             part_exists \<acute>partitions p))\<rbrace> \<inter>
-       \<lbrace>\<acute>partitions p = pa\<rbrace>, 
+             part_exists \<acute>partitions p))\<rbrace> \<inter> \<lbrace>\<acute>partitions p = pa\<rbrace>, 
       Id, {(x,y). \<exists>nx ny. x=Normal nx \<and> y=Normal ny}, 
       \<lbrace> \<acute>partitions p = pa\<rbrace>,UNIV]"
 apply (subgoal_tac "procs conf>0")                  
    apply (rule Parallel)              
         apply (auto simp add:   LocalRG_HoareDef.Pre_def LocalRG_HoareDef.Rely_def 
-                                Com_def Guar_def Post_def Abr_def   ,
+                                Com_def Guar_def Post_def Abr_def,
             (auto simp add: Id_def Rely_part_def Rely_part_set_mode_def )[1])
         apply (simp add: Guar_Rely_Send_ReceiveQ)         
      apply (auto simp add: Guarantee_part_def current_def )[2]

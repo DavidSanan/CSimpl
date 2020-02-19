@@ -57,9 +57,6 @@ let val _ = writeln ("qqqq" ^ @{make_string} (using, ccc)) in
    *) 
 section {* Event Specification *}
 
-  
-  
-
 subsection {* send queuing message param *}
 
 definition send_q_message_i::"nat \<Rightarrow> (vars_commu,(Evnt\<times>nat),Faults,Events) com"
@@ -81,8 +78,7 @@ where
        \<acute>communication :==\<^sub>s (port_set_mutex conf \<acute>communication (pt ((\<acute>locals)!i)) 0))
      ELSE
        (\<acute>communication :==\<^sub>s 
-          port_insert_message conf \<acute>communication
-            (pt (\<acute>locals!i)) (msg (\<acute>locals!i)) 0  ;;\<^sub>s
+          port_insert_message conf \<acute>communication (pt (\<acute>locals!i)) (msg (\<acute>locals!i)) 0  ;;\<^sub>s
        \<acute>locals :==\<^sub>s 
           \<acute>locals[i:=((\<acute>locals!i)
              \<lparr>a_que_aux := set_que_aux conf \<acute>communication (pt ((\<acute>locals)!i)) (a_que_aux (\<acute>locals ! i)) 
@@ -95,10 +91,7 @@ where
    FI                  
 "
 
-
 subsection {* receive queuing message param *}
-
-
 
 (* remove for Case-Study 
 lemma body_receive: "i<n  \<Longrightarrow> \<Gamma> (Receive_Message_Q,i) = Some (receive_q_message_i i)"
@@ -107,9 +100,6 @@ unfolding \<Gamma>_def by auto
 lemma body_clear: "i<n \<Longrightarrow> \<Gamma> (Clear_Message_Q,i) = Some (clear_q_message_i i)"
 unfolding \<Gamma>_def by auto
 *)
-
-
-
 
 subsection {* instructions preserving locals  *}
 

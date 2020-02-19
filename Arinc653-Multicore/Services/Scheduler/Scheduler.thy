@@ -49,7 +49,7 @@ lemma Guar_Imp_Rely_schedule:
   unfolding Guarantee_partition_schedule_def Rely_partition_schedule_def
   apply clarify
   by metis
-
+  
 lemma Guar_Imp_Rely:
   "i < n \<Longrightarrow>
    x < n \<Longrightarrow>
@@ -179,7 +179,7 @@ proof(cases "length (li:: (partition_id \<times> timer \<times> vid) list) > 1")
       using b1 b0 obtain_n by blast
     ultimately have "n = length li - 1" using obtain_n by linarith 
     then have ?thesis using obtain_n True a0 a1 s1
-      by (smt Suc_diff_1 Suc_leI less_SucE less_imp_le_nat less_trans_Suc not_less_eq_eq)
+    by (smt Suc_diff_1 Suc_leI less_SucE less_imp_le_nat less_trans_Suc not_less_eq_eq)
   }
   moreover
   {assume c0: "ti < fst (snd (li ! (length li - 1)))"
