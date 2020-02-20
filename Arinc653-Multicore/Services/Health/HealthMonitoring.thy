@@ -5,7 +5,7 @@ begin
 definition HM_state_conf :: "'a vars_hm_scheme \<Rightarrow> bool" where
   "HM_state_conf s \<equiv> 
     \<forall>i<length (locals_' s). hm_exists conf (hme (i_log((locals_' s)!i))) \<and> 
-      noele(hmlogs_' s) >0 \<and> procs conf = length (locals_' s)"
+       procs conf = length (locals_' s)"
 (*
 
   (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
@@ -25,12 +25,27 @@ definition Guarantee_part_report where
 
   (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
    (syslog_get_mutex (hmlogs_' x1) = i+1 \<and> syslog_get_mutex (hmlogs_' y1) = 0)) \<and>
+  (syslog_get_mutex (hmlogs_' x1) \<noteq> syslog_get_mutex (hmlogs_' y1) \<longrightarrow>
+    (syslog_get_mutex (hmlogs_' x1) = 0 \<or> syslog_get_mutex (hmlogs_' y1) = 0) \<and>
+    (syslog_get_mutex (hmlogs_' x1) = i+1 \<or> syslog_get_mutex (hmlogs_' y1) = i+1)  )  "
+
+(*definition Guarantee_part_report where
+  "Guarantee_part_report i x1 y1 \<equiv>
+  length (locals_' x1) = length (locals_' y1) \<and>
+  evnt ((locals_' x1)!i) = evnt ((locals_' y1)!i) \<and>
+  i_log((locals_' x1)!i) = i_log((locals_' y1)!i) \<and>
+  (\<forall>j. j\<noteq>i \<longrightarrow> ((locals_' x1)!j) = ((locals_' y1)!j)) \<and> 
+  timer_' x1 = timer_' y1 \<and>
+
+  (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
+   (syslog_get_mutex (hmlogs_' x1) = i+1 \<and> syslog_get_mutex (hmlogs_' y1) = 0)   \<and>
+   logs (hmlogs_' y1) = logs (hmlogs_' x1) +  {#i_log (\<acute>locals ! i)#} ) \<and>
 
   (syslog_get_mutex (hmlogs_' x1) \<noteq> syslog_get_mutex (hmlogs_' y1) \<longrightarrow>
     (syslog_get_mutex (hmlogs_' x1) = 0 \<or> syslog_get_mutex (hmlogs_' y1) = 0) \<and>
     (syslog_get_mutex (hmlogs_' x1) = i+1 \<or> syslog_get_mutex (hmlogs_' y1) = i+1)  ) \<and>
 
-  noele (hmlogs_' x1) = noele (hmlogs_' y1)"
+  noele (hmlogs_' x1) = noele (hmlogs_' y1)" *)
 (*
 
   (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
@@ -45,18 +60,15 @@ definition Guarantee_part_get where
 
   (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
    (syslog_get_mutex (hmlogs_' x1) = i+1 \<and> syslog_get_mutex (hmlogs_' y1) = 0)) \<and>
-
   (syslog_get_mutex (hmlogs_' x1) \<noteq> syslog_get_mutex (hmlogs_' y1) \<longrightarrow>
     (syslog_get_mutex (hmlogs_' x1) = 0 \<or> syslog_get_mutex (hmlogs_' y1) = 0) \<and>
-    (syslog_get_mutex (hmlogs_' x1) = i+1 \<or> syslog_get_mutex (hmlogs_' y1) = i+1)  ) \<and>
-
-  noele (hmlogs_' x1) = noele (hmlogs_' y1) 
+    (syslog_get_mutex (hmlogs_' x1) = i+1 \<or> syslog_get_mutex (hmlogs_' y1) = i+1)  ) 
   "
 
 definition Guarantee_part_raise where
   "Guarantee_part_raise i x1 y1 \<equiv> Guarantee_part_get i x1 y1"
 
-definition Rely_part_HM where
+(* definition Rely_part_HM where
   "Rely_part_HM i x1 y1 \<equiv>
   length (locals_' x1) = length (locals_' y1) \<and>
 
@@ -68,7 +80,22 @@ definition Rely_part_HM where
   (syslog_get_mutex (hmlogs_' x1) = i+1 \<longrightarrow>  
     syslog_get_mutex (hmlogs_' x1) = syslog_get_mutex (hmlogs_' y1) \<and>
     logs (hmlogs_' x1) = logs (hmlogs_' y1) )  \<and>
+   (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1)) \<longrightarrow>
+      (\<exists>i. logs (hmlogs_' y1) = logs (hmlogs_' x1) +  {#i_log (locals_' x1! i)#} \<and> 
+        hm_exists conf (hme (i_log (locals_' x1 ! i)))) \<and>
+  timer_' x1 = timer_' y1 
+" *)
 
+definition Rely_part_HM where
+  "Rely_part_HM i x1 y1 \<equiv>
+  length (locals_' x1) = length (locals_' y1) \<and>
+
+  (\<forall>j. evnt ((locals_' x1)!j) = evnt ((locals_' y1)!j) \<and>
+      i_log((locals_' x1)!j) = i_log((locals_' y1)!j) ) \<and>
+ 
+  (syslog_get_mutex (hmlogs_' x1) = i+1 \<longrightarrow>  
+    syslog_get_mutex (hmlogs_' x1) = syslog_get_mutex (hmlogs_' y1) \<and>
+    logs (hmlogs_' x1) = logs (hmlogs_' y1) )  \<and>   
   timer_' x1 = timer_' y1 
 "
 
@@ -173,9 +200,10 @@ definition report_app_message :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<ti
             (\<acute>hmlogs :==\<^sub>s syslog_set_mutex \<acute>hmlogs (i+1)));;
   (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V True (
     IF\<^sub>s hm_exists conf (hme (i_log (\<acute>locals ! i)))
-    THEN IF\<^sub>s size (logs \<acute>hmlogs) < noele \<acute>hmlogs 
+    THEN IF\<^sub>s size (logs \<acute>hmlogs) < noele conf 
          THEN \<acute>hmlogs :==\<^sub>s \<acute>hmlogs\<lparr>logs := logs \<acute>hmlogs + {#i_log (\<acute>locals ! i)#}\<rparr>;;\<^sub>s
-           \<acute>locals ! i :==\<^sub>s (\<acute>locals ! i)\<lparr>a_hmlog_aux := a_hmlog_aux (\<acute>locals ! i) + {#i_log (\<acute>locals ! i)#}, ret_n := 1\<rparr>
+           \<acute>locals ! i :==\<^sub>s (\<acute>locals ! i)\<lparr>a_hmlog_aux := a_hmlog_aux (\<acute>locals ! i) + {#i_log (\<acute>locals ! i)#}, 
+                                          ret_n := 1\<rparr>
          ELSE \<acute>locals ! i :==\<^sub>s (\<acute>locals ! i)\<lparr>ret_n := 0\<rparr> FI
     ELSE \<acute>locals ! i :==\<^sub>s (\<acute>locals ! i)\<lparr>ret_n := 0\<rparr> FI;;\<^sub>s
     \<acute>hmlogs :==\<^sub>s syslog_set_mutex \<acute>hmlogs 0)
@@ -215,7 +243,7 @@ definition raise_app_error :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times
 
       Call (Get_Error_Status, i);;
       
-      IF ret_n(\<acute>locals!i) = 0  THEN \<acute>locals :== \<acute>locals[i:=(\<acute>locals!i)\<lparr>ret_n := 0\<rparr>]
+      IF ret_n(\<acute>locals!i) = 0 THEN SKIP
       ELSE
         IF ha(\<acute>locals!i) = IGNORE THEN
           \<acute>locals :== \<acute>locals[i:=(\<acute>locals!i)\<lparr>ret_n := 1\<rparr>]
@@ -282,14 +310,15 @@ lemma "i < Sys_Config.procs conf \<Longrightarrow>Sta
 unfolding  Rely_part_def hm_exists_def  Rely_part_HM_def
   part_exists_def Sta_def syslog_get_mutex_def 
 apply clarify
+apply auto
 sorry
 
 
 lemma "i < Sys_Config.procs conf \<Longrightarrow>
     Sta \<lbrace>let p_cur = the \<circ> partition_conf conf \<circ> current i \<circ> schedule; ha = \<lambda>l. hm_action (the (hm_conf_action conf (hme (get_a_hmlog (r_hmlog_aux l))) (part_type (p_cur l))))
          in (evnt (\<acute>locals ! i) = ReportT_App_Message \<and> ret_n (\<acute>locals ! i) = 1 \<longrightarrow> i_log (\<acute>locals ! i) \<in># logs \<acute>hmlogs) \<and>
-            (evnt (\<acute>locals ! i) = Get_Error_Status \<and> ret_n (\<acute>locals ! i) = 1 \<longrightarrow> size (logs \<acute>hmlogs) < noele \<acute>hmlogs) \<and>
-            (evnt (\<acute>locals ! i) = Raise_App_Error \<longrightarrow>
+            (evnt (\<acute>locals ! i) = Get_Error_Status \<and> ret_n (\<acute>locals ! i) = 1 \<longrightarrow> size (logs \<acute>hmlogs) < noele conf) \<and>
+            (evnt (\<acute>locals ! i) = Raise_App_Error \<and> ret_n (\<acute>locals ! i) = 1 \<longrightarrow>
              (ha (\<acute>locals ! i) = SYS_COLD_RESET \<longrightarrow> in_r_mode (\<acute>locals ! i) = HM_MODULE_RESTART \<and> in_p_mode (\<acute>locals ! i) = COLD_START) \<and>
              (ha (\<acute>locals ! i) = SYS_WARM_RESET \<longrightarrow> in_r_mode (\<acute>locals ! i) = HM_MODULE_RESTART \<and> in_p_mode (\<acute>locals ! i) = WARM_START))\<rbrace>
      (HealthMonitoring.Rely_part i)"
@@ -345,7 +374,7 @@ lemma report_sat:"i < Sys_Config.procs conf \<Longrightarrow>
     HealthMonitoring.\<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub> 
   AWAIT\<^sub>\<down>\<^sub>E\<^sub>V True
   (IF\<^sub>s hm_exists conf (hme (i_log (\<acute>locals ! i)))
-  THEN IF\<^sub>s size (logs \<acute>hmlogs) < noele \<acute>hmlogs
+  THEN IF\<^sub>s size (logs \<acute>hmlogs) < noele conf
        THEN \<acute>hmlogs :==\<^sub>s \<acute>hmlogs\<lparr>logs := logs \<acute>hmlogs + {#i_log (\<acute>locals ! i)#}\<rparr>;;\<^sub>s
          \<acute>locals ! i :==\<^sub>s (\<acute>locals ! i)\<lparr>a_hmlog_aux := a_hmlog_aux (\<acute>locals ! i) + {#i_log (\<acute>locals ! i)#}, ret_n := 1\<rparr>
        ELSE \<acute>locals ! i :==\<^sub>s (\<acute>locals ! i)\<lparr>ret_n := 0\<rparr> FI
@@ -355,15 +384,12 @@ sat
   [Collect HM_state_conf \<inter> \<lbrace>evnt (\<acute>locals ! i) = ReportT_App_Message\<rbrace> \<inter> 
     \<lbrace>syslog_get_mutex \<acute>hmlogs = i + 1\<rbrace>, 
     Rely_part i, Guarantee_part i, 
-    \<lbrace>let p_cur = the o partition_conf conf o current i o schedule;
-    ha = (\<lambda>l. hm_action(the (hm_conf_action conf (hme(get_a_hmlog (r_hmlog_aux l))) (part_type (p_cur l))))) in
-    (evnt ((\<acute>locals)!i) = ReportT_App_Message \<and> size (logs \<acute>hmlogs) < (noele \<acute>hmlogs) \<longrightarrow> size (logs \<acute>hmlogs) \<le> i_hmlog_size (\<acute>locals!i)) \<and>
-     (evnt ((\<acute>locals)!i) = Get_Error_Status \<and> size (logs \<acute>hmlogs) < (noele \<acute>hmlogs) \<longrightarrow> size (logs \<acute>hmlogs) = 0) \<and>
-     (evnt ((\<acute>locals)!i) = Raise_App_Error \<longrightarrow> 
-        (ha(\<acute>locals!i) = SYS_COLD_RESET \<longrightarrow> 
-          in_r_mode((\<acute>locals!i)) = HM_MODULE_RESTART \<and> in_p_mode((\<acute>locals!i)) = COLD_START) \<and>
-        (ha(\<acute>locals!i) = SYS_WARM_RESET \<longrightarrow> 
-          in_r_mode((\<acute>locals!i)) = HM_MODULE_RESTART \<and> in_p_mode((\<acute>locals!i)) = WARM_START))\<rbrace>,UNIV]"
+    \<lbrace>let p_cur = the \<circ> partition_conf conf \<circ> current i \<circ> schedule; ha = \<lambda>l. hm_action (the (hm_conf_action conf (hme (get_a_hmlog (r_hmlog_aux l))) (part_type (p_cur l))))
+         in (evnt (\<acute>locals ! i) = ReportT_App_Message \<and> ret_n (\<acute>locals ! i) = 1 \<longrightarrow> i_log (\<acute>locals ! i) \<in># logs \<acute>hmlogs) \<and>
+            (evnt (\<acute>locals ! i) = Get_Error_Status \<and> ret_n (\<acute>locals ! i) = 1 \<longrightarrow> size (logs \<acute>hmlogs) < noele conf) \<and>
+            (evnt (\<acute>locals ! i) = Raise_App_Error \<and> ret_n (\<acute>locals ! i) = 1 \<longrightarrow>
+             (ha (\<acute>locals ! i) = SYS_COLD_RESET \<longrightarrow> in_r_mode (\<acute>locals ! i) = HM_MODULE_RESTART \<and> in_p_mode (\<acute>locals ! i) = COLD_START) \<and>
+             (ha (\<acute>locals ! i) = SYS_WARM_RESET \<longrightarrow> in_r_mode (\<acute>locals ! i) = HM_MODULE_RESTART \<and> in_p_mode (\<acute>locals ! i) = WARM_START))\<rbrace>,UNIV]"
 apply(rule Await)
 apply(fastforce intro: Sta_get_mutes)[1]
 
@@ -373,15 +399,12 @@ lemma \<Gamma>_c:"i < Sys_Config.procs conf \<Longrightarrow>
   \<Gamma>,{} \<turnstile>\<^bsub>/{}\<^esub> report_app_message i sat 
   [Collect HM_state_conf \<inter> \<lbrace>evnt (\<acute>locals ! i) = ReportT_App_Message\<rbrace>, 
     Rely_part i, Guarantee_part i, 
-    \<lbrace>let p_cur = the o partition_conf conf o current i o schedule;
-    ha = (\<lambda>l. hm_action(the (hm_conf_action conf (hme(get_a_hmlog (r_hmlog_aux l))) (part_type (p_cur l))))) in
-    (evnt ((\<acute>locals)!i) = ReportT_App_Message \<and> size (logs \<acute>hmlogs) < (noele \<acute>hmlogs) \<longrightarrow> size (logs \<acute>hmlogs) \<le> i_hmlog_size (\<acute>locals!i)) \<and>
-     (evnt ((\<acute>locals)!i) = Get_Error_Status \<and> size (logs \<acute>hmlogs) < (noele \<acute>hmlogs) \<longrightarrow> size (logs \<acute>hmlogs) = 0) \<and>
-     (evnt ((\<acute>locals)!i) = Raise_App_Error \<longrightarrow> 
-        (ha(\<acute>locals!i) = SYS_COLD_RESET \<longrightarrow> 
-          in_r_mode((\<acute>locals!i)) = HM_MODULE_RESTART \<and> in_p_mode((\<acute>locals!i)) = COLD_START) \<and>
-        (ha(\<acute>locals!i) = SYS_WARM_RESET \<longrightarrow> 
-          in_r_mode((\<acute>locals!i)) = HM_MODULE_RESTART \<and> in_p_mode((\<acute>locals!i)) = WARM_START))\<rbrace>,UNIV] "
+    \<lbrace>let p_cur = the \<circ> partition_conf conf \<circ> current i \<circ> schedule; ha = \<lambda>l. hm_action (the (hm_conf_action conf (hme (get_a_hmlog (r_hmlog_aux l))) (part_type (p_cur l))))
+         in (evnt (\<acute>locals ! i) = ReportT_App_Message \<and> ret_n (\<acute>locals ! i) = 1 \<longrightarrow> i_log (\<acute>locals ! i) \<in># logs \<acute>hmlogs) \<and>
+            (evnt (\<acute>locals ! i) = Get_Error_Status \<and> ret_n (\<acute>locals ! i) = 1 \<longrightarrow> size (logs \<acute>hmlogs) < noele conf) \<and>
+            (evnt (\<acute>locals ! i) = Raise_App_Error \<and> ret_n (\<acute>locals ! i) = 1 \<longrightarrow>
+             (ha (\<acute>locals ! i) = SYS_COLD_RESET \<longrightarrow> in_r_mode (\<acute>locals ! i) = HM_MODULE_RESTART \<and> in_p_mode (\<acute>locals ! i) = COLD_START) \<and>
+             (ha (\<acute>locals ! i) = SYS_WARM_RESET \<longrightarrow> in_r_mode (\<acute>locals ! i) = HM_MODULE_RESTART \<and> in_p_mode (\<acute>locals ! i) = WARM_START))\<rbrace>,UNIV] "
 unfolding report_app_message_def
 apply (rule Seq[of _ _ _ _ _ _ _ _ 
         "Collect HM_state_conf \<inter>  \<lbrace>evnt (\<acute>locals ! i) = ReportT_App_Message\<rbrace> \<inter>
@@ -403,20 +426,12 @@ lemma execute_sat: "i < Sys_Config.procs conf \<Longrightarrow>
                                         i sat [Collect
                                                 HM_state_conf, HealthMonitoring.Rely_part
                                                                 i, HealthMonitoring.Guarantee_part
-                                                                    i, \<lbrace>(evnt (\<acute>locals ! i) = ReportT_App_Message \<and> size (logs \<acute>hmlogs) < noele \<acute>hmlogs \<longrightarrow>
-                                                                         size (logs \<acute>hmlogs) \<le> i_hmlog_size (\<acute>locals ! i)) \<and>
-                                                                        (evnt (\<acute>locals ! i) = Get_Error_Status \<and> size (logs \<acute>hmlogs) < noele \<acute>hmlogs \<longrightarrow> logs \<acute>hmlogs = {#}) \<and>
-                                                                        (evnt (\<acute>locals ! i) = Raise_App_Error \<longrightarrow>
-                                                                         (hm_action
-                                                                           (the (hm_conf_action conf (hme (get_a_hmlog (r_hmlog_aux (\<acute>locals ! i))))
-                                                                                  (part_type (the (partition_conf conf (current i (schedule (\<acute>locals ! i)))))))) =
-                                                                          SYS_COLD_RESET \<longrightarrow>
-                                                                          in_r_mode (\<acute>locals ! i) = HM_MODULE_RESTART \<and> in_p_mode (\<acute>locals ! i) = COLD_START) \<and>
-                                                                         (hm_action
-                                                                           (the (hm_conf_action conf (hme (get_a_hmlog (r_hmlog_aux (\<acute>locals ! i))))
-                                                                                  (part_type (the (partition_conf conf (current i (schedule (\<acute>locals ! i)))))))) =
-                                                                          SYS_WARM_RESET \<longrightarrow>
-                                                                          in_r_mode (\<acute>locals ! i) = HM_MODULE_RESTART \<and> in_p_mode (\<acute>locals ! i) = WARM_START))\<rbrace>,UNIV]"
+                                                                    i, \<lbrace>let p_cur = the \<circ> partition_conf conf \<circ> current i \<circ> schedule; ha = \<lambda>l. hm_action (the (hm_conf_action conf (hme (get_a_hmlog (r_hmlog_aux l))) (part_type (p_cur l))))
+         in (evnt (\<acute>locals ! i) = ReportT_App_Message \<and> ret_n (\<acute>locals ! i) = 1 \<longrightarrow> i_log (\<acute>locals ! i) \<in># logs \<acute>hmlogs) \<and>
+            (evnt (\<acute>locals ! i) = Get_Error_Status \<and> ret_n (\<acute>locals ! i) = 1 \<longrightarrow> size (logs \<acute>hmlogs) < noele conf) \<and>
+            (evnt (\<acute>locals ! i) = Raise_App_Error \<and> ret_n (\<acute>locals ! i) = 1 \<longrightarrow>
+             (ha (\<acute>locals ! i) = SYS_COLD_RESET \<longrightarrow> in_r_mode (\<acute>locals ! i) = HM_MODULE_RESTART \<and> in_p_mode (\<acute>locals ! i) = COLD_START) \<and>
+             (ha (\<acute>locals ! i) = SYS_WARM_RESET \<longrightarrow> in_r_mode (\<acute>locals ! i) = HM_MODULE_RESTART \<and> in_p_mode (\<acute>locals ! i) = WARM_START))\<rbrace>,UNIV]"
 unfolding execute_service_def
 apply(rule If)
 using HM_state_confImRely apply auto[1]
@@ -450,16 +465,12 @@ proof-
   (syslog_get_mutex (hmlogs_' x1) \<noteq> syslog_get_mutex (hmlogs_' y1) \<longrightarrow>
     (syslog_get_mutex (hmlogs_' x1) = 0 \<or> syslog_get_mutex (hmlogs_' y1) = 0) \<and>
      (syslog_get_mutex (hmlogs_' x1) = i+1 \<or> syslog_get_mutex (hmlogs_' y1) = i+1)  ) \<and>
-
-
-  noele (hmlogs_' x1) = noele (hmlogs_' y1) \<and>
   (\<forall>j. j\<noteq>i \<longrightarrow> (locals_' x1)!j = (locals_' y1)!j) \<and> 
 
   timer_' x1 = timer_' y1"
     using a01 unfolding Guarantee_part_raise_def Guarantee_part_get_def by simp
 
   hence a11:"length (locals_' x1) = length (locals_' y1) \<and>
-        noele (hmlogs_' x1) = noele (hmlogs_' y1) \<and>
         timer_' x1 = timer_' y1" using a00 by simp
   have a12: "\<forall>j. evnt ((locals_' x1)!j) = evnt ((locals_' y1)!j) \<and>
       i_log((locals_' x1)!j) = i_log((locals_' y1)!j)" using a10 by auto
@@ -475,8 +486,8 @@ i\<noteq>j \<and> x1\<noteq>y1" using a10 a00 by simp
       syslog_get_mutex (hmlogs_' x1) = syslog_get_mutex (hmlogs_' y1) \<and>
       logs (hmlogs_' x1) = logs (hmlogs_' y1)"  by fastforce
   (*have "ret_n((locals_' x1)!i) = ret_n((locals_' y1)!i)" sorry
-  hence "\<forall>k\<noteq>j. ret_n((locals_' x1)!k) = ret_n((locals_' y1)!k)" using a10 by fastforce*)
-  have "ret_n((locals_' x1)!j) = 1 \<longrightarrow> ret_n((locals_' y1)!j) = 1" sorry
+  hence "\<forall>k\<noteq>j. ret_n((locals_' x1)!k) = ret_n((locals_' y1)!k)" using a10 by fastforce
+  have "ret_n((locals_' x1)!j) = 1 \<longrightarrow> ret_n((locals_' y1)!j) = 1" sorry*)
   thus "Rely_part_HM j x1 y1" unfolding Rely_part_HM_def using a11 a12 a13 by auto
 qed
 
@@ -501,7 +512,6 @@ by(auto simp add: GuarSubsRely_s0 Guarantee_get_EQ_report Guarantee_part_raise_d
 lemma GuarImplyRely:
   "i < procs conf \<and> j < procs conf \<and> i\<noteq>j \<Longrightarrow> 
   (s,t) \<in> Guarantee_part i \<longrightarrow> (s,t)\<in> Rely_part j"
-
 using GuarSubsRely by blast
 
 
@@ -522,13 +532,11 @@ lemma Part_not_conds:
     Rely_part i, Guarantee_part i, 
     \<lbrace>let p_cur = the o partition_conf conf o current i o schedule;
     ha = (\<lambda>l. hm_action(the (hm_conf_action conf (hme(get_a_hmlog (r_hmlog_aux l))) (part_type (p_cur l))))) in
-    (evnt ((\<acute>locals)!i) = ReportT_App_Message \<and> size (logs \<acute>hmlogs) < (noele \<acute>hmlogs) \<longrightarrow> size (logs \<acute>hmlogs) \<le> i_hmlog_size (\<acute>locals!i)) \<and>
-     (evnt ((\<acute>locals)!i) = Get_Error_Status \<and> size (logs \<acute>hmlogs) < (noele \<acute>hmlogs) \<longrightarrow> size (logs \<acute>hmlogs) = 0) \<and>
-     (evnt ((\<acute>locals)!i) = Raise_App_Error \<longrightarrow> 
-        (ha(\<acute>locals!i) = SYS_COLD_RESET \<longrightarrow> 
-          in_r_mode((\<acute>locals!i)) = HM_MODULE_RESTART \<and> in_p_mode((\<acute>locals!i)) = COLD_START) \<and>
-        (ha(\<acute>locals!i) = SYS_WARM_RESET \<longrightarrow> 
-          in_r_mode((\<acute>locals!i)) = HM_MODULE_RESTART \<and> in_p_mode((\<acute>locals!i)) = WARM_START))
+    (evnt (\<acute>locals ! i) = ReportT_App_Message \<and> ret_n (\<acute>locals ! i) = 1 \<longrightarrow> i_log (\<acute>locals ! i) \<in># logs \<acute>hmlogs) \<and>
+            (evnt (\<acute>locals ! i) = Get_Error_Status \<and> ret_n (\<acute>locals ! i) = 1 \<longrightarrow> size (logs \<acute>hmlogs) < noele conf) \<and>
+            (evnt (\<acute>locals ! i) = Raise_App_Error \<and> ret_n (\<acute>locals ! i) = 1 \<longrightarrow>
+             (ha (\<acute>locals ! i) = SYS_COLD_RESET \<longrightarrow> in_r_mode (\<acute>locals ! i) = HM_MODULE_RESTART \<and> in_p_mode (\<acute>locals ! i) = COLD_START) \<and>
+             (ha (\<acute>locals ! i) = SYS_WARM_RESET \<longrightarrow> in_r_mode (\<acute>locals ! i) = HM_MODULE_RESTART \<and> in_p_mode (\<acute>locals ! i) = WARM_START))
     \<rbrace>,
     UNIV)
   COEND)
@@ -539,13 +547,11 @@ lemma Part_not_conds:
       \<lbrace>\<forall>i. let p_cur = the o partition_conf conf o current i o schedule;
     ha = (\<lambda>l. hm_action(the (hm_conf_action conf (hme(get_a_hmlog (r_hmlog_aux l))) (part_type (p_cur l))))) in
       (0 \<le> i \<and> i  < procs conf) \<longrightarrow> 
-        (evnt ((\<acute>locals)!i) = ReportT_App_Message \<and>size (logs \<acute>hmlogs) < (noele \<acute>hmlogs) \<longrightarrow> size (logs \<acute>hmlogs) \<le> i_hmlog_size (\<acute>locals!i)) \<and>
-         (evnt ((\<acute>locals)!i) = Get_Error_Status \<and> size (logs \<acute>hmlogs) < (noele \<acute>hmlogs) \<longrightarrow> size (logs \<acute>hmlogs) = 0)\<and>
-           (evnt ((\<acute>locals)!i) = Raise_App_Error \<longrightarrow> 
-              (ha(\<acute>locals!i) = SYS_COLD_RESET \<longrightarrow> 
-                in_r_mode((\<acute>locals!i)) = HM_MODULE_RESTART \<and> in_p_mode((\<acute>locals!i)) = COLD_START) \<and>
-              (ha(\<acute>locals!i) = SYS_WARM_RESET \<longrightarrow> 
-                in_r_mode((\<acute>locals!i)) = HM_MODULE_RESTART \<and> in_p_mode((\<acute>locals!i)) = WARM_START)) \<rbrace>,
+        (evnt (\<acute>locals ! i) = ReportT_App_Message \<and> ret_n (\<acute>locals ! i) = 1 \<longrightarrow> i_log (\<acute>locals ! i) \<in># logs \<acute>hmlogs) \<and>
+            (evnt (\<acute>locals ! i) = Get_Error_Status \<and> ret_n (\<acute>locals ! i) = 1 \<longrightarrow> size (logs \<acute>hmlogs) < noele conf) \<and>
+            (evnt (\<acute>locals ! i) = Raise_App_Error \<and> ret_n (\<acute>locals ! i) = 1 \<longrightarrow>
+             (ha (\<acute>locals ! i) = SYS_COLD_RESET \<longrightarrow> in_r_mode (\<acute>locals ! i) = HM_MODULE_RESTART \<and> in_p_mode (\<acute>locals ! i) = COLD_START) \<and>
+             (ha (\<acute>locals ! i) = SYS_WARM_RESET \<longrightarrow> in_r_mode (\<acute>locals ! i) = HM_MODULE_RESTART \<and> in_p_mode (\<acute>locals ! i) = WARM_START)) \<rbrace>,
       UNIV]"    
 apply (subgoal_tac "procs conf>0") unfolding Let_def                  
 apply (rule Parallel)

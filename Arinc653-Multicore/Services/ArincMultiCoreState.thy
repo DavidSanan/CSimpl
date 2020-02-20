@@ -130,6 +130,7 @@ record Sys_Config = partconf :: "Partition_Conf set"
                     procs :: nat
                     vcpuconf :: "Vcpu_Conf set"
                     hmconf :: "Health_Monitor_Conf set"
+                    noele :: max_element
 
 (*--------------------------------------------------------------------------------------------------*)            
 subsection {* System State *}
@@ -181,7 +182,6 @@ record communication = chans :: "channel_id \<rightharpoonup> channel"
 
 subsubsection {* System health monitor logs State *}
 record syshmlogs = logs :: "hmlog multiset"
-                   noele :: max_element
                    logs_mutex :: mutex
 
 subsubsection {* local state *}
@@ -779,7 +779,8 @@ where
               schedule_order = [([],0)],
               procs = 1,
               vcpuconf = {},
-              hmconf = {}\<rparr>" 
+              hmconf = {},
+              noele = 1\<rparr>" 
 
 consts conf :: "Sys_Config"
 specification (conf) 
@@ -836,7 +837,8 @@ specification (conf)
                    (vcpu_id v1 \<noteq> vcpu_id v2 \<and> vcpu_partid v1 \<noteq> vcpu_partid v2)"
   hm_diff: "\<nexists>h1 h2. h1 \<in> hmconf conf \<and> h2 \<in> hmconf conf \<and> h1 \<noteq> h2 \<and>
                     hm_event h1 = hm_event h2 \<and> hm_par h1 = hm_par h2 \<and> hm_action h1 = hm_action h2"
-  apply (rule exI[of _ conf_wit])   
+  noele_: "noele conf >0"
+  apply (rule exI[of _ conf_wit])
   by (simp add: conf_wit_def)
         
 (*In: i: core num; ptw: time window
