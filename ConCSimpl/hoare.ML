@@ -902,7 +902,7 @@ fun morph_name ctxt phi name =
 datatype 'a bodykind = BodyTyp of 'a | BodyTerm of 'a
 
 fun set_default_state_kind sk ctxt =
-  let
+  let                       
     val {proc_info,active_procs,default_state_kind,generate_guard,wp_tacs,hoare_tacs,
            vcg_simps,...}
             = Hoare_Data.get ctxt;
@@ -1540,7 +1540,7 @@ val _ =
           let
             val decls' = map (fn ((((state_kind,(name,(ins,outs))),ls),bdy),specs) =>
                                  (name,ins,outs,ls,bdy,specs,state_kind))
-                           decls
+                           decls 
           in Toplevel.theory (procedures_definition loc decls')
           end));
 
@@ -1899,7 +1899,7 @@ fun gen_call_rec_rule ctxt specs_name n rule =
       val rule' =
        Thm.instantiate' [] [SOME (Thm.cterm_of ctxt Specs)] rule
        |> full_simplify (put_simpset (simpset_of @{theory_context Main}) ctxt
-              addsimps [@{thm HoareCon.conjE_simp},@{thm HoareCon.in_Specs_simp},@{thm HoareCon.in_set_Un_simp},@{thm split_all_conj},
+              addsimps [@{thm Hoare.conjE_simp},@{thm Hoare.in_Specs_simp},@{thm Hoare.in_set_Un_simp},@{thm split_all_conj},
                         @{thm image_Un},@{thm image_Un_single_simp}] )
            |> rename_bvars (fn s => if member (op =) ["s","\<sigma>"] s then s else "Z")
   in rule'
@@ -1914,7 +1914,7 @@ fun gen_call_rec_rule ctxt specs_name n rule =
 (* simplifications on "Collect" sets, like {s. P s} Int {s. Q s} = {s. P s & Q s} *)
 fun merge_assertion_simp_tac ctxt thms =
      simp_tac (put_simpset HOL_basic_ss ctxt
-                   addsimps ([@{thm HoareCon.CollectInt_iff},@{thm HOL.conj_assoc},@{thm HoareCon.Compl_Collect},singleton_conv_sym,
+                   addsimps ([@{thm Hoare.CollectInt_iff},@{thm HOL.conj_assoc},@{thm Hoare.Compl_Collect},singleton_conv_sym,
                    @{thm Set.Int_empty_right},@{thm Set.Int_empty_left},@{thm Un_empty_right},@{thm Un_empty_left}]@thms)) ;
 
 (* The following probably shouldn't live here, but refactoring

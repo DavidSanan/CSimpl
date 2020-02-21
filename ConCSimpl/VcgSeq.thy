@@ -62,16 +62,6 @@ text \<open>reverse application\<close>
 definition rapp:: "'a \<Rightarrow> ('a \<Rightarrow> 'b) \<Rightarrow> 'b" (infixr "|>" 60)
   where "rapp x f = f x"
 
-nonterminal 
-  grds and
-  grd and
-  newinit and
-  newinits  and
-  locinit  and
-  locinits and
-  basics and
-  basic and
-  basicblock
 
 nonterminal
   switchcase_s and
@@ -80,23 +70,24 @@ nonterminal
  
 
 notation
-  Skip  ("SKIP\<^sub>s") and
-  Throw  ("THROW\<^sub>s")
+  Language.Skip  ("SKIP\<^sub>s") and
+  Language.Throw  ("THROW\<^sub>s")
 
 syntax
+(*  "_test" ::"('a => 'b)" ("TEST") *)
   "_guarantee"     :: "'s set \<Rightarrow> grd"       ("_\<surd>" [1000] 1000)
   "_guaranteeStrip":: "'s set \<Rightarrow> grd"       ("_#" [1000] 1000)
   "_grd"           :: "'s set \<Rightarrow> grd"       ("_" [1000] 1000)
   "_last_grd"      :: "grd \<Rightarrow> grds"         ("_" 1000)
   "_grds"          :: "[grd, grds] \<Rightarrow> grds" ("_,/ _" [999,1000] 1000)
   "_quote"       :: "'b => ('a => 'b)"
-  "_antiquoteCur0"  :: "('a => 'b) => 'b"       ("\<acute>_" [1000] 1000)
+(*  "_antiquoteCur0"  :: "('a => 'b) => 'b"       ("\<acute>_" [1000] 1000)
   "_antiquoteCur"  :: "('a => 'b) => 'b"
   "_antiquoteOld0"  :: "('a => 'b) => 'a => 'b"       ("\<^bsup>_\<^esup>_" [1000,1000] 1000)
-  "_antiquoteOld"  :: "('a => 'b) => 'a => 'b"
-  "_Assert"      :: "'a => 'a set"            ("(\<lbrace>_\<rbrace>)" [0] 1000)
-  "_AssertState" :: "idt \<Rightarrow> 'a => 'a set"     ("(\<lbrace>_. _\<rbrace>)" [1000,0] 1000)
-  "_newinit"      :: "[ident,'a] \<Rightarrow> newinit" ("(2\<acute>_ :==\<^sub>s/ _)")
+  "_antiquoteOld"  :: "('a => 'b) => 'a => 'b" *)
+(*  "_Assert"      :: "'a => 'a set"            ("(\<lbrace>_\<rbrace>)" [0] 1000)
+  "_AssertState" :: "idt \<Rightarrow> 'a => 'a set"     ("(\<lbrace>_. _\<rbrace>)" [1000,0] 1000) *)
+  "_newinit"      :: "[ident,'a] \<Rightarrow> newinit" ("(2\<acute>_ :==/ _)")
   ""             :: "newinit \<Rightarrow> newinits"    ("_")
   "_newinits"    :: "[newinit, newinits] \<Rightarrow> newinits" ("_,/ _")
   "_locnoinit"    :: "ident \<Rightarrow> locinit"               ("\<acute>_")
@@ -206,9 +197,9 @@ syntax
                        ("_/ |\<^sub>s _")
   "_Basic_s":: "basicblock \<Rightarrow> ('s,'p,'f) Language.com" ("(0BASIC\<^sub>s/ (_)/ END)" [22] 71)
 
-syntax (ASCII)  
+(* syntax (ASCII)  
  "_Assert"      :: "'a => 'a set"           ("({|_|})" [0] 1000)
-  "_AssertState" :: "idt \<Rightarrow> 'a \<Rightarrow> 'a set"    ("({|_. _|})" [1000,0] 1000)
+  "_AssertState" :: "idt \<Rightarrow> 'a \<Rightarrow> 'a set"    ("({|_. _|})" [1000,0] 1000) *)
 
 
 syntax (ASCII) 
@@ -290,7 +281,7 @@ print_ast_translation \<open>
    [(@{syntax_const "_antiquoteCur"}, K (tr @{syntax_const "_antiquoteCur0"})),
     (@{syntax_const "_antiquoteOld"}, K (tr @{syntax_const "_antiquoteOld0"}))]
   end
-\<close>
+\<close> 
 
 print_ast_translation \<open>
   let
@@ -335,7 +326,6 @@ translations
 
  "p\<rightarrow>f"        =>  "f p"
  "g\<rightarrow>(_antiquoteCur f)" <= "_antiquoteCur f g"
-
 
 nonterminal par and pars and actuals
 
@@ -396,9 +386,8 @@ translations
 
 definition Let':: "['a, 'a => 'b] => 'b"
   where "Let' = Let"
-
+                  
 ML_file \<open>hoare_syntax_seq.ML\<close>
-
 
 parse_translation \<open>
   let
@@ -520,10 +509,11 @@ parse_translation \<open>
 *)
 
 
-parse_translation \<open>
+
+(* parse_translation \<open>
  [(@{syntax_const "_antiquoteCur"},
-    K (Hoare_Syntax.antiquote_varname_tr @{syntax_const "_antiquoteCur"}))]
-\<close>
+    (Hoare_Syntax.antiquote_varname_tr @{syntax_const "_antiquoteCur"}))]
+\<close>                      
 
 parse_translation \<open>
 [(@{syntax_const "_antiquoteOld"}, Hoare_Syntax.antiquoteOld_tr),
@@ -531,12 +521,42 @@ parse_translation \<open>
 \<close>
 
 parse_translation \<open>
-  let
-    fun quote_tr ctxt [t] = Hoare_Syntax.quote_tr ctxt @{syntax_const "_antiquoteCur"} t
-      | quote_tr ctxt ts = raise TERM ("quote_tr", ts);
+  let   
+     fun quote_tr1 ctxt t =      
+(*       let 
+         val y = writeln (@{make_string} t);
+         val z = writeln ("quote result: "^(@{make_string} (Hoare_Syntax.quote_tr ctxt @{syntax_const "_antiquoteCur"} t))) 
+       in *)
+         Hoare_Syntax.quote_tr ctxt @{syntax_const "_antiquoteCur"} t     
+(*       end; *)
+     fun quote_tr ctxt [t] = quote_tr1 ctxt t     
+     | quote_tr ctxt ts = raise TERM ("quote_tr", ts);
   in [(@{syntax_const "_quote"}, quote_tr)] end
 \<close>
+*)
+(* parse_translation \<open>
+  let   
+     fun assert_tr1 ctxt t =      
+       let 
+         val x = (Syntax.const @{const_syntax Collect}) $ 
+                           (Hoare_Syntax.quote_tr ctxt @{syntax_const "_antiquoteCur"} t)
+         (* val y = writeln (@{make_string} t);
+         val z = writeln (@{make_string} x); *)
+       in x     
+     end; 
+     fun assert_tr ctxt [t] = assert_tr1 ctxt t
+       | assert_tr ctxt ts = raise TERM ("assert_tr", ts);
+  in [(@{syntax_const "_Assert"}, assert_tr)] end
+\<close> *)
 
+(* parse_translation \<open>
+  let 
+    fun test_tr ctxt [] = 
+    let val x =  writeln (Syntax.string_of_term ctxt (Syntax.free "x_'")) in 
+       (Syntax.free "x_'")
+    end;
+  in[(@{syntax_const "_test"},test_tr)] end
+\<close> *)
 
 
 parse_translation \<open>

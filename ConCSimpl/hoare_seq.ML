@@ -2037,7 +2037,7 @@ fun gen_call_tac cont_tac mode cmode state_kind state_space ctxt asms spec_sfx
                  resolve_tac ctxt [allI] (i+1),
                  cont_tac (i+1),
                  trace_tac ctxt "call_tac -- basic_tac -- simplify",
-                 conseq_simp_tac ctxt state_kind [@{thm StateSpace.upd_globals_def}] i,
+                 conseq_simp_tac ctxt state_kind [@{thm StateSpaceProduct.upd_globals_def}] i,
                  trace_tac ctxt "call_tac -- basic_tac -- STOP --"]
         end;
 
@@ -2182,7 +2182,7 @@ fun gen_call_tac cont_tac mode cmode state_kind state_space ctxt asms spec_sfx
                 (clarsimp_tac ((ctxt
                   |> put_claset (claset_of @{theory_context Set})
                   |> put_simpset (simpset_of @{theory_context Set}))
-                  addsimps ([@{thm Hoare.mex_def},@{thm Hoare.meq_def},@{thm StateSpace.upd_globals_def}]@K_convs)
+                  addsimps ([@{thm Hoare.mex_def},@{thm Hoare.meq_def},@{thm StateSpaceProduct.upd_globals_def}]@K_convs)
                   addsimprocs (state_upd_simproc Record::(state_simprocs state_kind))
                   |> fold Simplifier.add_cong K_congs) i)
                 THEN_MAYBE
@@ -2258,7 +2258,7 @@ fun gen_call_tac cont_tac mode cmode state_kind state_space ctxt asms spec_sfx
                        cont_tac (i+2),
                        resolve_tac ctxt [allI] (i+1),in_assertion_simp_tac ctxt state_kind [bdy] (i+1),
                        cont_tac (i+1),
-                       in_assertion_simp_tac ctxt state_kind [@{thm StateSpace.upd_globals_def}] i]
+                       in_assertion_simp_tac ctxt state_kind [@{thm StateSpaceProduct.upd_globals_def}] i]
               else EVERY [trace_tac ctxt "inline_bdy_tac no args",
                           resolve_tac ctxt [ProcBody mode] i,
                           resolve_tac ctxt [impl] (i+2),
@@ -2716,7 +2716,7 @@ fun HoareStepTac strip_guards mode state_kind state_space spec_sfx ctxt tac st =
 structure RecordSplitState : SPLIT_STATE =
 struct
 
-val globals = @{const_name StateSpace.state.globals};
+val globals = @{const_name StateSpaceProduct.globals};
 
 fun isState (Const _$Abs (s,T,t)) =
       (case (state_hierarchy T) of
@@ -2828,7 +2828,7 @@ end;
 structure FunSplitState : SPLIT_STATE =
 struct
 
-val full_globalsN = @{const_name StateSpace.state.globals};
+val full_globalsN = @{const_name StateSpaceProduct.globals};
 
 fun isState (Const _$Abs (s,T,t)) =
       (case (state_hierarchy T) of

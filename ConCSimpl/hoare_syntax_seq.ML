@@ -27,7 +27,7 @@ sig
   val antiquoteOld: string
   val antiquoteOld_tr: Proof.context -> term list -> term
   val antiquote_applied_only_to: (term -> bool) -> term -> bool
-  val antiquote_varname_tr: string -> term list -> term
+  val antiquote_varname_tr: string -> Proof.context-> term list -> term
   val app_quote_tr': Proof.context -> term -> term list -> term
   val assert_tr': Proof.context -> term list -> term
   val assign_tr': Proof.context -> term list -> term
@@ -126,6 +126,11 @@ fun is_global_comp ctxt name =
     SOME (_, ln) => is_prefix_or_suffix "globals" (Long_Name.base_name ln)
   | NONE => false);
 
+fun is_local_comp ctxt name =
+  (case StateSpace.get_comp (Context.Proof ctxt) name of
+    SOME (_, ln) => is_prefix_or_suffix "locals" (Long_Name.base_name ln)
+  | NONE => false);
+
 
 (** parsing and printing **)
 
@@ -145,6 +150,17 @@ fun is_global ctxt name =
     (case Sign.const_type thy (intern_const_syntax consts name) of
       NONE => is_global_comp ctxt name
     | SOME T => String.isPrefix globalsN (Long_Name.base_name (fst (dest_Type (domain_type T)))))
+    handle Match => false
+  end;
+
+fun is_local ctxt name =
+  let
+    val thy = Proof_Context.theory_of ctxt;
+    val consts = Proof_Context.consts_of ctxt;
+  in
+    (case Sign.const_type thy (intern_const_syntax consts name) of
+      NONE => is_local_comp ctxt name
+    | SOME T => String.isPrefix localsN (Long_Name.base_name (fst (dest_Type (domain_type T)))))
     handle Match => false
   end;
 
@@ -175,6 +191,21 @@ fun statespace_update_tr ctxt ps id n v s =
   in first_successful_tr (fn n => StateSpace.gen_update_tr id ctxt n v s) names
   end;
 
+val global_v = Syntax.const @{const_syntax fst};
+val local_v = Syntax.const @{const_syntax snd};
+
+fun get_tuple_comp v s = v $ s;
+
+fun update_tuple_comp c s v = 
+  if c = global_v then 
+   (Syntax.const @{const_syntax Pair}) $ v $ get_tuple_comp local_v s
+  else 
+   (Syntax.const @{const_syntax Pair}) $ get_tuple_comp global_v s $ v;
+
+fun replace_comp c s t = 
+  update_tuple_comp c s (get_tuple_comp c t)
+
+
 local
   fun is_record_sel ctxt nm =
     let
@@ -184,7 +215,7 @@ local
     in (exists_const nm) orelse (exists_abbrev nm) end;
 in
 
-fun lookup_comp ctxt ps name =
+(*fun lookup_comp ctxt ps name =
   if is_record_sel ctxt name
   then
     if is_global ctxt name
@@ -193,7 +224,18 @@ fun lookup_comp ctxt ps name =
   else
     let
       val sel = Syntax.const (if is_global_comp ctxt name then "globals" else "locals");
-    in (fn s => statespace_lookup_tr ctxt ps (sel $ s) name) end;
+    in (fn s => statespace_lookup_tr ctxt ps (sel $ s) name) end; *)
+
+fun lookup_comp ctxt ps name = 
+if is_record_sel ctxt name
+  then
+    if is_local ctxt name
+    then (fn s => Syntax.free name $ ((Syntax.const @{const_syntax snd}) $ s))
+    else  (fn s => Syntax.free name $ ((Syntax.const @{const_syntax fst}) $ s))
+  else
+    let
+      val sel = Syntax.const (if is_global_comp ctxt name then "globals" else "locals");
+    in (fn s => statespace_lookup_tr ctxt ps (sel $ s) name) end; 
 
 (*
 FIXME:
@@ -212,16 +254,19 @@ be composed nicer...
 *)
 fun K_rec_syntax v = Abs ("_", dummyT, incr_boundvars 1 v);
 
+
 fun update_comp ctxt ps atomic id name value =
   if is_record_sel ctxt name
   then
     let
-      val upd = Syntax.free (suffix Record.updateN name) $ K_rec_syntax value;
+      val upd = Syntax.free (suffix Record.updateN name) $ K_rec_syntax value 
     in
-      if atomic andalso is_global ctxt name
-      then (fn s =>
-        Syntax.free globals_updateN $ (K_rec_syntax (upd $ (Syntax.free globalsN $ s))) $ s)
-      else (fn s => upd $ s)
+      if is_global ctxt name
+      then (fn s =>  (Syntax.const @{const_syntax Pair}) $
+                         (upd $((Syntax.const @{const_syntax fst}) $ s)) $ 
+                         ((Syntax.const @{const_syntax snd}) $ s))
+      else (fn s => (Syntax.const @{const_syntax Pair}) $ ((Syntax.const @{const_syntax fst}) $ s) $
+                         (upd $((Syntax.const @{const_syntax snd}) $ s)))                                              
     end
   else
     let
@@ -237,15 +282,18 @@ fun update_comp ctxt ps atomic id name value =
 
 end;
 
+
+
+
 fun antiquote_global_tr ctxt off i t =
   let
-    fun mk n t = lookup_comp ctxt [] n (Bound (i + off n));
+    fun mk n  = lookup_comp ctxt [] n (Bound (i + off n));
      (*if is_global ctxt n then t$(Free ("globals",dummyT)$Bound (i + off n))
        else t$Bound (i + off n)*)
   in
     (case t of
-      Free  (n, _) => mk n t
-    | Const (n, _) => mk n t
+      Free  (n, _) => mk n 
+    | Const (n, _) => mk n 
     | _ => t $ Bound i)
   end;
 
@@ -261,18 +309,20 @@ fun antiquote_off_tr offset ctxt name =
   in tr 0 end;
 
 
-val antiquote_tr = antiquote_off_tr (K 0)
+val antiquote_tr = antiquote_off_tr (K 0);
 
-fun quote_tr ctxt name t = Abs ("s", dummyT, antiquote_tr ctxt name (Term.incr_boundvars 1 t));
+fun quote_tr ctxt name t = 
+  Abs ("s", dummyT, antiquote_tr ctxt name (Term.incr_boundvars 1 t));
+
 
 fun antiquoteCur_tr ctxt t = antiquote_tr ctxt antiquoteCur (Term.incr_boundvars 1 t);
 
 
-fun antiquote_varname_tr anti [n] =
+fun antiquote_varname_tr anti ctxt [n] =
   (case n of
     Free (v, T) => Syntax.const anti $ Free (Hoare.varname v, T)
   | Const (c, T) => Syntax.const anti $ Const (Hoare.varname c, T)
-  | _ => Syntax.const anti $ n);
+  | _ => Syntax.const anti $ n) 
 
 
 
@@ -288,7 +338,7 @@ fun antiquote_tr' ctxt name =
       (case t of
         Bound j => i = j
       | Const (g,_) $ Bound j =>
-          i = j andalso member (op =) [globalsN, localsN] (Long_Name.base_name g)
+          i = j andalso member (op =) ["fst", "snd"] (Long_Name.base_name g)
       | _ => false);
     fun tr' i (t $ u) =
        if is_state i u then Syntax.const name $ tr' i (Hoare.undeco ctxt t)
@@ -304,22 +354,32 @@ fun quote_tr' ctxt name (Abs (_, _, t)) = Term.incr_boundvars ~1 (antiquote_tr' 
 
 
 
+
 local
-fun state_test (t as Const (g,_) $ u) f  =
-      if member (op =) [localsN, globalsN] (Long_Name.base_name g) then f u else f t
-  | state_test u f = f u;
+fun state_test (t as Const (g,_) $ (Bound j)) f  =
+  (* let val _ = writeln ("state_test: "^ (@{make_string} t)) in  *)
+      f (Bound j) (* end *)
+  | state_test u f = (* let val _ = writeln ("only:"^(@{make_string} u)) in*) f u (* end *);
 in
 
 fun antiquote_applied_only_to P =
-  let
+  let 
+     fun test i (t $ (Const (g,tt) $ (Bound j))) =
+        if j=i then  P t 
+        else test i t andalso test i (Const (g,tt) $ (Bound j))
+       | test i (t $ u) =  test i t andalso test i u      
+       | test i (Abs (_, _, t)) = test (i + 1) t
+       | test _  _ = true;
+  in test 0 end;
+
+fun antiquote_applied_only_to P =
+  let 
      fun test i (t $ u) =
-       state_test u
-         (fn Bound j =>
-               if j=i then  P t
-               else test i t andalso test i u
-           | u => test i t andalso test i u)
-       | test i (Abs (x, T, t)) = test (i + 1) t
-       | test i _ = true;
+       (case u of 
+          Const (g,_) $ (Bound i) => P t      
+         | _ => test i t andalso test i u)        
+       | test i (Abs (_, _, t)) = test (i + 1) t
+       | test _  _ = true;
   in test 0 end;
 
 
@@ -541,7 +601,7 @@ fun new_tr ctxt (ts as [var,size,init]) =
           | dest_inits (t as (Const (@{syntax_const "_newinit"}, _) $_ $ _)) = [dest_init t]
           | dest_inits _ = raise Match;
 
-        val g = Syntax.free globalsN $ Bound 0;
+        (* val g = Syntax.free globalsN $ Bound 0; *)
         val alloc = lookup_comp ctxt [] allocN (Bound 0);
         val new = Syntax.free "new" $ (Syntax.const @{const_syntax set} $ alloc);  (* FIXME new !? *)
 
@@ -565,9 +625,8 @@ fun new_tr ctxt (ts as [var,size,init]) =
           update_comp ctxt [] false false freeN
             (Syntax.const @{const_syntax Groups.minus} $ free $ size);
 
-        val g' =
-          Syntax.free (suffix Record.updateN globalsN) $
-            K_rec_syntax (fold (fn upd => fn s => upd s) (alloc_upd :: free_upd :: inits) g) $
+        val g' =         
+            K_rec_syntax (fold (fn upd => fn s => upd s) (alloc_upd :: free_upd :: inits) (Bound 0)) $
             Bound 0;
         val cond =
           Syntax.const @{const_syntax If} $ freetest $
@@ -590,7 +649,7 @@ fun nnew_tr ctxt (ts as [var,size,init]) =
               [dest_init t]
           | dest_inits _ = raise Match;
 
-        val g = Syntax.free globalsN $ Bound 0;
+        (* al g = Syntax.free globalsN $ Bound 0; *)
         val alloc = lookup_comp ctxt [] allocN (Bound 0);
         val new = Syntax.free "new" $ (Syntax.const @{const_syntax set} $ alloc);  (* FIXME new !? *)
 
@@ -616,7 +675,7 @@ fun nnew_tr ctxt (ts as [var,size,init]) =
 
         val g' =
           Syntax.free (suffix Record.updateN globalsN) $
-            K_rec_syntax (fold (fn upd => fn s => upd s) (alloc_upd :: inits @ [free_upd]) g) $
+            K_rec_syntax (fold (fn upd => fn s => upd s) (alloc_upd :: inits @ [free_upd]) (Bound 0)) $
             Bound 0;
         val cond =
           Syntax.const @{const_syntax if_rel} $ Abs ("s", dummyT, freetest) $
@@ -891,9 +950,9 @@ fun mk_call_tr ctxt grd Call formals pn pt actuals has_args cont =
                       "\" do not match.", [])
             else ();
 
-    val globals =
-      [Syntax.const globals_updateN $ (K_rec_syntax (Const (globalsN, dummyT) $ Bound 0))];
-    val ret = Abs ("s", dummyT, Abs ("t", dummyT, Library.foldr (op $) (globals, Bound 1)));
+   val globals =
+      [Syntax.const @{const_syntax Pair} $ get_tuple_comp global_v (Bound 0)];
+    val ret = Abs ("s", dummyT, Abs ("t", dummyT, Library.foldr (op $) (globals, get_tuple_comp local_v (Bound 1))));
 
     val val_formals = filter (fn (kind, _) => kind = HoareCon.In) formals;
     val res_formals = filter (fn (kind, _) => kind = HoareCon.Out) formals;
@@ -1208,13 +1267,19 @@ fun tr' ctxt c (upd,v) =
   in (c $ l' $ r') end;
 
 in
-fun app_assign_tr' c ctxt (Abs (s, _, upd $ v $ Bound 0) :: ts) =
-      tr' ctxt c (global_upd_tr' upd v)
+fun app_assign_tr' c ctxt (Abs (s, _, Const ((@{const_syntax Pair}),_) $ u $ t):: ts) =
+      (case u of 
+        upd $ v $ (Const ((@{const_syntax fst}), _) $ Bound 0) =>
+         tr' ctxt c (global_upd_tr' upd v) 
+       | _ => 
+         case t of upd $ v $ (Const ((@{const_syntax snd}), _) $ Bound 0) =>
+           tr' ctxt c (global_upd_tr' upd v) 
+         | _ => raise Match)
   | app_assign_tr' c ctxt ((upd $ v) :: ts) =
       (case upd of
-        u $ v => raise Match
-      | _ => tr' ctxt c (global_upd_tr' upd v))
-  | app_assign_tr' _ _ _ = raise Match;
+        u $ v => raise Match 
+      | _ => (tr' ctxt c (global_upd_tr' upd v)))
+  | app_assign_tr' _ _ (t::ts) = raise Match; 
 end;
 
 val assign_tr' = app_assign_tr' (Syntax.const @{syntax_const "_Assign_s"});
@@ -1436,12 +1501,18 @@ fun fcall_tr' ctxt [init, p, return, result, c] =
 
 (* misc. print translations *)
 
-fun assert_tr' ctxt ((t as Abs (_, _, p)) :: ts) =
-      let
-        fun selector (Const (c, T)) = Hoare.is_state_var c
-          | selector (Const (l, _) $ _ $ _) =
-              Long_Name.base_name l = Long_Name.base_name StateFun.lookupN
-          | selector t = false;
+fun selector (Const (c, _)) = 
+            let val _ = writeln "selector (Const (c, _))" 
+                val _ = writeln (@{make_string} c) 
+                val _ = writeln (@{make_string} (Hoare.is_state_var c)) in 
+              Hoare.is_state_var c end
+          | selector (Const (l, _) $ _ $ _ ) =
+           let val _ = writeln "selector (Const (l, _) $ _ $ _ )" 
+                val _ = writeln (@{make_string} l) 
+                val _ = writeln (@{make_string} (Long_Name.base_name l)^" "^" "^
+                                (Long_Name.base_name StateFun.lookupN)) in
+              Long_Name.base_name l = Long_Name.base_name StateFun.lookupN end
+          | selector _ = let val _ = writeln "selector false" in false end;
 
         fun fix_state (Const (@{const_syntax HOL.eq},_) $ (Const (@{syntax_const "_free"}, _) $ _)) = true
           | fix_state (Const (@{const_syntax HOL.eq},_) $ (Const (@{syntax_const "_bound"}, _) $ _)) = true
@@ -1450,16 +1521,17 @@ fun assert_tr' ctxt ((t as Abs (_, _, p)) :: ts) =
           | fix_state (Const (@{const_syntax HOL.eq},_) $ Bound _) = true
           | fix_state (Const (@{const_syntax HOL.eq},_) $ Var _) = true
           | fix_state _ = false;
-      in
-        if antiquote_applied_only_to (fn t => selector t orelse fix_state t) p
-          andalso not (print_mode_active "NoAssertion")
-        then app_quote_mult_tr' ctxt selector (Syntax.const @{syntax_const "_Assert"}) (t :: ts)
-        else raise Match
-      end
+
+fun assert_tr' ctxt ((t as Abs (_, _, p)) :: ts) =  
+      if 
+        antiquote_applied_only_to (fn t => selector t orelse fix_state t) p
+        andalso not (print_mode_active "NoAssertion")
+      then app_quote_mult_tr' ctxt selector (Syntax.const @{syntax_const "_Assert"}) (t :: ts) 
+      else raise Match 
   | assert_tr' _ _ = raise Match
 
 
-fun bexp_tr' name ctxt ((Const (@{const_syntax Collect}, _) $ t) :: ts) =
+fun bexp_tr' name ctxt ((Const (@{const_syntax Collect}, _) $ t) :: ts) = 
       app_quote_tr' ctxt (Syntax.const name) (t :: ts)
   | bexp_tr' _ _ _ = raise Match;
 

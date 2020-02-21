@@ -27,7 +27,7 @@ USA
 
 section \<open>User Guide \label{sec:UserGuide}\<close>
 (*<*)
-theory UserGuide
+theory UserGuideSeq
 imports HeapList VcgSeq
   "HOL-Statespace.StateSpaceSyntax" "HOL-Library.LaTeXsugar"
 begin

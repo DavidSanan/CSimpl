@@ -28,7 +28,7 @@ USA
 section {* User Guide \label{sec:UserGuide}*}
 (*<*)
 theory UserGuide 
-imports HeapList Vcg 
+imports HeapList VcgSeq 
   "~~/src/HOL/Statespace/StateSpaceSyntax" "~~/src/HOL/Library/LaTeXsugar"
 begin 
 (*>*)
@@ -38,8 +38,20 @@ syntax
  "_statespace_updates" :: "('a \<Rightarrow> 'b) \<Rightarrow> updbinds \<Rightarrow> ('a \<Rightarrow> 'b)" ("_\<langle>_\<rangle>" [900,0] 900)
 (*>*)
 
+record globals_state2 = x_'::"nat" z_'::"nat"
+record locals1 = y_' :: "nat" yy_' :: "nat"
+
+record globals_list = 
+  next_' :: "ref \<Rightarrow> ref"
+  cont_' :: "ref \<Rightarrow> nat"
+  alloc_'::"ref list"
+  free_'::nat
+
+record locals_1 = p_' :: "ref" pp_' :: "nat"
 
 
+term "\<acute>p :== NEW sz [\<acute>cont:==0,\<acute>next:== Null]"
+term "\<acute>p :==\<^sub>s NEW sz [\<acute>cont:==0,\<acute>next:== Null]"
 text {*
 We introduce the verification environment with a couple
 of examples that illustrate how to use the different
@@ -146,7 +158,7 @@ text {*
   Here is a first example.
 *}
 
-lemma (in vars) "\<Gamma>\<turnstile> \<lbrace>\<acute>N = 5\<rbrace> \<acute>N :== 2 * \<acute>N \<lbrace>\<acute>N = 10\<rbrace>"
+lemma (in vars) "\<Gamma>\<turnstile> \<lbrace>\<acute>N = 5\<rbrace> \<acute>N :==\<^sub>s 2 * \<acute>N \<lbrace>\<acute>N = 10\<rbrace>"
   apply vcg
   txt {* @{subgoals} *}
   apply simp
@@ -181,7 +193,7 @@ text {* We can step through verification condition generation by the
 method @{text vcg_step}.
 *}
 
-lemma (in vars) "\<Gamma>,{}\<turnstile> \<lbrace>\<acute>N = 5\<rbrace> \<acute>N :== 2 * \<acute>N \<lbrace>\<acute>N = 10\<rbrace>"
+lemma (in vars) "\<Gamma>,{}\<turnstile> \<lbrace>\<acute>N = 5\<rbrace> \<acute>N :==\<^sub>s 2 * \<acute>N \<lbrace>\<acute>N = 10\<rbrace>"
   apply vcg_step
   txt {* @{subgoals} *}
   txt {* The last step of verification condition generation, 
@@ -199,7 +211,7 @@ syntactic substitutions of traditional Hoare logic. This is achieved
 by light simplification on the assertions calculated by the Hoare rules.
 *}
 
-lemma (in vars) "\<Gamma>\<turnstile> \<lbrace>\<acute>N = 5\<rbrace> \<acute>N :== 2 * \<acute>N \<lbrace>\<acute>N = 10\<rbrace>"
+lemma (in vars) "\<Gamma>\<turnstile> \<lbrace>\<acute>N = 5\<rbrace> \<acute>N :==\<^sub>s 2 * \<acute>N \<lbrace>\<acute>N = 10\<rbrace>"
   apply (rule HoarePartial.Basic)
   txt {* @{subgoals} *}
   apply (simp only: mem_Collect_eq)
@@ -217,9 +229,9 @@ invariant annotation.
 
 lemma (in vars) 
   "\<Gamma>,{}\<turnstile> \<lbrace>\<acute>M = 0 \<and> \<acute>S = 0\<rbrace>
-          WHILE \<acute>M \<noteq> a
+          WHILE\<^sub>s \<acute>M \<noteq> a
           INV \<lbrace>\<acute>S = \<acute>M * b\<rbrace>
-          DO \<acute>S :== \<acute>S + b;; \<acute>M :== \<acute>M + 1 OD
+          DO\<^sub>s \<acute>S :==\<^sub>s \<acute>S + b;;\<^sub>s \<acute>M :==\<^sub>s \<acute>M + 1 OD
           \<lbrace>\<acute>S = a * b\<rbrace>"
   apply vcg
   txt {* @{subgoals [display]} *}
@@ -241,10 +253,10 @@ command \isacommand{procedures}, to declare and define a
 procedure.
 *}
 
-procedures
+procedures\<^sub>s
   Square (N::nat|R::nat) 
   where I::nat in
-  "\<acute>R :== \<acute>N * \<acute>N"
+  "\<acute>R :==\<^sub>s \<acute>N * \<acute>N"
   
 
 

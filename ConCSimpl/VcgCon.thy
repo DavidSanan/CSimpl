@@ -27,8 +27,8 @@ USA
 
 section {* Facilitating the Hoare Logic *}
 theory VcgCon 
-  imports  "Local_CSimpl.LocalRG_HoareDef"             
-           HoareCon  EmbSimpl.StateSpace "HOL-Statespace.StateSpaceLocale" Generalise
+  imports  "Local_CSimpl.LocalRG_HoareDef"           
+             StateSpaceProduct "HOL-Statespace.StateSpaceLocale" Generalise
 HeapList 
   "HOL-Statespace.StateSpaceSyntax" "HOL-Library.LaTeXsugar"
 keywords "procedures" "hoarestate" :: thy_decl
@@ -140,7 +140,7 @@ syntax
   "_antiquoteOld"  :: "('a => 'b) => 'a => 'b"
   "_Assert"      :: "'a => 'a set"            ("(\<lbrace>_\<rbrace>)" [0] 1000)
   "_AssertState" :: "idt \<Rightarrow> 'a => 'a set"     ("(\<lbrace>_. _\<rbrace>)" [1000,0] 1000)
-  "_newinit"      :: "[ident,'a] \<Rightarrow> newinit" ("(2\<acute>_ :==\<^sub>s/ _)")
+  "_newinit"      :: "[ident,'a] \<Rightarrow> newinit" ("(2\<acute>_ :==/ _)")
   ""             :: "newinit \<Rightarrow> newinits"    ("_")
   "_newinits"    :: "[newinit, newinits] \<Rightarrow> newinits" ("_,/ _")
   "_locnoinit"    :: "ident \<Rightarrow> locinit"               ("\<acute>_")
@@ -332,7 +332,8 @@ translations
   "_grds g gs" => "g#gs"
   "_last_grd g" => "[g]"
   "_guards gs c" == "CONST guards gs c"  
-   
+  "{|s. P|}"                   == "{|_antiquoteCur((=) s) \<and> P |}"
+  "{|b|}"                   => "CONST Collect (_quote b)"
   "IF b THEN c1 ELSE c2 FI" => "CONST Cond {|b|} c1 c2"
   "IF b THEN c1 FI"         ==  "IF b THEN c1 ELSE SKIP FI"
   "IF\<^sub>g b THEN c1 FI"        ==  "IF\<^sub>g b THEN c1 ELSE SKIP FI"
@@ -388,6 +389,8 @@ parse_ast_translation \<open>
   end
 \<close>
 
+
+
 print_ast_translation \<open>
   let
     fun tr c asts = Ast.mk_appl (Ast.Constant c) asts
@@ -437,8 +440,7 @@ syntax (ASCII)
 translations
 
  "p\<rightarrow>f"        =>  "f p"
- "g\<rightarrow>(_antiquoteCur f)" <= "_antiquoteCur f g"
-
+ "g\<rightarrow>(_antiquoteCur f)" <= "_antiquoteCur f g" 
 
 nonterminal par and pars and actuals
 
@@ -536,7 +538,7 @@ definition Let':: "['a, 'a => 'b] => 'b"
 
               
 ML_file "hoare_syntax.ML"
-
+             
 
 
 
@@ -556,8 +558,6 @@ parse_ast_translation {*
     Hoare_Syntax.antiquoteOld_varname_tr @{syntax_const "_antiquoteOld"})]
 *}
 *)
-
-
 
 
 parse_translation \<open>
@@ -598,6 +598,31 @@ parse_translation \<open>
 
 
 parse_translation \<open>
+ [(@{syntax_const "_antiquoteCur"},
+    (Hoare_Syntax.antiquote_varname_tr @{syntax_const "_antiquoteCur"}))]
+\<close>                      
+
+parse_translation \<open>
+[(@{syntax_const "_antiquoteOld"}, Hoare_Syntax.antiquoteOld_tr),
+  (@{syntax_const "_BasicBlock"}, Hoare_Syntax.basic_assigns_tr)]
+\<close>
+
+parse_translation \<open>
+  let   
+     fun quote_tr1 ctxt t =      
+(*       let 
+         val y = writeln (@{make_string} t);
+         val z = writeln ("quote result: "^(@{make_string} (Hoare_Syntax.quote_tr ctxt @{syntax_const "_antiquoteCur"} t))) 
+       in *)
+         Hoare_Syntax.quote_tr ctxt @{syntax_const "_antiquoteCur"} t     
+(*       end; *)
+     fun quote_tr ctxt [t] = quote_tr1 ctxt t     
+     | quote_tr ctxt ts = raise TERM ("quote_tr", ts);
+  in [(@{syntax_const "_quote"}, quote_tr)] end
+\<close>
+
+
+parse_translation \<open>
  [(@{syntax_const "_Assign"}, Hoare_Syntax.assign_tr),
   (@{syntax_const "_Assign_ev"}, Hoare_Syntax.assign_ev_tr),
   (@{syntax_const "_raise"}, Hoare_Syntax.raise_tr),
@@ -629,10 +654,10 @@ parse_translation \<open>
 
 
 print_translation \<open>
- [(@{const_syntax Basic}, Hoare_Syntax.assign_tr'),
+ [(@{const_syntax Basic}, Hoare_Syntax.assign_tr'),  
   (@{const_syntax raise}, Hoare_Syntax.raise_tr'),
-  (@{const_syntax Basic}, Hoare_Syntax.new_tr'),
-  (@{const_syntax Basic}, Hoare_Syntax.init_tr'),
+  (@{const_syntax Basic}, Hoare_Syntax.basic_tr'),
+  (@{const_syntax Basic}, Hoare_Syntax.basic_tr'),
   (@{const_syntax Spec}, Hoare_Syntax.nnew_tr'),
   (@{const_syntax block}, Hoare_Syntax.loc_tr'),
   (@{const_syntax Collect}, Hoare_Syntax.assert_tr'),
@@ -762,6 +787,5 @@ translations
     (@{const_syntax While}, K (bexp_tr' @{syntax_const "_While"}))]
   end 
 \<close> *)
-
 
 end
