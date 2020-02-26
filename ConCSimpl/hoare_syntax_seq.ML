@@ -1224,7 +1224,41 @@ fun dest_updates (t as (upd as Const (u, _)) $ k $ state) =
       then (n, value) :: dest_updates state
       else raise Match
   | dest_updates t = [];
+fun comp_mod (Const (@{const_syntax fst}, _) $ _) snd  = snd
+   |comp_mod fst (Const (@{const_syntax snd}, _) $ _) = fst
 
+fun comp_not_mod (fst as (Const (@{const_syntax fst}, _) $ _)) snd  = fst
+   |comp_not_mod fst (snd as (Const (@{const_syntax snd}, _) $ _)) = snd
+
+fun get_state_from_not_mod (fst as (Const (@{const_syntax fst}, _) $ p)) snd  = p
+   |get_state_from_not_mod fst (snd as (Const (@{const_syntax snd}, _) $ p)) = p
+
+
+
+fun dest_updates (pair as (p as Const (u, _)) $ f $ s) =     
+    let val ((upd as (Const (u1,_)), k), (f',state)) = 
+            (dest_comb (fst (dest_comb (comp_mod f s))), 
+             dest_comb (snd (dest_comb (comp_mod f s)))) in
+      (case dest_K_rec k of
+        SOME value =>
+          if can (unsuffix Record.updateN) u1
+          then (upd,value)::dest_updates state
+          else raise Match
+      | NONE => raise Match) end
+  | dest_updates (t as (upd as Const (u,_))$k) =
+      (case dest_K_rec k of
+        SOME value =>
+          if member (op =) ["fst", "snd"] (Long_Name.base_name u)
+          then dest_updates value
+          else if can (unsuffix Record.updateN) u orelse Long_Name.base_name u = upd_globalsN
+          then [(upd,value)]
+          else if Long_Name.base_name u = globalsN then [] else raise Match
+      | NONE => []) (* t could be just (globals $ s) *)
+  | dest_updates ((Const (u, _)) $ _ $ _ $ n $ (Const (@{const_syntax K_statefun},_) $ value) $ state) =
+      if Long_Name.base_name u = Long_Name.base_name StateFun.updateN
+      then (n, value) :: dest_updates state
+      else raise Match
+  | dest_updates t =  [];
 (* FIXME: externalize names properly before removing decoration! *)
 fun init_tr' ctxt [Abs (_,_,t)] =
   let
@@ -1321,7 +1355,7 @@ fun loc_tr' ctxt [init, bdy, return, c] =
       (let
         val upds =
           (case init of
-            Abs (_, _, t as (upd $ v $ s)) => dest_updates t
+            Abs (_, _, p as (pair $ f $ s)) => dest_updates p
           | upd $ v => dest_updates (upd $ v $ Bound 0)
           | _ => raise Match);
 
@@ -1570,6 +1604,40 @@ fun new_tr' ctxt
 
       in Syntax.const @{syntax_const "_New_s"} $ l $ size $ inits' end
   | new_tr' _ _ = raise Match;
+
+fun new_tr' ctxt
+        [Abs (s,_,
+          (Const (@{const_syntax If}, _) $
+          (Const (@{const_syntax Orderings.less_eq},_) $ size $ _) $
+          (Const (@{const_syntax Pair}, _) $ fst $ snd) $
+          _))] =
+      let                 
+        fun mk_init (Const (upd, _), Const (@{const_syntax fun_upd},_) $ _ $ _ $ v) =
+              let val var = unsuffix' HoareCon.deco
+                (unsuffix' Record.updateN (HoareCon.extern ctxt upd))
+              in Syntax.const @{syntax_const "_newinit"} $ Syntax.const var $ v end
+          | mk_init ((f as Const (@{syntax_const "_free"}, _)) $
+                Free (var, T), Const (@{const_syntax fun_upd},_) $ _ $ _ $ v) =
+              Syntax.const @{syntax_const "_newinit"} $
+                (f $ Free (HoareCon.remdeco' var, T)) $ v
+          | mk_init _ = raise Match       
+        val inits_free_allocs = dest_updates (get_state_from_not_mod fst snd);                    
+        val inits = map mk_init (take (length inits_free_allocs - 2) (inits_free_allocs));
+        val inits' =
+          foldr1 (fn (t1, t2) => Syntax.const @{syntax_const "_newinits"} $ t1 $ t2) (rev inits);                   
+
+        fun tr' (upd, v) =
+          let
+            val l = Syntax.const antiquoteCur $ update_name_tr' ctxt upd;
+            val r = quote_tr' ctxt antiquoteCur (Abs (s, dummyT, v));
+            val (l', _) = update_tr' l r
+          in l' end;      
+        fun get_new (upd$_$_) = tr' (upd, Syntax.const @{const_syntax Null})   
+           | get_new _ = raise Match;
+        val l = get_new (comp_mod fst snd);               
+      in Syntax.const @{syntax_const "_New"} $ l $ size $ inits' end
+  | new_tr' _ _ = raise Match;
+
 
 fun nnew_tr' ctxt
         [Const (@{const_syntax if_rel},_) $

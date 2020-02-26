@@ -656,8 +656,8 @@ parse_translation \<open>
 print_translation \<open>
  [(@{const_syntax Basic}, Hoare_Syntax.assign_tr'),  
   (@{const_syntax raise}, Hoare_Syntax.raise_tr'),
-  (@{const_syntax Basic}, Hoare_Syntax.basic_tr'),
-  (@{const_syntax Basic}, Hoare_Syntax.basic_tr'),
+  (@{const_syntax Basic}, Hoare_Syntax.new_tr'),
+  (@{const_syntax Basic}, Hoare_Syntax.init_tr'),
   (@{const_syntax Spec}, Hoare_Syntax.nnew_tr'),
   (@{const_syntax block}, Hoare_Syntax.loc_tr'),
   (@{const_syntax Collect}, Hoare_Syntax.assert_tr'),
@@ -728,7 +728,7 @@ print_translation \<open>
 \<close>
 
 
-print_translation \<open>
+print_translation \<open>                        
  [(@{const_syntax call}, Hoare_Syntax.call_tr'),
   (@{const_syntax dynCall}, Hoare_Syntax.dyn_call_tr'),
   (@{const_syntax fcall}, Hoare_Syntax.fcall_tr'),

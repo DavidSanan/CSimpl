@@ -49,30 +49,53 @@ val v = writeln (@{make_string} l)
 \<close>
 record globals_state2 = u_'::"nat" z_'::"nat" w_'::"nat" p_'::ref 
                          next_' :: "ref \<Rightarrow> ref"
-                         cont_' :: "ref \<Rightarrow> nat"
+                         cont_' :: "ref \<Rightarrow> nat"                         
                          alloc_'::"ref list"
-                         free_'::nat
-record locals1 = mm_' :: "nat" yy_' :: "nat" nn_':: "nat"
-term "\<acute>mm :== \<acute>mm;;\<acute>u :== \<acute>nn"
-term "LOC \<acute>mm :== 1, \<acute>u :== 2, \<acute>z :== 2, \<acute>yy :== 3;; \<acute>u :== 5 COL"
+                         free_'::nat x_'::nat
+record locals1 = mm_' :: "nat" yy_' :: "nat" nn_':: "nat" obj_':: "ref \<Rightarrow> int" p1_' :: "ref"  y_' ::"nat" q_'::ref
+term "\<acute>mm :==\<^sub>s \<acute>mm ;;\<^sub>s \<acute>u :==\<^sub>s \<acute>nn"
+term "LOC\<^sub>s \<acute>mm :== 1, \<acute>u :== 2, \<acute>z :== 2, \<acute>yy :== 3;; \<acute>u :==\<^sub>s 5 COL"
 term "(\<lambda>s. ((fst (fst s, snd s\<lparr>locals1.mm_' := 1\<rparr>))\<lparr>globals_state2.u_' := 2\<rparr>,
         snd (fst s, snd s\<lparr>locals1.mm_' := 1\<rparr>)))"
-procedures a(y) = "\<acute>y :== \<acute>x"
+
+procedures a(y|yy) = "\<acute>y :== \<acute>x;;\<acute>yy :== \<acute>x"
+
+procedures b(y|yy) = "\<acute>y :== \<acute>x;;\<acute>yy :==\<^sub>g \<acute>x"
 
 context a_impl begin
-term "CALL a(\<acute>y)" 
+term "\<acute>x :== DYNCALL a(\<acute>y)" 
 end
 
-term "IF ( (\<acute>x) =   \<acute>x) 
+context b_impl begin
+term "\<acute>x :== CALL\<^sub>g b(\<acute>y)" 
+end
+
+
+term "IF\<^sub>g ( (\<acute>x) =   \<acute>x) 
       THEN \<acute>x :== \<acute>x 
       ELSE \<acute>y :== \<acute>y FI"
+
+term "WHILE\<^sub>s ( (\<acute>x) =   \<acute>x) 
+      DO\<^sub>s \<acute>x :==\<^sub>s \<acute>x OD"
+
 term "\<lbrace>(\<acute>y) =  \<acute>y \<rbrace>"
+term "\<acute>x :==\<^sub>g \<acute>x "
 
+term "\<acute>p :==\<^sub>g \<acute>q"
 
-
-term "\<acute>p :== NEW sz [\<acute>cont:==0,\<acute>next:== Null]"
+term "\<acute>p1 :== NEW sz [\<acute>cont:==0, \<acute>next:==Null]"
 term "\<acute>p :==\<^sub>s NEW sz [\<acute>cont:==0,\<acute>next:== Null]"
+term "\<acute>p :== NEW sz [\<acute>obj:==0,\<acute>cont:==0,\<acute>next:== Null]"
+definition h::"nat \<Rightarrow> nat \<Rightarrow> nat"
+  where "h x y \<equiv> x + y"
 
+
+ML\<open>
+val l = Syntax.read_term @{context} "\<acute>p :== NEW sz [\<acute>obj:==0,\<acute>cont:==0,\<acute>next:== Null]";
+
+val v = writeln (Syntax.string_of_term @{context} l);
+val v = writeln (@{make_string} l)
+\<close>
 (* \<acute>x :==\<^sub>s \<acute>y is translated into 
 Basic (\<lambda>s. s\<lparr>x_':= (y_' s)\<rparr>)
 *)

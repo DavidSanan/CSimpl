@@ -991,6 +991,8 @@ fun guarded_Assign_tr ctxt (ts as [v, e]) =
         val guard = HoareCon.generate_guard ctxt;
         (* By the artificial "=" between left and right-hand side we get a bigger term and thus
            more information for type-inference *)
+        val l = writeln ("guards: "^(@{make_string}(guard (Syntax.const @{const_syntax HOL.eq} $
+            antiquoteCur_tr ctxt v $ antiquoteCur_tr ctxt e))))
       in
         case guard (Syntax.const @{const_syntax HOL.eq} $
             antiquoteCur_tr ctxt v $ antiquoteCur_tr ctxt e) of
@@ -1099,8 +1101,9 @@ fun guarded_Cond_tr ctxt (ts as [b, c, d]) =
       in
         case guard b' of
           NONE => cond
-        | SOME g =>
-            Syntax.const @{const_syntax guards} $ mk_singleton_guard @{const_syntax False} g $ cond
+        | SOME g => 
+            (let val l = writeln (@{make_string} (Syntax.const @{const_syntax guards} $ mk_singleton_guard @{const_syntax False} g $ cond)) in
+            Syntax.const @{const_syntax guards} $ mk_singleton_guard @{const_syntax False} g $ cond end)
       end
   | guarded_Cond_tr _ ts = raise Match;
 
@@ -1466,8 +1469,44 @@ fun dest_updates (t as (upd as Const (u, _)) $ k $ state) =
       else raise Match
   | dest_updates t = [];
 
+fun comp_mod (Const (@{const_syntax fst}, _) $ _) snd  = snd
+   |comp_mod fst (Const (@{const_syntax snd}, _) $ _) = fst
+
+fun comp_not_mod (fst as (Const (@{const_syntax fst}, _) $ _)) snd  = fst
+   |comp_not_mod fst (snd as (Const (@{const_syntax snd}, _) $ _)) = snd
+
+fun get_state_from_not_mod (fst as (Const (@{const_syntax fst}, _) $ p)) snd  = p
+   |get_state_from_not_mod fst (snd as (Const (@{const_syntax snd}, _) $ p)) = p
+
+
+
+fun dest_updates (pair as (p as Const (u, _)) $ f $ s) =     
+    let val ((upd as (Const (u1,_)), k), (f',state)) = 
+            (dest_comb (fst (dest_comb (comp_mod f s))), 
+             dest_comb (snd (dest_comb (comp_mod f s)))) in
+      (case dest_K_rec k of
+        SOME value =>
+          if can (unsuffix Record.updateN) u1
+          then (upd,value)::dest_updates state
+          else raise Match
+      | NONE => raise Match) end
+  | dest_updates (t as (upd as Const (u,_))$k) =
+      (case dest_K_rec k of
+        SOME value =>
+          if member (op =) ["fst", "snd"] (Long_Name.base_name u)
+          then dest_updates value
+          else if can (unsuffix Record.updateN) u orelse Long_Name.base_name u = upd_globalsN
+          then [(upd,value)]
+          else if Long_Name.base_name u = globalsN then [] else raise Match
+      | NONE => []) (* t could be just (globals $ s) *)
+  | dest_updates ((Const (u, _)) $ _ $ _ $ n $ (Const (@{const_syntax K_statefun},_) $ value) $ state) =
+      if Long_Name.base_name u = Long_Name.base_name StateFun.updateN
+      then (n, value) :: dest_updates state
+      else raise Match
+  | dest_updates t =  [];
+
 (* FIXME: externalize names properly before removing decoration! *)
-fun init_tr' ctxt [Abs (_,_,t)] =
+fun init_tr' ctxt [Abs (_,_,t),non] =
   let
     val upds  =
       case dest_updates t of
@@ -1563,11 +1602,10 @@ fun basic_tr' ctxt [Abs (s, T, t),Non] =
       quote_tr' ctxt @{syntax_const "_antiquoteCur"} (Abs (s, T, recomb basics))$Non
   end;
 
-fun loc_tr' ctxt [init, bdy, return, c] =
-      (let
-        val upds =
+fun loc_tr' ctxt [init, ev1, bdy, return, c, ev2] =
+      (let val upds =
           (case init of
-            Abs (_, _, t as (upd $ v $ s)) => dest_updates t
+            Abs (_, _, p as (pair $ f $ s)) => dest_updates p
           | upd $ v => dest_updates (upd $ v $ Bound 0)
           | _ => raise Match);
 
@@ -1600,7 +1638,7 @@ fun loc_tr' ctxt [init, bdy, return, c] =
           foldr1 (fn (t, u) => Syntax.const @{syntax_const "_locinits"} $ t $ u)
             (map mk_init (rev upds));
       in Syntax.const @{syntax_const "_Loc"} $ inits $ bdy end handle Fail _ => raise Match)
-  | loc_tr' _ _ = raise Match;
+  | loc_tr' _ v =  raise Match;
 
 
 fun actuals_tr' acts =
@@ -1615,11 +1653,11 @@ fun gen_call_tr' ctxt Call CallAss init p return c =
     fun get_init_updates (Abs (s, _, upds)) = dest_updates upds
       | get_init_updates upds = dest_updates upds;
 
-    fun get_res_updates (Abs (i, _, Abs (t, _, Const (@{const_syntax Basic}, _) $ Abs (s, _, upds)))) =
+    fun get_res_updates (Abs (i, _, Abs (t, _, Const (@{const_syntax Basic}, _) $ Abs (s, _, upds) $ non))) =
           dest_updates upds
-      | get_res_updates (Abs (i, _, Abs (t, _, Const (@{const_syntax Basic}, _) $ upds))) =
+      | get_res_updates (Abs (i, _, Abs (t, _, Const (@{const_syntax Basic}, _) $ upds $ non))) =
           dest_updates upds
-      | get_res_updates _ = raise Match;
+      | get_res_updates _ =  raise Match;
 
       fun init_par_tr' par =
         Syntax.const @{syntax_const "_par"} $ quote_tr' ctxt antiquoteCur (Abs ("s", dummyT, par));
@@ -1698,7 +1736,7 @@ fun pname_tr' ctxt ((f as Const (@{syntax_const "_free"}, _)) $ Free (p, T)) =
           | NONE => antiquote_mult_tr' ctxt (K true) antiquoteCur antiquoteOld p)
         end;
 
-fun call_tr' ctxt [init, p, return, result] =
+fun call_tr' ctxt [init, ev1, p, return, ev2, result] =
       gen_call_tr' ctxt
         (Const (@{syntax_const "_Call"}, dummyT))
         (Const (@{syntax_const "_CallAss"}, dummyT)) init (pname_tr' ctxt p) return result
@@ -1775,14 +1813,14 @@ fun bexp_tr' name ctxt ((Const (@{const_syntax Collect}, _) $ t) :: ts) =
   | bexp_tr' _ _ _ = raise Match;
 
 
-
+  
 fun new_tr' ctxt
         [Abs (s,_,
           (Const (@{const_syntax If}, _) $
-          (Const (@{const_syntax Orderings.less_eq},_) $ size $ free) $
-          (upd $ new $ (gupd $ Abs (_, _, inits_free_alloc) $ Bound 0)) $
-          (upd' $ null $ Bound 0)))$non] =
-      let         
+          (Const (@{const_syntax Orderings.less_eq},_) $ size $ _) $
+          (Const (@{const_syntax Pair}, _) $ fst $ snd) $
+          _)) ,_] =
+      let                 
         fun mk_init (Const (upd, _), Const (@{const_syntax fun_upd},_) $ _ $ _ $ v) =
               let val var = unsuffix' HoareCon.deco
                 (unsuffix' Record.updateN (HoareCon.extern ctxt upd))
@@ -1790,25 +1828,26 @@ fun new_tr' ctxt
           | mk_init ((f as Const (@{syntax_const "_free"}, _)) $
                 Free (var, T), Const (@{const_syntax fun_upd},_) $ _ $ _ $ v) =
               Syntax.const @{syntax_const "_newinit"} $
-                (f $ Free (HoareCon.remdeco' var, T)) $ v;
-
-        val inits_free_allocs = dest_updates inits_free_alloc;
-
+                (f $ Free (HoareCon.remdeco' var, T)) $ v
+          | mk_init _ = raise Match       
+        val inits_free_allocs = dest_updates (get_state_from_not_mod fst snd);                    
         val inits = map mk_init (take (length inits_free_allocs - 2) (inits_free_allocs));
         val inits' =
-          foldr1 (fn (t1, t2) => Syntax.const @{syntax_const "_newinits"} $ t1 $ t2) (rev inits);
+          foldr1 (fn (t1, t2) => Syntax.const @{syntax_const "_newinits"} $ t1 $ t2) (rev inits);                   
 
         fun tr' (upd, v) =
           let
             val l = Syntax.const antiquoteCur $ update_name_tr' ctxt upd;
             val r = quote_tr' ctxt antiquoteCur (Abs (s, dummyT, v));
-            val (l', r') = update_tr' l r
-          in l' end;
-
-        val l = tr' (global_upd_tr' upd' null);
-
-      in Syntax.const @{syntax_const "_New"} $ l $ size $ inits' end
-  | new_tr' _ t = raise Match;
+            val (l', _) = update_tr' l r
+          in l' end;      
+        fun get_new (upd$_$_) = tr' (upd, Syntax.const @{const_syntax Null})   
+           | get_new _ = raise Match;
+        val l = get_new (comp_mod fst snd);               
+      in Syntax.const @{syntax_const "_New"} $ l $ size $ inits'
+      
+      end
+  | new_tr' _ _ = raise Match;
 
 
 fun nnew_tr' ctxt
