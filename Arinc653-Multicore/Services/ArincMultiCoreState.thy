@@ -43,7 +43,8 @@ datatype Evnt = Write_Message_S | Read_Message_S |
                 Get_Partition_Status | Set_Partition_Mode |
                 Scheduler |
                 Get_System_Time | Get_Partition_Time |
-                ReportT_App_Message | Get_Error_Status | Raise_App_Error
+                ReportT_App_Message | Get_Error_Status | Raise_App_Error | Create_Error_Handler |
+                Error_Handler
 
 type_synonym partition_id = nat
 type_synonym partition_period = nat
@@ -104,6 +105,8 @@ datatype Partition_Conf = PartConf partition_id
                                    partition_start
                                    "port_name set"
                                    "pattition_mem set"
+
+datatype Proc_Type = ERROR_PROCESSES | NORMAL_PROCESSES
 
 subsubsection {* Vcpu Configuration *}
 datatype Vcpu_Conf = VcpuConf vid partition_id
@@ -181,8 +184,11 @@ record communication = chans :: "channel_id \<rightharpoonup> channel"
                        ports_mut :: mutex
 
 subsubsection {* System health monitor logs State *}
-record syshmlogs = logs :: "hmlog multiset"
-                   logs_mutex :: mutex
+record syshmlogs =  logs :: "hmlog multiset"
+                    logs_mutex :: mutex
+
+record HM_Error = exist_error_handler :: bool
+                  handler_mutex :: mutex
 
 subsubsection {* local state *}
 record locals = evnt :: Evnt
@@ -194,7 +200,7 @@ record locals = evnt :: Evnt
                 ret_n :: nat
                 ret_p_s :: Partition_Status
                 ret_msg :: "Message option"
-                ret_hmlog :: "hmlog multiset"
+                ret_hmlog :: hmlog
                 a_hmlog_aux :: "hmlog multiset"
                 r_hmlog_aux :: "hmlog multiset"
                 a_que_aux :: "channel_id \<Rightarrow> Message multiset"
@@ -206,6 +212,7 @@ record locals = evnt :: Evnt
                 i_partition :: partition_id
                 i_log :: hmlog
                 i_hmlog_size :: nat
+                i_proc::Proc_Type
  
 record vars_locals = locals_' :: "locals list"
                      timer_' :: timer
@@ -216,7 +223,7 @@ record vars_commu = vars_locals +
 record vars_part = vars_locals +
                    partitions_' :: partitions
 
-record vars_hm = vars_part + hmlogs_':: syshmlogs
+record vars_hm = vars_part + hmlogs_':: syshmlogs hm_error_' :: HM_Error
 
 record vars_vcpu = vars_locals +
                    vcpus_' :: "vcpus"
