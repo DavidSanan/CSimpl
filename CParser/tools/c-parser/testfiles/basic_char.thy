@@ -12,14 +12,41 @@ theory basic_char
 imports "CParser.CTranslation"
 begin
 
+(* locale "globals1"
+begin
+definition g1::"nat" where "g1 \<equiv> 0"
+end *)
+
+(* record locals_myvars1 = i_':: nat
+record globals1 = j_'::nat
+
+datatype event = Evnt
+ML \<open> 
+val t = Syntax.read_term @{context} "(\<acute>i:==\<acute>j)::(((globals1 \<times> locals_myvars1), nat, nat, event) LanguageCon.com)";
+val b = Binding.name "myfunc"
+val v = ((b, NoSyn), ((Thm.def_binding b, []), t))
+val lthy = Named_Target.init "basic_char.globals1" @{theory}
+val x = lthy |> Local_Theory.open_target |> snd
+      |> Local_Theory.define  v |> #2 |> Local_Theory.close_target
+val _ = writeln ("body: "^ (@{make_string} (Syntax.read_term x "myfunc")))
+val thy = Local_Theory.exit_global lthy
+val _ = writeln (@{make_string} (type_of (Syntax.read_term @{context} "prod")))
+\<close>
+
+*)
+                      
 external_file "basic_char.c"
 install_C_file "basic_char.c"
 
+
+
 context basic_char
 begin
-
+term "the (\<Gamma> 1)"
   thm f_body_def
-  thm g_body_def
+   
+lemma "the (\<Gamma> f_'proc) = (f_body)"
+  by (simp add: basic_char_global_addresses.f_impl)
 
 end
 

@@ -8,7 +8,25 @@
  * @TAG(NICTA_BSD)
  */
 
-int f (int i)
+int a;
+int f (void){  
+  int x;
+  int *j;
+  x = 0;
+  *j = 0;
+  if (x) { 
+    x=x+1;
+  }
+  else {
+    x = x +1;
+  };
+  while (x>0) { x++;}
+  for (x=0; x<10; x++){ 
+    x = x + 1;
+  }
+  return x; 
+}
+ /* int f (int i)
 {
   return i + 1;
 }
@@ -16,4 +34,4 @@ int f (int i)
 int g(char c)
 {
   return f(c + 3);
-}
+} */

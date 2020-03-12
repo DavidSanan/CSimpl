@@ -38,15 +38,15 @@ sig
   *)
 
   val gen_modify_goalstring : csenv -> string -> string list -> string
+(* David Sanan we remove this function because we don't have vcg yet *)
+(*  val modifies_vcg_tactic : local_theory -> int -> tactic *)
+(* val modifies_tactic : thm -> local_theory -> tactic *)
 
-  val modifies_vcg_tactic : local_theory -> int -> tactic
-  val modifies_tactic : thm -> local_theory -> tactic
-
-  val prove_all_modifies_goals_local : csenv -> (string -> bool) -> typ list ->
-                                       local_theory -> local_theory
-
+(*  val prove_all_modifies_goals_local : csenv -> (string -> bool) -> typ list ->
+                                       local_theory -> local_theory *)
+(*
   val prove_all_modifies_goals : theory -> csenv -> (string -> bool) ->
-                                 typ list -> string -> theory
+                                 typ list -> string -> theory *)
    (* string is the name of the locale where the theorems about Gamma live *)
 
   val sorry_modifies_proofs : bool Config.T
@@ -103,10 +103,12 @@ fun mvar_to_string mv = let
   open ProgramAnalysis
 in
   case mv of
-    TheHeap => NameGeneration.global_heap
-  | M vi => MString.dest (get_mname vi)
+    M vi => MString.dest (get_mname vi)
+  | TheHeap => NameGeneration.global_heap
   | PhantomState => NameGeneration.phantom_state_name
   | GhostState => NameGeneration.ghost_state_name
+  | AllGlobals => raise Match
+
 end
 
 fun gen_modify_body thy state_ty sigma t mvars = let
@@ -114,7 +116,7 @@ fun gen_modify_body thy state_ty sigma t mvars = let
   val vars = rev (sort_strings vars)
   val glob_ty =
       case state_ty of
-          Type(@{type_name "StateSpace.state.state_ext"}, [g, _]) => g
+          Type(@{type_name "prod"}, [g, _]) => g
         | _ => raise TYPE ("state_ty has unexpected form", [state_ty], [])
   val globals_name = @{const_name "globals"}
   val globals_t = Const(globals_name, state_ty --> glob_ty)
@@ -218,7 +220,8 @@ in
   Goal.prove_future ctxt [] [] (TermsTypes.mk_prop goal) tacticmsg
 end
 
-fun modifies_vcg_tactic ctxt i t = let
+(* David Sanan remove this function because we don't have vcg yet *)
+(* fun modifies_vcg_tactic ctxt i t = let
   val timer = Timer.startCPUTimer ()
   val tac = HoarePackage.vcg_tac "_modifies" "false" [] ctxt i
   val res = Seq.list_of (DETERM tac t)
@@ -226,9 +229,9 @@ fun modifies_vcg_tactic ctxt i t = let
 in
   Feedback.informStr (0, "modifies vcg-time:" ^ Time.fmt 2 (Time.+ (usr, sys)));
   Seq.of_list res
-end
+end *)
 
-fun modifies_tactic mod_inv_prop ctxt = let
+(* fun modifies_tactic mod_inv_prop ctxt = let
   val mip_intros = [mod_inv_prop] RL @{thms modifies_inv_intros}
   val gsurj = Proof_Context.get_thm ctxt "globals.surjective"
   val geqs = map (fn t => [gsurj, gsurj] MRS t) @{thms asm_store_eq_helper}
@@ -241,12 +244,14 @@ in
     ALLGOALS (clarsimp_tac ctxt),
     ALLGOALS (TRY o resolve_tac ctxt @{thms asm_spec_enabled}),
     ALLGOALS (clarsimp_tac
-                (ctxt addSEs @{thms asm_specE state_eqE} addsimps (gsp @ @{thms state.splits}))),
+                (ctxt addSEs @{thms asm_specE state_eqE} addsimps (gsp @ @{thms Product_Type.split_paired_All 
+                                                                                Product_Type.split_paired_Ex 
+                                                                                Product_Type.split_paired_all}))),
     ALLGOALS (clarsimp_tac (ctxt addsimps geqs)),
     ALLGOALS (TRY o REPEAT_ALL_NEW (resolve_tac ctxt [exI])),
     ALLGOALS (asm_full_simp_tac ctxt)
   ]
-end
+end *)
 
 fun get_mod_inv_prop ctxt post_abs mod_inv_props = let
   fun prove_mod_inv_prop () = let
@@ -286,6 +291,8 @@ in
     | NONE => prove_mod_inv_prop ()
 end
 
+(* David Sanan remove this function because we don't have vcg yet *)
+(*
 fun prove_all_modifies_goals_local csenv includeP tyargs lthy = let
   open ProgramAnalysis
   val _ = Feedback.informStr (0, "Proving automatically calculated modifies proofs")
@@ -419,15 +426,19 @@ fun prove_all_modifies_goals_local csenv includeP tyargs lthy = let
 in
   lthy
 end
+*)
 
+(* David Sanan remove this function because we don't have vcg yet *)
+(*
 fun prove_all_modifies_goals thy csenv includeP tyargs globloc =
   if Config.get_global thy calculate_modifies_proofs then
     let
       val lthy = Named_Target.init globloc thy
     in
       lthy
+        |> Local_Theory.open_target |> snd
         |> prove_all_modifies_goals_local csenv includeP tyargs
-        |> Local_Theory.reset
+        |> Local_Theory.close_target
         |> Local_Theory.exit_global
     end
   else
@@ -437,6 +448,6 @@ val _ =
   Outer_Syntax.command
     @{command_keyword "cond_sorry_modifies_proofs"}
     "set sorry_modifies_proof option, conditional on env variable"
-    (Parse.text >> (Toplevel.generic_theory o cond_sorry_modifies_proofs))
+    (Parse.text >> (Toplevel.generic_theory o cond_sorry_modifies_proofs)) *)
 
 end (* struct *)

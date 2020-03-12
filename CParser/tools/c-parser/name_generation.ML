@@ -203,7 +203,7 @@ val global_rcd_name = "globals"
 val global_ext_type = ext_type global_rcd_name
 val global_exn_var_name = "global_exn_var"
 val global_exn_var = global_exn_var_name ^ "_'"
-val local_rcd_name = "myvars"
+val local_rcd_name = "locals_myvars"
 
 fun C_global_var s = s
 fun global_var s = Hoare.varname s

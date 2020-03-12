@@ -14,7 +14,6 @@ sig
   val remove_typedefs : program -> program
   val remove_embedded_fncalls : ProgramAnalysis.csenv -> program -> program
   val remove_anonstructs : program -> program
-  val local_var_concurrency: program -> program
 end;
 
 
@@ -119,7 +118,7 @@ fun remove_decl_typedefs env d =
 val bogus = SourcePos.bogus
 
 fun remove_stmt_typedefs env stmt = let
-  val ret = remove_expr_typedefs env          
+  val ret = remove_expr_typedefs env
   val rst = remove_stmt_typedefs env
   fun w st = swrap(st, sleft stmt, sright stmt)
 in
@@ -528,6 +527,4 @@ fun remove_anonstructs edecs =
     map (edsubst theta) edecs
   end
 
-fun local_var_concurrency p= p
-                                           
 end (* struct *)

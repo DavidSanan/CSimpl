@@ -10,15 +10,24 @@
 
 chapter "C-Parser"
 
-session "Simpl-VCG" = Word_Lib +
-  sessions
-    "HOL-Statespace"
-  theories
-    "Simpl/Vcg"
-
-session CParser = "Simpl-VCG" +
+session CParserPart = "CSimpl" +
   sessions
     "HOL-Library"
     "HOL-Word"
+    "Word_Lib"
+    "Lib"
+  theories
+    "PackedTypes"
+     PrettyProgs
+     StaticFun
+     IndirectCalls
+    ModifiesProofs
+
+session CParser = "CParserPart" +
+  sessions
+    "HOL-Library"
+    "HOL-Word"
+    "Word_Lib"
+    "Lib"
   theories
     "CTranslation"

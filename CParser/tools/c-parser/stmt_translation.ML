@@ -34,7 +34,7 @@ struct
 open ExpressionTranslation TermsTypes Absyn Basics
 open ExpressionTyping
 
-
+val None_event_exp = Const(@{const_name "Option.None"}, Option_eventty)
 
 fun might_raise trap s =
     case snode s of
@@ -51,36 +51,100 @@ fun might_raise trap s =
 and bi_might_raise trap (BI_Stmt s) = might_raise trap s
   | bi_might_raise _ (BI_Decl _) = false
 
+fun type_var_access vsort stty =
+   let open CalculateState NameGeneration 
+       val globalty = dest_statety1 stty
+       val localty = dest_statety2 stty in      
+   case vsort of Local _ =>  Const(@{const_name "snd"} , (stty-->localty))
+                 | NSGlobal  => Const(@{const_name "fst"} , (stty-->globalty))
+                 | _ => raise Fail "var_accessor: shouldn't be called on addressed global"
+   end
+
+fun type_var_access_abs vsort stty acc = 
+  let open CalculateState NameGeneration     
+      val svar = Free("s", stty)      
+      val acc' = acc $ ((type_var_access vsort stty) $ (Bound 0))
+   in 
+        mk_abs(svar, acc')
+   end
+
+fun update_state vsort stty upd state =
+   let open CalculateState NameGeneration
+      val globty = dest_statety1 stty
+      val localty = dest_statety2 stty
+      val glob = Const(@{const_name "fst"} , (stty-->globty)) $ state
+      val loc =  Const(@{const_name "snd"} , (stty-->localty)) $ state      
+      val glob' = case vsort of Local _ => glob
+                             | NSGlobal => upd $ glob
+                             | _ => raise Fail "var_updator: shouldn't be called on addressed global"
+      val loc' = case vsort of Local _ => upd $ loc
+                             | NSGlobal  => loc
+                             | _ => raise Fail "var_updator: shouldn't be called on addressed global"      
+   in 
+       Const(@{const_name "Product_Type.Pair"}, globty --> localty--> stty) $ glob' $ loc'
+   end
+
+fun update_state_abs vsort stty upd  =
+   let open CalculateState NameGeneration     
+      val t_upd = ((dest_statety1 (type_of upd)))
+      val fvar = Free("f", t_upd)
+      val svar = Free("s", stty)
+      val upd' = upd $ (Bound 1)                  
+   in 
+        mk_abs(fvar, mk_abs(svar, update_state vsort stty upd' (Bound 0)))
+   end
 
 
-
-fun var_updator sg globty k_upd (name, ty, _(*cty*), vsort) newvalue state = let
+fun var_updator sg globty localty k_upd (name, ty, _(*cty*), vsort) newvalue state = let
   open CalculateState NameGeneration
   val pfx = case vsort of Local _ => local_rcd_name | _ => global_rcd_name
   val fullname =
       Sign.intern_const sg (pfx ^ "." ^ suffix Record.updateN name)
   val statety = type_of state
   val newvalue' = if k_upd then K_rec ty $ newvalue else newvalue
-in
-  case vsort of
-    Local _ => Const(fullname, (ty --> ty) --> (statety --> statety)) $
-               newvalue' $ state
-  | NSGlobal => let
+(* David Sanan updates take the field update in the global or local variable and
+       it accordingly updates the product representing the state 
+       globals do not have to udpate the global field.
+       fldupd will be a function receiving an instance of the local or global component 
+      (the update of the field being modified *)
+  val ret_ty = case vsort of Local _ => localty | _ => globty
+  val fldupd = (Const(fullname, (ty --> ty) --> (ret_ty --> ret_ty)) $
+               newvalue')      
+in  update_state vsort statety fldupd state 
+  (* case vsort of    
+    DS --prev code -- 
+       Local _ => Const(fullname, (ty --> ty) --> (statety --> statety)) $
+               newvalue' $ state 
+  | (* David Sanan globals do not have to udpate the global field*)
+    (* DS --prev code--  
+      NSGlobal => let
       val glob_update =
           Sign.intern_const sg (suffix Record.updateN "globals")
       val globupd_t = #upd (get_globals_data statety globty sg)
       val fldupd = Const(fullname, (ty --> ty) --> (globty --> globty))
     in
       globupd_t $ (fldupd $ newvalue') $ state
+    end*)
+    NSGlobal => let      
+      val fldupd = Const(fullname, (ty --> ty) --> (globty --> globty)) $ newvalue'
+    in update_state vsort localty globty statety fldupd state      
     end
   | AddressedGlobal => raise Fail "var_updator: shouldn't be called on addressed global"
   | UntouchedGlobal => raise Fail "var_updator: shouldn't be called on untouched global"
+ *)
 end
 
-fun var_accessor sg globty (name, ty, _ (*cty *), vsort) state = let
+fun var_accessor sg globty localty (name, ty, _ (*cty *), vsort) state = let
   open CalculateState NameGeneration
-in
-  case vsort of
+  val (pfx,tyy) = case vsort of Local _ => (local_rcd_name,localty) | _ => (global_rcd_name,globty)
+  val access = type_var_access vsort (type_of state)   
+  in     
+    Const(Sign.intern_const sg (pfx ^ "." ^ name),
+                     tyy --> ty) $ (access  $ state)
+  (* David Sanan similarly to updators, accessors need to access the global or local
+    component from the product state. The global component does not need an additional field access*)
+  (* DS -- Prev Code 
+   case vsort of
     Local _ => Const(Sign.intern_const sg (local_rcd_name ^ "." ^ name),
                      type_of state --> ty) $ state
   | NSGlobal => let
@@ -91,7 +155,7 @@ in
       (glob_t $ state)
     end
   | AddressedGlobal => raise Fail "var_updator: shouldn't be called on addressed global"
-  | UntouchedGlobal => raise Fail "var_updator: shouldn't be called on untouched global"
+  | UntouchedGlobal => raise Fail "var_updator: shouldn't be called on untouched global" *)
 end
 
 
@@ -124,11 +188,11 @@ in
   recurse tlist f_s_list []
 end
 
-fun trans_list f styargs l : stmt_result = let
+fun trans_list f styargs l : stmt_result = let  
   val parse_results = map f l
   fun strip acc s =
       case s of
-        Const(@{const_name "Language.com.Seq"}, _) $ s1 $ s2 =>
+        Const(@{const_name "LanguageCon.com.Seq"}, _) $ s1 $ s2 =>
           strip (strip acc s2) s1
       | _ => s::acc
   fun stripl acc [] = acc
@@ -139,7 +203,7 @@ fun trans_list f styargs l : stmt_result = let
     case stripl [] stmts of
       [] => mk_skip_t styargs
     | list => list_mk_seq list
-  end
+  end  
 in
   (doit, List.concat (map #2 parse_results))
 end
@@ -176,18 +240,19 @@ end
 
 fun stmt_term (ctxt : Proof.context)
               (cse : ProgramAnalysis.csenv)
-              (fname : string)
+              (fname : string)     
               (termbuilders : varinfo termbuilder)
               (varinfo : MString.t -> varinfo option)
               (fninfo : HPInter.fninfo list)
               (statetype : Term.typ)
               (globty : Term.typ)
+              (localty : Term.typ)
               (styargs : Term.typ list)
               (ms : bool)
               (stmt : Absyn.statement) : stmt_result = let
   val stmt_term =
       stmt_term ctxt cse fname termbuilders varinfo fninfo
-                statetype globty styargs ms
+                statetype globty localty styargs ms
   val sg = Proof_Context.theory_of ctxt
   val progname = Config.get_global sg CalculateState.current_C_filename
   val region = Region.make{left = sleft stmt, right = sright stmt}
@@ -204,11 +269,12 @@ fun stmt_term (ctxt : Proof.context)
                        true, (* unused parameter *)
                        CalculateState.Local "cparser'internal")
   fun exn_assign value = let
-    val updator = var_updator sg globty true exn_var_data
+    val updator = var_updator sg globty localty true exn_var_data
   in
-    mk_basic_t styargs $ (mk_abs(svar, updator value svar))
+   (* David Sanan we add the event*)
+    mk_basic_t styargs $ (mk_abs(svar, updator value svar)) $ None_event_exp
   end
-  val exn_accessor = var_accessor sg globty exn_var_data
+  val exn_accessor = var_accessor sg globty localty exn_var_data
   fun wrap_cont_on_loop body_tm = let (* handles Continue "exception" *)
     val condition =
         mk_collect_t statetype $
@@ -227,10 +293,10 @@ fun stmt_term (ctxt : Proof.context)
   fun guard_it (gds : (term -> term * term) list) (com : term) : term = let
     fun foldthis (f,com) = let
       val (gcond, gtype) = f svar
-      val gcond_set = mk_collect_t statetype $ mk_abs(svar, gcond)
-    in
+      val gcond_set = mk_collect_t statetype $ mk_abs(svar, gcond)      
+    in                      
       mk_guard gcond_set gtype com
-    end
+    end    
   in
     List.foldr foldthis com gds
   end
@@ -243,11 +309,12 @@ fun stmt_term (ctxt : Proof.context)
           typecast(sg, cty, e_info)
       else error ("Can't assign from type "^tyname e_cty^" to type "^
                   tyname cty)
-  end
+  end  
 in
   case snode stmt of
     Block bilist => stmtl (bilist2stmts bilist)
-  | Assign(e1, e2) => let
+  | Assign(e1, e2) => let     
+      val _ = writeln "Assign" 
       val e1_info = expr_term e1
       val e1_cty = ctype_of e1_info
       val (e1_lval,e1_rval) = (valOf (lval_of e1_info), rval_of e1_info)
@@ -264,11 +331,21 @@ in
       val gds = guards_of e1_info @ guards_of e2' @
                 (if ms then lguards_of e1_info else [])
     in
-      noparse (guard_it gds
+     (* David Sanan we add the event *)
+      noparse ((mk_basic_t styargs $
+                               mk_abs(svar, e1_lval (rval_of e2' svar) svar) $ None_event_exp))
+     (* noparse (guard_it gds
                         (mk_basic_t styargs $
-                               mk_abs(svar, e1_lval (rval_of e2' svar) svar)))
+                               mk_abs(svar, e1_lval (rval_of e2' svar) svar))) *)
     end
+  (*David Sanan
+    we need to change the types for the type of the field updator and the field accesor
+    to localty --> vty
+    and upd_ty is of type (vty --> vty) --> localty --> localty
+    we need to wrap up the access to acc_ty and upd_ty from the state 
+  *)
   | LocalInit v_e => let
+      val _ = writeln "LocalInit"
       open TermsTypes
       val vname =
           case enode v_e of
@@ -284,19 +361,27 @@ in
       val acc_ty = statetype --> vty
       val acc_name =
           Sign.intern_const sg (HoarePackage.varname vname)
-      val acc_t = Const(acc_name, acc_ty)
+      val acc_ty' = localty --> vty
+      val acc_t = Const(acc_name, acc_ty')
       val upd_ty = (vty --> vty) --> statetype --> statetype
+      val upd_ty' = (vty --> vty) --> localty --> localty
       val upd_name =
           Sign.intern_const sg
                             (suffix Record.updateN
                                     (HoarePackage.varname vname))
-      val vupd_t = Const (upd_name, upd_ty)
+      val vupd_t = Const (upd_name, upd_ty')
       val com_t = Const(@{const_name "lvar_nondet_init"},
-                        acc_ty --> upd_ty --> mk_com_ty styargs)
+                        acc_ty --> upd_ty --> mk_com_ty styargs)      
     in
-      noparse (com_t $ acc_t $ vupd_t)
+     (* David Sanan 
+        we need to wrap up the accessor in an abstract function from state to local component
+       *)
+      noparse (com_t $ (type_var_access_abs (CalculateState.Local "s") statetype acc_t) $ 
+                        (update_state_abs (CalculateState.Local "s") statetype vupd_t))
+      (* noparse (com_t $ acc_t $ vupd_t) *)
     end
   | Auxupd r => let
+      val _ = writeln "Auxup"
       open MemoryModelExtras
       val hrs = (NameGeneration.global_heap_var,
                  extended_heap_ty,
@@ -304,16 +389,17 @@ in
                  CalculateState.NSGlobal)
       fun upd r_tm =
           mk_abs(svar,
-                 var_updator sg globty false hrs (mk_aux_update (r_tm $ svar))
+                 var_updator sg globty localty  false hrs (mk_aux_update (r_tm $ svar))
                              svar)
       fun gcond_set r_tm =
           mk_collect_t statetype $ mk_abs(svar, mk_aux_guard (r_tm $ svar))
     in
       ((fn [r_tm] =>
-           (mk_guard (gcond_set r_tm) safety_error (mk_basic_t styargs $ upd r_tm))),
+           (mk_guard (gcond_set r_tm) safety_error (mk_basic_t styargs $ upd r_tm $ None_event_exp))),
        [(NameGeneration.apt_string r, mk_aux_type statetype)])
     end
   | Ghostupd s => let
+      val _ = writeln "Ghostupd"
       open MemoryModelExtras
       val ghostty = case CalculateState.get_ghostty sg progname of
                       NONE => raise Fail ("No ghosttype data for "^progname)
@@ -326,7 +412,7 @@ in
       val fst = Const(@{const_name "fst"}, stype --> bool)
       val snd = Const(@{const_name "snd"}, stype --> ghostty --> ghostty)
       fun upd t = mk_abs(svar,
-                         var_updator sg globty false ghostvar (snd $ (t $ svar)) svar)
+                         var_updator sg globty localty false ghostvar (snd $ (t $ svar)) svar)
       fun guard t =
           mk_collect_t statetype $ mk_abs(svar, fst $ (t $ svar))
     in
@@ -337,7 +423,9 @@ in
        [(NameGeneration.apt_string s, statetype --> stype)])
     end
   | EmptyStmt => noparse emptystmt
-  | Trap(trappable, stmt) => let
+  | Trap(trappable, stmt) => 
+    let
+      val _ = writeln "Trap"
       val (stmtf, stmt_parses) = stmt_term stmt
       val wrap0 = case trappable of BreakT => wrap_break_on_loop
                                   | ContinueT => wrap_cont_on_loop
@@ -346,6 +434,7 @@ in
       ((fn tlist => (wrap (stmtf tlist))), stmt_parses)
     end
   | While(guard,inv,body) => let
+      val _ = writeln "While"
       val guard' = mk_isabool (expr_term guard)
       val guard_val = rval_of guard'
       val guard_guards = guards_of guard'
@@ -376,6 +465,7 @@ in
         end
     end
   | IfStmt(guard,thenbr,elsebr) => let
+      val _ = writeln "If"
       val guard_ei = mk_isabool (expr_term guard)
       val guard_val = rval_of guard_ei
       val then_r as (_, then_parses) = stmt_term thenbr
@@ -394,12 +484,18 @@ in
       (doit, then_parses @ else_parses)
     end
   | Return (SOME e) => let
+      val _ = writeln "Return"
       val (retvar_name, retvar_ty, retvar_cty) = (hd (#outparams this_fn_info))
           handle Empty =>
                  error ("No return parameter for function "^fname)
+      (* David Sanan 
+        the return updator is now a function from the local component to local component *)
       val retvar = Const (Sign.intern_const sg (suffix Record.updateN
                                                        (Hoare.varname retvar_name)), (* ??? *)
-                          (retvar_ty --> retvar_ty) --> statetype --> statetype)
+                          (retvar_ty --> retvar_ty) --> localty --> localty)
+      (* val retvar = Const (Sign.intern_const sg (suffix Record.updateN
+                                                       (Hoare.varname retvar_name)), (* ??? *)
+                          (retvar_ty --> retvar_ty) --> statetype --> statetype) *)
       val e'     = implicit_cast_rval retvar_cty e
       val value  = mk_abs (svar, rval_of e' svar) (* Is svar safe? *)
     in
@@ -410,6 +506,7 @@ in
   | Return NONE =>
       noparse (mk_creturn_void sg styargs statetype)
   | ReturnFnCall (s, args) => let
+      val _ = writeln "ReturnFnCall"
       val (retvar_name, _, cretty) =
           hd (#outparams this_fn_info)
           handle Empty => error ("No return parameter for function "^fname)
@@ -420,26 +517,29 @@ in
                  eright s)
       val retvar_assign =
           un_noparse (stmt_term(swrap(AssignFnCall(SOME retvar, s, args),
-                                      sleft stmt, sright stmt)))
+                                      sleft stmt, sright stmt)))      
       val return_t =
           un_noparse (stmt_term (swrap(Return (SOME retvar),
-                                       sleft stmt, sright stmt)))
-    in
+                                       sleft stmt, sright stmt)))      
+    in 
       noparse (list_mk_seq [retvar_assign, return_t])
     end
   | Break => noparse (mk_cbreak sg styargs statetype)
   | Continue => let
+          val _ = writeln "Continue"
       val exn_assign = exn_assign Continue_exn
     in
       noparse (list_mk_seq [exn_assign, mk_throw_t styargs])
     end
   | EmbFnCall(lval,callname,args) => let
+    val _ = writeln "EmbFnCall"
     in
       stmt_term (swrap (AssignFnCall(SOME lval, callname, args),
                         sleft stmt,
                         sright stmt))
     end
-  | AssignFnCall(lvalopt, call_e, args) => let
+  | AssignFnCall(lvalopt, call_e, args) => let      
+          val _ = writeln "AssignFnCall"
       open ProgramAnalysis
       val (HP_call_t, fndes_t, informals, outname_info_opt, callname, callgds) =
           case fndes_callinfo cse call_e of
@@ -453,8 +553,8 @@ in
                     NONE => error ("Unknown function: "^callname)
                   | SOME r => (#inparams r,
                                case #outparams r of [] => NONE
-                                                  | p :: _ => SOME p)
-            in
+                                                  | p :: _ => SOME p)                              
+            in              
               (mk_call_t styargs,
                mk_VCGfn_name sg callname,
                map mk_param ips,
@@ -480,34 +580,37 @@ in
                 val fptr_val = rval_of call_ei s
               in
                 (mk_conj (@{const "c_fnptr_guard"} $ fptr_val, pguard),
-                  c_guard_error)
+                  c_guard_error)          
               end
             in
               (mk_dyncall_t styargs,
                mk_abs(svar, pbody), [], retinfo,
                "fn. ptr", [guard])
             end
-      (* call's arguments are:
+      (* David Sanan we add the event for the initialisation and the mod function 
+         the events will be None for the moment.
+          call's arguments are: 
           1. initialisation (copying actual parameters to formals)
-          2. name of procedure to call (a string in all likelihood)
-          3. a return modification function where the first argument is the
+          2. initialisation event
+          3. name of procedure to call (a string in all likelihood)
+          4. a return modification function where the first argument is the
              very original state, and the next one is the final state that is
              going to be modified.
-          4. the continuation, if you like: what to do after returning.
+          5. return modification event
+          6. the continuation, if you like: what to do after returning.
              Gets the same parameters as 3 gets.
              Doesn't get called with exception returns.  Will get called
              in a third state again, that pertaining after 3 has been
              applied.
       *)
-      (* first step is to match up actuals to formals *)
-      val actuals = map (fn e => (array_decay (strip_kb (expr_term e)), e)) args
+      (* first step is to match up actuals to formals *)        
+      val actuals = map (fn e => (array_decay (strip_kb (expr_term e)), e)) args       
       val gds = List.concat (map (fn (ei,_) => guards_of ei) actuals) @
-                callgds
-
+                callgds      
       fun param_to_lval (param_name,ipty,pty) ((actual_info, actuale), st) = let
         val fullname =
             Sign.intern_const sg (suffix Record.updateN param_name)
-        val stty = type_of st
+        val stty = type_of st        
         val actual_cty = ctype_of actual_info
         val coerced_value =
             if actual_cty = pty then actual_info
@@ -516,34 +619,41 @@ in
             else
               error ("Actual parameter's type: "^tyname actual_cty^
                      " is not compatible with formal parameter's type: "^
-                     tyname pty)
-        val Kupd = K_rec ipty $ rval_of coerced_value svar
-      in
-        Const(fullname, (ipty --> ipty) --> (stty --> stty)) $ Kupd $ st
-      end
-
-      val formal_fs = map param_to_lval informals
+                     tyname pty)                
+        val Kupd = K_rec ipty $ rval_of coerced_value svar                          
+        val loc_update = Const(fullname, (ipty --> ipty) --> (localty --> localty)) $ Kupd
+        (* David Sanan 
+           the state is a tuple (globals, locals) it is necessary to 
+           change the creation of local params accordingly*)       
+      in 
+      (* David Sanan we generate the new local variablesand the state
+        is constructed leaving the global variables unchanged *)
+        (* Const(fullname, (ipty --> ipty) --> (stty --> stty)) $ Kupd $ (local_comp st) *)
+       update_state (CalculateState.Local "s") stty loc_update st
+       (* Const(@{const_name "Product_Type.prod"}, globty --> localty--> stty) $ local_upd $ global_comp st *)
+      end              
+      val formal_fs = map param_to_lval informals      
       val _ = if length formal_fs <> length actuals then
                 error("Number of arguments ("
                       ^Int.toString (length actuals)^
                       ") in call to "^callname^
                       " doesn't match declarations ("
                       ^Int.toString (length formal_fs)^")")
-              else ()
-      fun mkinit formals actuals =
+              else ()      
+      fun mkinit formals actuals =       
           case (formals, actuals) of
             ([], []) => svar
-          | (f::fs, ac::acs) => f (ac, mkinit fs acs)
-          | _ => raise Fail "Catastrophic invariant failure XXX"
-      val init = mk_abs(svar, mkinit (List.rev formal_fs) (List.rev actuals))
-      val return = mk_callreturn globty statetype
-      val result = let
+          | (f::fs, ac::acs) => f (ac, mkinit fs acs) 
+          | _ => raise Fail "Catastrophic invariant failure XXX"       
+      val init = mk_abs(svar, mkinit (List.rev formal_fs) (List.rev actuals))       
+      val return = mk_callreturn globty statetype    
+      val result = let    
         val tvar = Free("t", statetype)
       in
         case lvalopt of
           NONE => let
             val skip_equivalent =
-                mk_basic_t styargs $ mk_abs(svar, svar)
+                mk_basic_t styargs $ mk_abs(svar, svar)            
           in
             mk_abs(svar, mk_abs(tvar, skip_equivalent))
           end
@@ -557,10 +667,15 @@ in
                        error ("Using return value from void function "^
                               callname)
             val outname = HoarePackage.varname outname0
+            (* David Sanan 
+               the result takes the local component to update the return variable
+               the type is localty and it access the second component of the state
+            *)
             fun outrval0 st = let
-              val fullname = Sign.intern_const sg outname
-            in
-              Const(fullname, type_of st --> out_typ) $ st
+              val fullname = Sign.intern_const sg outname              
+            in             
+              Const(fullname, localty --> out_typ) $ 
+                 ((type_var_access (CalculateState.Local "s")  (type_of st))$st)
             end
             val out_einfo = mk_rval(outrval0, out_ctyp, false, sleft stmt,
                                     sright stmt)
@@ -576,20 +691,23 @@ in
                 else
                   error("Return type of function "^callname^
                         " not compatible with value assigned to")
-            val uvar = Free("u", statetype)
+            val uvar = Free("u", statetype)                                   
           in
             mk_abs(svar,
                    mk_abs(tvar,
                           mk_basic_t styargs $
-                               mk_abs(uvar, outlval (outrval tvar) uvar)))
+                               mk_abs(uvar, outlval (outrval tvar) uvar) $ None_event_exp))
           end
       end
-    in
+(*      val _ = writeln ("result: "^(@{make_string} result))
+      val _ = writeln ("type result: "^(@{make_string} (type_of result))) *)
+    in 
       noparse
         (guard_it gds
-                  (HP_call_t $ init $ fndes_t $ return $ result))
+                  (HP_call_t $ init $ None_event_exp $ fndes_t $ return $ None_event_exp $ result))
     end
   | Spec((prevar, pre), body, post) => let
+      val _ = writeln "Spec"
       val body_r as (_, body_parses) = stmtl body
       fun doit tlist = let
         val [pre_tm, post_tm, body_tm] =
@@ -604,6 +722,7 @@ in
              body_parses)
     end
   | Switch (testexp, cases) => let
+      val _ = writeln "Switch"
       (* "The integer promotions are performed on the controlling expression." *)
       val e = intprom_ei sg (expr_term testexp)
       val testexp_t = ctype_of e
@@ -644,6 +763,7 @@ in
     end
   | Chaos expr =>
     let
+      val _ = writeln "Chaos"
       val ei = expr_term expr
       val lv = valOf (lval_of ei)
                handle Option => error ("Value (" ^ expr_string expr ^
@@ -656,6 +776,9 @@ in
     end
   | AsmStmt st =>
     (let
+      (* FIXME: is this correct for all arches? *)
+      val _ = writeln "AsmStmt"
+      val reg_cty = Unsigned ImplementationNumbers.ptr_t;
       val (nm, vol, ret, args) = ProgramAnalysis.split_asm_stmt (AsmStmt st)
       val _ = if ASM_Ignore_Hooks.ignore_thy (nm, vol, ret, args) sg
         then raise Fail "hook fired" else ()
@@ -666,9 +789,8 @@ in
                 ^ ") without l-value used as asm stmt lval specifier.")
       val x = Free ("x", addr_ty)
       val ret = mk_abs (x, mk_abs (svar, ret x svar))
-      val reg_ty = Unsigned Int (* FIXME: not true in 64-bit world. *)
       fun conv_arg arg = mk_abs (svar, rval_of (typecast
-            (sg, reg_ty, expr_term arg)) svar)
+            (sg, reg_cty, expr_term arg)) svar)
         handle Option => error ("Value (" ^ expr_string arg
                 ^ ") without r-value used as asm stmt rval specifier.")
       val args = map conv_arg args
@@ -681,7 +803,7 @@ in
             (#volatilep st) nm
       val err = unspecified_syntax_error2 str
       val guard = mk_collect_t statetype
-            $ mk_abs (svar, HOLogic.mk_disj (ok, err))
+            $ mk_abs (svar, HOLogic.mk_disj (ok, err))       
     in noparse (mk_guard guard unspecified_syntax_error1 emptystmt) end)
   | _ => error ("Can not yet handle "^stmt_type stmt^" statement forms")
 end
@@ -775,7 +897,7 @@ in
   CNameTab.fold foldthis state Symtab.empty
 end
 
-fun fndefn_term (state : CalculateState.mungedb) cse fninfo rcdinfo ms globty styargs ctxt decl = let
+fun fndefn_term (state : CalculateState.mungedb) cse fninfo rcdinfo ms globty localty styargs ctxt decl = let
   val thy = Proof_Context.theory_of ctxt
   open CalculateState
   val statetype = hd styargs
@@ -785,23 +907,21 @@ fun fndefn_term (state : CalculateState.mungedb) cse fninfo rcdinfo ms globty st
   val bilist = node locbodyw
   val _ = Feedback.informStr (0, "Translating function "^fname)
   val body = bilist2stmts bilist
-  fun varinfo s = state_varlookup fname s state
-
+  fun varinfo s = state_varlookup fname s state  
   val termbuilders : varinfo termbuilder =
-      TB { var_updator = var_updator thy globty,
-           var_accessor = var_accessor thy globty,
+      TB { var_updator = var_updator thy globty localty,
+           var_accessor = var_accessor thy globty localty,
            rcd_updator = rcd_updator thy,
            rcd_accessor = rcd_accessor thy rcdinfo}
-
   val (ecenv,senv) = let
     open ProgramAnalysis
   in
     (cse2ecenv cse, get_senv cse)
-  end
+  end    
   val stmt_trans = stmt_term ctxt cse fname termbuilders
                              varinfo fninfo
-                             statetype globty styargs ms
-  val (body_f, body_parses) = trans_list stmt_trans styargs body
+                             statetype globty localty styargs ms          
+  val (body_f, body_parses) = trans_list stmt_trans styargs body 
   val body_parse_terms = let
     val ctxt = thy2ctxt thy
     val rawterms = map (apfst (Syntax.parse_term ctxt)) body_parses
@@ -814,12 +934,11 @@ fun fndefn_term (state : CalculateState.mungedb) cse fninfo rcdinfo ms globty st
       Const(@{const_name "HOL.eq"}, dummyT) $ substterm $ mk_arbitrary ty
     end
     val typedterms = map mapthis rawterms
-    val checked_terms = Syntax.check_terms ctxt typedterms
+    val checked_terms = Syntax.check_terms ctxt typedterms    
   in
     map (fn (_ $ x $ _) => x) checked_terms
-  end
-  val body_stmts = body_f body_parse_terms
-
+  end  
+  val body_stmts = body_f body_parse_terms  
   (* a function is translated to a TRY body CATCH SKIP END form;
      the catch is for any return statements in the body.  Other abrupt
      terminations would be of break or continue statements, which would
@@ -837,7 +956,9 @@ fun fndefn_term (state : CalculateState.mungedb) cse fninfo rcdinfo ms globty st
       | _ => list_mk_seq [body_stmts,
                           mk_guard (mk_empty statetype) dont_reach_error
                                    (mk_skip_t styargs)]
-  val body = mk_catch_t styargs $ body_stmts' $ mk_skip_t styargs
+  (* val _ = writeln ("bod: "^(@{make_string} body_stmts')) *)
+  val body = body_stmts' 
+  val body = mk_catch_t styargs $ body_stmts' $ mk_skip_t styargs  
 in
   (fname, body, strip_invs body statetype)
 end
@@ -860,7 +981,7 @@ end
      state :
      ast   : Absyn.ext_decl list
 *)
-fun define_functions (globty, styargs)
+fun define_functions (globty, localty, styargs)
                      (vdecls : CalculateState.mungedb)
                      cse
                      fninfo
@@ -868,11 +989,11 @@ fun define_functions (globty, styargs)
                      ms
                      ast
                      ctxt =
-let
+let  
   open TermsTypes CalculateState
   val fns = extract_defined_functions ast
   val function_info =
-      map (fndefn_term vdecls cse fninfo rcdinfo ms globty styargs ctxt) fns
+      map (fndefn_term vdecls cse fninfo rcdinfo ms globty localty styargs ctxt) fns
 in
   function_info
 end

@@ -27,7 +27,7 @@ USA
 *)
 
 theory XVcg 
-imports Vcg
+imports VcgSeq
 
 begin
 

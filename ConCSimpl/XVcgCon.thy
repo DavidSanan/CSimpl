@@ -26,7 +26,7 @@ USA
 *)
 
 theory XVcgCon 
-imports VcgCon
+imports VcgSeq
 
 begin
 
@@ -45,10 +45,10 @@ translations
   "_Let' (_bind x a) e"    == "CONST Let' a (%x. e)"
 
 
-lemma Let'_unfold [vcg_simp]: "Let' x f = f x"
+lemma Let'_unfold : "Let' x f = f x"
   by (simp add: Let'_def Let_def)
   
-lemma Let'_split_conv [vcg_simp]: 
+lemma Let'_split_conv: 
   "(Let' x  (\<lambda>p. (case_prod (f p) (g p)))) = 
    (Let' x  (\<lambda>p. (f p) (fst (g p)) (snd (g p))))"
   by (simp add: split_def)

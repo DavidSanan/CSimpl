@@ -317,7 +317,7 @@ end
 fun create_bodyloc_elems globs thy (name, body_t, body_stripped_t) =
 let
   val rhs_vars0 = rhs_extras body_t
-
+                      
   (* Library.subtract has arguments in wrong order - sheesh! *)
   val rhs_vars = subtract (op aconv) globs rhs_vars0
 
@@ -404,22 +404,22 @@ let
   val lthy = Named_Target.init globloc thy
   val name_body = compile_fninfos globloc cse styargs compfn lthy fninfo
   val _ = Feedback.informStr (0, "Translated all functions")
-  val globs = extract_fixes globals_elems
-
-  val body_elems = map (create_bodyloc_elems globs thy) name_body
-
+  val globs = extract_fixes globals_elems   
+  val body_elems = map (create_bodyloc_elems globs thy) name_body    
   fun add_body_defs ((elems, _ (* name-body *)), lthy) = let
     fun foldthis (e, lthy) = let
-      val _ = Feedback.informStr (0, "Adding body_def for " ^ Binding.name_of (#1 (#1 e)))
+      val _ = Feedback.informStr (0, "Adding body_def for " ^ Binding.name_of (#1 (#1 e))) 
     in
-      Local_Theory.reset (#2 (Local_Theory.define e lthy))
-    end
+      lthy
+      |> Local_Theory.open_target |> snd
+      |> Local_Theory.define e |> #2
+      |> Local_Theory.close_target
+    end       
   in
     List.foldl foldthis lthy elems
-  end
+  end  
   val lthy = List.foldl add_body_defs lthy body_elems
-  val thy = Local_Theory.exit_global lthy
-
+  val thy = Local_Theory.exit_global lthy  
   (* set up _impl by defining \<Gamma> *)
   val thy =
       if List.exists (isSome o #body) fninfo then let
@@ -486,7 +486,7 @@ let
     end
     val (speclocnames,thy) = List.foldl foldthis (localemap, thy) specs
   in
-    (speclocnames, thy)
+    (speclocnames, thy)  
   end
   val (_ (* specloc_names *), thy) =
       List.foldl add_spec_locales (Symtab.empty, thy) name_specs

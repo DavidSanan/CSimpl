@@ -27,7 +27,10 @@ USA
 
 section {* Facilitating the Hoare Logic *}
 theory VcgCon 
-imports  "EmbSimpl.VcgCommon" LocalRG_HoareDef 
+  imports  "LocalRG_HoareDef"           
+             StateSpaceProduct "HOL-Statespace.StateSpaceLocale" Generalise
+HeapList 
+  "HOL-Statespace.StateSpaceSyntax" "HOL-Library.LaTeXsugar"
 keywords "procedures" "hoarestate" :: thy_decl
 begin
 
@@ -66,6 +69,31 @@ definition to_normal::"'a \<Rightarrow> 'a \<Rightarrow>  ('a, 'b) xstate \<time
 where
 "to_normal a b \<equiv> (Normal a,Normal b)"
 
+text \<open>Variables of the programming language are represented as components
+of a record. To avoid cluttering up the namespace of Isabelle with lots of
+typical variable names, we append a unusual suffix at the end of each name by
+parsing
+\<close>
+
+definition list_multsel:: "'a list \<Rightarrow> nat list \<Rightarrow> 'a list" (infixl "!!" 100)
+  where "xs !! ns = map (nth xs) ns"
+
+definition list_multupd:: "'a list \<Rightarrow> nat list \<Rightarrow> 'a list \<Rightarrow> 'a list"
+  where "list_multupd xs ns ys = foldl (\<lambda>xs (n,v). xs[n:=v]) xs (zip ns ys)"
+
+nonterminal lmupdbinds and lmupdbind
+
+syntax
+  \<comment> \<open>multiple list update\<close>
+  "_lmupdbind":: "['a, 'a] => lmupdbind"    ("(2_ [:=]/ _)")
+  "" :: "lmupdbind => lmupdbinds"    ("_")
+  "_lmupdbinds" :: "[lmupdbind, lmupdbinds] => lmupdbinds"    ("_,/ _")
+  "_LMUpdate" :: "['a, lmupdbinds] => 'a"    ("_/[(_)]" [900,0] 900)
+
+translations
+  "_LMUpdate xs (_lmupdbinds b bs)" == "_LMUpdate (_LMUpdate xs b) bs"
+  "xs[is[:=]ys]" == "CONST list_multupd xs is ys"
+
 
 
 subsection {* Some Fancy Syntax *}
@@ -79,10 +107,50 @@ text {* reverse application *}
 definition rapp:: "'a \<Rightarrow> ('a \<Rightarrow> 'b) \<Rightarrow> 'b" (infixr "|>" 60)
   where "rapp x f = f x"
 
+nonterminal 
+  grds and
+  grd and
+  newinit and
+  newinits  and
+  locinit  and
+  locinits and
+  basics and
+  basic and
+  basicblock
+
+nonterminal
+  switchcase and
+  switchcases and
+  bdy
+ 
 
 notation
   Skip  ("SKIP") and
   Throw  ("THROW")
+syntax
+  "_guarantee"     :: "'s set \<Rightarrow> grd"       ("_\<surd>" [1000] 1000)
+  "_guaranteeStrip":: "'s set \<Rightarrow> grd"       ("_#" [1000] 1000)
+  "_grd"           :: "'s set \<Rightarrow> grd"       ("_" [1000] 1000)
+  "_last_grd"      :: "grd \<Rightarrow> grds"         ("_" 1000)
+  "_grds"          :: "[grd, grds] \<Rightarrow> grds" ("_,/ _" [999,1000] 1000)
+  "_quote"       :: "'b => ('a => 'b)"
+  "_antiquoteCur0"  :: "('a => 'b) => 'b"       ("\<acute>_" [1000] 1000)
+  "_antiquoteCur"  :: "('a => 'b) => 'b"
+  "_antiquoteOld0"  :: "('a => 'b) => 'a => 'b"       ("\<^bsup>_\<^esup>_" [1000,1000] 1000)
+  "_antiquoteOld"  :: "('a => 'b) => 'a => 'b"
+  "_Assert"      :: "'a => 'a set"            ("(\<lbrace>_\<rbrace>)" [0] 1000)
+  "_AssertState" :: "idt \<Rightarrow> 'a => 'a set"     ("(\<lbrace>_. _\<rbrace>)" [1000,0] 1000)
+  "_newinit"      :: "[ident,'a] \<Rightarrow> newinit" ("(2\<acute>_ :==/ _)")
+  ""             :: "newinit \<Rightarrow> newinits"    ("_")
+  "_newinits"    :: "[newinit, newinits] \<Rightarrow> newinits" ("_,/ _")
+  "_locnoinit"    :: "ident \<Rightarrow> locinit"               ("\<acute>_")
+  "_locinit"      :: "[ident,'a] \<Rightarrow> locinit"          ("(2\<acute>_ :==/ _)")
+  ""             :: "locinit \<Rightarrow> locinits"             ("_")
+  "_locinits"    :: "[locinit, locinits] \<Rightarrow> locinits" ("_,/ _")
+  "_BasicBlock":: "basics \<Rightarrow> basicblock" ("_")
+  "_BAssign"   :: "'b => 'b => basic"    ("(_ :==/ _)" [30, 30] 23)
+  ""           :: "basic \<Rightarrow> basics"             ("_")
+  "_basics"    :: "[basic, basics] \<Rightarrow> basics" ("_,/ _")
 
 syntax
   "_raise":: "'c \<Rightarrow> 'c \<Rightarrow> ('a,'b,'f,'e) com"       ("(RAISE _ :==/ _)" [30, 30] 23)
@@ -217,9 +285,9 @@ syntax
   "_Switch":: "('s \<Rightarrow> 'v) \<Rightarrow> switchcases \<Rightarrow> ('s,'p,'f,'e) com"
               ("(0 SWITCH (_)/ _ END)" [22,0] 71)
   "_switchcase":: "'v set \<Rightarrow> ('s,'p,'f,'e) com \<Rightarrow> switchcase" ("_\<Rightarrow>/ _" )
-  (* "_switchcasesSingle"  :: "switchcase \<Rightarrow> switchcases" ("_")         
+  "_switchcasesSingle"  :: "switchcase \<Rightarrow> switchcases" ("_")         
   "_switchcasesCons":: "switchcase \<Rightarrow> switchcases \<Rightarrow> switchcases"
-                       ("_/ | _") *)
+                       ("_/ | _") 
   "_Basic":: "basicblock \<Rightarrow> ('s,'p,'f,'e) com" ("(0BASIC/ (_)/ END)" [22] 71)
   "_Basic_ev":: "'e \<Rightarrow> basicblock \<Rightarrow> ('s,'p,'f,'e) com" ("(0BASIC(\<^sub>_)/ (_)/ END)" [22, 22] 71)
   (* "_BasicBlock":: "basics \<Rightarrow> basicblock" ("_")
@@ -234,14 +302,16 @@ syntax
   "_guaranteeStrip":: "'s set \<Rightarrow> grd"       ("B_A" [1000] 1000) *)
 (*>*)
 
+syntax (ASCII)  
+ "_Assert"      :: "'a => 'a set"           ("({|_|})" [0] 1000)
+  "_AssertState" :: "idt \<Rightarrow> 'a \<Rightarrow> 'a set"    ("({|_. _|})" [1000,0] 1000)
+
 syntax (ascii)
   "_While_guard"       :: "grds => 'a bexp => bdy \<Rightarrow> ('s,'p,'f,'e) com"
         ("(0WHILE (_|-> /_) /_)"  [0,0,1000] 71)
   "_While_guard_inv":: "grds\<Rightarrow>'a bexp\<Rightarrow>'a assn\<Rightarrow>bdy \<Rightarrow> ('s,'p,'f,'e) com"
         ("(0WHILE (_|-> /_) INV (_) /_)"  [0,0,0,1000] 71)
   "_guards" :: "grds \<Rightarrow> ('s,'p,'f,'e) com \<Rightarrow> ('s,'p,'f,'e) com" ("(_|->_ )" [60, 21] 23)
-
-
 
 
 syntax (output)
@@ -262,7 +332,8 @@ translations
   "_grds g gs" => "g#gs"
   "_last_grd g" => "[g]"
   "_guards gs c" == "CONST guards gs c"  
-   
+  "{|s. P|}"                   == "{|_antiquoteCur((=) s) \<and> P |}"
+  "{|b|}"                   => "CONST Collect (_quote b)"
   "IF b THEN c1 ELSE c2 FI" => "CONST Cond {|b|} c1 c2"
   "IF b THEN c1 FI"         ==  "IF b THEN c1 ELSE SKIP FI"
   "IF\<^sub>g b THEN c1 FI"        ==  "IF\<^sub>g b THEN c1 ELSE SKIP FI"
@@ -304,13 +375,32 @@ translations
   "LEMMA x c END" == "CONST lem x c"
 translations
  "(_switchcase V c)" => "(V,c)"
- (* "(_switchcasesSingle b)" => "[b]"
- "(_switchcasesCons b bs)" => "CONST Cons b bs" *)
+ "(_switchcasesSingle b)" => "[b]"
+ "(_switchcasesCons b bs)" => "CONST Cons b bs" 
  "(_Switch v vs)" => "CONST switch (_quote v) vs"
 
 
+parse_ast_translation \<open>
+  let
+    fun tr c asts = Ast.mk_appl (Ast.Constant c) (map Ast.strip_positions asts)
+  in
+   [(@{syntax_const "_antiquoteCur0"}, K (tr @{syntax_const "_antiquoteCur"})),
+    (@{syntax_const "_antiquoteOld0"}, K (tr @{syntax_const "_antiquoteOld"}))]
+  end
+\<close>
 
-print_ast_translation {*
+
+
+print_ast_translation \<open>
+  let
+    fun tr c asts = Ast.mk_appl (Ast.Constant c) asts
+  in
+   [(@{syntax_const "_antiquoteCur"}, K (tr @{syntax_const "_antiquoteCur0"})),
+    (@{syntax_const "_antiquoteOld"}, K (tr @{syntax_const "_antiquoteOld0"}))]
+  end
+\<close>
+
+print_ast_translation \<open>
   let
     fun dest_abs (Ast.Appl [Ast.Constant @{syntax_const "_abs"}, x, t]) = (x, t)
       | dest_abs _ = raise Match;
@@ -337,8 +427,29 @@ print_ast_translation {*
    [(@{const_syntax specAnno}, K spec_tr'),
     (@{const_syntax whileAnnoFix}, K whileAnnoFix_tr')]
   end
-*}
+\<close>
 
+syntax
+  "_faccess"  :: "'ref \<Rightarrow> ('ref \<Rightarrow> 'v) \<Rightarrow> 'v"
+   ("_\<rightarrow>_" [65,1000] 100)
+
+syntax (ASCII)
+  "_faccess"  :: "'ref \<Rightarrow> ('ref \<Rightarrow> 'v) \<Rightarrow> 'v"
+   ("_->_" [65,1000] 100)
+
+translations
+
+ "p\<rightarrow>f"        =>  "f p"
+ "g\<rightarrow>(_antiquoteCur f)" <= "_antiquoteCur f g" 
+
+nonterminal par and pars and actuals
+
+syntax
+  "_par" :: "'a \<Rightarrow> par"                                ("_")
+  ""    :: "par \<Rightarrow> pars"                               ("_")
+  "_pars" :: "[par,pars] \<Rightarrow> pars"                      ("_,/_")
+  "_actuals" :: "pars \<Rightarrow> actuals"                      ("'(_')")
+  "_actuals_empty" :: "actuals"                        ("'(')")
 
 
 (* nonterminal par and pars and actuals
@@ -406,14 +517,28 @@ translations
 "_FCall p acts i c" == "_FCall p acts (\<lambda>i. c)"
 "_bseq c d" == "CONST bseq c d"
 
+nonterminal modifyargs
+
+syntax
+  "_may_modify" :: "['a,'a,modifyargs] \<Rightarrow> bool"
+        ("_ may'_only'_modify'_globals _ in [_]" [100,100,0] 100)
+  "_may_not_modify" :: "['a,'a] \<Rightarrow> bool"
+        ("_ may'_not'_modify'_globals _" [100,100] 100)
+  "_may_modify_empty" :: "['a,'a] \<Rightarrow> bool"
+        ("_ may'_only'_modify'_globals _ in []" [100,100] 100)
+  "_modifyargs" :: "[id,modifyargs] \<Rightarrow> modifyargs" ("_,/ _")
+  ""            :: "id => modifyargs"              ("_")
+
+translations
+"s may_only_modify_globals Z in []" => "s may_not_modify_globals Z"
 
 
 definition Let':: "['a, 'a => 'b] => 'b"
   where "Let' = Let"
 
-  
+              
 ML_file "hoare_syntax.ML"
-
+             
 
 
 
@@ -435,9 +560,7 @@ parse_ast_translation {*
 *)
 
 
-
-
-parse_translation {*
+parse_translation \<open>
   let val ev1 = (Syntax.const @{const_syntax None}); 
        val ev2 = (Syntax.const @{const_syntax None});
        val ev3 = (Syntax.const @{const_syntax None}) in
@@ -464,7 +587,7 @@ parse_translation {*
   (@{syntax_const "_GuardedDynCall_ev"}, Hoare_Syntax.call_ev_tr true true),
   (@{syntax_const "_GuardedDynCallAss_ev"}, Hoare_Syntax.call_ass_ev_tr true true)]
  end
-*}
+\<close>
 
 (*
   (@{syntax_const "_Call"}, Hoare_Syntax.call_ast_tr),
@@ -474,7 +597,32 @@ parse_translation {*
 *)
 
 
-parse_translation {*
+parse_translation \<open>
+ [(@{syntax_const "_antiquoteCur"},
+    (Hoare_Syntax.antiquote_varname_tr @{syntax_const "_antiquoteCur"}))]
+\<close>                      
+
+parse_translation \<open>
+[(@{syntax_const "_antiquoteOld"}, Hoare_Syntax.antiquoteOld_tr),
+  (@{syntax_const "_BasicBlock"}, Hoare_Syntax.basic_assigns_tr)]
+\<close>
+
+parse_translation \<open>
+  let   
+     fun quote_tr1 ctxt t =      
+(*       let 
+         val y = writeln (@{make_string} t);
+         val z = writeln ("quote result: "^(@{make_string} (Hoare_Syntax.quote_tr ctxt @{syntax_const "_antiquoteCur"} t))) 
+       in *)
+         Hoare_Syntax.quote_tr ctxt @{syntax_const "_antiquoteCur"} t     
+(*       end; *)
+     fun quote_tr ctxt [t] = quote_tr1 ctxt t     
+     | quote_tr ctxt ts = raise TERM ("quote_tr", ts);
+  in [(@{syntax_const "_quote"}, quote_tr)] end
+\<close>
+
+
+parse_translation \<open>
  [(@{syntax_const "_Assign"}, Hoare_Syntax.assign_tr),
   (@{syntax_const "_Assign_ev"}, Hoare_Syntax.assign_ev_tr),
   (@{syntax_const "_raise"}, Hoare_Syntax.raise_tr),
@@ -496,17 +644,17 @@ parse_translation {*
   (@{syntax_const "_GuardedAwait_ev"}, Hoare_Syntax.guarded_Await_ev_tr),
   (@{syntax_const "_Basic"}, Hoare_Syntax.basic_tr),
   (@{syntax_const "_Basic_ev"}, Hoare_Syntax.basic_ev_tr)]
-*}
+\<close>
 
-parse_translation {*
+parse_translation \<open>
  [(@{syntax_const "_Init"}, Hoare_Syntax.init_tr),
   (* (@{syntax_const "_Init_ev"}, Hoare_Syntax.init_ev_tr), *)
   (@{syntax_const "_Loc"}, Hoare_Syntax.loc_tr)] 
-*}
+\<close>
 
 
-print_translation {*
- [(@{const_syntax Basic}, Hoare_Syntax.assign_tr'),
+print_translation \<open>
+ [(@{const_syntax Basic}, Hoare_Syntax.assign_tr'),  
   (@{const_syntax raise}, Hoare_Syntax.raise_tr'),
   (@{const_syntax Basic}, Hoare_Syntax.new_tr'),
   (@{const_syntax Basic}, Hoare_Syntax.init_tr'),
@@ -520,17 +668,17 @@ print_translation {*
   (@{const_syntax whileAnnoG}, Hoare_Syntax.whileAnnoG_tr'),
   (@{const_syntax whileAnnoGFix}, Hoare_Syntax.whileAnnoGFix_tr'),
   (@{const_syntax bind}, Hoare_Syntax.bind_tr')]
-*}
+\<close>
 
 
-print_translation {*
+print_translation \<open>
   let
     fun spec_tr' ctxt ((coll as Const _)$
                    ((splt as Const _) $ (t as (Abs (s,T,p))))::ts) =
           let
-            fun selector (Const (c, T)) = Hoare.is_state_var c
+            fun selector (Const (c, T)) = HoareCon.is_state_var c
               | selector (Const (@{syntax_const "_free"}, _) $ (Free (c, T))) =
-                  Hoare.is_state_var c
+                  HoareCon.is_state_var c
               | selector _ = false;
           in
             if Hoare_Syntax.antiquote_applied_only_to selector p then
@@ -541,15 +689,51 @@ print_translation {*
           end
       | spec_tr' _ ts = raise Match
   in [(@{const_syntax Spec}, spec_tr')] end
-*}
+\<close>
+
+syntax
+"_Measure":: "('a \<Rightarrow> nat) \<Rightarrow> ('a \<times> 'a) set"
+      ("MEASURE _" [22] 1)
+"_Mlex":: "('a \<Rightarrow> nat) \<Rightarrow> ('a \<times> 'a) set \<Rightarrow> ('a \<times> 'a) set"
+      (infixr "<*MLEX*>" 30)
 
 
-print_translation {*
+translations
+ "MEASURE f"       => "(CONST measure) (_quote f)"
+ "f <*MLEX*> r"       => "(_quote f) <*mlex*> r"
+
+
+
+print_translation \<open>
+  let
+    fun selector (Const (c,T)) = HoareCon.is_state_var c
+      | selector _ = false;
+
+    fun measure_tr' ctxt ((t as (Abs (_,_,p)))::ts) =
+          if Hoare_Syntax.antiquote_applied_only_to selector p
+          then Hoare_Syntax.app_quote_tr' ctxt (Syntax.const @{syntax_const "_Measure"}) (t::ts)
+          else raise Match
+      | measure_tr' _ _ = raise Match
+
+    fun mlex_tr' ctxt ((t as (Abs (_,_,p)))::r::ts) =
+          if Hoare_Syntax.antiquote_applied_only_to selector p
+          then Hoare_Syntax.app_quote_tr' ctxt (Syntax.const @{syntax_const "_Mlex"}) (t::r::ts)
+          else raise Match
+      | mlex_tr' _ _ = raise Match
+
+  in
+   [(@{const_syntax measure}, measure_tr'),
+    (@{const_syntax mlex_prod}, mlex_tr')]
+  end
+\<close>
+
+
+print_translation \<open>                        
  [(@{const_syntax call}, Hoare_Syntax.call_tr'),
   (@{const_syntax dynCall}, Hoare_Syntax.dyn_call_tr'),
   (@{const_syntax fcall}, Hoare_Syntax.fcall_tr'),
   (@{const_syntax Call}, Hoare_Syntax.proc_tr')]
-*}
+\<close>
 
 (*Syntax for the Parallel operator *)
 nonterminal prgs
@@ -603,4 +787,5 @@ translations
     (@{const_syntax While}, K (bexp_tr' @{syntax_const "_While"}))]
   end 
 \<close> *)
+
 end

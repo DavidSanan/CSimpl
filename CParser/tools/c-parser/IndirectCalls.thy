@@ -56,7 +56,7 @@ lemma procs_consistent_safe:
    apply auto
   done
 
-lemma hoare_indirect_call_procs_consistent:
+(* lemma hoare_indirect_call_procs_consistent:
   "\<lbrakk> naming proc = Some nm;
         \<Gamma> \<turnstile> P (call initf proc ret c) Q, A \<rbrakk>
     \<Longrightarrow> \<Gamma> \<turnstile> ({s. procs_consistent symtab naming \<and> x_fn s = symtab nm} \<inter> P)
@@ -67,7 +67,7 @@ lemma hoare_indirect_call_procs_consistent:
   apply (erule exec_dynCall_Normal_elim)
   apply (simp add: procs_consistent_eq)
   apply blast
-  done
+  done *)
 
 end
 

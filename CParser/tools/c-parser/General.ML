@@ -12,4 +12,4 @@ val valOf = Option.valOf
 val isSome = Option.isSome
 val foldl = List.foldl
 val foldr = List.foldr
-structure HoarePackage = Hoare
+structure HoarePackage = HoareCon

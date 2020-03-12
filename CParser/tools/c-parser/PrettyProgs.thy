@@ -11,25 +11,27 @@
 chapter "Prettier Printing for Programs"
 
 theory PrettyProgs
-imports "Simpl-VCG.Vcg"
+imports "CSimpl.VcgSeq"
 begin
 
 syntax (output)
-  "_Assign"      :: "'b => 'b => ('a,'p,'f) com"    ("(2_ :==/ _)" [30, 30] 23)
+  "_Assign"      :: "'b => 'b => ('a,'p,'f,'e) com"    ("(2_ :==/ _)" [30, 30] 23)
 
-  "_seq"::"('s,'p,'f) com \<Rightarrow> ('s,'p,'f) com \<Rightarrow> ('s,'p,'f) com" ("_;;//_" [20, 21] 20)
+  "_seq"::"('a,'p,'f,'e)  com => ('a,'p,'f,'e)  com  => ('a,'p,'f,'e)  com" ("_;;//_" [20, 21] 20)
 
-  "_While_inv"   :: "'a bexp => 'a assn => bdy => ('a,'p,'f) com"
+   "_seq"::"('a,'p,'f,'e)  com  => ('a,'p,'f,'e)  com  => ('a,'p,'f,'e)  com" ("_;;//_" [20, 21] 20)
+
+  "_While_inv"   :: "'a bexp => 'a assn => bdy => ('a,'p,'f,'e) com"
         ("(0WHILE (_)//INV (_)//_)"  [25, 0, 81] 71)
 
-  "_Do" :: "('a,'p,'f) com \<Rightarrow> bdy" ("DO//  (_)//OD" [0] 1000)
+  "_Do" :: "('a,'p,'f,'e) com  =>  bdy" ("DO//  (_)//OD" [0] 1000)
 
-  "_Cond"        :: "'a bexp => ('a,'p,'f) com => ('a,'p,'f) com => ('a,'p,'f) com"
+  "_Cond"        :: "'a bexp => ('a,'p,'f,'e) com => ('a,'p,'f,'e) com => ('a,'p,'f,'e) com"
         ("(0IF _ THEN//  (_)//ELSE//  (_)//FI)" [0, 0, 0] 71)
-  "_Cond_no_else":: "'a bexp => ('a,'p,'f) com => ('a,'p,'f) com"
+  "_Cond_no_else":: "'a bexp => ('a,'p,'f,'e) com => ('a,'p,'f,'e) com"
         ("(0IF _ THEN//  (_)//FI)" [0, 0] 71)
 
-  "_Try_Catch":: "('a,'p,'f) com \<Rightarrow>('a,'p,'f) com \<Rightarrow> ('a,'p,'f) com"
+  "_Try_Catch":: "('a,'p,'f,'e) com  => ('a,'p,'f,'e) com  => ('a,'p,'f,'e) com"
         ("(0TRY//  (_)//CATCH _//END)"  [0,0] 71)
 
 end

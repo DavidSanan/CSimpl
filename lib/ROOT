@@ -104,7 +104,7 @@ session Lib (lib) = Word_Lib +
     "Monad_WP/NonDetMonad"
     "Monad_WP/NonDetMonadLemmas"
 
-session CLib (lib) in clib = CParser +
+(* session CLib (lib) in clib = CParser +
   sessions
     "HOL-Library"
     "HOL-Statespace"
@@ -123,7 +123,7 @@ session CLib (lib) in clib = CParser +
     SimplRewrite
     TypHeapLib
     BitFieldProofsLib
-    XPres
+    XPres *)
 
 (* session CorresK = Lib +
   sessions
@@ -132,7 +132,7 @@ session CLib (lib) in clib = CParser +
   theories
     CorresK_Lemmas
 
-session LibTest (lib) = Refine +
+(* session LibTest (lib) = Refine +
   sessions
     Lib
     CLib
@@ -160,15 +160,15 @@ session LibTest (lib) = Refine +
     "ml-helpers/TacticTutorial"
     "ml-helpers/MkTermAntiquote_Tests"
     "ml-helpers/TacticAntiquotation_Test"
-    "ml-helpers/TermPatternAntiquote_Tests"
+    "ml-helpers/TermPatternAntiquote_Tests" *)
   (* use virtual memory function as an example, only makes sense on ARM: *)
   theories [condition = "L4V_ARCH_IS_ARM"]
     Corres_Test
 *)
 
-session SepTactics (lib) in Hoare_Sep_Tactics = Sep_Algebra +
+(* session SepTactics (lib) in Hoare_Sep_Tactics = Sep_Algebra +
   theories
-    Hoare_Sep_Tactics
+    Hoare_Sep_Tactics *)
 
 (* bitrotted
 session AutoLevity (lib) = HOL +
@@ -178,7 +178,7 @@ session AutoLevity (lib) = HOL +
     AutoLevity_Theory_Report
 *)
 
-session Concurrency (lib) in concurrency = HOL +
+(* session Concurrency (lib) in concurrency = HOL +
   sessions
     Lib
   theories
@@ -186,4 +186,4 @@ session Concurrency (lib) in concurrency = HOL +
     Triv_Refinement
     Prefix_Refinement
     "examples/Peterson_Atomicity"
-    "examples/Plus2_Prefix"
+    "examples/Plus2_Prefix" *)

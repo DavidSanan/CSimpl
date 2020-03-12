@@ -37,9 +37,8 @@ definition
 where
   "upd_globals upd s = s\<lparr>globals := upd (globals s)\<rparr>"
 
-record ('g, 'n, 'val) stateSP = "'g state"  :: "'n \<Rightarrow> 'val"
-
-record ('i,'n,'val) stateLocal = locals :: "'i\<Rightarrow>'n\<Rightarrow>'val"
+record ('g, 'n, 'val) stateSP = "'g state" +
+  locals :: "'n \<Rightarrow> 'val"
 
 lemma upd_globals_conv: "upd_globals f = (\<lambda>s. s\<lparr>globals := f (globals s)\<rparr>)"
   by (rule ext) (simp add: upd_globals_def)

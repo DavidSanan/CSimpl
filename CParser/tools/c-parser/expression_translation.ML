@@ -794,7 +794,7 @@ end
 
 
 
-fun expr_term ctxt cse tbuilders varinfo e : expr_info = let
+fun expr_term ctxt cse tbuilders varinfo e : expr_info = let  
   val thy = Proof_Context.theory_of ctxt
   val ecenv = ProgramAnalysis.cse2ecenv cse
   val senv = ProgramAnalysis.get_senv cse

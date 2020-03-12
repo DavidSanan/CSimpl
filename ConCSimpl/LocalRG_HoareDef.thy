@@ -1,7 +1,7 @@
 (*
     Author:      David Sanan
     Maintainer:  David Sanan, sanan at ntu edu sg
-    License:     LGPL
+    License:     LGPL 
 *)
 
 (*  Title:      LocalRG_HoareDef.thy
@@ -25,11 +25,548 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307
 USA
 *)
 theory LocalRG_HoareDef           
-imports "SmallStepCon" "EmbSimpl.HoarePartialProps" "HOL-Library.Countable"
+imports "ParComputation" "EmbSimpl.HoarePartialProps" "HOL-Library.Countable"
 begin
 section \<open>Validity  of Correctness Formulas\<close>
 
 subsection \<open>Aux\<close>
+
+lemma eq_toParState:"toParState i s = toParState i t \<Longrightarrow>
+       s = t"
+  apply (auto simp add: toParState_def Let_def split_beta)
+  using add.left_commute add_left_imp_eq append_eq_append_conv append_take_drop_id length_Cons 
+           length_append length_drop list.inject plus_1_eq_Suc prod_eq_iff
+  by smt
+
+lemma eq_toSeqState:"i<length sls \<Longrightarrow> i<length tls \<Longrightarrow> 
+       toSeqState i (sg,sls) = toSeqState i (tg,tls) \<Longrightarrow> (sg, sls) = (tg,tls)"
+  apply (auto simp add: toSeqState_def Let_def split_beta)
+  by (metis append_eq_append_conv id_take_nth_drop length_take less_Suc_eq less_Suc_eq_le min.absorb2)
+
+lemma eq_toSeq:
+  "\<forall>na nb. (a =Normal na \<or> a = Abrupt na) \<and> (b =Normal nb \<or> b =Abrupt nb) \<longrightarrow>
+           i<length (snd na) \<and> i<length (snd nb) \<Longrightarrow>
+               toSeq_xstate i a = toSeq_xstate i b \<Longrightarrow>
+                a = b"
+  by (cases a; cases b; fastforce dest: eq_toSeqState ) 
+  
+
+lemma eq_toPar:
+    "toPar_xstate m a = toPar_xstate m b \<Longrightarrow>
+       a = b" 
+  by (cases a; cases b, auto simp add:  eq_toParState)
+
+definition related_set::"nat \<Rightarrow>  (('g,'l)c_state set \<times> ('g,'l)par_state set) set"
+  where "related_set i \<equiv> {(S,P). (\<forall>s\<in>S. (\<exists>p\<in>P. (s,p)\<in> par_seq_rel i)) \<and> 
+                              (\<forall>p\<in>P. (\<exists>s\<in>S. (s,p)\<in> par_seq_rel i)) }"
+
+lemma seq_pred_in_rel:"\<forall>e \<in> P. i<length (snd e) \<Longrightarrow> 
+       (Seq_pred i P,  P)\<in>related_set i"
+  unfolding Seq_pred_def related_set_def Image_def apply auto
+  using toSeqState_in_rel by blast+
+
+lemma par_pred_in_rel:"\<forall>e \<in> P. i\<le>length (snd e) \<Longrightarrow> 
+       (P,  Par_pred i P)\<in>related_set i"
+  unfolding Par_pred_def related_set_def Image_def apply auto
+  using toParState_in_rel by blast+
+
+lemma Seq_related_set:"(S,P)\<in>related_set i \<Longrightarrow>
+       S= Seq_pred i P"
+  unfolding related_set_def Seq_pred_def Image_def image_def apply auto
+  using par_seq_rel_seq apply blast
+  using par_seq_rel_seq by blast
+
+lemma Par_related_set:"(S,P)\<in>related_set i \<Longrightarrow>
+       P= Par_pred i S"
+  unfolding related_set_def Par_pred_def Image_def image_def apply auto
+  using par_seq_rel_par by blast+
+
+
+definition product_related::"nat \<Rightarrow> ((('g,'l)c_state,'f) tran \<times> (('g,'l)par_state,'f) tran) set"
+  where "product_related i \<equiv> {(x,y). ((fst x),(fst y))\<in>par_xstate_rel i  \<and> 
+                                   ((snd x),(snd y)) \<in> par_xstate_rel i}"
+
+lemma  Seq_xstate_product_rel:"(t1,t2) \<in> product_related i \<Longrightarrow>
+         t1 = (toSeq_xstate i (fst t2), toSeq_xstate i (snd t2))" 
+  unfolding product_related_def
+proof -
+  assume "(t1, t2) \<in> {(x, y). (fst x, fst y) \<in> par_xstate_rel i \<and> (snd x, snd y) \<in> par_xstate_rel i}"
+  then have "(fst t1, fst t2) \<in> par_xstate_rel i \<and> (snd t1, snd t2) \<in> par_xstate_rel i"
+    by force
+  then show ?thesis
+    by (metis (no_types) par_xstate_rel_seq prod.exhaust_sel)
+qed
+
+lemma  Par_xstate_product_rel:
+   "(t1,t2) \<in> product_related i \<Longrightarrow>
+     t2 = (toPar_xstate i (fst t1), toPar_xstate i (snd t1))" 
+  unfolding product_related_def
+proof -
+  assume "(t1, t2) \<in> {(x, y). (fst x, fst y) \<in> par_xstate_rel i \<and> (snd x, snd y) \<in> par_xstate_rel i}"
+  then have "(fst t1, fst t2) \<in> par_xstate_rel i \<and> (snd t1, snd t2) \<in> par_xstate_rel i"
+    by force
+  then show ?thesis
+    by (metis par_xstate_rel_par prod.exhaust_sel)
+
+qed
+
+lemma seq_tran_in_product_rel:
+  "(\<forall>ns1. x = Normal ns1 \<or> x = Abrupt ns1 \<longrightarrow> i<length (snd ns1)) \<and>
+   (\<forall>ns1. y = Normal ns1 \<or> y = Abrupt ns1 \<longrightarrow> i<length (snd ns1))  \<Longrightarrow> 
+       (((toSeq_xstate i x),(toSeq_xstate i y)), (x,y))\<in>product_related i"
+  unfolding product_related_def 
+  by (auto simp add: toSeq_xstate_in_rel)
+                          
+lemma par_tran_in_product_rel:
+  "(\<forall>ns1. x = Normal ns1 \<or> x = Abrupt ns1 \<longrightarrow> i\<le>length (snd ns1)) \<and>
+   (\<forall>ns1. y = Normal ns1 \<or> y = Abrupt ns1 \<longrightarrow> i\<le>length (snd ns1))  \<Longrightarrow> 
+       ((x,y), ((toPar_xstate i x),(toPar_xstate i y)))\<in>product_related i"
+  unfolding product_related_def 
+  by (auto simp add: toPar_xstate_in_rel)
+
+
+definition tran_related::"nat \<Rightarrow> ((('g,'l)c_state,'f) tran set \<times> (('g,'l)par_state,'f) tran set) set"
+  where "tran_related i \<equiv> {(RS,RP). (\<forall>ps\<in>RS. \<exists>pp\<in>RP. (ps,pp)\<in>  (product_related i)) \<and> 
+                                     (\<forall>pp\<in>RP. \<exists>ps\<in>RS. (ps,pp)\<in>  (product_related i))}"
+
+lemma seq_tran_rel:
+  "\<forall>(x,y) \<in> Rp. (\<forall>ns1. x = Normal ns1 \<or> x = Abrupt ns1 \<longrightarrow> i<length (snd ns1)) \<and>
+                  (\<forall>ns1. y = Normal ns1 \<or> y = Abrupt ns1 \<longrightarrow> i<length (snd ns1))  \<Longrightarrow> 
+       (Seq_rel i Rp, Rp)\<in>tran_related i"
+  unfolding tran_related_def Seq_rel_def Image_def split_beta apply auto
+  apply (metis fst_conv prod.exhaust_sel seq_tran_in_product_rel swap_simp)
+  by (metis prod.exhaust_sel seq_tran_in_product_rel)
+
+lemma par_tran_rel:
+  "\<forall>(x,y) \<in> Rp. (\<forall>ns1. x = Normal ns1 \<or> x = Abrupt ns1 \<longrightarrow> i\<le>length (snd ns1)) \<and>
+                  (\<forall>ns1. y = Normal ns1 \<or> y = Abrupt ns1 \<longrightarrow> i\<le>length (snd ns1))  \<Longrightarrow> 
+       (Rp, Par_rel i Rp)\<in>tran_related i"
+  unfolding tran_related_def Par_rel_def Image_def split_beta apply auto
+  apply (metis eq_snd_iff fst_conv par_tran_in_product_rel)
+  by (metis par_tran_in_product_rel prod.exhaust_sel snd_conv swap_simp)
+
+lemma Seq_xstate_tran_rel:"(Rs,Rp)\<in>tran_related i \<Longrightarrow>
+       Rs = Seq_rel i Rp"
+  unfolding tran_related_def Seq_rel_def split_beta image_def apply auto  
+  using Seq_xstate_product_rel by fastforce+
+
+lemma Par_xstate_tran_rel:"(Rs,Rp)\<in>tran_related i \<Longrightarrow>
+       Rp = Par_rel i Rs"
+  unfolding tran_related_def Par_rel_def split_beta image_def apply auto  
+  using Par_xstate_product_rel by fastforce+        
+
+lemma cptn_length_locs_lesseq_i:
+  assumes a0:"(\<Gamma>,ls)\<in>cptn" and
+       a1:"\<forall>sn. snd(ls!0) = Normal sn \<or> snd(ls!0) = Abrupt sn \<longrightarrow>  i\<le> length (snd sn)"
+     shows"\<forall>j<length ls. \<forall>na. snd (ls!j) = Normal na \<or> snd (ls!j) = Abrupt na \<longrightarrow> 
+            i\<le>length (snd na)"
+  using ComputationConGlob.cptn_length_locs_less_i
+proof-
+  {
+    fix j na
+    assume a00:"j<length ls" and
+           a01:"snd (ls ! j) = Normal na \<or> snd (ls ! j) = Abrupt na"
+    have cptni:"(i,\<Gamma>, toParCptn i ls) \<in> cptni" using cptn_cptni[OF a0 a1]  by auto
+    moreover have "length ls>0" using a0
+      using cptn.simps by blast
+    moreover have  eq:"\<forall>j<length ls. snd (toParCptn i ls ! j) = toPar_xstate i (snd (ls!j))" 
+      unfolding toParCptn_def by auto  
+    ultimately have 
+      "\<forall>nas. snd (toParCptn i ls ! 0) = Normal nas \<or> snd (toParCptn i ls ! 0) = Abrupt nas \<longrightarrow> 
+        i < length (snd nas)"
+      using  a1 unfolding toParCptn_def apply (auto; cases "snd (ls!0)", auto)
+      by(metis Suc_eq_plus1 le_imp_less_Suc len_toParState snd_conv)+
+    then have "\<forall>j<length (toParCptn i ls). 
+                (\<forall>nas. (snd ((toParCptn i ls)!j))= Normal nas \<or> 
+                       (snd ((toParCptn i ls)!j)) = Abrupt nas  \<longrightarrow> 
+                    i< length (snd nas))" 
+      using cptni_length_locs_less_i[OF cptni] by fastforce
+    then have  "i\<le> length (snd na)" using eq
+      by (meson a0 a00 a01 a1 cptn_length_locs_less_i)
+  } then show ?thesis by auto
+qed
+
+lemma eq_xstate_related_list:       
+  assumes a0:"\<forall>j<length ls. \<forall>na. snd (ls!j) = Normal na \<or> snd (ls!j) = Abrupt na \<longrightarrow> 
+                                   i\<le>length (snd na)" and
+          a1:"(b, toParCptn i ls) \<in> par_xstate_list_rel i" 
+  shows "b = ls"
+proof-
+  have  "length b = length ls" 
+    using a1 unfolding par_xstate_list_rel_def
+    by (simp add: list_all2_conv_all_nth toParCptn_def)
+  moreover have "\<forall>i<length b. b ! i = ls ! i"
+  proof-
+    {fix j 
+      assume a00:"j<length b"
+      then have "fst (b!j) = fst ((toParCptn i ls)!j) \<and> 
+                (snd (b!j), snd ((toParCptn i ls)!j))\<in>par_xstate_rel i"
+        using a1 unfolding par_xstate_list_rel_def 
+        by (simp add: list_all2_conv_all_nth) 
+      then have "b!j = ls!j"
+        by (metis Seq_Par_xstate a00  a0 calculation fstI 
+                  par_xstate_rel_seq prod.expand sndI toParCptn_j)
+    } then show ?thesis by auto
+  qed
+  ultimately show ?thesis using list_eq[of b ls] by auto
+qed
+
+lemma etran_ctran_False: "\<Gamma>\<turnstile>\<^sub>c (c,toSeq s)  \<rightarrow> (c',toSeq s') \<Longrightarrow>
+             \<Gamma>\<turnstile>\<^sub>c (c,s1)  \<rightarrow>\<^sub>e (c', s') \<Longrightarrow>
+            False"
+proof -
+   assume a0: "\<Gamma>\<turnstile>\<^sub>c (c,toSeq s)  \<rightarrow> (c',toSeq s')" and
+          a1: "\<Gamma>\<turnstile>\<^sub>c (c,s1)  \<rightarrow>\<^sub>e (c', s')"   
+   thus ?thesis using a0 a1 mod_env_not_component
+     using env_c_c' by blast
+ qed
+
+lemma etran_ctran_eq_p_normal_s: "\<Gamma>\<turnstile>\<^sub>c (c,toSeq s)  \<rightarrow> (c',toSeq s') \<Longrightarrow>
+             \<Gamma>\<turnstile>\<^sub>c (c,s1)  \<rightarrow>\<^sub>e (c', s') \<Longrightarrow>
+            c = c' \<and> s = s' \<and> (\<exists>ns1. s' = Normal ns1)"
+proof -
+   assume a0: "\<Gamma>\<turnstile>\<^sub>c (c,toSeq s)  \<rightarrow> (c',toSeq s')" and
+          a1: "\<Gamma>\<turnstile>\<^sub>c (c,s1)  \<rightarrow>\<^sub>e (c', s')"   
+   thus ?thesis using a0 a1 etran_ctran_False by blast
+ qed
+
+
+lemma "list_all2 P b l \<Longrightarrow>
+       length b = length l \<and> (\<forall>i<length l. P (b!i) (l!i))"
+  by (simp add: list_all2_conv_all_nth) 
+
+definition final_glob_p:: "('g,'l,'p,'f,'e) gconf \<Rightarrow> bool" where
+  "final_glob_p cfg \<equiv>   (fst cfg=Skip \<or> ((fst cfg=Throw) \<and> (\<exists>s. snd cfg=Normal s)))"
+
+lemma final_eq:"final_glob_p cfg = final_glob (fst cfg, toSeq_xstate i (snd cfg))"
+  unfolding final_glob_p_def final_glob_def
+  apply auto
+  apply (metis eq_fst_iff)
+  by (metis Par_Seq_xstate old.prod.exhaust toPar_xstate.simps(1) 
+     toSeq_xstate.simps(2) xstate.simps(5))
+
+
+lemma par_xstate_list_rel_eq:
+      assumes a01:"(b1,l)\<in> par_xstate_list_rel i" and
+              a02:"(b2,l)\<in> par_xstate_list_rel i"
+            shows "b1 = b2"  
+proof-
+  have "length b1 = length b2" using a01 a02 unfolding par_xstate_list_rel_def
+    by (simp add: list_all2_conv_all_nth) 
+  moreover have "\<forall>j<length b1. b1!j = b2!j"
+  proof-
+    have "\<forall>j<length l. fst (b1!j) = fst (l!j) \<and> (snd (b1!j), snd (l!j)) \<in> par_xstate_rel i \<and>
+                       fst (b2!j) = fst (l!j) \<and> (snd (b2!j), snd (l!j)) \<in> par_xstate_rel i"
+      using  a01 a02  unfolding par_xstate_list_rel_def by (auto simp add: list_all2_conv_all_nth)
+    thus ?thesis using a01 unfolding par_xstate_list_rel_def
+      by (metis (no_types, lifting) Product_Type.Collect_case_prodD fst_conv list_all2_lengthD 
+                par_xstate_rel_seq prod.expand snd_conv)
+  qed
+  ultimately show ?thesis
+    using nth_equalityI by blast
+qed
+
+
+lemma par_xstate_list_rel_dest1:
+   "(l',l)\<in>par_xstate_list_rel i' \<Longrightarrow>
+    length l' = length l"
+  unfolding par_xstate_list_rel_def apply auto
+  using list_all2_conv_all_nth by blast
+
+lemma par_xstate_list_rel_dest2:
+   "(l',l)\<in>par_xstate_list_rel i' \<Longrightarrow>
+    \<forall>i<length l'. (snd (l'!i),snd(l!i))\<in>par_xstate_rel i'"
+  unfolding par_xstate_list_rel_def apply auto
+  by (simp add: list_all2_conv_all_nth)
+
+lemma par_xstate_list_rel_dest3:
+"(l',l)\<in>par_xstate_list_rel i' \<Longrightarrow>
+    \<forall>i<length l'. fst (l'!i) = fst(l!i)"
+  unfolding par_xstate_list_rel_def apply auto
+  by (simp add: list_all2_conv_all_nth)
+
+lemma par_xstate_rel_dest1:
+  assumes a0:"(s,p) \<in> par_xstate_rel i"
+  shows "\<forall>ns. p=Normal ns \<or> p = Abrupt ns \<longrightarrow> i< length (snd ns)"
+  using a0 unfolding par_xstate_rel_def apply auto
+  using par_seq_rel_i_length by fastforce+
+
+lemma par_xstate_list_rel_step_e_s:
+   "(s,p) \<in> par_xstate_list_rel i \<Longrightarrow>
+ Suc j<length s \<Longrightarrow>
+  \<Gamma>\<turnstile>\<^sub>c(fst(p!j), (toSeq_xstate i (snd (p!j))))  \<rightarrow>\<^sub>e 
+       (fst(p!(Suc j)),  (toSeq_xstate i (snd (p!(Suc j))))) \<Longrightarrow>
+    \<Gamma>\<turnstile>\<^sub>c(fst(s!j),  ((snd (s!j))))  \<rightarrow>\<^sub>e 
+       (fst(s!(Suc j)),  (snd (s!(Suc j))))"
+  by (metis Suc_lessD par_xstate_list_rel_dest1 par_xstate_list_rel_dest2 par_xstate_list_rel_dest3 
+          par_xstate_rel_seq)
+  
+
+lemma par_xstate_list_rel_step_e_p:
+   "(s,p) \<in> par_xstate_list_rel i \<Longrightarrow>
+Suc j<length s \<Longrightarrow>
+  \<Gamma>\<turnstile>\<^sub>c(fst(s!j),  ((snd (s!j))))  \<rightarrow>\<^sub>e 
+       (fst(s!(Suc j)),  (snd (s!(Suc j)))) \<Longrightarrow>
+  \<Gamma>\<turnstile>\<^sub>c(fst(p!j), (toSeq_xstate i (snd (p!j))))  \<rightarrow>\<^sub>e 
+       (fst(p!(Suc j)),  (toSeq_xstate i (snd (p!(Suc j)))))"
+  by (metis Suc_lessD par_xstate_list_rel_dest1 par_xstate_list_rel_dest2
+     par_xstate_list_rel_dest3 par_xstate_rel_seq)
+
+lemma par_xstate_list_rel_step_c_s:
+  "(s,p) \<in> par_xstate_list_rel i \<Longrightarrow>
+   Suc j<length s \<Longrightarrow>
+    \<Gamma>\<turnstile>\<^sub>c(fst(p!j), toSeq (toSeq_xstate i (snd (p!j))))  \<rightarrow> 
+       (fst(p!(Suc j)), toSeq (toSeq_xstate i (snd (p!(Suc j))))) \<Longrightarrow>
+    \<Gamma>\<turnstile>\<^sub>c(fst(s!j), toSeq ((snd (s!j))))  \<rightarrow> 
+       (fst(s!(Suc j)), toSeq (snd (s!(Suc j))))"
+  by (metis Suc_lessD par_xstate_list_rel_dest1 par_xstate_list_rel_dest2 
+    par_xstate_list_rel_dest3 par_xstate_rel_seq)
+  
+
+lemma par_xstate_list_rel_step_c_p:
+  "(s,p) \<in> par_xstate_list_rel i \<Longrightarrow>
+   Suc j<length s \<Longrightarrow>
+   \<Gamma>\<turnstile>\<^sub>c(fst(s!j), toSeq ((snd (s!j))))  \<rightarrow> 
+       (fst(s!(Suc j)), toSeq (snd (s!(Suc j)))) \<Longrightarrow>
+    \<Gamma>\<turnstile>\<^sub>c(fst(p!j), toSeq (toSeq_xstate i (snd (p!j))))  \<rightarrow> 
+       (fst(p!(Suc j)), toSeq (toSeq_xstate i (snd (p!(Suc j)))))"
+  by (metis Suc_lessD par_xstate_list_rel_dest1 par_xstate_list_rel_dest2 
+    par_xstate_list_rel_dest3 par_xstate_rel_seq)
+
+lemma par_xstate_list_Fault_i_s:
+  "(s,p) \<in> par_xstate_list_rel i \<Longrightarrow>
+   j<length s \<Longrightarrow>
+   snd (p!j) \<noteq> Fault F \<Longrightarrow>
+   snd (s!j) \<noteq> Fault F "
+proof-
+  assume a0:"(s,p) \<in> par_xstate_list_rel i" and
+         a1:"j<length s" and
+         a2:"snd (p!j) \<noteq> Fault F"
+  then  have "length s = length p"
+      using  par_xstate_list_rel_dest1 by blast
+  then have  "(snd (s!j), snd(p!j)) \<in>par_xstate_rel i"
+    by (metis (no_types) a0 a1  par_xstate_list_rel_dest2)            
+  then show ?thesis
+    using a2 par_xstate_rel_par by force    
+qed
+
+lemma par_xstate_list_Fault_i_p:
+  "(s,p) \<in> par_xstate_list_rel i \<Longrightarrow>
+   j<length s \<Longrightarrow>
+   snd (s!j) \<noteq> Fault F \<Longrightarrow>
+   snd (p!j) \<noteq> Fault F "
+proof-
+  assume a0:"(s,p) \<in> par_xstate_list_rel i" and
+          a1:"j<length s" and
+         a2:"snd (s!j) \<noteq> Fault F"
+  then  have "length s = length p"
+      using  par_xstate_list_rel_dest1 by blast
+  then have  "(snd (s!j), snd(p!j)) \<in>par_xstate_rel i"
+    by (metis (no_types) a0 a1 par_xstate_list_rel_dest2)            
+  then show ?thesis
+    using a2 
+    by (metis Seq_Par_xstate par_xstate_rel_seq toPar_xstate.simps(3) 
+      xstate.distinct(3) xstate.distinct(7))    
+qed
+
+lemma par_xstate_list_Fault_s:
+  "(s,p) \<in> par_xstate_list_rel i \<Longrightarrow>
+   s\<noteq>[] \<Longrightarrow>
+   snd (last p) \<noteq> Fault F \<Longrightarrow>
+   snd (last s) \<noteq> Fault F "
+  using par_xstate_list_Fault_i_s
+  by (metis diff_less last_conv_nth length_greater_0_conv 
+     less_numeral_extra(1) par_xstate_list_rel_dest1)
+
+lemma par_xstate_list_Fault_p:
+  "(s,p) \<in> par_xstate_list_rel i \<Longrightarrow>
+   s\<noteq>[] \<Longrightarrow>  
+   snd (last s) \<noteq> Fault F \<Longrightarrow> 
+    snd (last p) \<noteq> Fault F"
+  using par_xstate_list_Fault_i_p
+  by (metis diff_less last_conv_nth length_greater_0_conv 
+     less_numeral_extra(1) par_xstate_list_rel_dest1)
+
+lemma par_xstate_list_Fault_set_s:
+  "(s,p) \<in> par_xstate_list_rel i \<Longrightarrow>
+   s\<noteq>[] \<Longrightarrow>
+   snd (last p) \<notin> Fault ` F \<Longrightarrow>
+   snd (last s) \<notin> Fault ` F "
+  by (simp add: image_iff par_xstate_list_Fault_s)
+
+lemma par_xstate_list_Fault_set_p:
+  "(s,p) \<in> par_xstate_list_rel i \<Longrightarrow>
+   s\<noteq>[] \<Longrightarrow>  
+   snd (last s) \<notin> Fault ` F \<Longrightarrow> 
+    snd (last p) \<notin> Fault ` F"
+  by (simp add: image_iff par_xstate_list_Fault_p)
+
+lemma par_xstate_list_final_s:
+  "(s,p) \<in> par_xstate_list_rel i \<Longrightarrow>
+   s\<noteq>[] \<Longrightarrow> final_glob_p (last p) \<Longrightarrow>
+   final_glob (last s)"
+proof-
+  assume a0:"(s,p) \<in> par_xstate_list_rel i" and
+         a1:"s\<noteq>[]" and
+         a2:"final_glob_p (last p)"
+  then  have "length s = length p"
+      using  par_xstate_list_rel_dest1 by blast
+  then have  "(snd (last s), snd(last p)) \<in>par_xstate_rel i"
+    by (metis (no_types) a0 a1 diff_less last_conv_nth 
+             length_greater_0_conv less_numeral_extra(1) par_xstate_list_rel_dest2)            
+  then show ?thesis
+    using  a1 a2 unfolding final_glob_def final_glob_p_def apply auto
+       apply (metis \<open>length s = length p\<close> a0 diff_less last_conv_nth length_greater_0_conv 
+                   par_xstate_list_rel_dest3 zero_less_one)
+      apply (metis \<open>length s = length p\<close> a0 diff_less last_conv_nth 
+                   length_greater_0_conv par_xstate_list_rel_dest3 zero_less_one)
+     apply (metis \<open>length s = length p\<close> a0 diff_less last_conv_nth 
+                  length_greater_0_conv par_xstate_list_rel_dest3 zero_less_one)
+    by (metis eq_fst_iff par_xstate_rel_seq toSeq_xstate.simps(1))    
+qed
+
+lemma par_xstate_list_final_p:
+  "(s,p) \<in> par_xstate_list_rel i \<Longrightarrow>
+   s\<noteq>[] \<Longrightarrow> final_glob (last s) \<Longrightarrow>
+   final_glob_p (last p)"
+proof-
+  assume a0:"(s,p) \<in> par_xstate_list_rel i" and
+         a1:"s\<noteq>[]" and
+         a2:"final_glob (last s)"
+  then  have "length s = length p"
+      using  par_xstate_list_rel_dest1 by blast
+  then have  "(snd (last s), snd(last p)) \<in>par_xstate_rel i"
+    by (metis (no_types) a0 a1 diff_less last_conv_nth 
+             length_greater_0_conv less_numeral_extra(1) par_xstate_list_rel_dest2)            
+  then show ?thesis
+    using  a1 a2 unfolding final_glob_def final_glob_p_def apply auto
+       apply (metis \<open>length s = length p\<close> a0 diff_less last_conv_nth length_greater_0_conv 
+                   par_xstate_list_rel_dest3 zero_less_one)
+      apply (metis \<open>length s = length p\<close> a0 diff_less last_conv_nth 
+                   length_greater_0_conv par_xstate_list_rel_dest3 zero_less_one)
+     apply (metis \<open>length s = length p\<close> a0 diff_less last_conv_nth 
+                  length_greater_0_conv par_xstate_list_rel_dest3 zero_less_one)
+    using par_xstate_rel_par by fastforce
+ 
+qed
+
+lemma par_xstate_list_rel_program:  
+  assumes 
+  a0:"(s,p) \<in> par_xstate_list_rel i" and
+  a1:"j<length s"
+shows  "fst (p!j) = fst (s!j)"
+proof-
+  show ?thesis using a0 a1
+    using par_xstate_list_rel_dest1 par_xstate_list_rel_dest3 by fastforce
+qed                        
+
+lemma par_xstate_list_rel_in_post_p:  assumes 
+  a0:"(s,p) \<in> par_xstate_list_rel i" and
+  a1:"s\<noteq>[]" and
+  a2:"\<exists>ns. snd (last s) = (Normal ns) \<and> ns \<in> Seq_pred i q" and
+  a3:"\<forall>e\<in>q. i<length (snd e)"
+shows "\<exists>ns. snd (last p) = Normal ns \<and> ns \<in> q"
+proof-
+  have "length s = length p"
+      using  a0 par_xstate_list_rel_dest1 by blast  
+  then have  rel:"(snd (last s), snd(last p)) \<in>par_xstate_rel i"
+    by (metis (no_types) a0 a1 diff_less last_conv_nth 
+             length_greater_0_conv less_numeral_extra(1) par_xstate_list_rel_dest2)   
+  then obtain ns where "snd (last p) = Normal ns" using   a2
+    using par_xstate_rel_par by fastforce  
+  then show ?thesis
+    using a2 a3  rel unfolding Seq_pred_def
+    by (metis (no_types, lifting) Par_xstate_Seq_Normal imageE 
+ par_xstate_rel_par toSeq_xstate.simps(1)) 
+                                                           
+qed
+
+lemma par_xstate_list_rel_in_post_s:  
+  assumes 
+  a0:"(s,p) \<in> par_xstate_list_rel i" and
+  a1:"s\<noteq>[]" and
+  a2:"\<exists>ns. snd (last p) = Normal ns \<and> ns \<in> q" 
+shows "\<exists>ns. snd (last s) = Normal ns \<and> ns \<in> Seq_pred i q"
+proof-
+ have "length s = length p"
+      using  a0 par_xstate_list_rel_dest1 by blast  
+ then have  rel:"(snd (last s), snd(last p)) \<in>par_xstate_rel i"
+    by (metis (no_types) a0 a1 diff_less last_conv_nth 
+             length_greater_0_conv less_numeral_extra(1) par_xstate_list_rel_dest2)
+  thus ?thesis using a2 
+    using Seq_pred_def par_xstate_rel_seq
+    by (metis image_eqI toSeq_xstate.simps(1))
+qed
+
+lemma par_xstate_list_rel_in_post_p_eq_state:  assumes 
+  a0:"(s,p) \<in> par_xstate_list_rel i" and
+  a1:"s\<noteq>[]" and
+  a2:"snd (last s) = (Normal (toSeqState i ns)) \<and> (toSeqState i ns) \<in> Seq_pred i q" and
+  a3:"\<forall>e\<in>q. i<length (snd e)" and a4:"i<length (snd ns)"
+shows "snd (last p) = Normal ns \<and> ns \<in> q" 
+proof-
+  have "length s = length p"
+      using  a0 par_xstate_list_rel_dest1 by blast  
+  then have  rel:"(snd (last s), snd(last p)) \<in>par_xstate_rel i"
+    by (metis (no_types) a0 a1 diff_less last_conv_nth 
+             length_greater_0_conv less_numeral_extra(1) par_xstate_list_rel_dest2)   
+  then obtain ns where "snd (last p) = Normal ns" using   a2
+    using par_xstate_rel_par by fastforce  
+  then show ?thesis
+    using a2 a3 a4 rel unfolding Seq_pred_def
+    by (metis (no_types, lifting) Par_xstate_Seq_Normal a0 a1 a2 par_xstate_list_rel_in_post_p 
+         par_xstate_rel_par toSeq_xstate.simps(1) xstate.inject(1)) 
+                                                           
+qed
+
+
+lemma par_xstate_list_rel_in_post_s_state:  
+  assumes 
+  a0:"(s,p) \<in> par_xstate_list_rel i" and
+  a1:"s\<noteq>[]" and
+  a2:"snd (last p) = Normal ns \<and> ns \<in> q" 
+shows "snd (last s) = Normal (toSeqState i ns) \<and> toSeqState i  ns \<in> Seq_pred i q"
+proof-
+ have "length s = length p"
+      using  a0 par_xstate_list_rel_dest1 by blast  
+ then have  rel:"(snd (last s), snd(last p)) \<in>par_xstate_rel i"
+    by (metis (no_types) a0 a1 diff_less last_conv_nth 
+             length_greater_0_conv less_numeral_extra(1) par_xstate_list_rel_dest2)
+  thus ?thesis using a2 
+    using Seq_pred_def par_xstate_rel_seq by fastforce
+qed
+
+lemma par_xstate_list_rel_in_g_s: 
+assumes 
+  a0:"(s,p) \<in> par_xstate_list_rel i" and 
+  a2:"Suc j < length s" and
+  a3:"(snd (p!j), snd(p!(Suc j))) \<in> G" 
+shows "(snd (s!j), snd(s!(Suc j))) \<in> Seq_rel i G"
+proof-
+  have  rel_j:"(snd (s!j), snd(p!j)) \<in>par_xstate_rel i" and
+        rel_sj:"(snd (s!(Suc j)), snd(p!(Suc j))) \<in>par_xstate_rel i" 
+     by (metis (no_types) Suc_lessD a0 a2 par_xstate_list_rel_dest1 par_xstate_list_rel_dest2)+   
+   thus ?thesis using a2 a3 unfolding Seq_rel_def split_beta image_def 
+     apply auto
+     by (metis fst_conv par_xstate_rel_seq snd_conv)
+ qed
+
+lemma par_xstate_list_rel_in_g_p: 
+assumes 
+  a0:"(s,p) \<in> par_xstate_list_rel i" and  
+  a2:"Suc j < length s" and
+  a3:"(snd (s!j), snd(s!(Suc j))) \<in> Seq_rel i G"  and
+  a4:"\<forall>(x,y)\<in>G. (\<forall>ns. x= Normal ns \<or> x = Abrupt ns \<longrightarrow> i<length (snd ns)) \<and>
+                (\<forall>ns. y= Normal ns \<or> y = Abrupt ns \<longrightarrow> i<length (snd ns)) "
+shows "(snd (p!j), snd(p!(Suc j))) \<in> G"
+proof-
+  have  rel_j:"(snd (s!j), snd(p!j)) \<in>par_xstate_rel i" and
+        rel_sj:"(snd (s!(Suc j)), snd(p!(Suc j))) \<in>par_xstate_rel i" 
+     by (metis (no_types) Suc_lessD a0 a2 par_xstate_list_rel_dest1 par_xstate_list_rel_dest2)+   
+   thus ?thesis using a2 a3 a4 unfolding Seq_rel_def split_beta image_def 
+     apply auto
+     by (metis Par_Seq_xstate par_xstate_rel_par prod.exhaust_sel snd_conv swap_simp)
+qed
 
 abbreviation (input)
   set_fun :: "'a set \<Rightarrow> 'a \<Rightarrow> bool"  ("_\<^sub>f") where
@@ -67,22 +604,38 @@ qed
 
 subsection \<open>Validity for Component Programs.\<close>
 
-type_synonym ('s,'f) tran = "('s,'f) xstate \<times> ('s,'f) xstate"
-type_synonym ('s,'p,'f,'e) rgformula =  
-   "(('s,'p,'f,'e) com \<times>      
-    ('s set) \<times>         
-    (('s,'f) tran) set \<times>
-    (('s,'f) tran) set \<times>
-    ('s set) \<times> 
-    ('s set))" (* A *)
+
+type_synonym ('g,'l,'p,'f,'e) p_rgformula =  
+   "(('g \<times> 'l,'p,'f,'e)com \<times>      
+    (('g,'l)par_state set) \<times>         
+    ((('g,'l)par_state,'f) tran) set \<times>
+    ((('g,'l)par_state,'f) tran) set \<times>
+    (('g,'l)par_state set) \<times> 
+    (('g,'l)par_state set))" (* A *)
     
-type_synonym ('s,'p,'f,'e) sextuple =  
+type_synonym ('g,'l,'p,'f,'e) p_sextuple =  
    "('p \<times>     
-    ('s set) \<times>         
-    (('s,'f) tran) set \<times> 
-    (('s,'f) tran) set \<times> 
-    ('s set) \<times>
-    ('s set))" (* A *)    
+    (('g,'l)par_state set) \<times>         
+    ((('g,'l)par_state,'f) tran) set \<times> 
+    ((('g,'l)par_state,'f) tran) set \<times> 
+    (('g,'l)par_state set) \<times>
+    (('g,'l)par_state set))" (* A *) 
+
+type_synonym ('g,'l,'p,'f,'e) c_rgformula =  
+   "(('g \<times> 'l,'p,'f,'e)com \<times>      
+     ('g,'l) c_state  set \<times>         
+    ((('g,'l) c_state ,'f) tran) set \<times>
+    ( (('g,'l) c_state ,'f) tran) set \<times>
+    ('g,'l) c_state set \<times> 
+    ('g,'l) c_state  set)" (* A *)
+
+type_synonym ('g,'l,'p,'f,'e) c_sextuple =  
+   "('p \<times>     
+     ('g,'l) c_state set \<times>         
+    ((('g,'l) c_state,'f)tran) set \<times>
+    ((('g,'l) c_state ,'f) tran) set \<times>
+    ('g,'l) c_state  set \<times> 
+    ('g,'l) c_state  set)" (* A *)    
 
 definition Sta :: "'s set \<Rightarrow> (('s,'f) tran) set \<Rightarrow> bool" where
   "Sta \<equiv> \<lambda>f g. (\<forall>x y x'. x' \<in> f \<and> x=Normal x' \<longrightarrow>  (x,y)\<in> g \<longrightarrow> (\<exists>y'. y=Normal y' \<and> y' \<in> f))"
@@ -107,10 +660,10 @@ definition Norm:: "(('s,'f) tran) set \<Rightarrow> bool" where
   "Norm \<equiv> \<lambda>g. (\<forall>x y. (x, y) \<in> g \<longrightarrow> (\<exists>x' y'. x=Normal x' \<and> y=Normal y'))"
 
 definition env_tran::
-    "('p \<Rightarrow> ('s, 'p, 'f,'e) LanguageCon.com option)
-     \<Rightarrow> ('s set)
-        \<Rightarrow> (('s, 'p, 'f,'e) LanguageCon.com \<times> ('s, 'f) xstate) list
-           \<Rightarrow> ('s,'f) tran set \<Rightarrow> bool"
+    "('p \<Rightarrow> ('g\<times>'l, 'p, 'f,'e) LanguageCon.com option)
+     \<Rightarrow> (('g,'l) c_state set)
+        \<Rightarrow> (('g\<times>'l, 'p, 'f,'e) LanguageCon.com \<times> (('g,'l) c_state, 'f) xstate) list
+           \<Rightarrow> (('g,'l) c_state,'f) tran set \<Rightarrow> bool"
 where
 "env_tran \<Gamma> q l rely \<equiv> snd(l!0) \<in> Normal ` q \<and> (\<forall>i. Suc i<length l \<longrightarrow> 
                  \<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow>\<^sub>e (l!(Suc i)) \<longrightarrow>                  
@@ -118,9 +671,9 @@ where
 "
 
 definition env_tran_right::
-    "('p \<Rightarrow> ('s, 'p, 'f,'e) LanguageCon.com option)     
-        \<Rightarrow> (('s, 'p, 'f,'e) LanguageCon.com \<times> ('s, 'f) xstate) list
-           \<Rightarrow> ('s,'f) tran set \<Rightarrow> bool"
+    "('p \<Rightarrow> ('g\<times>'l, 'p, 'f,'e) LanguageCon.com option)     
+        \<Rightarrow> (('g\<times>'l, 'p, 'f,'e) LanguageCon.com \<times> (('g,'l) c_state, 'f) xstate) list
+           \<Rightarrow> (('g,'l) c_state,'f) tran set \<Rightarrow> bool"
 where
 "env_tran_right \<Gamma> l rely \<equiv> 
    (\<forall>i. Suc i<length l \<longrightarrow> 
@@ -137,26 +690,16 @@ assumes a0:"env_tran_right \<Gamma> (l1@l2) R"
 shows "env_tran_right \<Gamma> l1 R"
 unfolding env_tran_right_def
 proof -
-  {fix i
-  assume a1:"Suc i< length l1"
-  assume a2:"\<Gamma>\<turnstile>\<^sub>c l1 ! i \<rightarrow>\<^sub>e l1 ! Suc i"
-  then have "Suc i < length (l1@l2)" using a1 by fastforce
-  also then have "\<Gamma>\<turnstile>\<^sub>c (l1@l2) ! i \<rightarrow>\<^sub>e (l1@l2) ! Suc i" 
-  proof -
-    show ?thesis
-      by (simp add: Suc_lessD a1 a2 nth_append)
-  qed
-  ultimately have f1:"(snd ((l1@l2)! i), snd ((l1@l2) ! Suc i)) \<in> R"
-  using a0 unfolding env_tran_right_def by auto
-  then have "(snd (l1! i), snd (l1 ! Suc i)) \<in>  R"
-  using a1
-proof -
-  have "\<forall>ps psa n. if n < length ps then (ps @ psa) ! n = (ps ! n::('b, 'a, 'c,'d) LanguageCon.com \<times> ('b, 'c) xstate) 
-                   else (ps @ psa) ! n = psa ! (n - length ps)"
-    by (meson nth_append)
-  then show ?thesis
-    using f1 \<open>Suc i < length l1\<close> by force
-qed 
+  { fix i
+    assume a1:"Suc i< length l1"
+    assume a2:"\<Gamma>\<turnstile>\<^sub>c l1 ! i \<rightarrow>\<^sub>e l1 ! Suc i"
+    then have "Suc i < length (l1@l2)" using a1 by fastforce
+    also then have "\<Gamma>\<turnstile>\<^sub>c (l1@l2) ! i \<rightarrow>\<^sub>e (l1@l2) ! Suc i" 
+      by (simp add: Suc_lessD a1 a2 nth_append)    
+    ultimately have f1:"(snd ((l1@l2)! i), snd ((l1@l2) ! Suc i)) \<in> R"
+      using a0 unfolding env_tran_right_def by auto
+    then have "(snd (l1! i), snd (l1 ! Suc i)) \<in>  R"
+      using a1 by (simp add: nth_append)
   } then show 
    "\<forall>i. Suc i < length l1 \<longrightarrow>
         \<Gamma>\<turnstile>\<^sub>c l1 ! i \<rightarrow>\<^sub>e l1 ! Suc i \<longrightarrow>
@@ -166,7 +709,6 @@ qed
 
 definition Satis where "Satis \<equiv> True"
 
-definition sep_conj where "sep_conj \<equiv> True"
 
 lemma env_tran_subl:"env_tran_right \<Gamma> (l1@l2) R \<Longrightarrow> env_tran_right \<Gamma> l2 R"
 proof (induct "l1")
@@ -178,7 +720,7 @@ qed
 lemma env_tran_R_R':"env_tran_right \<Gamma> l R \<Longrightarrow>  
                      (R  \<subseteq> R') \<Longrightarrow>
                      env_tran_right \<Gamma> l R'"
-unfolding env_tran_right_def Satis_def sep_conj_def
+unfolding env_tran_right_def Satis_def 
 apply clarify
 apply (erule allE)
 apply auto
@@ -189,17 +731,17 @@ lemma env_tran_normal:
 assumes a0:"env_tran_right \<Gamma> l rely \<and> Sta q rely \<and>  snd(l!i) = Normal s1 \<and> s1\<in>q" and
         a1:"Suc i < length l \<and>  \<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow>\<^sub>e (l!(Suc i))"
 shows "\<exists>s1 s2. snd(l!i) = Normal s1 \<and> snd(l!(Suc i)) = Normal s2 \<and> s2\<in>q"
-using a0 a1 unfolding env_tran_right_def Sta_def by fastforce
+using a0 a1 unfolding env_tran_right_def Sta_def by blast
 
 lemma no_env_tran_not_normal:
 assumes a0:"env_tran_right \<Gamma> l rely \<and> Sta q rely \<and>  snd(l!i) = Normal s1 \<and> s1\<in>q" and
         a1:"Suc i < length l \<and>  \<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow>\<^sub>e (l!(Suc i))" and
         a2:"(\<forall>s1. \<not> (snd(l!i) = Normal s1)) \<or> (\<forall>s2. \<not> (snd (l!Suc i) = Normal s2))"
 shows "P"
-using a0 a1 a2 unfolding env_tran_right_def Sta_def by fastforce 
+using a0 a1 a2 unfolding env_tran_right_def Sta_def by blast 
  
 definition assum :: 
-  "('s set \<times> ('s,'f) tran set) \<Rightarrow> (('s,'p,'f,'e) confs) set" where
+  "(('g,'l) c_state set \<times> (('g,'l) c_state,'f) tran set) \<Rightarrow> (('g,'l,'p,'f,'e) confs) set" where
   "assum \<equiv> \<lambda>(pre, rely). 
              {c. snd((snd c)!0) \<in> Normal ` pre \<and> 
                  (\<forall>i. Suc i<length (snd c) \<longrightarrow> 
@@ -207,15 +749,129 @@ definition assum ::
                    (snd((snd c)!i), snd((snd c)!(Suc i))) \<in>  rely)}"
 
 definition assum1 :: 
-  "('s set \<times> ('s,'f) tran set) \<Rightarrow>
+  "(('g,'l) c_state set \<times> (('g,'l) c_state,'f) tran set) \<Rightarrow>
    'f set \<Rightarrow>
-     (('s,'p,'f,'e) confs) set" where
+     (('g,'l,'p,'f,'e) confs) set" where
   "assum1 \<equiv> \<lambda>(pre, rely) F. 
              {(\<Gamma>,comp). snd(comp!0) \<in> Normal ` pre \<and> 
                  (\<forall>i. Suc i<length comp \<longrightarrow> 
                   \<Gamma>\<turnstile>\<^sub>c(comp!i)  \<rightarrow>\<^sub>e (comp!(Suc i)) \<longrightarrow>                  
                    (snd(comp!i), snd(comp!(Suc i))) \<in>  rely)}"
 
+
+definition assum_p :: 
+  "nat \<Rightarrow> (('g,'l) par_state set \<times> (('g,'l) par_state,'f) tran set) \<Rightarrow> (('g,'l,'p,'f,'e) gconfs) set" where
+  "assum_p i \<equiv> \<lambda>(pre, rely).                     
+     {(s,p). fst s = fst p \<and> (snd s, snd p)\<in>par_xstate_list_rel i}  `` 
+           (assum (Seq_pred i pre, Seq_rel i rely))"
+
+definition assum_p1 :: 
+  "nat \<Rightarrow> (('g,'l) par_state set \<times> (('g,'l) par_state,'f) tran set) \<Rightarrow> (('g,'l,'p,'f,'e) gconfs) set" where
+  "assum_p1 m \<equiv> \<lambda>(pre, rely). 
+             {c. snd((snd c)!0) \<in> Normal ` pre \<and> 
+                 (\<forall>i. Suc i<length (snd c) \<longrightarrow> 
+                 (fst c)\<turnstile>\<^sub>c(fst((snd c)!i), toSeq_xstate m (snd((snd c)!i)))  \<rightarrow>\<^sub>e 
+                          (fst((snd c)!(Suc i)), toSeq_xstate m (snd((snd c)!(Suc i))))  \<longrightarrow>                  
+                   (snd((snd c)!i), snd((snd c)!(Suc i))) \<in>  rely)}"
+
+lemma p1:"\<forall>e\<in>P::('b\<times>'c list) set. i< length (snd e) \<Longrightarrow>
+         \<forall>t\<in>R:: (('b \<times> 'c list, 'd) xstate \<times> ('b \<times> 'c list, 'd) xstate) set. 
+               (\<forall>na. (fst t) = Normal na \<or> (fst t) = Abrupt na \<longrightarrow> i<length (snd na)) \<and> 
+               (\<forall>nb. (snd t) = Normal nb \<or> (snd t) = Abrupt nb \<longrightarrow> i<length (snd nb)) \<Longrightarrow> lp\<noteq>[] \<Longrightarrow> 
+          (\<Gamma>,lp) \<in> assum_p i (P,R) \<Longrightarrow> (\<Gamma>,lp) \<in> assum_p1 i (P,R)"
+  unfolding assum_p_def assum_p1_def assum_def Let_def split_beta Seq_pred_def   
+proof auto
+  fix ls sg sl sls pg pls
+  assume a0:"\<forall>e\<in>P::('b\<times>'c list) set. i< length (snd e)" and 
+         a1:"(ls, lp) \<in> par_xstate_list_rel i" and 
+          a2:"snd (ls ! 0) = Normal (toSeqState i (pg, pls))" and 
+          a3:"((sg, sl), sls) = toSeqState i (pg, pls)" and a4:"(pg, pls) \<in> P" and
+          a5: "lp\<noteq>[]"   
+  have rel:"(snd (ls ! 0), snd (lp ! 0))\<in>par_xstate_rel i" using a1 a5
+    by (metis (no_types, lifting) Product_Type.Collect_case_prodD fst_conv length_greater_0_conv 
+              list_all2_conv_all_nth par_xstate_list_rel_def snd_conv)   
+  have "snd (lp ! 0) =  Normal (toParState i (toSeqState i (pg, pls)))" 
+    using a2 par_xstate_rel_par rel by fastforce        
+  moreover  have len_i:"i< length (pls)" using a0 a4 by auto
+  ultimately show "snd (lp ! 0) \<in> Normal ` P" 
+    by (simp add: Seq2Par a4)
+next
+  fix  ls sg sl sls pg pls j
+  assume a0:"\<forall>e\<in>P::('b\<times>'c list) set. i< length (snd e)" and  
+        a1:"(ls:: (('b \<times> 'c, 'a, 'd, 'e) LanguageCon.com \<times>
+                (('b \<times> 'c) \<times> 'c list, 'd) xstate) list, lp) \<in> par_xstate_list_rel i" and
+        a2:"\<forall>ia. Suc ia < length ls \<longrightarrow> \<Gamma>\<turnstile>\<^sub>c (ls ! ia) \<rightarrow>\<^sub>e (ls ! Suc ia) \<longrightarrow> 
+             (snd (ls ! ia), snd (ls ! Suc ia)) \<in> Seq_rel i R" and        
+        a6:"Suc j < length lp" and
+        a7:"\<Gamma>\<turnstile>\<^sub>c (fst (lp ! j), toSeq_xstate i (snd (lp ! j))) \<rightarrow>\<^sub>e 
+                (fst (lp ! Suc j), toSeq_xstate i (snd (lp ! Suc j)))" and 
+        a8:"\<forall>t\<in>R. (\<forall>a b. (fst t = Normal (a, b) \<longrightarrow> i < length b) \<and> (fst t = Abrupt (a, b) \<longrightarrow> i < length b)) \<and>
+                  (\<forall>a b. (snd t = Normal (a, b) \<longrightarrow> i < length b) \<and> (snd t = Abrupt (a, b) \<longrightarrow> i < length b))"
+  then have rel:"(snd (ls ! j), snd (lp ! j))\<in>par_xstate_rel i" and  "fst (ls!j) = fst(lp!j)" and
+            relsuc:   "(snd (ls ! Suc j), snd (lp ! Suc j))\<in>par_xstate_rel i" and "fst (ls!Suc j) = fst(lp!Suc j)"
+    unfolding par_xstate_list_rel_def
+    by (auto simp add: a0 a2 a6 Suc_lessD list_all2_conv_all_nth)   
+  moreover have  "snd (ls ! j) = toSeq_xstate i (snd (lp ! j))" and                  
+              "snd (ls ! (Suc j)) = toSeq_xstate i (snd (lp ! (Suc j)))" 
+    using calculation par_xstate_rel_seq  par_xstate_rel_par by auto
+  ultimately have "(snd (ls ! j), snd (ls ! Suc j)) \<in> Seq_rel i R" using a2 a7 a1 a6
+    unfolding par_xstate_list_rel_def
+    by (metis (no_types, lifting) Product_Type.Collect_case_prodD 
+              fst_conv list_all2_lengthD prod.collapse snd_conv)      
+  then show "(snd (lp ! j), snd (lp ! Suc j)) \<in> R"
+    unfolding Seq_rel_def apply auto using Par_Seq_xstate rel relsuc  par_xstate_rel_par a8
+    by (metis fst_conv prod.exhaust_sel snd_conv)    
+qed
+
+  
+
+lemma p2:"\<forall>j<length lp. \<forall>na. snd (lp!j) = Normal na \<or> snd (lp!j) = Abrupt na \<longrightarrow> i<length (snd na) \<Longrightarrow>         
+         lp\<noteq>[] \<Longrightarrow> 
+          (\<Gamma>,lp) \<in> assum_p1 i (P,R) \<Longrightarrow> (\<Gamma>,lp) \<in> assum_p i (P,R)"
+proof (auto simp add:  Let_def split_beta Seq_pred_def image_def  assum_p_def assum_p1_def assum_def )
+  fix a b
+  assume a00:"\<forall>j<length lp.
+              \<forall>a b. (snd (lp ! j) = Normal (a, b) \<longrightarrow> i < length b) \<and>
+                    (snd (lp ! j) = Abrupt (a, b) \<longrightarrow> i < length b )" and          
+         a03:"lp \<noteq> []" and
+         a04:"\<forall>ia. Suc ia < length lp \<longrightarrow>
+                \<Gamma>\<turnstile>\<^sub>c (fst (lp ! ia), toSeq_xstate i (snd (lp ! ia))) \<rightarrow>\<^sub>e
+                      (fst (lp ! Suc ia), toSeq_xstate i (snd (lp ! Suc ia))) \<longrightarrow>
+                (snd (lp ! ia), snd (lp ! Suc ia)) \<in> R" and
+         a05:"(a, b) \<in> P" and
+         a06:"snd (lp ! 0) = Normal (a, b)" 
+  then have xstate_rel:"(toSeqCptn i lp, lp)\<in> (par_xstate_list_rel i)"
+     by (simp add: toSeqCptn_in_rel)
+  then have "(toSeqCptn i lp)!0 = (fst (lp!0),toSeq_xstate i (snd (lp!0)))"
+    by (simp add: a03 toSeqCptn_j)  
+  moreover obtain gs ls lss where "snd ((toSeqCptn i lp)!0) =Normal ((gs,ls),lss)"
+    using a00 a03 a06  by (auto simp add: toSeqState_def Let_def split_beta toSeqCptn_j a03) 
+  ultimately have "(a,b)\<in>P \<and> ((gs,ls),lss) =  toSeqState i (a,b) \<and> snd ((toSeqCptn i lp)!0) =Normal ((gs,ls),lss)"
+    using a05 a06 by auto
+  moreover have "(\<forall>ia. Suc ia < length (toSeqCptn i lp) \<longrightarrow>
+                   \<Gamma>\<turnstile>\<^sub>c (toSeqCptn i lp) ! ia \<rightarrow>\<^sub>e (toSeqCptn i lp) ! Suc ia \<longrightarrow> 
+                   (snd ((toSeqCptn i lp) ! ia), snd ((toSeqCptn i lp) ! Suc ia)) \<in> Seq_rel i R)"
+  proof-{
+      fix ia
+      assume "Suc ia< length (toSeqCptn i lp)" and
+             "\<Gamma>\<turnstile>\<^sub>c (toSeqCptn i lp) ! ia \<rightarrow>\<^sub>e (toSeqCptn i lp) ! Suc ia"
+      then have  "Suc ia< length lp"
+        by (simp add: toSeqCptn_def)
+      moreover have  "\<Gamma>\<turnstile>\<^sub>c (fst (lp ! ia), toSeq_xstate i (snd (lp ! ia))) \<rightarrow>\<^sub>e
+                      (fst (lp ! Suc ia), toSeq_xstate i (snd (lp ! Suc ia)))"
+        using calculation
+        by (metis Suc_lessD \<open>\<Gamma>\<turnstile>\<^sub>c toSeqCptn i lp ! ia \<rightarrow>\<^sub>e toSeqCptn i lp ! Suc ia\<close> toSeqCptn_j)
+      ultimately have "(snd ((toSeqCptn i lp) ! ia), snd ((toSeqCptn i lp) ! Suc ia)) \<in> Seq_rel i R"
+        using a06  a04 
+        by(force simp add: toSeqCptn_j Seq_rel_def image_def split_beta)          
+    } thus ?thesis by auto
+  qed
+  ultimately show " \<exists>b. (\<exists>a ba bb. (\<exists>x\<in>P. ((a, ba), bb) = toSeqState i x) \<and> snd (b ! 0) = Normal ((a, ba), bb)) \<and>
+               (\<forall>ia. Suc ia < length b \<longrightarrow>
+                     \<Gamma>\<turnstile>\<^sub>c b ! ia \<rightarrow>\<^sub>e b ! Suc ia \<longrightarrow> (snd (b ! ia), snd (b ! Suc ia)) \<in> Seq_rel i R) \<and>
+               (b, lp) \<in> par_xstate_list_rel i"
+    using xstate_rel by fastforce
+  qed
 
 lemma assum_R_R': 
   "(\<Gamma>, l) \<in> assum(p, R) \<Longrightarrow>
@@ -248,11 +904,11 @@ assume a0: "(\<Gamma>,(P,s)#(P,t)#l)\<in>cptn" and
          a2: "Sta p R"
   then have "Suc 0 < length ((P,s)#(P,t)#l)" 
     by fastforce
-  then have "\<Gamma>\<turnstile>\<^sub>c(((P,s)#(P,t)#l)!0)  \<rightarrow>\<^sub>c\<^sub>e (((P,s)#(P,t)#l)!(Suc 0))" 
+  then have "\<Gamma>\<turnstile>\<^sub>c (P,s)  \<rightarrow>\<^sub>c\<^sub>e (P,t)" 
     using a0 cptn_stepc_rtran by fastforce 
   then have step_ce:"\<Gamma>\<turnstile>\<^sub>c(((P,s)#(P,t)#l)!0)  \<rightarrow>\<^sub>e (((P,s)#(P,t)#l)!(Suc 0)) \<or>
-             \<Gamma>\<turnstile>\<^sub>c(((P,s)#(P,t)#l)!0)  \<rightarrow> (((P,s)#(P,t)#l)!(Suc 0))"
-    using step_ce_elim_cases by blast  
+             \<Gamma>\<turnstile>\<^sub>c (P, toSeq s)  \<rightarrow> (P,toSeq t)"
+    using  step_ce_dest by fastforce  
   then obtain s1 where s:"s=Normal s1 \<and> s1 \<in> p" 
     using a1 unfolding assum_def
     by fastforce
@@ -270,7 +926,7 @@ assume a0: "(\<Gamma>,(P,s)#(P,t)#l)\<in>cptn" and
          using s a1 step_e
          unfolding assum_def  by fastforce
        then obtain t1 s2 where s_t:"s= Normal s2 \<and> t = Normal t1" 
-         using a2 s unfolding Sta_def by fastforce 
+         using a2 s unfolding Sta_def by blast 
        then have R:"(s,t)\<in>R" 
          using assm  unfolding Satis_def by fastforce
        then have "s2=s1" using s s_t by fastforce
@@ -281,19 +937,13 @@ assume a0: "(\<Gamma>,(P,s)#(P,t)#l)\<in>cptn" and
     } 
     next
     { 
-      assume step:"\<Gamma>\<turnstile>\<^sub>c ((P, s) # (P, t) # l) ! 0 \<rightarrow>
-          ((P, s) # (P, t) # l) ! Suc 0"
-      then have "P\<noteq>P \<or> s=t"
-      proof -
-        have "\<Gamma>\<turnstile>\<^sub>c (P, s) \<rightarrow> (P, t)"
-          using local.step by force
-        then show ?thesis
-          using step_change_p_or_eq_s by blast
-      qed
-      then show ?thesis using s by fastforce
-    }
-  qed thus  ?thesis by auto
-qed
+      assume step:"\<Gamma>\<turnstile>\<^sub>c (P, toSeq s) \<rightarrow> (P, toSeq t)"
+      then show ?thesis
+        using mod_env_not_component by blast 
+    } 
+  qed
+  thus  ?thesis by auto
+qed 
 
 lemma tl_of_assum_in_assum:
   "(\<Gamma>,(P,s)#(P,t)#l)\<in>cptn \<Longrightarrow>
@@ -315,7 +965,7 @@ proof -
     using env_tran_tail by auto
   thus ?thesis using t1 unfolding assum_def env_tran_right_def by auto
 qed
-
+ 
 lemma tl_of_assum_in_assum1:
   "(\<Gamma>,(P,s)#(Q,t)#l)\<in>cptn \<Longrightarrow>
    (\<Gamma>,(P,s)#(Q,t)#l) \<in> assum (p,R) \<Longrightarrow>
@@ -369,45 +1019,50 @@ proof -
   thus ?thesis using a1 unfolding assum_def env_tran_right_def by fastforce
 qed
 
+definition Pred_wf::"nat \<Rightarrow> (('g,'l) par_state set) \<Rightarrow> bool"
+  where "Pred_wf i p \<equiv> \<forall>e\<in>p. i<length (snd e)"
+
+definition Rel_wf::"nat \<Rightarrow> (('g,'l)par_state,'f) tran set \<Rightarrow> bool"
+  where "Rel_wf i R \<equiv> \<forall>(x,y)\<in>R. (\<forall>ns. x = Normal ns \<or> x = Abrupt ns \<longrightarrow> i<length (snd ns)) \<and>
+                                (\<forall>ns. y = Normal ns \<or> y = Abrupt ns \<longrightarrow> i<length (snd ns))"
+
+
 definition comm :: 
-  "(('s,'f) tran) set \<times> 
-   ('s set \<times> 's set) \<Rightarrow>
+  "((('g,'l) c_state,'f) tran) set \<times> 
+   (('g,'l) c_state set \<times> ('g,'l) c_state set) \<Rightarrow>
    'f set \<Rightarrow> 
-     (('s,'p,'f,'e) confs) set" where
+     (('g,'l,'p,'f,'e) confs) set" where
   "comm \<equiv> \<lambda>(guar, (q,a)) F. 
             {c. snd (last (snd c)) \<notin> Fault ` F  \<longrightarrow> 
-                (\<forall>i. 
-                 Suc i<length (snd c) \<longrightarrow> 
-                 (fst c)\<turnstile>\<^sub>c((snd c)!i)  \<rightarrow> ((snd c)!(Suc i)) \<longrightarrow>                                        
-                   (snd((snd c)!i), snd((snd c)!(Suc i))) \<in> guar) \<and> 
-                 (final (last (snd c))  \<longrightarrow>                   
+                (\<forall>i. Suc i<length (snd c) \<longrightarrow> 
+                 (fst c)\<turnstile>\<^sub>c(fst ((snd c)!i),toSeq (snd ((snd c)!i)))  \<rightarrow> 
+                           (fst ((snd c)!Suc i),toSeq (snd ((snd c)!Suc i))) \<longrightarrow> 
+                   ((snd ((snd c)!i)), (snd ((snd c)!Suc i))) \<in> guar) \<and> 
+                 (final_glob (last (snd c))  \<longrightarrow>                   
                     ((fst (last (snd c)) = Skip \<and> 
                       snd (last (snd c)) \<in> Normal ` q)) \<or>
                     (fst (last (snd c)) = Throw \<and> 
                       snd (last (snd c)) \<in> Normal ` a))}"
 
-definition comm1 :: 
-  "(('s,'f) tran) set \<times> 
-   ('s set \<times> 's set) \<Rightarrow>
+definition comm_p :: 
+  "nat \<Rightarrow> ((('g,'l) par_state,'f) tran) set \<times> 
+   (('g,'l) par_state set \<times> ('g,'l) par_state set) \<Rightarrow>
    'f set \<Rightarrow> 
-     (('s,'p,'f,'e) confs) set" where
-  "comm1 \<equiv> \<lambda>(guar, (q,a)) F. 
-            {(\<Gamma>,comp). snd (last comp) \<notin> Fault ` F  \<longrightarrow> 
-                (\<forall>i. 
-                 Suc i<length comp \<longrightarrow> 
-                 \<Gamma>\<turnstile>\<^sub>c(comp!i)  \<rightarrow> (comp!(Suc i)) \<longrightarrow>                                        
-                   (snd(comp!i), snd(comp!(Suc i))) \<in> guar) \<and> 
-                 (final (last comp)  \<longrightarrow>                   
-                    ((fst (last comp) = Skip \<and> 
-                      snd (last comp) \<in> Normal ` q)) \<or>
-                    (fst (last comp) = Throw \<and> 
-                      snd (last comp) \<in> Normal ` a))}"
+     (('g,'l,'p,'f,'e) gconfs) set" where
+  "comm_p i \<equiv> \<lambda>(guar, (q,a)) F. 
+            {(s,p). fst s = fst p \<and> (snd s, snd p)\<in>par_xstate_list_rel i}  `` 
+           (comm (Seq_rel i guar, (Seq_pred i q,Seq_pred i a)) F)"
+
+lemma comm_p_dest1: "(\<Gamma>,lsp)\<in>(comm_p i (G,(q,a)) F) \<Longrightarrow> 
+                    \<exists>lsc. (lsc, lsp)\<in>par_xstate_list_rel i \<and> 
+                   (\<Gamma>,lsc)\<in>comm (Seq_rel i G, (Seq_pred i q,Seq_pred i a)) F"
+  unfolding comm_p_def Image_def by auto
 
 lemma comm_dest:
 "(\<Gamma>, l)\<in> comm (G,(q,a)) F \<Longrightarrow>
  snd (last l) \<notin> Fault ` F \<Longrightarrow>
  (\<forall>i. Suc i<length l \<longrightarrow>
-   \<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)) \<longrightarrow> 
+   \<Gamma>\<turnstile>\<^sub>c(fst (l!i), toSeq(snd (l!i)))  \<rightarrow> (fst (l!(Suc i)), toSeq(snd (l!(Suc i)))) \<longrightarrow> 
     (snd(l!i), snd(l!(Suc i))) \<in>  G)"
 unfolding comm_def
 apply clarify
@@ -415,13 +1070,13 @@ apply (drule mp)
 apply fastforce
 apply (erule conjE)
 apply (erule allE)
-by auto
+  by auto
 
 lemma comm_dest1:
 "(\<Gamma>, l)\<in> comm (G,(q,a)) F \<Longrightarrow>
  snd (last l) \<notin> Fault ` F \<Longrightarrow>
  Suc i<length l \<Longrightarrow>
- \<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)) \<Longrightarrow>
+ \<Gamma>\<turnstile>\<^sub>c(fst (l!i), toSeq(snd (l!i)))  \<rightarrow> (fst (l!(Suc i)), toSeq(snd (l!(Suc i)))) \<Longrightarrow>
 (snd(l!i), snd(l!(Suc i))) \<in> G"
 unfolding comm_def
 apply clarify
@@ -433,7 +1088,7 @@ by auto
 
 lemma comm_dest2:
   assumes a0: "(\<Gamma>, l)\<in> comm (G,(q,a)) F" and
-          a1: "final (last l)" and
+          a1: "final_glob (last l)" and
           a2: "snd (last l) \<notin> Fault ` F" 
   shows  " ((fst (last l) = Skip \<and> 
             snd (last l) \<in> Normal ` q)) \<or>
@@ -446,19 +1101,227 @@ qed
 lemma comm_des3:
   assumes a0: "(\<Gamma>, l)\<in> comm (G,(q,a)) F" and
           a1: "snd (last l) \<notin> Fault ` F"
- shows "final (last l) \<longrightarrow> ((fst (last l) = Skip \<and> 
+ shows "final_glob (last l) \<longrightarrow> ((fst (last l) = Skip \<and> 
             snd (last l) \<in> Normal ` q)) \<or>
             (fst (last l) = Throw \<and> 
             snd (last l) \<in> Normal ` a)"
 using a0 a1 unfolding comm_def by auto
 
+
+
+lemma comm_pdest1:
+  assumes a0:"(\<Gamma>, l)\<in> comm_p i' (G,(q,a)) F" and 
+ a1:"snd (last l) \<notin> Fault ` F" and
+ a2:"Suc i<length l" and
+ a3:"\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (toSeq_xstate i' (snd (l ! i)))) \<rightarrow>
+     (fst (l ! Suc i), toSeq (toSeq_xstate i' (snd (l ! Suc i))))" and a4:"Rel_wf i' G"
+shows "(snd(l!i), snd(l!(Suc i))) \<in> G"
+proof-
+  obtain seq_l where  
+    seq_l_l:"(seq_l,l)\<in>par_xstate_list_rel i'" and 
+    seq_l_comm:"(\<Gamma>,seq_l)\<in> comm ((Seq_rel i' G ), (Seq_pred i' q), (Seq_pred i' a)) F" 
+    using a0 unfolding comm_p_def by auto
+  moreover have "Suc i< length seq_l" using calculation
+    by (metis (no_types, lifting) Product_Type.Collect_case_prodD a2 
+        fst_conv list_all2_conv_all_nth par_xstate_list_rel_def snd_conv) 
+  moreover have  "snd (last seq_l) \<notin> Fault ` F"
+    using  a1 par_xstate_list_Fault_s seq_l_l  par_xstate_list_rel_dest1 calculation by fastforce
+  moreover have "\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq ((snd (seq_l ! i)))) \<rightarrow>
+                     (fst (l ! Suc i), toSeq ((snd (seq_l ! Suc i))))"
+    using par_xstate_list_rel_step_c_s[OF seq_l_l] a3 calculation(3) 
+       par_xstate_list_rel_dest3 seq_l_l by fastforce
+  ultimately have  "(snd(seq_l!i), snd(seq_l!(Suc i))) \<in> (Seq_rel i' G )"
+    using comm_dest1
+    by (metis (mono_tags, lifting) Suc_lessD par_xstate_list_rel_dest3) 
+  then show ?thesis 
+    using a2 a4 par_xstate_list_rel_in_g_p seq_l_l \<open>Suc i < length seq_l\<close>
+    unfolding Rel_wf_def by fastforce        
+qed
+
+lemma comm_pdest2:
+  assumes a0: "(\<Gamma>, l)\<in> comm_p i' (G,(q,a)) F" and a1:"l\<noteq>[]" and
+          a3: "final_glob_p (last l)" and 
+          a4: "snd (last l) \<notin> Fault ` F" and 
+          a5:"\<forall>e\<in>q. i'<length (snd e)" and a6:"\<forall>e\<in>a. i'<length (snd e)"
+  shows  " ((fst (last l) = Skip \<and> 
+            snd (last l) \<in> Normal ` q)) \<or>
+            (fst (last l) = Throw \<and> 
+            snd (last l) \<in> Normal ` a)"
+proof-
+   obtain seq_l where  
+    seq_l_l:"(seq_l,l)\<in>par_xstate_list_rel i'" and 
+    seq_l_comm:"(\<Gamma>,seq_l)\<in> comm ((Seq_rel i' G ), (Seq_pred i' q), (Seq_pred i' a)) F" and
+    len:"seq_l \<noteq>[]"
+     using a0 par_xstate_list_rel_in_post_p par_xstate_list_rel_dest1 a1
+     unfolding comm_p_def by fastforce
+  moreover have  "snd (last seq_l) \<notin> Fault ` F"
+    using a4 a1 par_xstate_list_Fault_s[OF seq_l_l]
+    using par_xstate_list_rel_dest1 seq_l_l by fastforce
+  moreover have "final_glob (last seq_l)"
+    using a1 a3 par_xstate_list_final_s[OF seq_l_l] par_xstate_list_rel_dest1 seq_l_l by fastforce
+  ultimately have  "(fst (last seq_l) = Skip \<and> snd (last seq_l) \<in> Normal ` (Seq_pred i' q)) \<or>
+                     (fst (last seq_l) = Throw \<and> snd (last seq_l) \<in> Normal ` (Seq_pred i' a))"
+    using comm_dest2[of \<Gamma> seq_l "Seq_rel i' G" "Seq_pred i' q" "Seq_pred i' a" F]
+    by fastforce
+  moreover have "last l =  l!(length l -1) \<and> last seq_l = seq_l ! (length l - 1)"
+    by (metis a1 last_conv_nth len par_xstate_list_rel_dest1 seq_l_l)
+  ultimately show ?thesis using par_xstate_list_rel_in_post_p[OF seq_l_l len _ a5] 
+   par_xstate_list_rel_in_post_p[OF seq_l_l len _ a6] par_xstate_list_rel_program[OF seq_l_l] 
+    apply auto
+    using a3 
+       apply (simp add: final_glob_p_def)
+      apply (metis a1 diff_less length_greater_0_conv less_not_refl not_less_eq 
+                  par_xstate_list_rel_dest1 seq_l_l)
+    apply (metis a3 final_glob_p_def)
+    by (metis a1 diff_less length_greater_0_conv less_not_refl 
+              not_less_eq par_xstate_list_rel_dest1 seq_l_l)
+qed
+
+lemma comm_pdest3:
+  assumes a0: "(\<Gamma>, l)\<in> comm_p i' (G,(q,a)) F" and a1:"l\<noteq>[]" and          
+          a4: "snd (last l) \<notin> Fault ` F" and 
+          a5:"\<forall>e\<in>q. i'<length (snd e)" and a6:"\<forall>e\<in>a. i'<length (snd e)"
+  shows  " final_glob_p (last l) \<longrightarrow> ((fst (last l) = Skip \<and> 
+            snd (last l) \<in> Normal ` q)) \<or>
+            (fst (last l) = Throw \<and> 
+            snd (last l) \<in> Normal ` a)"
+using comm_pdest2[OF a0 a1 _ a4 a5 a6] by blast
+
+
+definition comm_p1::
+  "nat \<Rightarrow> ((('g,'l) par_state,'f) tran) set \<times> 
+   (('g,'l) par_state set \<times> ('g,'l) par_state set) \<Rightarrow>
+   'f set \<Rightarrow> 
+     (('g,'l,'p,'f,'e) gconfs) set" where
+"comm_p1 i \<equiv> 
+  \<lambda>(guar, (q,a)) F. 
+  {(\<Gamma>,comp). snd (last comp) \<notin> Fault ` F  \<longrightarrow> 
+      (\<forall>j. Suc j<length comp \<longrightarrow> 
+       \<Gamma>\<turnstile>\<^sub>c(fst(comp!j), toSeq (toSeq_xstate i (snd (comp!j))))  \<rightarrow> 
+          (fst(comp!(Suc j)), toSeq (toSeq_xstate i (snd (comp!(Suc j))))) \<longrightarrow>  
+         (snd(comp!j), snd(comp!(Suc j))) \<in> guar) \<and> 
+       (final_glob (fst (last comp),toSeq_xstate i(snd (last comp)))  \<longrightarrow>                   
+          ((fst (last comp) = Skip \<and> snd (last comp) \<in> Normal ` q)) \<or>
+          (fst (last comp) = Throw \<and> snd (last comp) \<in> Normal ` a))}"
+
+lemma c1:"\<forall>e\<in>q. i< length (snd e) \<Longrightarrow> \<forall>e\<in>a. i< length (snd e) \<Longrightarrow> Rel_wf i G \<Longrightarrow> lp\<noteq>[] \<Longrightarrow> 
+          (\<Gamma>,lp) \<in> comm_p i (G,(q,a)) F \<Longrightarrow> (\<Gamma>,lp) \<in> comm_p1 i (G,(q,a)) F"
+  unfolding comm_p1_def  Let_def split_beta Image_def Seq_rel_def Seq_pred_def final_glob_def
+proof auto
+    fix j
+    assume a0:"\<forall>e\<in>q. i < length (snd e)" and a1:"\<forall>e\<in>a. i < length (snd e)" and           
+           a3:"lp \<noteq> []" and a4:"(\<Gamma>, lp) \<in> comm_p i (G, q, a) F" and 
+           a5:"snd (last lp) \<notin> Fault ` F" and a6:"Suc j < length lp" and
+           a7:"\<Gamma>\<turnstile>\<^sub>c (fst (lp ! j), toSeq (toSeq_xstate i (snd (lp ! j)))) \<rightarrow>
+                 (fst (lp ! Suc j), toSeq (toSeq_xstate i (snd (lp ! Suc j))))" and a8:"Rel_wf i G"
+      
+    then show "(snd (lp ! j), snd (lp ! Suc j)) \<in> G" 
+      using comm_pdest1[OF a4 a5 a6 a7 a8] by auto
+  next 
+  fix ls sg sl sls pg pls
+  assume a0:"\<forall>e\<in>q. i < length (snd e)" and a1:"\<forall>e\<in>a. i < length (snd e)" and           
+           a3:"lp \<noteq> []" and a4:"(\<Gamma>, lp) \<in> comm_p i (G, q, a) F" and 
+           a5:"snd (last lp) \<notin> Fault ` F" and a6:"fst (last lp) = LanguageCon.com.Skip"   
+  then show "snd (last lp) \<in> Normal ` q"
+    using comm_pdest2[OF a4 a3 _ a5 a0 a1] unfolding final_glob_p_def using a6 by auto
+next
+  fix  ls sg sl 
+  assume a0:"\<forall>e\<in>q. i < length (snd e)" and a1:"\<forall>e\<in>a. i < length (snd e)" and           
+           a3:"lp \<noteq> []" and a4:"(\<Gamma>, lp) \<in> comm_p i (G, q, a) F" and 
+           a5:"snd (last lp) \<notin> Fault ` F" and a6:"fst (last lp) = LanguageCon.com.Throw"
+       and a7:"toSeq_xstate i (snd (last lp)) = Normal ((sg, ls), sl)"
+  then show "snd (last lp) \<in> Normal ` a"
+  using comm_pdest2[OF a4 a3 _ a5 a0 a1] unfolding final_glob_p_def using a6 a7
+  by (metis LanguageCon.com.distinct(17) Par_Seq_xstate toPar_xstate.simps(1) 
+         toSeq_xstate.simps(2) xstate.simps(5)) 
+qed
+
+lemma c2:"\<forall>e\<in>q. i< length (snd e) \<Longrightarrow> \<forall>e\<in>a. i< length (snd e) \<Longrightarrow> lp\<noteq>[] \<Longrightarrow>
+         \<forall>j<length lp. \<forall>na. snd (lp!j) = Normal na \<or> snd (lp!j) = Abrupt na \<longrightarrow> i<length (snd na) \<Longrightarrow>           
+          (\<Gamma>,lp) \<in> comm_p1 i (G,(q,a)) F \<Longrightarrow> (\<Gamma>,lp) \<in> comm_p i (G,(q,a)) F"
+proof (auto simp add: comm_p_def  Let_def split_beta Image_def   comm_def)
+  assume a0:"\<forall>e\<in>q. i < length (snd e)" and a1:"\<forall>e\<in>a. i < length (snd e)" and           
+         a2:"lp \<noteq> []" and a3:"(\<Gamma>, lp) \<in> comm_p1 i (G, q, a) F" and
+         a5:"\<forall>j<length lp.
+              \<forall>a b. (snd (lp ! j) = Normal (a, b) \<longrightarrow> i < length b) \<and>
+                    (snd (lp ! j) = Abrupt (a, b) \<longrightarrow> i < length b) "        
+  then have xstate_rel:"(toSeqCptn i lp, lp)\<in> (par_xstate_list_rel i)"
+    by (simp add: toSeqCptn_in_rel)  
+  moreover { let ?b = "toSeqCptn i lp"
+    assume a00:"snd (last ?b) \<notin> Fault ` F"
+    then have a00':"snd (last lp) \<notin> Fault ` F" 
+      using par_xstate_list_Fault_set_p[OF xstate_rel _ a00]
+      using a2 par_xstate_list_rel_dest1 xstate_rel by force
+    { fix j 
+      assume a01:"Suc j < length ?b" and
+            a02:"\<Gamma>\<turnstile>\<^sub>c (fst (?b ! j), toSeq (snd (?b ! j))) \<rightarrow> (fst (?b ! Suc j), toSeq (snd (?b ! Suc j)))"
+      then have a01':"Suc j < length lp" and "\<Gamma>\<turnstile>\<^sub>c (fst (lp ! j), toSeq (toSeq_xstate i (snd (lp ! j)))) \<rightarrow> 
+                      (fst (lp ! Suc j), toSeq (toSeq_xstate i (snd (lp ! Suc j))))"
+        using  xstate_rel apply (simp add: par_xstate_list_rel_dest1) 
+        using par_xstate_list_rel_step_c_p xstate_rel a01 a02 by blast
+      then have "(snd (lp ! j),  snd (lp ! Suc j)) \<in> G" 
+        using a3 unfolding comm_p1_def split_beta using a00' by auto
+      then have"(snd (?b ! j), snd (?b ! Suc j)) \<in> Seq_rel i G"
+        using par_xstate_list_rel_in_g_s[OF xstate_rel a01] by auto
+    } note c1 = this
+    moreover { assume a01:"ComputationConGlob.final_glob (last ?b)"
+      then have "final_glob_p (last lp)"
+        using par_xstate_list_final_p[OF xstate_rel _ a01] a2
+        using par_xstate_list_rel_dest1 xstate_rel by fastforce        
+      then have "fst (last  lp) = LanguageCon.com.Skip \<and> snd (last lp) \<in> Normal ` q  \<or>
+          fst (last lp) = LanguageCon.com.Throw \<and> snd (last lp) \<in> Normal ` a "
+        using a3 unfolding comm_p1_def split_beta using a01 a00
+        using LocalRG_HoareDef.final_eq a00' by force         
+       then have "fst (last ?b) = LanguageCon.com.Skip \<and> snd (last ?b) \<in> Normal ` Seq_pred i q  \<or>
+          fst (last ?b) = LanguageCon.com.Throw \<and> snd (last ?b) \<in> Normal ` Seq_pred i a "
+         using par_xstate_list_rel_in_post_s[OF xstate_rel _] a2 
+         by (auto simp add: last_conv_nth toSeqCptn_def)
+    }         
+    ultimately have "
+         (\<forall>ia. Suc ia < length ?b \<longrightarrow>
+               \<Gamma>\<turnstile>\<^sub>c (fst (?b ! ia), toSeq (snd (?b ! ia))) \<rightarrow> (fst (?b ! Suc ia), toSeq (snd (?b ! Suc ia))) \<longrightarrow>
+               (snd (?b ! ia), snd (?b ! Suc ia)) \<in>  Seq_rel i G) \<and>
+         (ComputationConGlob.final_glob (last ?b) \<longrightarrow>
+          fst (last ?b) = LanguageCon.com.Skip \<and> snd (last ?b) \<in> Normal ` Seq_pred i q  \<or>
+          fst (last ?b) = LanguageCon.com.Throw \<and>  snd (last ?b) \<in> Normal ` Seq_pred i a)" 
+      by auto
+  } ultimately show "\<exists>b. (snd (last b) \<notin> Fault ` F \<longrightarrow>
+         (\<forall>ia. Suc ia < length b \<longrightarrow>
+               \<Gamma>\<turnstile>\<^sub>c (fst (b ! ia), toSeq (snd (b ! ia))) \<rightarrow> (fst (b ! Suc ia), toSeq (snd (b ! Suc ia))) \<longrightarrow>
+               (snd (b ! ia), snd (b ! Suc ia)) \<in> Seq_rel i G) \<and>
+         (ComputationConGlob.final_glob (last b) \<longrightarrow>
+          fst (last b) = LanguageCon.com.Skip \<and> snd (last b) \<in> Normal ` Seq_pred i q \<or>
+          fst (last b) = LanguageCon.com.Throw \<and> snd (last b) \<in>  Normal ` Seq_pred i a)) \<and>
+        (b, lp) \<in> par_xstate_list_rel i"
+    by blast
+  
+qed
+
+definition comm1 :: 
+  "((('g,'l) c_state,'f) tran) set \<times> 
+   (('g,'l) c_state set \<times> ('g,'l) c_state set) \<Rightarrow>
+   'f set \<Rightarrow> 
+     (('g,'l,'p,'f,'e) confs) set" where
+  "comm1 \<equiv> \<lambda>(guar, (q,a)) F. 
+            {(\<Gamma>,comp). snd (last comp) \<notin> Fault ` F  \<longrightarrow> 
+                (\<forall>i. Suc i<length comp \<longrightarrow> 
+                 \<Gamma>\<turnstile>\<^sub>c(fst(comp!i), toSeq (snd (comp!i)))  \<rightarrow> 
+                    (fst(comp!(Suc i)), toSeq (snd (comp!(Suc i)))) \<longrightarrow>  
+                   (snd(comp!i), snd(comp!(Suc i))) \<in> guar) \<and> 
+                 (final_glob (last comp)  \<longrightarrow>                   
+                    ((fst (last comp) = Skip \<and> 
+                      snd (last comp) \<in> Normal ` q)) \<or>
+                    (fst (last comp) = Throw \<and> 
+                      snd (last comp) \<in> Normal ` a))}"
+
+
 lemma commI:
   assumes a0:"snd (last l) \<notin> Fault ` F \<Longrightarrow>
              (\<forall>i. 
                  Suc i<length l \<longrightarrow> 
-                 \<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)) \<longrightarrow>                                               
+                 \<Gamma>\<turnstile>\<^sub>c(fst (l!i), toSeq(snd (l!i)))  \<rightarrow> (fst (l!(Suc i)), toSeq(snd (l!(Suc i)))) \<longrightarrow>                                               
                    (snd(l!i), snd(l!(Suc i))) \<in> G) \<and> 
-                 (final (last l)  \<longrightarrow>                   
+                 (final_glob (last l)  \<longrightarrow>                   
                     ((fst (last l) = Skip \<and> 
                       snd (last l) \<in> Normal ` q)) \<or>
                     (fst (last l) = Throw \<and> 
@@ -483,27 +1346,27 @@ proof -
     assume a:"snd (last l) \<notin> Fault ` F "
     have l:"(\<forall>i. 
            Suc i<length l \<longrightarrow> 
-           \<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)) \<longrightarrow>                                          
+           \<Gamma>\<turnstile>\<^sub>c(fst (l!i), toSeq(snd (l!i)))  \<rightarrow> (fst (l!(Suc i)), toSeq(snd (l!(Suc i)))) \<longrightarrow>                                          
              (snd(l!i), snd(l!(Suc i))) \<in> G)"
     proof -
       {fix i ns ns'
       assume a00:"Suc i<length l" and
-             a11:"\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i))"             
+             a11:"\<Gamma>\<turnstile>\<^sub>c(fst (l!i), toSeq(snd (l!i)))  \<rightarrow> (fst (l!(Suc i)), toSeq(snd (l!(Suc i))))"             
       have "(snd(l!i), snd(l!(Suc i))) \<in>  G" 
       proof -
         have "(snd(l!i), snd(l!(Suc i))) \<in>  G'"
         using comm_dest1 [OF a0 a a00 a11]  by auto
-        thus ?thesis using a1 unfolding Satis_def sep_conj_def by fastforce
+        thus ?thesis using a1 unfolding Satis_def by fastforce
       qed
       } thus ?thesis by auto
     qed  
-    have "(final (last l)  \<longrightarrow>                   
+    have "(final_glob (last l)  \<longrightarrow>                   
                     ((fst (last l) = Skip \<and> 
                       snd (last l) \<in> Normal ` q)) \<or>
                     (fst (last l) = Throw \<and> 
                       snd (last l) \<in> Normal ` a))"
     proof -
-      {assume a33:"final (last l)"
+      {assume a33:"final_glob (last l)"
       then have "((fst (last l) = Skip \<and> 
                       snd (last l) \<in> Normal ` q')) \<or>
                     (fst (last l) = Throw \<and> 
@@ -521,20 +1384,20 @@ proof -
 qed   
 
 lemma  no_comp_tran_no_final_comm:
-  assumes a0:"\<forall>i<length l. \<not> final (l!i)" and
+  assumes a0:"\<forall>i<length l. \<not> final_glob (l!i)" and
           a1:"\<forall>i<length l. fst (l!i) = C" and a2:"length l>0"
         shows "(\<Gamma>,l)\<in>comm(G, (q,a)) F"
 proof-
-  have n_comp:"\<forall>i. Suc i < length l \<longrightarrow> \<not> (\<Gamma>\<turnstile>\<^sub>c (l!i) \<rightarrow> (l!Suc i))" using a1
+  have n_comp:"\<forall>i. Suc i < length l \<longrightarrow> \<not> (\<Gamma>\<turnstile>\<^sub>c(fst (l!i), toSeq(snd (l!i)))  \<rightarrow> (fst (l!(Suc i)), toSeq(snd (l!(Suc i)))))" using a1
     by (metis Suc_lessD mod_env_not_component prod.collapse)
   {assume a00:"snd (last l) \<notin> Fault ` F" 
     {fix i
       assume "Suc i< length(l)" and 
-             "\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i))"  
+             "\<Gamma>\<turnstile>\<^sub>c(fst (l!i), toSeq(snd (l!i)))  \<rightarrow> (fst (l!(Suc i)), toSeq(snd (l!(Suc i))))"  
       then have False using n_comp by auto
     }
     moreover {
-      assume "final (last l)"
+      assume "final_glob (last l)"
       then have False using a0 a2
         using last_conv_nth by force
       }
@@ -543,71 +1406,423 @@ proof-
 qed
 
 definition com_validity :: 
-  "('s,'p,'f,'e) body \<Rightarrow>  'f set \<Rightarrow> ('s,'p,'f,'e) com \<Rightarrow> 
-    's set \<Rightarrow> (('s,'f) tran) set \<Rightarrow>  (('s,'f) tran) set \<Rightarrow>  
-    's set \<Rightarrow>  's set \<Rightarrow>  bool" 
-    ("_ \<Turnstile>\<^bsub>'/_\<^esub>/ _ sat [_,_, _, _,_]" [61,60,0,0,0,0,0,0] 45) where
+  "('g\<times>'l,'p,'f,'e) body \<Rightarrow>  'f set \<Rightarrow> ('g\<times>'l,'p,'f,'e) com \<Rightarrow> 
+    ('g,'l) c_state set \<Rightarrow> ((('g,'l) c_state,'f) tran) set \<Rightarrow>  ((('g,'l) c_state,'f) tran) set \<Rightarrow>  
+    ('g,'l) c_state set \<Rightarrow>  ('g,'l) c_state set \<Rightarrow>  bool" 
+    ("_ \<Turnstile>\<^bsub>'/_\<^esub>/ _ sat [_,_, _, _,_]" [61,61,0,0,0,0,0,0] 25) where
   "\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> Pr sat [p, R, G, q,a] \<equiv> 
    \<forall>s. cp \<Gamma> Pr s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F"
 
 definition com_cvalidity::
- "('s,'p,'f,'e) body \<Rightarrow>
-    ('s,'p,'f,'e) sextuple set \<Rightarrow>
+ "('g\<times>'l,'p,'f,'e) body \<Rightarrow>
+    ('g,'l,'p,'f,'e) c_sextuple set \<Rightarrow>
     'f set \<Rightarrow>
-    ('s,'p,'f,'e) com \<Rightarrow> 
-    's set \<Rightarrow>          
-    (('s,'f) tran) set \<Rightarrow> 
-    (('s,'f) tran) set \<Rightarrow>  
-    's set \<Rightarrow> 
-    's set \<Rightarrow>
+    ('g\<times>'l,'p,'f,'e) com \<Rightarrow> 
+    ('g,'l) c_state set \<Rightarrow>          
+    ((('g,'l) c_state,'f) tran) set \<Rightarrow> 
+    ((('g,'l) c_state,'f) tran) set \<Rightarrow>  
+    ('g,'l) c_state set \<Rightarrow> 
+    ('g,'l) c_state set \<Rightarrow>
       bool" 
-    ("_,_ \<Turnstile>\<^bsub>'/_\<^esub>/ _ sat [_,_, _, _,_]" [61,60,0,0,0,0,0,0] 45) where
+    ("_,_ \<Turnstile>\<^bsub>'/_\<^esub>/ _ sat [_,_, _, _,_]" [61,61,0,0,0,0,0,0] 10) where
   "\<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> Pr sat [p, R, G, q,a] \<equiv> 
    (\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a]) \<longrightarrow> 
      \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> Pr sat [p, R, G, q,a]"
 
 definition com_validityn :: 
-  "('s,'p,'f,'e) body \<Rightarrow> nat \<Rightarrow> 'f set  \<Rightarrow> ('s,'p,'f,'e) com \<Rightarrow> 
-    's set \<Rightarrow> (('s,'f) tran) set \<Rightarrow>  (('s,'f) tran) set \<Rightarrow>  
-    's set \<Rightarrow>  's set \<Rightarrow>  bool" 
+  "('g\<times>'l,'p,'f,'e) body \<Rightarrow> nat \<Rightarrow> 'f set  \<Rightarrow> ('g\<times>'l,'p,'f,'e) com \<Rightarrow> 
+    ('g,'l) c_state set \<Rightarrow> ((('g,'l) c_state,'f) tran) set \<Rightarrow>  ((('g,'l) c_state,'f) tran) set \<Rightarrow>  
+    ('g,'l) c_state set \<Rightarrow>  ('g,'l) c_state set \<Rightarrow>  bool" 
     ("_ \<Turnstile>_\<^bsub>'/_\<^esub>/ _ sat [_,_, _, _,_]" [61,0,60,0,0,0,0,0,0] 45) where
   "\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> Pr sat [p, R, G, q,a] \<equiv> 
    \<forall>s. cpn n \<Gamma> Pr s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F"
 
 definition com_cvalidityn::
- "('s,'p,'f,'e) body \<Rightarrow>
-    ('s,'p,'f,'e) sextuple set \<Rightarrow> nat \<Rightarrow>
+ "('g\<times>'l,'p,'f,'e) body \<Rightarrow>
+    ('g,'l,'p,'f,'e) c_sextuple set \<Rightarrow> nat \<Rightarrow>
     'f set \<Rightarrow>
-    ('s,'p,'f,'e) com \<Rightarrow> 
-    's set \<Rightarrow>          
-    (('s,'f) tran) set \<Rightarrow> 
-    (('s,'f) tran) set \<Rightarrow>  
-    's set \<Rightarrow> 
-    's set \<Rightarrow>
+    ('g\<times>'l,'p,'f,'e) com \<Rightarrow> 
+    ('g,'l) c_state set \<Rightarrow>          
+    ((('g,'l) c_state,'f) tran) set \<Rightarrow> 
+    ((('g,'l) c_state,'f) tran) set \<Rightarrow>  
+    ('g,'l) c_state set \<Rightarrow> 
+    ('g,'l) c_state set \<Rightarrow>
       bool" 
     ("_,_ \<Turnstile>_\<^bsub>'/_\<^esub>/ _ sat [_,_, _, _,_]" [61,60,0,0,0,0,0,0,0] 45) where
   "\<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> Pr sat [p, R, G, q,a] \<equiv> 
    (\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a]) \<longrightarrow> 
      \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> Pr sat [p, R, G, q,a]"
 
+(* definition comp_validity :: 
+  "('g\<times>'l,'p,'f,'e) body \<Rightarrow> 'f set \<Rightarrow> ('g\<times>'l,'p,'f,'e) com \<Rightarrow>  nat \<Rightarrow> 
+    ('g,'l) par_state set \<Rightarrow> ((('g,'l) par_state,'f) tran) set \<Rightarrow>  ((('g,'l) par_state,'f) tran) set \<Rightarrow>  
+    ('g,'l) par_state set \<Rightarrow>  ('g,'l) par_state set \<Rightarrow>  bool" 
+    ("_ \<Turnstile>\<^bsub>'/_\<^esub>/ _ sat _ [_,_, _, _,_]" [61,60,0,0,0,0,0,0] 45) where
+  "\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> Pr sat i [p, R, G, q,a] \<equiv> 
+   \<forall>s. {(s, p). fst p = fst s \<and>  (snd s, snd p)\<in>par_xstate_list_rel i} `` (cp \<Gamma> Pr s) \<inter> 
+       assum_p i (p, R) \<subseteq> comm_p i (G, (q,a)) F" *)
+
+definition comp_validity :: 
+  "('g\<times>'l,'p,'f,'e) body \<Rightarrow> 'f set \<Rightarrow> ('g\<times>'l,'p,'f,'e) com \<Rightarrow>  nat \<Rightarrow> 
+    ('g,'l) par_state set \<Rightarrow> ((('g,'l) par_state,'f) tran) set \<Rightarrow>  ((('g,'l) par_state,'f) tran) set \<Rightarrow>  
+    ('g,'l) par_state set \<Rightarrow>  ('g,'l) par_state set \<Rightarrow>  bool" 
+    ("_ \<Turnstile>\<^bsub>'/_\<^esub>/ _ sat _ [_,_, _, _,_]" [61,60,60,60,60,60,60,60] 25) where
+  "\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> Pr sat i [p, R, G, q,a] \<equiv> 
+   \<forall>s. {(s, p). fst p = fst s \<and>  (snd s, snd p)\<in>par_xstate_list_rel i} `` ((cp \<Gamma> Pr s) \<inter> 
+       assum (Seq_pred i p, Seq_rel i R)) \<subseteq> comm_p i (G, (q,a)) F"
+
+
+definition comp_cvalidity::
+ "('g\<times>'l,'p,'f,'e) body \<Rightarrow>
+    ('g,'l,'p,'f,'e) p_sextuple set \<Rightarrow> 
+    'f set \<Rightarrow>
+    ('g\<times>'l,'p,'f,'e) com \<Rightarrow> nat \<Rightarrow>
+    ('g,'l) par_state set \<Rightarrow> ((('g,'l) par_state,'f) tran) set \<Rightarrow>  
+    ((('g,'l) par_state,'f) tran) set \<Rightarrow>  
+    ('g,'l) par_state set \<Rightarrow>  ('g,'l) par_state set \<Rightarrow>  bool" 
+    ("_,_ \<Turnstile>\<^bsub>'/_\<^esub>/ _ sat _ [_,_, _, _,_]" [61,61,0,0,0,0,0,0] 10) where
+  "\<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> Pr sat i [p, R, G, q,a] \<equiv> 
+   (\<forall>(c,p,R,G,q,a)\<in> \<Theta>. Pred_wf i p \<and> Rel_wf i R \<and>  Rel_wf i G \<and> Pred_wf i q \<and>  Pred_wf i a \<longrightarrow> 
+     (\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat i [p, R, G, q,a])) \<longrightarrow> 
+     \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> Pr sat i [p, R, G, q,a]"
+
+
+
+definition seq_proc_spec::"nat \<Rightarrow> ('g,'l,'p,'f,'e) p_sextuple set \<Rightarrow> ('g,'l,'p,'f,'e) c_sextuple set"
+("\<^sub>_\<^sub>s_" [80,98]) 
+where "seq_proc_spec i \<Theta> \<equiv> 
+  (\<lambda>(c,p,R,G,q,a).
+                  (c, Seq_pred i p, Seq_rel i R, Seq_rel i G, Seq_pred i q, Seq_pred i a)) ` 
+                  {(c,p,R,G,q,a). Pred_wf i p \<and> Rel_wf i R \<and> Rel_wf i G \<and> Pred_wf i q \<and> Pred_wf i a \<and> 
+                                  (c,p,R,G,q,a)\<in>\<Theta>}" 
+
+definition comp_validityn :: 
+  "('g\<times>'l,'p,'f,'e) body \<Rightarrow> nat \<Rightarrow> 'f set  \<Rightarrow> ('g\<times>'l,'p,'f,'e) com \<Rightarrow> nat\<Rightarrow>
+   ('g,'l) par_state set \<Rightarrow> ((('g,'l) par_state,'f) tran) set \<Rightarrow>  ((('g,'l) par_state,'f) tran) set \<Rightarrow>  
+    ('g,'l) par_state set \<Rightarrow>  ('g,'l) par_state set \<Rightarrow>  bool" 
+    ("_ \<Turnstile>_\<^bsub>'/_\<^esub>/ _ sat _ [_,_, _, _,_]" [61,0,60,0,0,0,0,0,0] 45) where
+  "\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> Pr sat i [p, R, G, q,a] \<equiv> 
+   \<forall>s. {(s, p). fst p = fst s \<and>  (snd s, snd p)\<in>par_xstate_list_rel i} `` (cpn n \<Gamma> Pr s) \<inter> assum_p i (p, R) \<subseteq> comm_p i (G, (q,a)) F"
+                                                                            
+definition comp_cvalidityn::
+ "('g\<times>'l,'p,'f,'e) body \<Rightarrow>
+    ('g,'l,'p,'f,'e) p_sextuple set \<Rightarrow> nat \<Rightarrow>
+    'f set \<Rightarrow>
+    ('g\<times>'l,'p,'f,'e) com \<Rightarrow> nat \<Rightarrow>
+    ('g,'l) par_state set \<Rightarrow> ((('g,'l) par_state,'f) tran) set \<Rightarrow>  
+    ((('g,'l) par_state,'f) tran) set \<Rightarrow>  
+    ('g,'l) par_state set \<Rightarrow>  ('g,'l) par_state set \<Rightarrow>  bool" 
+    ("_,_ \<Turnstile>_\<^bsub>'/_\<^esub>/ _ sat _ [_,_, _, _,_]" [61,60,0,0,0,0,0,0,0] 45) where
+  "\<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> Pr sat i [p, R, G, q,a] \<equiv> 
+   (\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> (Call c) sat i [p, R, G, q,a]) \<longrightarrow> 
+     \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> Pr sat i [p, R, G, q,a]"
 
 lemma com_valid_iff_nvalid:"(\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> Pr sat [p, R, G, q,a]) = (\<forall>n. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> Pr sat [p, R, G, q,a])"
   apply (simp only: com_validity_def com_validityn_def cp_def cpn_def cptn_eq_cptn_mod_nest)
   by fast
 
-lemma com_cnvalid_to_cvalid: "(\<forall>n. (\<Gamma>,\<Theta>\<Turnstile>n\<^bsub>/F\<^esub> Pr sat [p, R, G, q,a])) \<Longrightarrow> (\<Gamma>,\<Theta>\<Turnstile>\<^bsub>/F\<^esub> Pr sat [p, R, G, q,a])"
+lemma com_cnvalid_to_cvalid: "\<forall>n. (\<Gamma>,\<Theta>\<Turnstile>n\<^bsub>/F\<^esub> Pr sat [p, R, G, q,a]) \<Longrightarrow> (\<Gamma>,\<Theta>\<Turnstile>\<^bsub>/F\<^esub> Pr sat [p, R, G, q,a])"
   apply (unfold com_cvalidityn_def com_cvalidity_def com_valid_iff_nvalid [THEN eq_reflection])
   by fast
 
 
+lemma validityp_to_validity:
+      "\<forall>e\<in>p. i< length (snd e) \<Longrightarrow> 
+       \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> Pr sat i [p, R, G, q,a] \<Longrightarrow> 
+       \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> Pr sat [Seq_pred i p, Seq_rel i R, Seq_rel i G, Seq_pred i q, Seq_pred i a]"
+  unfolding com_validity_def 
+proof-
+  assume a00:"\<forall>e\<in>p. i< length (snd e)" and
+         a01:"\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> Pr sat i [p, R, G, q,a]"
+  then have a00s:"\<forall>e\<in> Seq_pred i p. i\<le> length (snd e)"
+    unfolding Seq_pred_def apply auto
+    by (metis Suc_less_eq diff_Suc_1 diff_le_mono len_toSeqState less_Suc_eq_le)
+  {fix s ls
+    assume a000:"(\<Gamma>,ls) \<in>  cp \<Gamma> Pr s \<and> (\<Gamma>,ls)\<in>assum (Seq_pred i p, Seq_rel i R)"
+    then obtain ns where  "(\<Gamma>,ls)\<in>cptn \<and> ls!0 = (Pr, s) \<and> 
+                           (s = Normal ns \<and> ns \<in> Seq_pred i p \<and> i\<le> length (snd ns))"
+      unfolding cp_def assum_def Let_def split_beta using a00s by auto
+    then have  all:"\<forall>j<length ls. \<forall>na. snd (ls!j) = Normal na \<or> snd (ls!j) = Abrupt na \<longrightarrow> 
+                  i\<le>length (snd na)"       
+      using a00 unfolding cp_def  by (auto dest:cptn_length_locs_less_i)    
+    have  "(\<Gamma>, toParCptn i ls)\<in> {(s, p). fst p = fst s \<and>  (snd s, snd p)\<in>par_xstate_list_rel i} `` ((cp \<Gamma> Pr s) \<inter> 
+       assum (Seq_pred i p, Seq_rel i R))"
+      unfolding Image_def  using toParCptn_in_rel[OF all] a000 apply auto
+      by (metis Int_iff fst_conv snd_conv)   
+    then have  "(\<Gamma>, toParCptn i ls)\<in> comm_p i (G, (q,a)) F"
+      using a01 unfolding comp_validity_def by fastforce
+    then have "(\<Gamma>,ls)\<in>  comm (Seq_rel i G, Seq_pred i q, Seq_pred i a) F "
+      unfolding comm_p_def Let_def split_beta Image_def apply auto 
+      using eq_xstate_related_list all by blast
+  } 
+  then show "\<forall>s. cp \<Gamma> Pr s \<inter> assum (Seq_pred i p, Seq_rel i R) \<subseteq> 
+                 comm (Seq_rel i G, Seq_pred i q, Seq_pred i a) F"    
+    by (auto simp add: cp_def)
+qed
+
+lemma validity_to_validityp:
+     "
+       \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> Pr sat [Seq_pred i p, Seq_rel i R, Seq_rel i G, Seq_pred i q, Seq_pred i a] \<Longrightarrow>
+       \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> Pr sat i [p, R, G, q,a]"
+  unfolding comp_validity_def Image_def comm_p_def
+proof(auto)
+  fix s \<Gamma>1 ls lsp
+  assume 
+         a01:"\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> Pr sat [Seq_pred i p,Seq_rel i R, Seq_rel i G, Seq_pred i q,Seq_pred i a]" and
+         a02:"(\<Gamma>1, ls) \<in> cp \<Gamma> Pr s" and 
+         a03:"(\<Gamma>1, ls) \<in> assum (Seq_pred i p, Seq_rel i R)" and
+         a04:"(ls, lsp) \<in> par_xstate_list_rel i"
+  moreover have  "(\<Gamma>1, ls) \<in> comm (Seq_rel i G, Seq_pred i q, Seq_pred i a) F" 
+    using  calculation unfolding com_validity_def
+    by auto
+  ultimately show "\<exists>x\<in>comm (Seq_rel i G, Seq_pred i q, Seq_pred i a) F. fst x = \<Gamma>1 \<and> (snd x, lsp) \<in> par_xstate_list_rel i"
+    by force 
+qed
+
+lemma validity_eq_validityp:
+     "\<forall>e\<in>p. i< length (snd e) \<Longrightarrow> 
+       (\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> Pr sat [Seq_pred i p, Seq_rel i R, Seq_rel i G, Seq_pred i q, Seq_pred i a]) =
+       (\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> Pr sat i [p, R, G, q,a])"
+  using validity_to_validityp validityp_to_validity com_cvalidity_def by auto
+
+
+lemma sextuple_validity_to_validity_pair:
+  assumes 
+      a1:"\<forall>(c, p, R, G, q, a)\<in>(seq_proc_spec i \<Theta>). \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> LanguageCon.com.Call c sat [p,R, G, q,a]"
+    shows"\<forall>(c, p, R, G, q, a)\<in> \<Theta>. Pred_wf i p \<and> Rel_wf i R \<and>  Rel_wf i G \<and> Pred_wf i q \<and>  Pred_wf i a \<longrightarrow> 
+             \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> LanguageCon.com.Call c sat i [p,R, G, q,a]"
+proof-
+  { fix c p R G q a
+    assume a00:"(c, p, R, G, q, a)\<in> \<Theta>" and 
+          a01:" Pred_wf i p \<and> Rel_wf i R \<and>  Rel_wf i G \<and> Pred_wf i q \<and>  Pred_wf i a"
+    then have  "Pred_wf i p \<and> Rel_wf i R \<and> Rel_wf i G \<and> Pred_wf i q \<and> Pred_wf i a \<and>
+                (c, Seq_pred i p, Seq_rel i R, Seq_rel i G, Seq_pred i q, Seq_pred i a)\<in>
+                (seq_proc_spec i \<Theta>)" unfolding seq_proc_spec_def
+      using image_iff unfolding image_def apply auto by fastforce 
+    then have  "\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> LanguageCon.com.Call c sat [Seq_pred i p, Seq_rel i R, Seq_rel i G, Seq_pred i q,Seq_pred i a]"
+      using a1 a01 by auto
+    then have "\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> LanguageCon.com.Call c sat i [p,R, G, q,a]"
+      using validity_eq_validityp a01 a00 unfolding Pred_wf_def by fastforce
+  } thus ?thesis by auto
+qed
+
+lemma sextuple_validityp_to_validity:
+  assumes 
+      a1:"\<forall>(c, p, R, G, q, a)\<in> \<Theta>. Pred_wf i p \<and> Rel_wf i R \<and>  Rel_wf i G \<and> Pred_wf i q \<and>  Pred_wf i a \<longrightarrow>  
+                \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> LanguageCon.com.Call c sat i [p,R, G, q,a]"
+    shows"\<forall>(c, p, R, G, q, a)\<in>(seq_proc_spec i \<Theta>). \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> LanguageCon.com.Call c sat [p,R, G, q,a]"
+  unfolding seq_proc_spec_def image_def split_beta
+proof auto
+  {fix c p R G q a
+    assume a00':"Pred_wf i p \<and> Rel_wf i R \<and>  Rel_wf i G \<and> Pred_wf i q \<and>  Pred_wf i a" and
+                "(c, p, R, G, q, a)\<in>\<Theta>"
+    then have  "\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> LanguageCon.com.Call c sat i [p, R,  G,  q,  a]"
+      using a1  by auto
+    then have "\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> LanguageCon.com.Call c sat  
+           [Seq_pred i p,Seq_rel i R, Seq_rel i G, Seq_pred i q,Seq_pred i a]"
+      using validity_eq_validityp a00'
+      by (simp add: validity_eq_validityp Pred_wf_def)     
+  }
+  then show "\<And>ae af ag ah ai ba.
+       \<lbrakk>Pred_wf i af; Rel_wf i ag; Rel_wf i ah; Pred_wf i ai; Pred_wf i ba; (ae, af, ag, ah, ai, ba) \<in> \<Theta>\<rbrakk>
+       \<Longrightarrow> \<Gamma> \<Turnstile>\<^bsub>/F\<^esub>
+           LanguageCon.com.Call ae sat [Seq_pred i af,Seq_rel i ag, Seq_rel i ah, Seq_pred i ai,Seq_pred i ba]"
+    by auto
+qed
+
+lemma cvalidityp_to_cvalidity: "\<forall>e\<in>p. i< length (snd e) \<Longrightarrow>
+       (\<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> Pr sat i [p, R, G, q,a]) \<Longrightarrow>
+       (\<Gamma>,(seq_proc_spec i \<Theta>) \<Turnstile>\<^bsub>/F\<^esub> Pr sat [Seq_pred i p, Seq_rel i R, Seq_rel i G, Seq_pred i q, Seq_pred i a])" 
+  unfolding com_cvalidity_def   
+proof(clarify)
+  assume a1:"\<forall>e\<in>p. i< length (snd e)" and
+         a2:"\<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> Pr sat i [p,R, G, q,a]" and
+         "\<forall>(c, p, R, G, q, a)\<in>(seq_proc_spec i \<Theta>). \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> LanguageCon.com.Call c sat [p,R, G, q,a]"  
+  then have "\<forall>(c, p, R, G, q, a)\<in> \<Theta>.  Pred_wf i p \<and> Rel_wf i R \<and>  Rel_wf i G \<and> Pred_wf i q \<and>  Pred_wf i a \<longrightarrow>
+         \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> LanguageCon.com.Call c sat i [p,R, G, q,a]" 
+    using sextuple_validity_to_validity_pair by fastforce
+  then have  "\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> Pr sat i [p, R, G, q,a]" using a2 unfolding comp_cvalidity_def by auto
+  then show "\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> Pr sat [Seq_pred i p,Seq_rel i R, Seq_rel i G, Seq_pred i q,Seq_pred i a]"
+    using  validity_eq_validityp[OF a1] by fastforce      
+qed
+
+lemma cvalidity_to_cvalidityp: 
+      "\<forall>e\<in>p. i< length (snd e) \<Longrightarrow>       
+       (\<Gamma>,(seq_proc_spec i \<Theta>) \<Turnstile>\<^bsub>/F\<^esub> Pr sat [Seq_pred i p, Seq_rel i R, Seq_rel i G, Seq_pred i q, Seq_pred i a])  \<Longrightarrow>
+       (\<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> Pr sat i [p, R, G, q,a])" 
+  unfolding comp_cvalidity_def   
+proof(clarify)
+  assume a0:"\<forall>e\<in>p. i < length (snd e)" and 
+         a2:"(\<Gamma>,(seq_proc_spec i \<Theta>) \<Turnstile>\<^bsub>/F\<^esub> Pr sat [Seq_pred i p, Seq_rel i R, Seq_rel i G, Seq_pred i q, Seq_pred i a]) " and
+         a3:"\<forall>(c, p, R, G, q, a)\<in>\<Theta>. Pred_wf i p \<and> Rel_wf i R \<and> Rel_wf i G \<and> Pred_wf i q \<and> Pred_wf i a \<longrightarrow> 
+                 \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> LanguageCon.com.Call c sat i [p,R, G, q,a]"           
+  then have "\<forall>(c, p, R, G, q, a)\<in>(seq_proc_spec i \<Theta>). \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> LanguageCon.com.Call c sat [p,R, G, q,a]" 
+    using sextuple_validityp_to_validity[OF a3] by fastforce
+  then have  "\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> Pr sat [Seq_pred i p, Seq_rel i R, Seq_rel i G, Seq_pred i q, Seq_pred i a]" 
+    using a2 unfolding com_cvalidity_def by fastforce
+  then show "\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> Pr sat i [p,R, G, q,a]"
+    using a0 validity_eq_validityp by fastforce      
+qed
+
+lemma cvalidity_eq_cvalidityp:
+ "\<forall>e\<in>p. i< length (snd e) \<Longrightarrow>       
+  (\<Gamma>,(seq_proc_spec i \<Theta>) \<Turnstile>\<^bsub>/F\<^esub> Pr sat 
+       [Seq_pred i p, Seq_rel i R, Seq_rel i G, Seq_pred i q, Seq_pred i a]) =
+  (\<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> Pr sat i [p, R, G, q,a])" 
+  using cvalidity_to_cvalidityp cvalidityp_to_cvalidity by auto
+
+
+lemma not_fault_ref:"(par_xstate_list_rel i)\<inverse> `` {x. x\<noteq>[] \<longrightarrow> snd (last x) \<notin> Fault ` F} \<subseteq> 
+                      {x. x\<noteq>[] \<longrightarrow> snd (last x) \<notin> Fault ` F}" 
+  unfolding par_xstate_list_rel_def
+proof(auto)
+  fix x xa xb
+  assume list_all:"list_all2 (\<lambda>s p. fst s = fst p \<and> (snd s, snd p) \<in> par_xstate_rel i) x (xa:: (('a \<times> 'b, 'c, 'd, 'e) LanguageCon.com \<times>
+    ('a \<times> 'b list, 'd) xstate) list)" and
+          not_empty_x:"x \<noteq> []" and last_x_Fault:"snd (last x) = Fault xb" and xb:"xb \<in> F" and 
+          last_xa_not_f:"snd (last xa) \<notin> Fault ` F"
+  then have "(snd (last x), snd (last xa)) \<in> par_xstate_rel i"
+    using list_all unfolding par_xstate_list_rel_def  
+        apply auto 
+        apply (frule list_all2_nthD[of _ _ _ "(length x) -1"])
+    apply simp
+    by (metis (no_types, lifting) last_conv_nth list_all2_Nil2 list_all2_lengthD)
+  then show False using  last_xa_not_f xb last_x_Fault unfolding par_xstate_rel_def by auto
+qed
+
+lemma not_all_fault_ref:" par_xstate_list_rel m `` {x. \<forall>i<length x. snd (x ! i) \<notin> Fault ` F}
+    \<subseteq> {x. \<forall>i<length x. snd (x ! i) \<notin> Fault ` F}"
+ unfolding par_xstate_list_rel_def
+proof(auto)
+  fix x xa i xb
+  assume for_all:"\<forall>i<length xa. snd (xa ! i) \<notin> Fault ` F" and
+         list_all:"list_all2 (\<lambda>s p. fst s = fst p \<and> (snd s, snd p) \<in> par_xstate_rel m) xa (x:: (('a \<times> 'b, 'c, 'd, 'e) LanguageCon.com \<times>
+    ('a \<times> 'b list, 'd) xstate) list)" and
+          not_empty_x:" i < length x" and last_x_Fault:"snd (x ! i) = Fault xb" and xb:"xb \<in> F" 
+  then have "(snd (xa ! i), snd (x ! i)) \<in> par_xstate_rel m"
+    using list_all unfolding par_xstate_list_rel_def  
+        apply auto 
+        apply (frule list_all2_nthD[of _ _ _ "(length x) -1"])
+    apply simp
+    apply (simp add: list_all2_lengthD)
+    by (metis (no_types, lifting) list_all2_conv_all_nth)
+  then show False using  for_all xb last_x_Fault unfolding par_xstate_rel_def
+    apply auto
+    by (metis (no_types, lifting) image_eqI list_all list_all2_lengthD not_empty_x)
+qed
+  
+lemma assum_p_in_assum:
+      "\<forall>s\<in> (Par_pred m P). m < length (snd s) \<Longrightarrow>
+       (par_xstate_list_rel m)\<inverse> `` {cps. cps\<noteq>[] \<longrightarrow> (\<Gamma>,cps) \<in>(assum_p1 m ((Par_pred m P),((Par_rel m (R)))))} \<subseteq>  
+                                      {cps. cps\<noteq>[] \<longrightarrow> (\<Gamma>,cps)\<in>(assum (P,R))}"
+  unfolding par_xstate_list_rel_def 
+proof(auto)
+  fix x xa
+  assume 
+    P_less_m:"\<forall>s\<in> (Par_pred m P). m < length (snd s)" and
+    list_all:"list_all2 (\<lambda>s p. fst s = fst p \<and> (snd s, snd p) \<in> par_xstate_rel m) x (xa:: (('a \<times> 'b, 'c, 'd, 'e) LanguageCon.com \<times>
+    ('a \<times> 'b list, 'd) xstate) list)" and 
+         a0:"(\<Gamma>, xa) \<in> assum_p1 m (Par_pred m P, Par_rel m R)" and a1:" x \<noteq> []"
+  then show "(\<Gamma>, x) \<in> assum (P, R)"
+    unfolding assum_def assum_p1_def split_beta
+  proof(auto)
+    fix a b
+    assume a01:"snd (xa ! 0) = Normal (a, b)" and a02:"(a, b) \<in> Par_pred m P"
+    then have "(snd (x ! 0), snd (xa ! 0)) \<in> par_xstate_rel m"
+      using list_all unfolding par_xstate_list_rel_def  
+      by (auto dest: list_all2_nthD[of _ _ _ 0] simp add: a1)     
+    moreover have len:"m<length b" 
+      using calculation a01 
+      unfolding par_xstate_list_rel_def par_xstate_rel_def
+      using par_seq_rel_i_length par_seq_rel_length by auto
+    ultimately have"snd(x!0) = Normal (toSeqState m (a,b))" 
+      using a01   unfolding par_xstate_rel_def       
+      by (fastforce intro: par_seq_rel_seq)
+    moreover have "toSeqState m (a,b) \<in> P" using a02 len unfolding Par_pred_def apply auto
+      by (metis Par2Seq0 Suc_eq_plus1 len_toParState_list less_Suc_eq_le)     
+    ultimately show "snd (x ! 0) \<in> Normal ` P" using a01 a02 a1 
+      unfolding   par_xstate_rel_def par_seq_rel_def Par_pred_def toParState_def toSeqState_def split_beta
+      by auto    
+  next 
+    fix a b i 
+    assume a00:"\<forall>i. Suc i < length xa \<longrightarrow>
+                \<Gamma>\<turnstile>\<^sub>c (fst (xa ! i), toSeq_xstate m (snd (xa ! i))) \<rightarrow>\<^sub>e
+                  (fst (xa ! Suc i), toSeq_xstate m (snd (xa ! Suc i))) \<longrightarrow>
+            (snd (xa ! i), snd (xa ! Suc i)) \<in> Par_rel m R" and
+           a01:"snd (xa ! 0) = Normal (a, b)" and 
+           a02:"(a, b) \<in> Par_pred m P" and 
+           a03:"Suc i < length x" and 
+           a04:"\<Gamma>\<turnstile>\<^sub>c (x ! i) \<rightarrow>\<^sub>e (x ! Suc i)"
+     then have rel_i:"(snd (x ! i), snd (xa ! i)) \<in> par_xstate_rel m" and "fst (x!i) = fst (xa!i)"
+       using list_all unfolding par_xstate_list_rel_def  
+       by (auto dest: list_all2_nthD[of _ _ _ i])
+     moreover have rel_suci:"(snd (x ! (Suc i)), snd (xa ! (Suc i))) \<in> par_xstate_rel m"  and 
+                            "fst (x!Suc i) = fst (xa!Suc i)"
+       using list_all unfolding par_xstate_list_rel_def  
+       by (auto dest: list_all2_nthD[of _ _ _ "Suc i"] simp add: a03)     
+     then have x_toseq:"snd (x ! i) = toSeq_xstate m  (snd (xa ! i))" and 
+               x_toseq_Suc:"snd (x !(Suc i)) = toSeq_xstate m (snd (xa!Suc i))" and 
+               x_toPar:"snd (xa ! i) = toPar_xstate m  (snd (x ! i))" and 
+               x_toPar_Suc: "snd (xa !(Suc i)) = toPar_xstate m (snd (x!Suc i))" 
+       using par_xstate_rel_seq par_xstate_rel_par rel_i by auto     
+    then have "\<Gamma>\<turnstile>\<^sub>c (fst (xa ! i), toSeq_xstate m (snd (xa ! i))) \<rightarrow>\<^sub>e
+                  (fst (xa ! Suc i), toSeq_xstate m (snd (xa ! Suc i)))" 
+       using a04 x_toseq x_toseq_Suc
+       by (metis \<open>fst (x ! Suc i) = fst (xa ! Suc i)\<close> \<open>fst (x ! i) = fst (xa ! i)\<close> prod.exhaust_sel)    
+     then have  "(snd (xa ! i), snd (xa ! Suc i)) \<in> Par_rel m R" using a00 a03
+       using list_all list_all2_lengthD by fastforce
+     then show "(snd (x ! i), snd (x ! Suc i)) \<in> R" 
+       using x_toPar x_toPar_Suc eq_toPar
+       unfolding Par_rel_def
+       apply auto
+       by  blast
+  qed    
+qed
+  
+
+
+lemma "(\<lambda>x. \<forall>i<length (x). snd (x ! i) \<notin> Fault ` F) x = (\<forall>i<length (x). snd (x ! i) \<notin> Fault ` F)"
+  by auto
+
+definition Pre :: " ('g,'l,'p,'f,'e)c_rgformula \<Rightarrow> (('g,'l) c_state set)" where
+  "Pre x \<equiv> fst(snd x)"
+
+definition Post :: " ('g,'l,'p,'f,'e)c_rgformula \<Rightarrow> (('g,'l) c_state set)" where
+  "Post x \<equiv>  fst(snd(snd(snd(snd x))))"
+
+definition Abr ::  " ('g,'l,'p,'f,'e)c_rgformula \<Rightarrow> (('g,'l) c_state set)" where
+  "Abr x \<equiv> snd(snd(snd(snd(snd x))))"
+
+definition Rely :: "('g,'l,'p,'f,'e) c_rgformula \<Rightarrow> ((('g,'l) c_state,'f) tran) set" where
+  "Rely x \<equiv> fst(snd(snd x))"
+
+definition Guar ::  "('g,'l,'p,'f,'e) c_rgformula \<Rightarrow> ((('g,'l) c_state,'f) tran) set" where
+  "Guar x \<equiv> fst(snd(snd(snd x)))"
+
+
+definition Par_Pre :: " ('g,'l,'p,'f,'e)p_rgformula \<Rightarrow> (('g,'l) par_state set)" where
+  "Par_Pre x \<equiv> fst(snd x)"
+
+definition Par_Post :: " ('g,'l,'p,'f,'e)p_rgformula \<Rightarrow> (('g,'l) par_state set)" where
+  "Par_Post x \<equiv>  fst(snd(snd(snd(snd x))))"
+
+definition Par_Abr ::  " ('g,'l,'p,'f,'e)p_rgformula \<Rightarrow> (('g,'l) par_state set)" where
+  "Par_Abr x \<equiv> snd(snd(snd(snd(snd x))))"
+
+definition Par_Rely :: "('g,'l,'p,'f,'e) p_rgformula \<Rightarrow> ((('g,'l) par_state,'f) tran) set" where
+  "Par_Rely x \<equiv> fst(snd(snd x))"
+
+definition Par_Guar ::  "('g,'l,'p,'f,'e) p_rgformula \<Rightarrow> ((('g,'l) par_state,'f) tran) set" where
+  "Par_Guar x \<equiv> fst(snd(snd(snd x)))"
+
 lemma etran_in_comm:
   "(\<Gamma>,(P, t) # xs) \<in> comm(G, (q,a)) F  \<Longrightarrow> 
-    \<not> (\<Gamma>\<turnstile>\<^sub>c((P,s))  \<rightarrow> ((P,t))) \<Longrightarrow>
+    \<not> (\<Gamma>\<turnstile>\<^sub>c((P,toSeq s))  \<rightarrow> ((P,toSeq t))) \<Longrightarrow>
     (\<Gamma>,(P, s) # (P, t) # xs) \<in> cptn \<Longrightarrow>    
    (\<Gamma>,(P, s) # (P, t) # xs) \<in> comm(G, (q,a)) F" 
 proof -
   assume a1:"(\<Gamma>,(P, t) # xs) \<in> comm(G, (q,a)) F" and
-         a2:"\<not> \<Gamma>\<turnstile>\<^sub>c((P,s))  \<rightarrow> ((P,t))" and
+         a2:"\<not> \<Gamma>\<turnstile>\<^sub>c((P,toSeq s))  \<rightarrow> ((P,toSeq t))" and
          a3:"(\<Gamma>,(P, s) # (P, t) # xs) \<in> cptn"
   show ?thesis using comm_def a1 a2 a3
   proof -
@@ -616,25 +1831,31 @@ proof -
      let ?l = "(P, s) # ?l1"
      assume a00:"snd (last ?l) \<notin> Fault ` F"
      have concl:"(\<forall>i ns ns'. Suc i<length ?l \<longrightarrow> 
-               \<Gamma>\<turnstile>\<^sub>c(?l!i)  \<rightarrow> (?l!(Suc i)) \<longrightarrow>                          
+               \<Gamma>\<turnstile>\<^sub>c(fst (?l!i), toSeq (snd(?l!i)))  \<rightarrow> 
+                     (fst (?l!Suc i), toSeq (snd(?l!Suc i))) \<longrightarrow>                          
                  (snd(?l!i), snd(?l!(Suc i))) \<in>  G)"
      proof -
        {fix i ns ns'
         assume a11:"Suc i < length  ?l" and
-               a12:"\<Gamma>\<turnstile>\<^sub>c (?l ! i) \<rightarrow> ( ?l ! Suc i)"               
-        have p1:"(\<forall>i ns ns'. Suc i<length ?l1 \<longrightarrow> 
-               \<Gamma>\<turnstile>\<^sub>c(?l1!i)  \<rightarrow> (?l1!(Suc i)) \<longrightarrow>                             
+               a12:"\<Gamma>\<turnstile>\<^sub>c(fst (?l!i), toSeq (snd(?l!i)))  \<rightarrow> 
+                     (fst (?l!Suc i), toSeq (snd(?l!Suc i)))"  
+        have "snd (last ?l)  = snd (last ?l1) " by auto
+        then have p1:"(\<forall>i. Suc i<length ?l1 \<longrightarrow> 
+               \<Gamma>\<turnstile>\<^sub>c(fst (?l1!i), toSeq (snd(?l1!i)))  \<rightarrow> 
+                     (fst (?l1!Suc i), toSeq (snd(?l1!Suc i))) \<longrightarrow>                             
                (snd(?l1!i), snd(?l1!(Suc i))) \<in>  G)"
-        using a1 a3 a00 unfolding comm_def by auto
+          using a1 a3 a00 unfolding comm_def by auto
+          
         have "(snd (?l ! i), snd (?l ! Suc i)) \<in>  G"         
         proof (cases i)
           case 0 
-          have  "\<Gamma>\<turnstile>\<^sub>c (P, s) \<rightarrow> (P, t)" using a12 0 by auto
+          have  "\<Gamma>\<turnstile>\<^sub>c (P, toSeq s) \<rightarrow> (P, toSeq t)" using a12 0 by auto
           thus ?thesis using a2 by auto             
         next
           case (Suc n) thus ?thesis
           proof -
-            have f1: "\<Gamma>\<turnstile>\<^sub>c ((P, t) # xs) ! n \<rightarrow> ((P, t) # xs) ! Suc n"
+            have f1: "\<Gamma>\<turnstile>\<^sub>c (fst (?l1 ! n), toSeq(snd (?l1 ! n))) \<rightarrow> 
+                          (fst (?l1 ! (Suc n)), toSeq(snd (?l1 ! (Suc n))))"
               using Suc a12 by fastforce
             have f2: "Suc n < length ((P, t) # xs)"
               using Suc a11 by fastforce                       
@@ -648,7 +1869,7 @@ proof -
         qed
        } thus ?thesis by auto
      qed
-     have concr:"(final (last ?l)  \<longrightarrow>                   
+     have concr:"(final_glob (last ?l)  \<longrightarrow>                   
                     ((fst (last ?l) = Skip \<and> 
                       snd (last ?l) \<in> Normal ` q)) \<or>
                     (fst (last ?l) = Throw \<and> 
@@ -672,14 +1893,17 @@ proof -
      let ?l = "(P, Normal s) # ?l1"
       assume a00:"snd (last ?l) \<notin> Fault ` F"
      have concl:"(\<forall>i. Suc i<length ?l \<longrightarrow> 
-               \<Gamma>\<turnstile>\<^sub>c(?l!i)  \<rightarrow> (?l!(Suc i)) \<longrightarrow>                                              
+              \<Gamma>\<turnstile>\<^sub>c (fst (?l ! i), toSeq(snd (?l ! i))) \<rightarrow> 
+                  (fst (?l ! (Suc i)), toSeq(snd (?l ! (Suc i)))) \<longrightarrow>                                              
                  (snd(?l!i), snd(?l!(Suc i))) \<in>  G)"
      proof -
        {fix i ns ns'
         assume a11:"Suc i < length  ?l" and
-               a12:"\<Gamma>\<turnstile>\<^sub>c (?l ! i) \<rightarrow> ( ?l ! Suc i)" 
+               a12:"\<Gamma>\<turnstile>\<^sub>c (fst (?l ! i), toSeq(snd (?l ! i))) \<rightarrow> 
+                  (fst (?l ! (Suc i)), toSeq(snd (?l ! (Suc i))))" 
         have p1:"(\<forall>i. Suc i<length ?l1 \<longrightarrow> 
-               \<Gamma>\<turnstile>\<^sub>c(?l1!i)  \<rightarrow> (?l1!(Suc i)) \<longrightarrow>                              
+               \<Gamma>\<turnstile>\<^sub>c (fst (?l1 ! i), toSeq(snd (?l1 ! i))) \<rightarrow> 
+                  (fst (?l1 ! (Suc i)), toSeq(snd (?l1 ! (Suc i)))) \<longrightarrow>                              
                (snd(?l1!i), snd(?l1!(Suc i))) \<in>  G)"
         using a2 a00 unfolding comm_def by auto
         have "(snd (?l ! i), snd (?l ! Suc i)) \<in> G"   
@@ -694,7 +1918,8 @@ proof -
         next
           case (Suc n) thus ?thesis using p1 a2  a11 a12 
           proof -
-            have f1: "\<Gamma>\<turnstile>\<^sub>c ((Q, Normal s) # xs) ! n \<rightarrow> ((Q, Normal s) # xs) ! Suc n"
+            have f1: "\<Gamma>\<turnstile>\<^sub>c (fst (?l1 ! n), toSeq(snd (?l1 ! n))) \<rightarrow> 
+                  (fst (?l1 ! (Suc n)), toSeq(snd (?l1 ! (Suc n))))"
               using Suc a12 by fastforce
             have f2: "Suc n < length ((Q, Normal s) # xs)"
               using Suc a11 by fastforce
@@ -703,7 +1928,7 @@ proof -
         qed
        } thus ?thesis by auto
      qed
-     have concr:"(final (last ?l)  \<longrightarrow> 
+     have concr:"(final_glob (last ?l)  \<longrightarrow> 
                   snd (last ?l) \<notin> Fault ` F  \<longrightarrow>
                     ((fst (last ?l) = Skip \<and> 
                       snd (last ?l) \<in> Normal ` q)) \<or>
@@ -716,7 +1941,7 @@ qed
 
 lemma not_final_in_comm:
  "(\<Gamma>,(Q, Normal s) # xs) \<in> comm(G, (q,a)) F \<Longrightarrow>
-  \<not> final (last ((Q, Normal s) # xs)) \<Longrightarrow>
+  \<not> final_glob (last ((Q, Normal s) # xs)) \<Longrightarrow>
   (\<Gamma>,(Q, Normal s) # xs) \<in> comm(G, (q',a')) F"
 unfolding comm_def by force
 
@@ -734,12 +1959,14 @@ proof -
   assume a00:"snd (last (xs@ys)) \<notin> Fault ` F"
   have last_ys:"last (xs@ys) = last ys" using a2 by fastforce
   have concl:"(\<forall>i. Suc i<length ?l \<longrightarrow> 
-             \<Gamma>\<turnstile>\<^sub>c(?l!i)  \<rightarrow> (?l!(Suc i)) \<longrightarrow>                                            
+             \<Gamma>\<turnstile>\<^sub>c (fst (?l ! i), toSeq(snd (?l ! i))) \<rightarrow> 
+                  (fst (?l ! (Suc i)), toSeq(snd (?l ! (Suc i)))) \<longrightarrow>                                            
                (snd(?l!i), snd(?l!(Suc i))) \<in> G)"
    proof -
      {fix i ns ns'
       assume a11:"Suc i < length  ?l" and
-             a12:"\<Gamma>\<turnstile>\<^sub>c (?l ! i) \<rightarrow> ( ?l ! Suc i)" 
+             a12:"\<Gamma>\<turnstile>\<^sub>c (fst (?l ! i), toSeq(snd (?l ! i))) \<rightarrow> 
+                  (fst (?l ! (Suc i)), toSeq(snd (?l ! (Suc i))))" 
       have all_ys:"\<forall>i\<ge>length xs. (xs@ys)!i = ys!(i-(length xs))"
           by (simp add: nth_append)   
       have all_xs:"\<forall>i<length xs. (xs@ys)!i = xs!i"
@@ -748,7 +1975,8 @@ proof -
       proof (cases "Suc i>length xs")
         case True                                 
         have "Suc (i - (length xs)) < length ys" using a11 True by fastforce
-        moreover have "\<Gamma>\<turnstile>\<^sub>c (ys ! (i-(length xs))) \<rightarrow> ( ys ! ((Suc i)-(length xs)))" 
+        moreover have "\<Gamma>\<turnstile>\<^sub>c (fst (ys ! (i-(length xs))), toSeq (snd (ys ! (i-(length xs))))) \<rightarrow> 
+                          (fst (ys ! ((Suc i)-(length xs))), toSeq (snd (ys ! ((Suc i)-(length xs)))))" 
           using a12 all_ys True by fastforce          
         moreover have "snd (last ys) \<notin> Fault ` F" using last_ys a00 by fastforce   
         ultimately have "(snd(ys!(i-(length xs))), snd(ys!Suc (i-(length xs)))) \<in> G" 
@@ -762,7 +1990,8 @@ proof -
             using a00 a2 a4 
              by (simp add: last_not_F )         
           then have "snd (last xs) \<notin> Fault ` F" using all_xs a2 by (simp add: last_conv_nth )          
-          moreover have "\<Gamma>\<turnstile>\<^sub>c (xs ! i) \<rightarrow> ( xs ! Suc i)" 
+          moreover have "\<Gamma>\<turnstile>\<^sub>c (fst (xs ! i), toSeq(snd (xs ! i))) \<rightarrow> 
+                  (fst (xs ! (Suc i)), toSeq(snd (xs ! (Suc i))))" 
             using True all_xs a12 by fastforce          
           ultimately have"(snd(xs!i), snd(xs!(Suc i))) \<in> G"
             using a0 comm_dest1[of \<Gamma> xs G q a F i] True by fastforce
@@ -777,7 +2006,7 @@ proof -
       qed
      } thus ?thesis by auto          
    qed
-   have concr:"(final (last ?l)  \<longrightarrow>                 
+   have concr:"(final_glob (last ?l)  \<longrightarrow>                 
                   ((fst (last ?l) = Skip \<and> 
                     snd (last ?l) \<in> Normal ` q')) \<or>
                   (fst (last ?l) = Throw \<and> 
@@ -869,13 +2098,14 @@ where
 
      
 subsection \<open>Validity for Parallel Programs.\<close>
-definition All_End :: "('s,'p,'f,'e) par_config \<Rightarrow> bool" where
-  "All_End xs \<equiv> fst xs \<noteq>[] \<and> (\<forall>i<length (fst xs). final ((fst xs)!i,snd xs))"
+
+definition All_End :: "('g,'l,'p,'f,'e) par_config \<Rightarrow> bool" where
+  "All_End xs \<equiv> fst xs \<noteq>[] \<and> (\<forall>i<length (fst xs). final1 ((fst xs)!i) (snd xs))"
 
 definition par_assum :: 
-  "('s set \<times>  
-   (('s,'f) tran) set) \<Rightarrow>
-   (('s,'p,'f,'e) par_confs) set" where
+  "(('g,'l)par_state set \<times>  
+   ((('g,'l)par_state,'f) tran) set) \<Rightarrow>
+   (('g,'l,'p,'f,'e) par_confs) set" where
   "par_assum \<equiv> 
      \<lambda>(pre, rely). {c. 
        snd((snd c)!0) \<in> Normal ` pre \<and> (\<forall>i. Suc i<length (snd c) \<longrightarrow> 
@@ -883,10 +2113,10 @@ definition par_assum ::
          (snd((snd c)!i), snd((snd c)!(Suc i))) \<in> rely)}"
            
 definition par_comm :: 
-  "((('s,'f) tran) set  \<times> 
-     ('s set \<times> 's set))  \<Rightarrow> 
+  "(((('g,'l)par_state,'f) tran) set  \<times> 
+     (('g,'l)par_state set \<times> ('g,'l)par_state set))  \<Rightarrow> 
     'f set \<Rightarrow>
-   (('s,'p,'f,'e) par_confs) set" where
+   (('g,'l,'p,'f,'e) par_confs) set" where
   "par_comm \<equiv> 
      \<lambda>(guar, (q,a)) F. 
      {c. snd (last (snd c)) \<notin> Fault ` F \<longrightarrow> 
@@ -901,87 +2131,89 @@ definition par_comm ::
                         snd (last (snd c)) \<in> Normal ` q))}"
 
 definition par_com_validity :: 
-  "('s,'p,'f,'e) body \<Rightarrow> 
+  "('g\<times>'l,'p,'f,'e) body \<Rightarrow> 
    'f set \<Rightarrow>
-   ('s,'p,'f,'e) par_com \<Rightarrow>  
-   ('s set) \<Rightarrow> 
-   ((('s,'f) tran) set) \<Rightarrow> 
-   ((('s,'f) tran) set) \<Rightarrow> 
-   ('s set) \<Rightarrow>
-   ('s set) \<Rightarrow> 
+   ('g,'l,'p,'f,'e) par_com \<Rightarrow>  
+   (('g,'l)par_state set) \<Rightarrow>         
+   (((('g,'l)par_state,'f) tran) set) \<Rightarrow> 
+   (((('g,'l)par_state,'f) tran) set) \<Rightarrow> 
+   (('g,'l)par_state set) \<Rightarrow>
+   (('g,'l)par_state set) \<Rightarrow> 
      bool"  
 ("_ \<Turnstile>\<^bsub>'/_\<^esub>/ _ SAT [_, _, _, _,_]" [61,60,0,0,0,0,0,0] 45) where
   "\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> Ps SAT [pre, R, G, q,a] \<equiv> 
-   \<forall>s. par_cp \<Gamma> Ps s \<inter> par_assum(pre, R)  \<subseteq> par_comm(G, (q,a)) F"
+   \<forall>s. par_cp  \<Gamma> Ps s \<inter> par_assum(pre, R)  \<subseteq> par_comm(G, (q,a)) F"
    
 definition par_com_cvalidity :: 
-  "('s,'p,'f,'e) body \<Rightarrow>
-    ('s,'p,'f,'e) sextuple set \<Rightarrow>
+  "('g\<times>'l,'p,'f,'e) body \<Rightarrow>
+    ('g,'l,'p,'f,'e) p_sextuple set \<Rightarrow>
    'f set \<Rightarrow>
-  ('s,'p,'f,'e) par_com \<Rightarrow>   
-   ('s set) \<Rightarrow> 
-   ((('s,'f) tran) set) \<Rightarrow> 
-   ((('s,'f) tran) set) \<Rightarrow> 
-   ('s set) \<Rightarrow>
-   ('s set) \<Rightarrow> 
+  ('g,'l,'p,'f,'e) par_com \<Rightarrow>   
+   (('g,'l)par_state set) \<Rightarrow> 
+   (((('g,'l)par_state,'f) tran) set) \<Rightarrow> 
+   (((('g,'l)par_state,'f) tran) set) \<Rightarrow> 
+   (('g,'l)par_state set) \<Rightarrow>
+   (('g,'l)par_state set) \<Rightarrow> 
      bool"  
 ("_,_ \<Turnstile>\<^bsub>'/_\<^esub>/ _ SAT [_, _, _, _,_]" [61,60,0,0,0,0,0,0] 45) where
   "\<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> Ps SAT [p,  R, G, q,a] \<equiv> 
-  (\<forall>(c,p,R,G,q,a)\<in> \<Theta>. (\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a])) \<longrightarrow>
+  (\<forall>i<length Ps. \<forall>(c,p,R,G,q,a)\<in> \<Theta>. Pred_wf i p \<and> Rel_wf i R \<and>  Rel_wf i G \<and> 
+                                     Pred_wf i q \<and>  Pred_wf i a \<longrightarrow>
+                     (\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat i [p, R, G, q,a])) \<longrightarrow>
    \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> Ps SAT [p, R, G, q,a]"
    
 declare Un_subset_iff [simp del] sup.bounded_iff [simp del]
 
 inductive
-lrghoare :: "[('s,'p,'f,'e) body,
-             ('s,'p,'f,'e) sextuple set,
+lrghoare :: "[('g\<times>'l,'p,'f,'e) body,
+             ('g,'l,'p,'f,'e) c_sextuple set,
               'f set,
-              ('s,'p,'f,'e) com,  
-              ('s set),  
-              (('s,'f) tran) set, (('s,'f) tran) set,
-              's set,
-               's set] \<Rightarrow> bool"
+              ('g\<times>'l,'p,'f,'e) com,  
+              (('g,'l) c_state set),  
+              ((('g,'l) c_state,'f) tran) set, ((('g,'l) c_state,'f) tran) set,
+              ('g,'l) c_state set,
+               ('g,'l) c_state set] \<Rightarrow> bool"
     ("_,_ \<turnstile>\<^bsub>'/_\<^esub> _ sat [_, _, _, _,_]" [61,61,60,60,0,0,0,0] 45)
 where
  Skip: "\<lbrakk> Sta q R; (\<forall>s. (Normal s, Normal s) \<in> G) \<rbrakk> \<Longrightarrow>
          \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> Skip sat [q, R, G, q,a] "
 
 |Spec: "\<lbrakk>Sta p R;Sta q R;
-        (\<forall>s t. s\<in>p \<and> (s,t)\<in>r \<longrightarrow> (Normal s,Normal t) \<in> G);
-         p \<subseteq> {s. (\<forall>t. (s,t)\<in>r \<longrightarrow> t \<in> q) \<and> (\<exists>t. (s,t) \<in> r)} \<rbrakk> \<Longrightarrow> 
+        (\<forall>s t. s\<in>p \<and> (fst s,fst t)\<in>r \<and> (snd s) = (snd t) \<longrightarrow> (Normal s,Normal t) \<in> G);
+         p \<subseteq> {s. (\<forall>t. (fst s,t)\<in>r \<longrightarrow> (t,snd s)\<in> q) \<and> (\<exists>t. (fst s,t) \<in> r)} \<rbrakk> \<Longrightarrow> 
         \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> (Spec r e) sat [p, R, G, q,a]"
 
 | Basic: "\<lbrakk> Sta p R;Sta q R;
-           (\<forall>s t. s\<in>p \<and> (t=f s) \<longrightarrow> (Normal s,Normal t) \<in> G);
-            p \<subseteq> {s. f s \<in> q} \<rbrakk> \<Longrightarrow>
+           (\<forall>s t. s\<in>p \<and> ((fst t)=f (fst s)) \<and> (snd s =  snd t) \<longrightarrow> (Normal s,Normal t) \<in> G);
+            p \<subseteq> {s. (f (fst s),snd s) \<in> q} \<rbrakk> \<Longrightarrow>
         \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> (Basic f e) sat [p, R, G, q,a]"
 
 | If: "\<lbrakk>Sta p R;  (\<forall>s. (Normal s, Normal s) \<in> G); 
-        \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c1 sat [p \<inter> b, R, G, q,a]; 
-        \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c2 sat [p \<inter> (-b), R, G, q,a]\<rbrakk> \<Longrightarrow>
+        \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c1 sat [p \<inter> {c. (fst c) \<in> b}, R, G, q,a]; 
+        \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c2 sat [p \<inter> {c. (fst c) \<in> (-b)}, R, G, q,a]\<rbrakk> \<Longrightarrow>
         \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> (Cond b c1 c2) sat [p,  R, G, q,a]"
 
-| While: "\<lbrakk> Sta p R; Sta (p \<inter> (-b)) R; Sta a R; (\<forall>s. (Normal s,Normal s) \<in> G);
-            \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c sat [p \<inter> b, R, G, p,a]\<rbrakk> \<Longrightarrow>
-        \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> (While b c) sat [p, R, G, p \<inter> (-b),a]"
+| While: "\<lbrakk> Sta p R; Sta (p \<inter> {c. (fst c) \<in> (-b)}) R; Sta a R; (\<forall>s. (Normal s,Normal s) \<in> G);
+            \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c sat [p \<inter> {c. (fst c) \<in> b}, R, G, p,a]\<rbrakk> \<Longrightarrow>
+        \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> (While b c) sat [p, R, G, p \<inter> {c. (fst c) \<in> (-b)},a]"
 
 | Seq: "\<lbrakk>Sta a R; Sta p R; (\<forall>s. (Normal s,Normal s) \<in> G); 
          \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c1 sat [p, R, G, q,a]; \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c2 sat [q, R, G, r,a]\<rbrakk> \<Longrightarrow>
         \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> (Seq c1 c2) sat [p, R, G, r,a]"
 
-| Await: "\<lbrakk> Sta p R; Sta q R; Sta a R;
-            \<forall>V. \<Gamma>\<^sub>\<not>\<^sub>a,{}\<turnstile>\<^bsub>/F\<^esub> 
-                  (p \<inter> b \<inter> {V}) c 
-                  ({s. (Normal V, Normal s) \<in> G} \<inter> q),
-                  ({s. (Normal V, Normal s) \<in> G} \<inter> a)\<rbrakk> \<Longrightarrow>
+| Await: "\<lbrakk> Sta p R; Sta q R; Sta a R;  
+            p \<subseteq> {s. \<Gamma>\<^sub>\<not>\<^sub>a,{}\<turnstile>\<^bsub>/F\<^esub> 
+                  (b \<inter> {c. c = fst s}) c 
+                   {s'. (Normal s, Normal (s', snd s)) \<in> G \<and> (s',snd s)\<in> q},
+                   {s'. (Normal s, Normal (s', snd s)) \<in> G \<and> (s',snd s)\<in> a}} \<rbrakk> \<Longrightarrow>
         \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> (Await b c e) sat [p, R, G, q,a]"
 
-| Guard: "\<lbrakk>Sta (p \<inter> g) R; (\<forall>s. (Normal s, Normal s) \<in> G); 
-           \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c sat [p \<inter> g, R, G, q,a]\<rbrakk> \<Longrightarrow>
-        \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> (Guard f g c) sat [p \<inter> g, R, G, q,a]"
+| Guard: "\<lbrakk>Sta (p \<inter> {c. (fst c) \<in> g}) R; (\<forall>s. (Normal s, Normal s) \<in> G); 
+           \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c sat [p \<inter> {c. (fst c) \<in> g}, R, G, q,a]\<rbrakk> \<Longrightarrow>
+        \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> (Guard f g c) sat [p \<inter> {c. (fst c) \<in> g}, R, G, q,a]"
 
 | Guarantee:  "\<lbrakk> Sta p R; (\<forall>s. (Normal s, Normal s) \<in> G); f\<in>F;
-                 \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c sat [p \<inter> g, R, G, q,a] \<rbrakk> \<Longrightarrow>
+                 \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c sat [p \<inter> {c. (fst c) \<in> g}, R, G, q,a] \<rbrakk> \<Longrightarrow>
         \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> (Guard f g c) sat [p, R, G, q,a]"
 
 | CallRec: "\<lbrakk>(c,p,R,G,q,a) \<in> Specs; 
@@ -1001,7 +2233,7 @@ where
 
 | DynCom: "\<lbrakk>(Sta p R) \<and> (Sta q R) \<and> (Sta a R) \<and>
             (\<forall>s. (Normal s,Normal s) \<in> G);
-            (\<forall>s \<in> p. (\<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> (c s) sat [p, R, G, q,a]))\<rbrakk> \<Longrightarrow>
+            (\<forall>s \<in> fst ` p. (\<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> (c s) sat [p, R, G, q,a]))\<rbrakk> \<Longrightarrow>
             \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> (DynCom c) sat [p, R, G, q,a]"
 
 | Throw: "\<lbrakk>Sta a R; (\<forall>s. (Normal s, Normal s) \<in> G) \<rbrakk> \<Longrightarrow>
@@ -1089,43 +2321,40 @@ sorry *)
 *)
 
 
-definition Pre :: " ('s,'p,'f,'e)rgformula \<Rightarrow> ('s set)" where
-  "Pre x \<equiv> fst(snd x)"
 
-definition Post :: "('s,'p,'f,'e) rgformula \<Rightarrow> ('s set)" where
-  "Post x \<equiv>  fst(snd(snd(snd(snd x))))"
-
-definition Abr ::  "('s,'p,'f,'e) rgformula \<Rightarrow> ('s set)" where
-  "Abr x \<equiv> snd(snd(snd(snd(snd x))))"
-
-definition Rely :: "('s,'p,'f,'e) rgformula \<Rightarrow> (('s,'f) tran) set" where
-  "Rely x \<equiv> fst(snd(snd x))"
-
-definition Guar ::  "('s,'p,'f,'e) rgformula \<Rightarrow> (('s,'f) tran) set" where
-  "Guar x \<equiv> fst(snd(snd(snd x)))"
-
-definition Com :: "('s,'p,'f,'e) rgformula \<Rightarrow> ('s ,'p,'f,'e) com" where
+definition Com :: "('g,'l,'p,'f,'e) c_rgformula \<Rightarrow> ('g\<times>'l,'p,'f,'e) com" where
   "Com x \<equiv> fst  x"
 
+definition Par_Com :: "('g,'l,'p,'f,'e) p_rgformula \<Rightarrow> ('g\<times>'l,'p,'f,'e) com" where
+  "Par_Com x \<equiv> fst  x"
 
+definition Rel_wf_st::"nat \<Rightarrow> (('g,'l)par_state,'f) tran set \<Rightarrow> bool"
+  where "Rel_wf_st i R \<equiv> \<forall>(x,y)\<in>R. (\<forall>ns. x = Normal ns \<or> x = Abrupt ns \<longrightarrow> i=length (snd ns)) \<and>
+                                (\<forall>ns. y = Normal ns \<or> y = Abrupt ns \<longrightarrow> i=length (snd ns))"
 inductive
-  par_rghoare ::  "[('s,'p,'f,'e) body,
-              ('s,'p,'f,'e) sextuple set,
+  par_rghoare ::  "[('g\<times>'l,'p,'f,'e) body,
+              ('g,'l,'p,'f,'e) p_sextuple set,
               'f set,
-              ( ('s,'p,'f,'e) rgformula) list,  
-              's set,              
-              (('s,'f) tran) set, (('s,'f) tran) set,
-              's set,
-               's set] \<Rightarrow> bool"
+              ( ('g,'l,'p,'f,'e) p_rgformula) list,  
+              ('g,'l)par_state set,              
+              ((('g,'l)par_state,'f) tran) set, ((('g,'l)par_state,'f) tran) set,
+              ('g,'l)par_state set,
+               ('g,'l)par_state set] \<Rightarrow> bool"
     ("_,_ \<turnstile>\<^bsub>'/_\<^esub> _ SAT [_, _, _, _,_]" [61,60,60,0,0,0,0] 45)
 where
   Parallel:
-  "\<lbrakk> \<forall>i<length xs. R \<union> (\<Union>j\<in>{j. j<length xs \<and> j\<noteq>i}. (Guar(xs!j))) \<subseteq> (Rely(xs!i));
-    (\<Union>j<length xs. (Guar(xs!j))) \<subseteq> G;
-     p \<subseteq> (\<Inter>i<length xs. (Pre(xs!i)));
-    (\<Inter>i<length xs. (Post(xs!i))) \<subseteq> q;
-    (\<Union>i<length xs. (Abr(xs!i))) \<subseteq> a;                 
-    \<forall>i<length xs. \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> Com(xs!i) sat [Pre(xs!i),Rely(xs!i),Guar(xs!i),Post(xs!i),Abr(xs!i)] \<rbrakk>
+  "\<lbrakk> xs \<noteq>[]; 
+     \<forall>i<length xs. \<forall>x\<in> (Par_Post (xs!i)). length (snd x)  = length xs;
+     \<forall>i<length xs. \<forall>x\<in> (Par_Abr (xs!i)). length (snd x)  = length xs;
+     \<forall>i<length xs. \<forall>x\<in> (Par_Pre(xs!i)). length (snd x)  = length xs;
+     \<forall>i<length xs. R \<union> (\<Union>j\<in>{j. j<length xs \<and> j\<noteq>i}. (Par_Guar  (xs!j))) \<subseteq> (Par_Rely (xs!i));
+    (\<Union>j<length xs. (Par_Guar  (xs!j))) \<subseteq> G;
+     p \<subseteq> (\<Inter>i<length xs. (Par_Pre (xs!i)));
+    (\<Inter>i<length xs. (Par_Post (xs!i))) \<subseteq> q;
+    (\<Union>i<length xs. (Par_Abr (xs!i))) \<subseteq> a; \<forall>i<length xs. Rel_wf_st (length xs) (Par_Guar  (xs!i));            
+    \<forall>i<length xs. \<Gamma>,(seq_proc_spec i \<Theta>) \<turnstile>\<^bsub>/F\<^esub> Par_Com (xs!i) sat [Seq_pred i (Par_Pre (xs!i)),Seq_rel i (Par_Rely (xs!i)),
+                                           Seq_rel i (Par_Guar (xs!i)),Seq_pred i (Par_Post (xs!i)),
+                                           Seq_pred i (Par_Abr (xs!i))] \<rbrakk>
    \<Longrightarrow>  \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> xs SAT [p, R, G, q,a]" 
  
 section {* Soundness *}
@@ -1139,8 +2368,8 @@ proof -
     by (metis list.exhaust list.size(3) not_less0) 
   then have "\<Gamma>\<turnstile>\<^sub>c (l!i) \<rightarrow>\<^sub>c\<^sub>e (l!(Suc i))" using cptn_stepc_rtran a1 a2
     by fastforce 
-  thus ?thesis using a1 a2 step_ce_elim_cases
-    by (metis (no_types) Suc_eq_plus1 not_eq_not_env prod.collapse stepc_elim_cases(1))
+  thus ?thesis using a1 a2 stepc_elim_cases(1) not_eq_not_env step_ce_dest
+    by (metis Suc_eq_plus1 prod.exhaust_sel )  
 qed 
 
 lemma throw_suc_i:
@@ -1149,14 +2378,18 @@ lemma throw_suc_i:
   assumes a3:"env_tran_right \<Gamma> l rely \<and> Sta q rely \<and> s1 \<in> q"
   shows "fst (l!(Suc i)) =  Throw \<and> (\<exists>s2. snd(l!(Suc i)) = Normal s2 \<and> s2 \<in>q)"
 proof -
-  have fin:"final (l!i)" using a1 unfolding final_def by auto 
+  have fin:"final_glob (l!i)" using a1 unfolding final_glob_def by auto 
   from a2 a1 obtain l1 ls where "l=l1#ls" 
     by (metis list.exhaust list.size(3) not_less0) 
   then have "\<Gamma>\<turnstile>\<^sub>c (l!i) \<rightarrow>\<^sub>c\<^sub>e (l!(Suc i))" using cptn_stepc_rtran a1 a2
-    by fastforce then have "\<Gamma>\<turnstile>\<^sub>c (l!i) \<rightarrow> (l!(Suc i)) \<or> \<Gamma>\<turnstile>\<^sub>c (l!i) \<rightarrow>\<^sub>e (l!(Suc i))"
-    using step_ce_elim_cases by blast
+    by fastforce   
+  then have "\<Gamma>\<turnstile>\<^sub>c (fst (l!i), toSeq (snd (l!i)))  \<rightarrow> (fst (l!(Suc i)), toSeq (snd (l!(Suc i)))) \<or> 
+             \<Gamma>\<turnstile>\<^sub>c (l!i) \<rightarrow>\<^sub>e (l!(Suc i))"
+    using step_ce_dest by (metis prod.collapse)
   thus ?thesis proof                                          
-    assume "\<Gamma>\<turnstile>\<^sub>c (l!i) \<rightarrow> (l!(Suc i))" thus ?thesis using fin no_step_final' by blast
+    assume "\<Gamma>\<turnstile>\<^sub>c (fst (l!i), toSeq (snd (l!i)))  \<rightarrow> (fst (l!(Suc i)), toSeq (snd (l!(Suc i))))" 
+    thus ?thesis using fin no_step_final'
+      using ComputationConGlob.final_eq by blast
   next
     assume "\<Gamma>\<turnstile>\<^sub>c (l!i) \<rightarrow>\<^sub>e (l!(Suc i))" thus ?thesis 
       using a1 a3 a2 env_tran_normal by (metis (no_types, lifting)  env_c_c' prod.collapse) 
@@ -1164,12 +2397,11 @@ proof -
 qed 
 
 lemma i_skip_all_skip:assumes a1:"(\<Gamma>, l) \<in> cptn \<and> fst (l!i) = Skip"
-      assumes a2: "i\<le>j \<and> j < (length l)"
-      assumes a3:"n=j-i"
+      assumes a2: "i\<le>j \<and> j < (length l)"      
       (* assumes a4:"env_tran_right \<Gamma> l rely" *)
       shows "fst (l!j) = Skip"
-using a1 a2 a3
-proof (induct n arbitrary: i j)
+using a1 a2 
+proof (induct "j-i" arbitrary: i j)
   case 0
   then have "Suc i = Suc j" by simp  
   thus ?case using "0.prems" skip_suc_i by fastforce
@@ -1186,24 +2418,25 @@ next
 qed
 
 lemma i_throw_all_throw:assumes a1:"(\<Gamma>, l) \<in> cptn \<and> (fst (l!i) = Throw \<and> snd (l!i) = Normal s1)"
-      assumes a2: "i\<le>j \<and> j < (length l)"
-      assumes a3:"n=j-i"
+      assumes a2: "i\<le>j \<and> j < (length l)"      
       assumes a4:"env_tran_right \<Gamma> l rely \<and> Sta q rely \<and> s1\<in>q" 
       shows "fst (l!j) = Throw \<and> (\<exists>s2. snd(l!j) = Normal s2  \<and> s2\<in>q)"
-using a1 a2 a3 a4
-proof (induct n arbitrary: i j s1)
+using a1 a2 a4
+proof (induct "j-i" arbitrary: i j s1)
   case 0
   then have "Suc i = Suc j" by simp  
   thus ?case using "0.prems" skip_suc_i by fastforce
 next
   case (Suc n)    
   then have l_suc:"length l > Suc i" by linarith 
-  then have "i<j" using Suc.prems(3) by linarith 
-  moreover then have "j-1< length l" by (simp add: Suc.prems(2) less_imp_diff_less) 
-  moreover then have "j - Suc i = n" by (metis Suc_diff_Suc Suc_inject \<open>i < j\<close> Suc(4))
+  then have "i<j" using Suc.prems(3)
+    using Suc.hyps(2) by linarith 
+  moreover then have "j-1< length l" by (simp add: Suc.prems(2) less_imp_diff_less)   
+  moreover have "n = j - 1 - i"
+    using Suc.hyps(2) by auto
   ultimately obtain s2 where "fst (l ! (j-1)) = LanguageCon.com.Throw \<and> snd (l ! (j-1)) = Normal s2 \<and> s2\<in>q"
-    using Suc(1)[of i s1 "j-1"] Suc(2) Suc(5)
-    by (metis (no_types, lifting) Suc_diff_Suc diff_Suc_eq_diff_pred diff_zero less_imp_Suc_add not_le not_less_eq_eq zero_less_Suc) 
+    using Suc(1)[of "j-1" i s1] Suc(2) Suc(5)
+    by (metis One_nat_def Suc.prems(1) diff_diff_cancel diff_is_0_eq' less_or_eq_imp_le nat_le_linear) 
   also have "Suc (j - 1) < length l" using Suc by arith
   ultimately have "fst (l ! (j)) = LanguageCon.com.Throw \<and> (\<exists>s2. snd(l!j) = Normal s2 \<and> s2\<in>q)" 
     using Suc(2-5) throw_suc_i[of \<Gamma> l "j-1" s2 rely q] a4
@@ -1217,15 +2450,27 @@ lemma only_one_component_tran_j:
          a1: "fst (l!i) = Skip  \<or> fst (l!i) = Throw " and 
          a1': "snd (l!i) = Normal x \<and> x \<in> q" and
          a2: "i\<le>j \<and> Suc j < length l" and
-         a3: "(\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))" and 
+         a3: "\<Gamma>\<turnstile>\<^sub>c (fst (l!j), toSeq (snd (l!j)))  \<rightarrow> (fst (l!(Suc j)), toSeq (snd (l!(Suc j))))" and
          a4: "env_tran_right \<Gamma> l rely \<and> Sta q rely"    
    shows "P"
 proof -   
    have "fst (l!j) = Skip  \<or> (fst (l!i) = Throw \<and> snd(l!i) = Normal x)" 
-   using a0 a1 a1' a2 a3 a4 i_skip_all_skip by fastforce           
-   also have "(\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))" using a3 by fastforce 
-   ultimately show ?thesis
-by (meson SmallStepCon.final_def SmallStepCon.no_step_final' Suc_lessD a0 a2  a4 i_throw_all_throw a1')  
+     using a0 a1 a1' a2 a3 a4 i_skip_all_skip by fastforce  
+   moreover { 
+     assume "fst (l!j) = Skip"
+     then have ?thesis using a3
+       using stepc_elim_cases(1) by fastforce
+   }
+   moreover { 
+     assume a00:"(fst (l!i) = Throw \<and> snd(l!i) = Normal x)"
+     then have a2:"i\<le>j \<and> j<length l" using a2 by auto
+     then have "(fst (l!j) = Throw \<and> snd(l!j) = Normal x)"
+       using i_throw_all_throw[OF conjI[OF a0 a00] a2]
+       using ComputationConGlob.final_eq final_glob_def SmallStepCon.no_step_final' a1' a3 a4 by blast 
+     then have ?thesis using a3
+       using stepc_Normal_elim_cases(11) by fastforce
+   }    
+   ultimately show ?thesis by auto  
 qed     
 
 lemma only_one_component_tran_all_j:
@@ -1233,7 +2478,9 @@ lemma only_one_component_tran_all_j:
          a1: "fst (l!i) = Skip  \<or> (fst (l!i) = Throw \<and> snd(l!i) = Normal s1)" and 
          a1': "snd (l!i) = Normal x \<and> x \<in> q" and
          a2: "Suc i<length l" and
-         a3: "\<forall>j. i\<le>j \<and> Suc j < length l \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))"  and
+         a3: "\<forall>j. i\<le>j \<and> Suc j < length l \<longrightarrow> 
+               (\<Gamma>\<turnstile>\<^sub>c (fst (l!j), toSeq (snd (l!j)))  \<rightarrow> 
+                   (fst (l!(Suc j)), toSeq (snd (l!(Suc j)))))"  and
          a4: "env_tran_right \<Gamma> l rely \<and> Sta q rely"              
    shows "P" 
 using a0 a1 a2 a3 a4 a1' only_one_component_tran_j 
@@ -1264,7 +2511,7 @@ lemma only_one_component_tran_0:
          a1: "(fst (l!0) = Skip) \<or> (fst (l!0) = Throw)" and                  
          a1': "snd (l!0) = Normal x \<and> x \<in> q" and
          a2: "Suc j < length l" and
-         a3: "(\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))"  and
+         a3: "\<Gamma>\<turnstile>\<^sub>c (fst (l!j), toSeq (snd (l!j)))  \<rightarrow> (fst (l!(Suc j)), toSeq (snd (l!(Suc j))))"  and
          a4: "env_tran_right \<Gamma> l rely \<and> Sta q rely"         
    shows "P"      
   proof-
@@ -1276,36 +2523,21 @@ qed
 lemma not_step_comp_step_env:
  assumes a0:  "(\<Gamma>, l) \<in> cptn" and
          a1: "(Suc j<length l)" and 
-         a2: "(\<forall>k < j. \<not>((\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))))"
+         a2: "(\<forall>k < j. \<not>(\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                         (fst (l!(Suc k)), toSeq (snd (l!(Suc k))))))"
   shows "(\<forall>k < j. ((\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k)))))"
 proof -
   {fix k
    assume asm: "k<j"
    also then have "Suc k<length l" using a1 a2 by auto
-   ultimately have "(\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>c\<^sub>e (l!(Suc k)))" using a0 cptn_stepc_rtran
-  proof -
-    obtain nn :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
-      f1: "\<forall>x0 x1. (\<exists>v2>x1. x0 = Suc v2) = (x1 < nn x0 x1 \<and> x0 = Suc (nn x0 x1))"
-      by moura
-    obtain pp :: "nat \<Rightarrow> (('b, 'a, 'c,'d) LanguageCon.com \<times> ('b, 'c) xstate) list \<Rightarrow> 
-                 ('b, 'a, 'c,'d) LanguageCon.com \<times> ('b, 'c) xstate" and 
-           pps :: "nat \<Rightarrow> (('b, 'a, 'c,'d) LanguageCon.com \<times> ('b, 'c) xstate) list \<Rightarrow> 
-                  (('b, 'a, 'c,'d) LanguageCon.com \<times> ('b, 'c) xstate) list" where
-      "\<forall>x0 x1. (\<exists>v2 v3. x1 = v2 # v3 \<and> length v3 = x0) = (x1 = pp x0 x1 # pps x0 x1 \<and> length (pps x0 x1) = x0)"
-      by moura
-    then have f2: "l = pp (nn (length l) k) l # pps (nn (length l) k) l \<and> length (pps (nn (length l) k) l) = nn (length l) k"
-      using f1 by (meson Suc_lessE \<open>Suc k < length l\<close> length_Suc_conv)
-    then have f3: "Suc k < length (pp (nn (length l) k) l # pps (nn (length l) k) l)"
-      by (metis \<open>Suc k < length l\<close>)
-    have "(\<Gamma>, pp (nn (length l) k) l # pps (nn (length l) k) l) \<in> cptn"
-      using f2 a0 by presburger
-    then have "\<Gamma>\<turnstile>\<^sub>c (pp (nn (length l) k) l # pps (nn (length l) k) l) ! k \<rightarrow>\<^sub>c\<^sub>e (pp (nn (length l) k) l # pps (nn (length l) k) l) ! Suc k"
-      using f3 by (meson cptn_stepc_rtran)
-    then show ?thesis
-      using f2 by auto
-  qed 
-   also have "\<not>((\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))))" using a2 asm by auto
-   ultimately have "((\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))" using step_ce_elim_cases by blast
+   ultimately have step:"(\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>c\<^sub>e (l!(Suc k)))" 
+     using a0 cptn_stepc_rtran 
+     apply auto apply (erule cptn.cases, auto)
+     using  a0  by fastforce
+   also have "\<not>(\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                         (fst (l!(Suc k)), toSeq (snd (l!(Suc k)))))" using a2 asm by auto   ultimately have "((\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"      
+     using step_ce_dest
+     by force
   } thus ?thesis by auto
 qed
 
@@ -1401,9 +2633,11 @@ lemma zero_final_always_env_0:
       shows "\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow>\<^sub>e (l!(Suc i))"
 proof -
    have "\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow>\<^sub>c\<^sub>e (l!(Suc i))" using a1 a2 a3 cptn_tran_ce_i by auto   
-   also have "\<not> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))" using a1 a2 a3 a4 a2'
+   also have "\<not> (\<Gamma>\<turnstile>\<^sub>c (fst (l!i), toSeq (snd (l!i)))  \<rightarrow> 
+                   (fst (l!(Suc i)), toSeq (snd (l!(Suc i)))))" using a1 a2 a3 a4 a2'
      using only_one_component_tran_0 by metis           
-   ultimately show ?thesis by (simp add: step_ce.simps) 
+   ultimately show ?thesis
+     using step_ce_dest by force 
 qed
 
 lemma final_always_env_i: 
@@ -1415,14 +2649,18 @@ lemma final_always_env_i:
       shows "\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j))"
 proof -
    have ce_tran:"\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>c\<^sub>e (l!(Suc j))" using a1 a2 a3 a4 cptn_tran_ce_i by auto   
-   then have "\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)) \<or> \<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))" 
-     using step_ce_elim_cases by blast
+   then have "\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)) \<or> 
+              \<Gamma>\<turnstile>\<^sub>c (fst (l!j), toSeq (snd (l!j)))  \<rightarrow> 
+                   (fst (l!(Suc j)), toSeq (snd (l!(Suc j))))"      
+     using a1 a2 a2' a3 a4 zero_final_always_env_0 by blast
    thus ?thesis
    proof
      assume "\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j))" then show ?thesis by auto
    next
-     assume a01:"\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))"
-      then  have "\<not> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))"   
+     assume a01:"\<Gamma>\<turnstile>\<^sub>c (fst (l!j), toSeq (snd (l!j)))  \<rightarrow> 
+                   (fst (l!(Suc j)), toSeq (snd (l!(Suc j))))"
+      then  have "\<not> (\<Gamma>\<turnstile>\<^sub>c (fst (l!j), toSeq (snd (l!j)))  \<rightarrow> 
+                   (fst (l!(Suc j)), toSeq (snd (l!(Suc j)))))"   
         using a1 a2 a3 a4 a2' only_one_component_tran_j [OF a1]  
         by blast
       then show ?thesis using a01 ce_tran by (simp add: step_ce.simps) 
@@ -1549,22 +2787,24 @@ proof -
                (snd(l!i), snd(l!(Suc i))) \<in> R)" 
       using a11 c_prod unfolding assum_def by simp
     have concl:"(\<forall>i. Suc i<length l \<longrightarrow> 
-           \<Gamma>1\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)) \<longrightarrow>                             
+                    \<Gamma>1\<turnstile>\<^sub>c (fst (l!i), toSeq (snd (l!i)))  \<rightarrow> 
+                      (fst (l!(Suc i)), toSeq (snd (l!(Suc i)))) \<longrightarrow>                             
              (snd(l!i), snd(l!(Suc i))) \<in> G)"
     proof -
     { fix i
       assume asuc:"Suc i<length l"        
-      then have "\<not> (\<Gamma>1\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))"
-        by (metis Suc_lessD cp prod.collapse prod.sel(1) stepc_elim_cases(1) zero_skip_all_skip)
+      then have "\<not> (\<Gamma>1\<turnstile>\<^sub>c (fst (l!i), toSeq (snd (l!i)))  \<rightarrow> 
+                      (fst (l!(Suc i)), toSeq (snd (l!(Suc i)))))"
+        by (metis Suc_lessD cp  prod.sel(1) stepc_elim_cases(1) zero_skip_all_skip)
     } thus ?thesis by auto qed
-    have concr:"(final (last l)  \<longrightarrow>                    
+    have concr:"(final_glob (last l)  \<longrightarrow>                    
                ((fst (last l) = Skip \<and> 
                 snd (last l) \<in> Normal ` q)) \<or>
                 (fst (last l) = Throw \<and> 
                 snd (last l) \<in> Normal ` (a)))"
     proof-
     { 
-      assume valid:"final (last l)"
+      assume valid:"final_glob (last l)"
       have len_l:"length l > 0" using cp using cptn.simps by blast 
       then obtain a l1 where l:"l=a#l1" by (metis SmallStepCon.nth_tl length_greater_0_conv)
       have last_l:"last l = l!(length l-1)"
@@ -1577,9 +2817,10 @@ proof -
         have env_right:"env_tran_right \<Gamma> l R " using  a0 env_tran_right_def assum cp by metis
         also obtain s1 where "snd(l!0) = Normal s1 \<and> s1\<in>q" 
           using assum by auto
-        ultimately have all_tran_env: "\<forall>i. Suc i < length l \<longrightarrow> \<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow>\<^sub>e (l!(Suc i))"
+        ultimately have all_tran_env: 
+          "\<forall>i. Suc i < length l \<longrightarrow> \<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow>\<^sub>e (l!(Suc i))"
           using final_always_env_i cp zero_final_always_env_0 a0
-          by fastforce
+          using all_skip len_l by blast
         then have "\<forall>i. i < length l \<longrightarrow> snd (l!i) \<in> Normal ` q"
           using stable_only_env_q  a0  env  by fastforce
         thus ?thesis using last_l using len_l by fastforce    
@@ -1633,8 +2874,9 @@ proof -
     then have env_tran:"env_tran_right \<Gamma> l R" using cp env_tran_right_def by auto
     obtain a1 where a_normal:"snd(l!0) = Normal a1 \<and> a1 \<in> a"
       using assum by auto
-    have concl:"(\<forall>i ns ns'. Suc i<length l \<longrightarrow> 
-           \<Gamma>1\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)) \<longrightarrow>                                           
+    have concl:"(\<forall>i. Suc i<length l \<longrightarrow> 
+           \<Gamma>1\<turnstile>\<^sub>c (fst (l!i), toSeq (snd (l!i)))  \<rightarrow> 
+                      (fst (l!(Suc i)), toSeq (snd (l!(Suc i)))) \<longrightarrow>                                           
              (snd(l!i), snd(l!(Suc i))) \<in>  (G))"
     proof -
     { fix i
@@ -1645,17 +2887,18 @@ proof -
       ultimately have "fst (l ! i) = Throw \<and> (\<exists>s2. snd (l ! i) = Normal s2)"      
         using cp a1 assum a_normal env_tran asuci zero_throw_all_throw
         by fastforce
-      then have "\<not> (\<Gamma>1\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))"
-        by (meson SmallStepCon.final_def SmallStepCon.no_step_final')           
+      then have "\<not> (\<Gamma>1\<turnstile>\<^sub>c (fst (l!i), toSeq (snd (l!i)))  \<rightarrow> 
+                      (fst (l!(Suc i)), toSeq (snd (l!(Suc i)))))"
+        using stepc_Normal_elim_cases(11) by fastforce           
     } thus ?thesis by auto qed
-    have concr:"(final (last l)  \<longrightarrow>                    
+    have concr:"(final_glob (last l)  \<longrightarrow>                    
                ((fst (last l) = Skip \<and> 
                 snd (last l) \<in> Normal ` q)) \<or>
                 (fst (last l) = Throw \<and> 
                 snd (last l) \<in> Normal ` (a)))"
     proof-
     { 
-      assume valid:"final (last l)"
+      assume valid:"final_glob (last l)"
       have len_l:"length l > 0" using cp using cptn.simps by blast 
       then obtain a1 l1 where l:"l=a1#l1" by (metis SmallStepCon.nth_tl length_greater_0_conv)
       have last_l:"last l = l!(length l-1)"
@@ -1704,8 +2947,11 @@ qed
 lemma no_comp_tran_before_i_0_g:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!0) = c " and         
-         a2: "Suc i<length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))" and
-         a3: "j < i \<and> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))" and
+         a2: "Suc i<length l \<and> 
+               (\<Gamma>\<turnstile>\<^sub>c (fst (l!i), toSeq (snd (l!i)))  \<rightarrow> 
+               (fst (l!(Suc i)), toSeq (snd (l!(Suc i)))))" and
+         a3: "j < i \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l!j), toSeq (snd (l!j)))  \<rightarrow> 
+                            (fst (l!(Suc j)), toSeq (snd (l!(Suc j)))))" and
          a4: "\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k)))" and
          a5: "\<forall>s1 s2 c1. \<Gamma>\<turnstile>\<^sub>c(c, s1)  \<rightarrow> ((c1,s2)) \<longrightarrow> 
                         (c1=Skip) \<or> (c1=Throw \<and> (\<exists>s21. s2 = Normal s21))" and        
@@ -1719,12 +2965,7 @@ lemma no_comp_tran_before_i_0_g:
    then obtain s s1 c1 where l_0: "l!j = (c, s) \<and> l!(Suc j) = (c1,s1)"  
      by (metis (no_types) prod.collapse)    
    moreover have "snd (l!j) \<in> Normal ` p" using a4 stability[of p rely l 0 j j] a6 a3 a2
-    proof -
-      have "\<forall>B r ps n na nb f. \<not> Sta B r \<or> snd (ps ! n) \<notin> Normal ` B \<or> \<not> n \<le> na \<or> \<not> na < length ps \<or> na - n \<noteq> nb \<or> (\<exists>nb\<ge>n. nb < na \<and> \<not> f\<turnstile>\<^sub>c ps ! nb \<rightarrow>\<^sub>e ps ! Suc nb) \<or> \<not> env_tran_right f ps r \<or> snd (ps ! na) \<in> Normal ` B \<and> (fst (ps ! n)::('b, 'a, 'c,'d) LanguageCon.com) = fst (ps ! na)"
-        using stability by blast
-      then show ?thesis
-        using Suc_lessD \<open>Suc j < length l\<close> a4 a6 by blast
-    qed      
+     by auto 
    then have suc_0_skip: "(fst (l!Suc j) = Skip \<or> fst (l!Suc j) = Throw) \<and> 
                            (\<exists>s2. snd(l!Suc j) = Normal s2 ) " 
       using a5 a6 a3 SmallStepCon.step_Stuck_prop using fst_conv imageE l_0 snd_conv by auto 
@@ -1740,8 +2981,11 @@ qed
 lemma no_comp_tran_before_i:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!k) = c" and        
-         a2: "Suc i<length l \<and> k\<le>i \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))" and
-         a3: "k\<le>j \<and> j < i \<and> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))" and
+         a2: "Suc i<length l \<and> k\<le>i \<and> 
+              (\<Gamma>\<turnstile>\<^sub>c (fst (l!i), toSeq (snd (l!i)))  \<rightarrow> 
+                   (fst (l!(Suc i)), toSeq (snd (l!(Suc i)))))" and
+         a3: "k\<le>j \<and> j < i \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l!j), toSeq (snd (l!j)))  \<rightarrow> 
+                            (fst (l!(Suc j)), toSeq (snd (l!(Suc j)))))" and
          a4: "\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k)))" and
           a5: "\<forall>s1 s2 c1. \<Gamma>\<turnstile>\<^sub>c(c, s1)  \<rightarrow> ((c1,s2)) \<longrightarrow> 
                         (c1=Skip) \<or> (c1=Throw \<and> (\<exists>s21. s2 = Normal s21))" and        
@@ -1764,9 +3008,11 @@ next
     using tl_in_cptn l1notempty by blast
   moreover have "fst (l1 ! n) = c"
     using Suc l l1notempty by force  
-  moreover have "Suc i' < length l1 \<and> n \<le> i' \<and> \<Gamma>\<turnstile>\<^sub>c l1 ! i' \<rightarrow> (l1 ! Suc i')"
+  moreover have "Suc i' < length l1 \<and> n \<le> i' \<and> \<Gamma>\<turnstile>\<^sub>c (fst (l1!i'), toSeq (snd (l1!i')))  \<rightarrow> 
+               (fst (l1!(Suc i')), toSeq (snd (l1!(Suc i'))))"
     using Suc l l1notempty i' by auto
-  moreover have "n \<le> j' \<and> j' < i' \<and> \<Gamma>\<turnstile>\<^sub>c l1 ! j' \<rightarrow> (l1 ! Suc j')"
+  moreover have "n \<le> j' \<and> j' < i' \<and> \<Gamma>\<turnstile>\<^sub>c (fst (l1!j'), toSeq (snd (l1!j')))  \<rightarrow> 
+               (fst (l1!(Suc j')), toSeq (snd (l1!(Suc j'))))"
     using Suc l l1notempty i' j' by auto
   moreover have "\<forall>k<j'. \<Gamma>\<turnstile>\<^sub>c l1 ! k \<rightarrow>\<^sub>e (l1 ! Suc k)"
     using Suc l l1notempty j' by auto     
@@ -1793,37 +3039,54 @@ next
 qed
 
 lemma exist_first_comp_tran':
-assumes a1: "Suc i<length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))"      
-shows "\<exists>j. (Suc j<length l \<and>  (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))) \<and> (\<forall>k < j. \<not>\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))"
+assumes a1: "Suc i<length l \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l!i), toSeq (snd (l!i)))  \<rightarrow> 
+                                     (fst (l!(Suc i)), toSeq (snd (l!(Suc i)))))"      
+shows "\<exists>j. (Suc j<length l \<and>  (\<Gamma>\<turnstile>\<^sub>c (fst (l!j), toSeq (snd (l!j)))  \<rightarrow> 
+                                   (fst (l!(Suc j)), toSeq (snd (l!(Suc j)))))) \<and> 
+           (\<forall>k < j. \<not>(\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                          (fst (l!(Suc k)), toSeq (snd (l!(Suc k))))))"
 proof -
-  let ?P =  "(\<lambda>n. Suc n<length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!n)  \<rightarrow> (l!(Suc n))))"
+  let ?P =  "(\<lambda>n. Suc n<length l \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l!n), toSeq (snd (l!n)))  \<rightarrow> 
+                                     (fst (l!(Suc n)), toSeq (snd (l!(Suc n))))))"
   show ?thesis using exists_first_occ[of ?P i] a1 by auto  
 qed
 
 lemma exist_first_comp_tran:
 assumes a0:"(\<Gamma>, l) \<in> cptn" and
-        a1: "Suc i<length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))"      
-shows "\<exists>j. j\<le>i \<and>  (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))) \<and> (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
+        a1: "Suc i<length l \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l!i), toSeq (snd (l!i)))  \<rightarrow> 
+                                   (fst (l!(Suc i)), toSeq (snd (l!(Suc i)))))"      
+shows "\<exists>j. j\<le>i \<and>  (\<Gamma>\<turnstile>\<^sub>c (fst (l!j), toSeq (snd (l!j)))  \<rightarrow> 
+                    (fst (l!(Suc j)), toSeq (snd (l!(Suc j))))) \<and> 
+           (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
 proof -
-  obtain j where  pj:"(Suc j<length l \<and>  (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))) \<and> 
-                     (\<forall>k < j. \<not>(Suc k<length l \<and>  (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))))"
-    using a1 exist_first_comp_tran' by blast
+  obtain j where  pj:"(Suc j<length l \<and>  
+                       (\<Gamma>\<turnstile>\<^sub>c (fst (l!j), toSeq (snd (l!j)))  \<rightarrow> 
+                           (fst (l!(Suc j)), toSeq (snd (l!(Suc j)))))) \<and> 
+                      (\<forall>k < j. \<not>(Suc k<length l \<and>  (\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                                  (fst (l!(Suc k)), toSeq (snd (l!(Suc k)))))))"
+    using a1 exist_first_comp_tran' by fast
   then have "j\<le>i" using a1 pj by (cases "j\<le>i", auto)
-  moreover have "\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))" using pj by auto
+  moreover have "\<Gamma>\<turnstile>\<^sub>c (fst (l!j), toSeq (snd (l!j)))  \<rightarrow> 
+                     (fst (l!(Suc j)), toSeq (snd (l!(Suc j))))" using pj by auto
   moreover have "(\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))" 
   proof -
     {fix k
     assume kj:"k<j"
-    then have "Suc k \<ge> length l \<or>  \<not> ( (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))) " using pj by auto
+    then have "Suc k \<ge> length l \<or>  
+                 \<not> (Suc k<length l \<and>  (\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                 (fst (l!(Suc k)), toSeq (snd (l!(Suc k)))))) " 
+      using pj by auto
     then have "(\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k)))"
     proof
       {assume "length l \<le> Suc k" 
        thus ?thesis using kj pj by auto
       }
-      {assume "\<not> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))"
+      {assume "\<not> (Suc k<length l \<and>  (\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                 (fst (l!(Suc k)), toSeq (snd (l!(Suc k))))))"
        also have "k + 1 < length l" using kj pj by auto
        ultimately show ?thesis
-         using a0 cptn_tran_ce_i step_ce_elim_cases by blast
+         using a0 cptn_tran_ce_i step_ce_dest
+         by (metis Suc_eq_plus1 prod.exhaust_sel)
       }
     qed
     } thus ?thesis by auto
@@ -1844,26 +3107,28 @@ next
   case (Suc n)
   then have l:"Suc i < length l" by arith
   have n:"n = (length l) - (Suc i + 1)" using Suc by arith
-  then have "\<Gamma>\<turnstile>\<^sub>c l ! i \<rightarrow>\<^sub>c\<^sub>e l ! Suc i" using cptn_tran_ce_i Suc
-    by (metis (no_types) Suc.hyps(2) a0 cptn_tran_ce_i zero_less_Suc zero_less_diff)
-  then have "\<Gamma>\<turnstile>\<^sub>c l ! i \<rightarrow> l ! Suc i \<or> \<Gamma>\<turnstile>\<^sub>c l ! i \<rightarrow>\<^sub>e l ! Suc i" 
-    using step_ce_elim_cases by blast  
+  then have "\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), snd(l!i)) \<rightarrow>\<^sub>c\<^sub>e (fst (l ! Suc i), snd(l ! Suc i))" 
+     using cptn_tran_ce_i Suc
+     by (metis Suc_eq_plus1 l prod.collapse)
+  note x=step_ce_dest[OF this]   
   then have or:"fst(l!Suc i) = Skip" 
   proof
-    {assume "\<Gamma>\<turnstile>\<^sub>c l ! i \<rightarrow>\<^sub>e l ! Suc i" 
-     thus ?thesis using Suc(4) by (metis env_c_c' prod.collapse)
+    {assume "\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), snd (l ! i)) \<rightarrow>\<^sub>e (fst (l ! Suc i), snd (l ! Suc i))" 
+     thus ?thesis using Suc(4) by (metis env_c_c')
     }
   next
-   {assume step:"\<Gamma>\<turnstile>\<^sub>c l ! i \<rightarrow> l ! Suc i" 
+    {assume step:"\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                      (fst (l ! Suc i), toSeq (snd (l ! Suc i)))" 
      {assume "fst(l!i) = Skip" 
       then have ?thesis using step
-        using SmallStepCon.final_def SmallStepCon.no_step_final' by blast
+        using final_glob_def no_step_final'
+        using stepc_elim_cases(1) by fastforce
      }note left = this
      {assume "fst(l!i) = Throw"
       then have ?thesis using step stepc_elim_cases
       proof -
         have "\<exists>x. l ! Suc i = (LanguageCon.com.Skip, x)"
-          by (metis (no_types) \<open>fst (l ! i) = LanguageCon.com.Throw\<close> local.step stepc_elim_cases(11) surjective_pairing)
+          using Suc.prems(2) \<open>fst (l ! i) = LanguageCon.com.Throw\<close> by auto
         then show ?thesis
           by fastforce
       qed      
@@ -1885,28 +3150,32 @@ next
   case (Suc n)
   then have l:"Suc i < length l" by arith
   have n:"n = (length l) - (Suc i + 1)" using Suc by arith
-  then have "\<Gamma>\<turnstile>\<^sub>c l ! i \<rightarrow>\<^sub>c\<^sub>e l ! Suc i" using cptn_tran_ce_i Suc
-    by (metis (no_types) Suc.hyps(2) a0 cptn_tran_ce_i zero_less_Suc zero_less_diff)
-  then have "\<Gamma>\<turnstile>\<^sub>c l ! i \<rightarrow> l ! Suc i \<or> \<Gamma>\<turnstile>\<^sub>c l ! i \<rightarrow>\<^sub>e l ! Suc i" 
-    using step_ce_elim_cases by blast  
+  then have "\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), snd (l ! i)) \<rightarrow>\<^sub>c\<^sub>e (fst (l ! Suc i), snd (l ! Suc i))" 
+    using cptn_tran_ce_i Suc
+    by (metis Suc_eq_plus1 l prod.collapse)
+  then have "\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> (fst (l ! Suc i), toSeq (snd (l ! Suc i))) \<or> 
+             \<Gamma>\<turnstile>\<^sub>c (l ! i) \<rightarrow>\<^sub>e (l ! Suc i)" 
+    using step_ce_dest by fastforce  
   then have or:"fst(l!Suc i) = Skip \<or> fst(l!Suc i) = Throw" 
   proof
-    {assume "\<Gamma>\<turnstile>\<^sub>c l ! i \<rightarrow>\<^sub>e l ! Suc i" 
+    {assume "\<Gamma>\<turnstile>\<^sub>c (l ! i) \<rightarrow>\<^sub>e (l ! Suc i)" 
      thus ?thesis using Suc(4) by (metis env_c_c' prod.collapse)
     }
   next
-   {assume step:"\<Gamma>\<turnstile>\<^sub>c l ! i \<rightarrow> l ! Suc i" 
+    {assume step:"\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                      (fst (l ! Suc i), toSeq (snd (l ! Suc i)))" 
      {assume "fst(l!i) = Skip" 
-      then have ?thesis using step
-        using SmallStepCon.final_def SmallStepCon.no_step_final' by blast
+       then have ?thesis 
+         using step stepc_elim_cases(1) by fastforce 
      }note left = this
      {assume "fst(l!i) = Throw"
       then have ?thesis using step stepc_elim_cases
       proof -
-        have "\<exists>x. l ! Suc i = (LanguageCon.com.Skip, x)"
-          by (metis (no_types) \<open>fst (l ! i) = LanguageCon.com.Throw\<close> local.step stepc_elim_cases(11) surjective_pairing)
+        have "\<Gamma>\<turnstile>\<^sub>c (LanguageCon.com.Throw, toSeq (snd (l ! i))) \<rightarrow> 
+              (fst (l ! Suc i), toSeq (snd (l ! Suc i)))"
+          using \<open>fst (l ! i) = LanguageCon.com.Throw\<close> local.step by presburger
         then show ?thesis
-          by fastforce
+          using stepc_elim_cases(11) by fastforce
       qed      
      } then show ?thesis using Suc(4) left by auto
     }
@@ -1917,8 +3186,12 @@ qed
 lemma only_one_c_comp_tran:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!0) = c" and         
-         a2: "Suc i<length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))" and
-         a3: "i < j \<and> Suc j < length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))) \<and> fst (l!j) = c" and
+         a2: "Suc i<length l \<and> 
+             (\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                  (fst (l ! Suc i), toSeq (snd (l ! Suc i))))" and
+         a3: "i < j \<and> Suc j < length l \<and> 
+             \<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                 (fst (l ! Suc j), toSeq (snd (l ! Suc j))) \<and> fst (l!j) = c" and
          a4: "\<forall>s1 s2 c1. \<Gamma>\<turnstile>\<^sub>c(c, s1)  \<rightarrow> ((c1,s2)) \<longrightarrow> 
                         ((c1=Skip) \<or> (c1=Throw)) " and
          a5: "(\<forall>k < i. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
@@ -1927,7 +3200,7 @@ proof -
   have fst:"fst (l!i) = c" using a0 a1 a5
     by (simp add: a2 cptn_env_same_prog)
   then have suci:"fst (l!Suc i) = Skip \<or> fst (l!Suc i) = Throw" 
-    using a4 by (metis a2 surjective_pairing) 
+    using a4 a2 by metis 
   then have "fst (l!j) = Skip \<or> fst (l!j) = Throw" 
   proof -
     have "Suc i \<le> j"
@@ -1936,27 +3209,31 @@ proof -
       using Suc_lessD  terminal_com_all_term[OF a0 suci] a2 a3 by blast
   qed 
   thus ?thesis
-  proof 
-    {assume "fst (l ! j) = Skip"
-     then show ?thesis using a3 SmallStepCon.final_def SmallStepCon.no_step_final' by blast
-    }
+  proof {
+    assume "fst (l ! j) = Skip"
+    then show ?thesis using a3 
+      using stepc_elim_cases(1) by fastforce
+  }
   next
     {assume asm:"fst (l ! j) = Throw"
      then show ?thesis       
        proof (cases "snd (l!i)")
          case Normal 
          thus ?thesis using a3 a2 fst asm
-           by (metis SmallStepCon.final_def SmallStepCon.no_step_final') 
+           using stepc_Normal_elim_cases(11) by fastforce 
        next
-         case Abrupt thus ?thesis using a3 a2 fst asm skip_com_all_skip
-             suci by (metis Suc_leI Suc_lessD a0 mod_env_not_component prod.collapse)
-           
+         case Abrupt 
+         thus ?thesis 
+           using a3 a2 fst asm skip_com_all_skip suci 
+           by (metis Suc_leI Suc_lessD a0 mod_env_not_component )           
        next 
-         case Fault thus ?thesis using a3 a2 fst asm skip_com_all_skip 
-           suci by (metis Suc_leI Suc_lessD a0 mod_env_not_component prod.collapse)
+         case Fault thus ?thesis 
+           using a3 a2 fst asm skip_com_all_skip suci 
+           by (metis Suc_leI Suc_lessD a0 mod_env_not_component)
        next 
-         case Stuck thus ?thesis using a3 a2 fst asm skip_com_all_skip 
-             suci by (metis Suc_leI Suc_lessD a0 mod_env_not_component prod.collapse)
+         case Stuck thus ?thesis 
+           using a3 a2 fst asm skip_com_all_skip suci 
+           by (metis Suc_leI Suc_lessD a0 mod_env_not_component)
        qed
     } 
   qed
@@ -1965,8 +3242,12 @@ qed
 lemma only_one_component_tran1:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!0) = c" and         
-         a2: "Suc i<length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))" and
-         a3: "j \<noteq> i \<and> Suc j < length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))) \<and> fst (l!j) = c" and
+         a2:"Suc i<length l \<and> 
+             (\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                  (fst (l ! Suc i), toSeq (snd (l ! Suc i))))" and
+         a3: "j \<noteq> i \<and> Suc j < length l \<and> 
+                  \<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                 (fst (l ! Suc j), toSeq (snd (l ! Suc j))) \<and> fst (l!j) = c" and
          a4: "\<forall>s1 s2 c1. \<Gamma>\<turnstile>\<^sub>c(c, s1)  \<rightarrow> ((c1,s2)) \<longrightarrow> 
                         ((c1=Skip) \<or> (c1=Throw)) " and
          a5: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!0) \<in> Normal ` p \<and> 
@@ -1980,30 +3261,25 @@ next
   proof (cases "j<i")
     case True 
     thus ?thesis 
-    proof -
-      obtain bb :: "'b set \<Rightarrow> ('b \<Rightarrow> ('b, 'c) xstate) \<Rightarrow> ('b, 'c) xstate \<Rightarrow> 'b" where
-        "\<forall>x0 x1 x2. (\<exists>v3. x2 = x1 v3 \<and> v3 \<in> x0) = (x2 = x1 (bb x0 x1 x2) \<and> bb x0 x1 x2 \<in> x0)"
-        by moura
-      then have f1: "\<forall>x f B. x \<notin> f ` B \<or> x = f (bb B f x) \<and> bb B f x \<in> B"
-        by (meson imageE)
-      then have "\<Gamma>\<turnstile>\<^sub>c (c, snd (l ! j)) \<rightarrow> (fst (l ! Suc j), Normal (bb q Normal (snd (l ! Suc j))))"
-        by (metis (no_types) a3 a5 surjective_pairing)
-      then show ?thesis
-        using f1 by (meson Suc_leI a0 a2 a4 a5 True only_one_component_tran_j)
-    qed  
+      using a0 a2 a3 a4 a5  True only_one_component_tran_j Suc_leI 
+      by blast
   next
     case False 
     obtain j1 
     where all_ev:"j1\<le>i \<and>  
-                 (\<Gamma>\<turnstile>\<^sub>c(l!j1)  \<rightarrow> (l!(Suc j1))) \<and> 
+                 \<Gamma>\<turnstile>\<^sub>c (fst (l ! j1), toSeq (snd (l ! j1))) \<rightarrow> 
+                 (fst (l ! Suc j1), toSeq (snd (l ! Suc j1))) \<and> 
                  (\<forall>k < j1. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
       using a0 a2 a3 exist_first_comp_tran by blast
     then have fst:"fst (l!j1) = c" 
       using a0 a1 a2 cptn_env_same_prog le_imp_less_Suc less_trans_Suc by blast
-    have suc:"Suc j1 < length l \<and> \<Gamma>\<turnstile>\<^sub>c l ! j1 \<rightarrow> l ! Suc j1" using all_ev a2
+    have suc:"Suc j1 < length l \<and> \<Gamma>\<turnstile>\<^sub>c (fst (l ! j1), toSeq (snd (l ! j1))) \<rightarrow> 
+                 (fst (l ! Suc j1), toSeq (snd (l ! Suc j1)))" using all_ev a2
        using Suc_lessD le_eq_less_or_eq less_trans_Suc by linarith
     have evs:"(\<forall>k < j1. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))" using all_ev by auto
-    have j:"j1 < j \<and> Suc j < length l \<and> \<Gamma>\<turnstile>\<^sub>c l ! j \<rightarrow> l ! Suc j \<and> fst (l ! j) = c"
+    have j:"j1 < j \<and> Suc j < length l \<and> 
+              \<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+              (fst (l ! Suc j), toSeq (snd (l ! Suc j))) \<and> fst (l ! j) = c"
       using a3 all_ev False by auto
     then show ?thesis 
       using only_one_c_comp_tran[OF a0 a1 suc j a4 evs] by auto   
@@ -2013,8 +3289,11 @@ qed
 lemma only_one_component_tran_i:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!k) = c" and         
-         a2: "Suc i<length l \<and> k\<le>i \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))" and
-         a3: "k\<le>j \<and> j \<noteq> i \<and> Suc j < length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))) \<and> fst (l!j) = c" and
+         a2: "Suc i<length l \<and> k\<le>i \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                  (fst (l ! Suc i), toSeq (snd (l ! Suc i))))" and
+         a3: "k\<le>j \<and> j \<noteq> i \<and> Suc j < length l \<and> 
+                 \<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                 (fst (l ! Suc j), toSeq (snd (l ! Suc j))) \<and> fst (l!j) = c" and
          a4: "\<forall>s1 s2 c1. \<Gamma>\<turnstile>\<^sub>c(c, s1)  \<rightarrow> ((c1,s2)) \<longrightarrow> 
                         ((c1=Skip) \<or> (c1=Throw)) " and
          a5: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!k) \<in> Normal ` p \<and> 
@@ -2036,9 +3315,11 @@ next
     using tl_in_cptn l1notempty by meson
   moreover have a1:"fst (l1 ! n) = c"
     using Suc l l1notempty by force  
-  moreover have a2:"Suc i' < length l1 \<and> n \<le> i' \<and> \<Gamma>\<turnstile>\<^sub>c l1 ! i' \<rightarrow> (l1 ! Suc i')"
+  moreover have a2:"Suc i' < length l1 \<and> n \<le> i' \<and> \<Gamma>\<turnstile>\<^sub>c (fst (l1!i'), toSeq (snd (l1!i')))  \<rightarrow> 
+               (fst (l1!(Suc i')), toSeq (snd (l1!(Suc i'))))"
     using Suc l l1notempty i' by auto
-  moreover have a3:"n \<le> j' \<and> j' \<noteq> i' \<and> Suc j' < length l1 \<and> \<Gamma>\<turnstile>\<^sub>c l1 ! j' \<rightarrow> (l1 ! Suc j') \<and> fst (l1!j') = c"
+  moreover have a3:"n \<le> j' \<and> j' \<noteq> i' \<and> Suc j' < length l1 \<and> \<Gamma>\<turnstile>\<^sub>c (fst (l1!j'), toSeq (snd (l1!j')))  \<rightarrow> 
+               (fst (l1!(Suc j')), toSeq (snd (l1!(Suc j')))) \<and> fst (l1!j') = c"
     using Suc l l1notempty i' j' by auto
   moreover have a4:"env_tran_right \<Gamma> l1 rely \<and>
                   Sta p rely \<and> snd (l1!n) \<in> Normal ` p \<and> 
@@ -2050,7 +3331,9 @@ qed
 lemma only_one_component_tran:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!k) = c" and         
-         a2: "k\<le>i \<and>  i \<noteq> j \<and> Suc i<length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i))) \<and>   fst (l!i) = c" and
+         a2: "k\<le>i \<and>  i \<noteq> j \<and> Suc i<length l \<and> 
+                  (\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                  (fst (l ! Suc i), toSeq (snd (l ! Suc i)))) \<and>   fst (l!i) = c" and
          a3: "k\<le>j \<and> Suc j < length l" and
          a4: "\<forall>s1 s2 c1. \<Gamma>\<turnstile>\<^sub>c(c,s1)  \<rightarrow> ((c1,s2)) \<longrightarrow> 
                         ((c1=Skip) \<or> (c1=Throw))" and
@@ -2059,25 +3342,30 @@ lemma only_one_component_tran:
    shows "(\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))"
 using a0 a1 a2 a3 a4 a5 only_one_component_tran_i
 proof -
-  {assume "(\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))) \<or> (\<not> \<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))"
-   then have  "(\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))"
-   proof
-     assume "\<Gamma>\<turnstile>\<^sub>c l ! j \<rightarrow> (l ! Suc j)" 
-       then have j:"Suc j<length l \<and> k\<le>j \<and> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))" using a3 by auto
-       show ?thesis using only_one_component_tran_i[OF a0 a1 j a2 a4 a5] 
-        by blast 
-   next
-      assume "\<not> \<Gamma>\<turnstile>\<^sub>c l ! j \<rightarrow> (l ! Suc j)"
-        thus ?thesis
-          by (metis Suc_eq_plus1 a0 a3 cptn_tran_ce_i step_ce_elim_cases)
-   qed
-  } thus ?thesis by auto
+  {assume "\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                (fst (l ! Suc j), toSeq (snd (l ! Suc j)))" 
+     then have j:"Suc j<length l \<and> k\<le>j \<and> 
+                 (\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                (fst (l ! Suc j), toSeq (snd (l ! Suc j))))" using a3 by auto
+     have ?thesis using only_one_component_tran_i[OF a0 a1 j a2 a4 a5] 
+       by blast 
+   }
+
+   moreover 
+   { assume "\<not>\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                (fst (l ! Suc j), toSeq (snd (l ! Suc j)))"
+     then have ?thesis
+       by (metis Suc_eq_plus1 a0 a3 cptn_tran_ce_i prod.collapse step_ce_dest)
+   }
+   ultimately show ?thesis by auto
 qed
   
 lemma only_one_component_tran_all_env:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!k) = c" and         
-         a2: "Suc i<length l \<and> k\<le>i \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i))) \<and> fst (l!i) = c" and
+         a2: "Suc i<length l \<and> k\<le>i \<and> 
+                (\<Gamma>\<turnstile>\<^sub>c (fst (l!i), toSeq (snd (l!i)))  \<rightarrow> 
+                 (fst (l!(Suc i)), toSeq (snd (l!(Suc i))))) \<and> fst (l!i) = c" and
          a3: "\<forall>s1 s2 c1. \<Gamma>\<turnstile>\<^sub>c(c,s1)  \<rightarrow> ((c1,s2)) \<longrightarrow> 
                         ((c1=Skip) \<or> (c1=Throw))" and
          a4: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!k) \<in> Normal ` p \<and> 
@@ -2086,7 +3374,8 @@ lemma only_one_component_tran_all_env:
 proof -
   {fix j
   assume ass:"k\<le>j \<and> j\<noteq>i \<and> Suc j < (length l)"
-  then have a2:"k \<le> i \<and> i \<noteq> j \<and> Suc i < length l \<and> \<Gamma>\<turnstile>\<^sub>c l ! i \<rightarrow> l ! Suc i \<and> fst (l ! i) = c"
+  then have a2:"k \<le> i \<and> i \<noteq> j \<and> Suc i < length l \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l!i), toSeq (snd (l!i)))  \<rightarrow> 
+               (fst (l!(Suc i)), toSeq (snd (l!(Suc i))))) \<and> fst (l ! i) = c"
     using a2 by auto
   then have "(\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))" 
     using only_one_component_tran[OF a0 a1 ] a2 a3 ass a4 by blast
@@ -2096,16 +3385,20 @@ qed
 lemma only_one_component_tran_all_not_comp:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!k) = c" and         
-         a2: "Suc i<length l \<and> k\<le>i \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i))) \<and> fst (l!i) = c" and
+         a2: "Suc i<length l \<and> k\<le>i \<and> ((\<Gamma>\<turnstile>\<^sub>c (fst (l!i), toSeq (snd (l!i)))  \<rightarrow> 
+               (fst (l!(Suc i)), toSeq (snd (l!(Suc i)))))) \<and> fst (l!i) = c" and
          a3: "\<forall>s1 s2 c1. \<Gamma>\<turnstile>\<^sub>c(c, s1)  \<rightarrow> ((c1,s2)) \<longrightarrow> 
                         ((c1=Skip) \<or> (c1=Throw))" and
          a4: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!k) \<in> Normal ` p \<and> 
                                         Sta q rely \<and> snd (l!Suc i) \<in> Normal ` q "
-   shows "\<forall>j. k\<le>j \<and> j\<noteq>i \<and> Suc j < (length l) \<longrightarrow> \<not>(\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))"
+       shows "\<forall>j. k\<le>j \<and> j\<noteq>i \<and> Suc j < (length l) \<longrightarrow> 
+                   \<not>((\<Gamma>\<turnstile>\<^sub>c (fst (l!j), toSeq (snd (l!j)))  \<rightarrow> 
+                      (fst (l!(Suc j)), toSeq (snd (l!(Suc j))))))"
 proof -
   {fix j
   assume ass:"k\<le>j \<and> j\<noteq>i \<and> Suc j < (length l)"
-  then have "\<not>(\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))"    
+  then have "\<not>(\<Gamma>\<turnstile>\<^sub>c (fst (l!j), toSeq (snd (l!j)))  \<rightarrow> 
+                      (fst (l!(Suc j)), toSeq (snd (l!(Suc j)))))"    
       using a0 a1 a2 a3 a4 only_one_component_tran_i ass by blast   
   } thus ?thesis by auto
 qed
@@ -2114,15 +3407,18 @@ lemma final_exist_component_tran1:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
           a1: "fst (l!i) = c" and               
           a2: "env_tran \<Gamma> q l R \<and> Sta q R" and
-          a3: "i\<le>j \<and> j < length l \<and> final (l!j)" and          
+          a3: "i\<le>j \<and> j < length l \<and> final_glob (l!j)" and          
           a5: "c\<noteq>Skip \<and> c\<noteq>Throw"
-  shows "\<exists>k. k\<ge>i \<and> k<j \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))"
+  shows "\<exists>k. k\<ge>i \<and> k<j \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                      (fst (l!(Suc k)), toSeq (snd (l!(Suc k)))))"
 proof -
-  {assume "\<forall>k. k\<ge>i \<and>  k<j \<longrightarrow> \<not>(\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))" 
-   then have "\<forall>k. k\<ge>i \<and>  k<j \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k)))"
-   by (metis (no_types, lifting) Suc_eq_plus1 a0 a3 cptn_tran_ce_i less_trans_Suc step_ce_elim_cases)
+  {assume a00:"\<forall>k. k\<ge>i \<and>  k<j \<longrightarrow> \<not>(\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                      (fst (l!(Suc k)), toSeq (snd (l!(Suc k)))))" 
+    then have "\<forall>k. k\<ge>i \<and>  k<j \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k)))"
+      by (metis (no_types) Suc_eq_plus1 a0 a3 cptn_tran_ce_i less_trans_Suc 
+              prod.exhaust_sel step_ce_dest)
    then have "fst (l!j) =  fst (l!i)" using cptn_i_env_same_prog a0 a3 by blast 
-   then have False using a3 a1 a5 unfolding final_def by auto
+   then have False using a3 a1 a5 unfolding final_glob_def by auto
   }  
   thus ?thesis by auto
 qed  
@@ -2130,23 +3426,27 @@ qed
 lemma final_exist_component_tran:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
           a1: "fst (l!i) = c" and                         
-          a2: "i\<le>j \<and> j < length l \<and> final (l!j)" and          
+          a2: "i\<le>j \<and> j < length l \<and> final_glob (l!j)" and          
           a3: "c\<noteq>Skip \<and> c\<noteq>Throw"
-  shows "\<exists>k. k\<ge>i \<and> k<j \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))"
+  shows "\<exists>k. k\<ge>i \<and> k<j \<and> \<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                         (fst (l!(Suc k)), toSeq (snd (l!(Suc k))))"
 proof -
-  {assume "\<forall>k. k\<ge>i \<and>  k<j \<longrightarrow> \<not>(\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))" 
-   then have "\<forall>k. k\<ge>i \<and>  k<j \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k)))"
-   by (metis (no_types, lifting) Suc_eq_plus1 a0 a2 cptn_tran_ce_i less_trans_Suc step_ce_elim_cases)
+  {assume "\<forall>k. k\<ge>i \<and>  k<j \<longrightarrow> \<not>(\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                                 (fst (l!(Suc k)), toSeq (snd (l!(Suc k)))))" 
+    then have "\<forall>k. k\<ge>i \<and>  k<j \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k)))"
+       by (metis (no_types) Suc_eq_plus1 a0 a2 cptn_tran_ce_i less_trans_Suc 
+              prod.exhaust_sel step_ce_dest)
    then have "fst (l!j) =  fst (l!i)" using cptn_i_env_same_prog a0 a2 by blast 
-   then have False using a2 a1 a3 unfolding final_def by auto
+   then have False using a2 a1 a3 unfolding final_glob_def by auto
   }  
   thus ?thesis by auto
 qed
 
 lemma suc_not_final_final_c_tran:
  assumes a0: "(\<Gamma>, l) \<in> cptn " and 
-         a1: "Suc j< length l \<and> \<not>final (l!j) \<and> final (l!Suc j)"
- shows "(\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))"
+         a1: "Suc j< length l \<and> \<not>final_glob (l!j) \<and> final_glob (l!Suc j)"
+ shows "\<Gamma>\<turnstile>\<^sub>c (fst (l!j), toSeq (snd (l!j)))  \<rightarrow> 
+          (fst (l!(Suc j)), toSeq (snd (l!(Suc j))))"
 proof -
    obtain x xs where l:"l = x#xs" using a0 cptn.simps by blast
    obtain c1 s1 c2 s2 where l1:"l!j = (c1,s1) \<and> l!(Suc j) = (c2,s2)" using a1 by fastforce
@@ -2155,13 +3455,13 @@ proof -
       { assume a:"\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j))"
         then have eq_fst:"fst (l!j) = fst (l!Suc j)" by (metis env_c_c' prod.collapse)
         { assume "fst (l!Suc j) = Skip"
-          then have "False" using a1 eq_fst unfolding final_def by fastforce
+          then have "False" using a1 eq_fst unfolding final_glob_def by fastforce
         }note p1=this
         { assume "fst (l!Suc j) = Throw \<and> (\<exists>s. snd (l!Suc j) = Normal s)" 
-          then have "False" using a1 eq_fst unfolding final_def
+          then have "False" using a1 eq_fst unfolding final_glob_def
           by (metis a eenv_normal_s'_normal_s local.l1 snd_conv)
         }
-        then have False using a1 p1 unfolding final_def by fastforce
+        then have False using a1 p1 unfolding final_glob_def by fastforce
       } thus ?thesis by auto
    qed
    also have "\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>c\<^sub>e (l!(Suc j))" using l cptn_stepc_rtran a0 a1 by fastforce  
@@ -2170,20 +3470,22 @@ qed
  
 lemma final_exist_component_tran_final:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and                                  
-          a2: "i\<le>j \<and> j < length l \<and> final (l!j)" and                             
-          a3: "\<not>final(l!i)" 
-  shows "\<exists>k. k\<ge>i \<and> k<j \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))) \<and> final(l!(Suc k))"
+          a2: "i\<le>j \<and> j < length l \<and> final_glob (l!j)" and                             
+          a3: "\<not>final_glob(l!i)" 
+  shows "\<exists>k. k\<ge>i \<and> k<j \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                           (fst (l!(Suc k)), toSeq (snd (l!(Suc k))))) \<and> final_glob(l!(Suc k))"
 proof -
-  let ?P = "\<lambda>j. i\<le>j \<and> j < length l \<and> final (l!j)"
+  let ?P = "\<lambda>j. i\<le>j \<and> j < length l \<and> final_glob (l!j)"
   obtain k where k:"?P k \<and> (\<forall>i<k. \<not> ?P i)" using a2 exists_first_occ[of ?P j] by auto
-  then have i_k_not_final:"\<forall>i'<k. i'\<ge>i \<longrightarrow> \<not>final (l!i')" using a2 by fastforce
+  then have i_k_not_final:"\<forall>i'<k. i'\<ge>i \<longrightarrow> \<not>final_glob (l!i')" using a2 by fastforce
   have i_eq_j:"i<j" using a2 a3 using le_imp_less_or_eq by auto 
   then obtain pre_k  where pre_k:"Suc pre_k = k" using a2 k
     by (metis a3 eq_iff le0 lessE neq0_conv) 
-  then have "\<Gamma>\<turnstile>\<^sub>c(l!pre_k)  \<rightarrow> (l!k)"
+  then have "\<Gamma>\<turnstile>\<^sub>c (fst (l!pre_k), toSeq (snd (l!pre_k)))  \<rightarrow> 
+                    (fst (l!k), toSeq (snd (l!k)))"
   proof -
     have "pre_k \<ge>i" using pre_k i_eq_j using a3 k le_Suc_eq by blast  
-    then have "\<not>(final (l!pre_k))" using i_k_not_final pre_k by auto 
+    then have "\<not>(final_glob (l!pre_k))" using i_k_not_final pre_k by auto 
     thus ?thesis using suc_not_final_final_c_tran a0 a2 pre_k k by fastforce
   qed
   thus ?thesis using pre_k by (metis a2 a3 i_k_not_final k le_Suc_eq not_less_eq)
@@ -2204,8 +3506,10 @@ qed
 lemma no_comp_tran_before_i_basic:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!k) = Basic f e" and         
-         a2: "Suc i<length l \<and> k\<le>i \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))" and
-         a3: "k\<le>j \<and> j < i \<and> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))" and
+         a2: "Suc i<length l \<and> k\<le>i \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                                          (fst (l ! Suc i), toSeq (snd (l ! Suc i))))" and
+         a3: "k\<le>j \<and> j < i \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                                  (fst (l ! Suc j), toSeq (snd (l ! Suc j))) )" and
          a4: "\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k)))" and  
          a5: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!0) \<in> Normal ` p \<and> 
                                         Sta q rely \<and> snd (l!Suc j) \<in> Normal ` q"        
@@ -2219,8 +3523,12 @@ qed
 lemma only_one_component_tran_i_basic:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!k) = Basic f e" and         
-         a2: "Suc i<length l \<and> k\<le>i \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))" and
-         a3: "k\<le>j \<and> j \<noteq> i \<and> Suc j < length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))) \<and> fst (l!j) =  Basic f e" and
+         a2: "Suc i<length l \<and> k\<le>i \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                                          (fst (l ! Suc i), toSeq (snd (l ! Suc i))))" and
+         a3: "k\<le>j \<and> j \<noteq> i \<and> Suc j < length l \<and> 
+                        (\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                             (fst (l ! Suc j), toSeq (snd (l ! Suc j))) ) \<and> 
+              fst (l!j) =  Basic f e" and
          a4: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!k) \<in> Normal ` p \<and> 
                                         Sta q rely \<and> snd (l!Suc j) \<in> Normal ` q"     
    shows "P"
@@ -2233,7 +3541,9 @@ qed
 lemma only_one_component_tran_basic:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!k) = Basic f e" and         
-         a2: " k\<le>i \<and> i \<noteq> j \<and>  Suc i<length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i))) \<and> fst (l!i) = Basic f e" and
+         a2: " k\<le>i \<and> i \<noteq> j \<and>  Suc i<length l \<and> 
+                (\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                (fst (l ! Suc i), toSeq (snd (l ! Suc i)))) \<and> fst (l!i) = Basic f e" and
          a3: "k\<le>j  \<and> Suc j < length l" and
          a4: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!k) \<in> Normal ` p \<and> 
                                        Sta q rely \<and> snd (l!Suc i) \<in> Normal ` q"       
@@ -2247,7 +3557,9 @@ qed
 lemma only_one_component_tran_all_env_basic:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!k) = Basic f e" and         
-         a2: "k\<le>i \<and> Suc i<length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i))) \<and> fst (l!i) = Basic f e" and        
+         a2: "k\<le>i \<and> Suc i<length l \<and> ((\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                                      (fst (l ! Suc i), toSeq (snd (l ! Suc i))))) \<and> 
+             fst (l!i) = Basic f e" and        
          a3: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!k) \<in> Normal ` p \<and> 
                                        Sta q rely \<and> snd (l!Suc i) \<in> Normal ` q"
    shows "\<forall>j. k\<le>j \<and> j\<noteq>i \<and> Suc j < (length l) \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))"
@@ -2261,78 +3573,124 @@ qed
 lemma only_one_component_tran_all_not_comp_basic:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!k) = Basic f e" and         
-         a2: "Suc i<length l \<and> k\<le>i \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))  \<and> fst (l!i) = Basic f e" and         
+         a2: "Suc i<length l \<and> k\<le>i \<and> ((\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                                          (fst (l ! Suc i), toSeq (snd (l ! Suc i)))))  \<and> fst (l!i) = Basic f e" and         
          a3: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!k) \<in> Normal ` p \<and> 
-                                       Sta q rely \<and> snd (l!Suc i) \<in> Normal ` q"     
-   shows "\<forall>j. k\<le>j \<and> j\<noteq>i \<and> Suc j < (length l) \<longrightarrow> \<not>(\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))"
+                                        Sta q rely \<and> snd (l!Suc i) \<in> Normal ` q"     
+       shows "\<forall>j. k\<le>j \<and> j\<noteq>i \<and> Suc j < (length l) \<longrightarrow> 
+                 \<not>(\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                 (fst (l ! Suc j), toSeq (snd (l ! Suc j))))"
 proof -
   have  "\<forall>s1 s2 c1. \<Gamma>\<turnstile>\<^sub>c(Basic f e,s1)  \<rightarrow> ((c1,s2)) \<longrightarrow> (c1=Skip)" 
     using  basic_skip by blast
   thus ?thesis using  a0 a1 a2 a3 only_one_component_tran_all_not_comp by blast
 qed   
 
-lemma one_component_tran_basic:
+lemma l1:"\<Gamma>\<turnstile>\<^sub>c (c, toSeq s)  \<rightarrow> (c', toSeq s')  \<Longrightarrow> 
+       \<Gamma>\<turnstile>\<^sub>c (c,  s)  \<rightarrow>\<^sub>c\<^sub>e (c',  s') \<Longrightarrow>
+ toSeq s = Normal ns \<Longrightarrow>
+ toSeq s' = Normal ns' \<Longrightarrow> 
+ \<exists>gl.  s = Normal (ns, gl) \<and> s' = Normal (ns',gl)"
+  by (metis (mono_tags, lifting) eq_fst_iff sndI step_dest1 toSeq.simps(1) toSeq_not_Normal xstate.inject(1))
+
+lemma one_component_tran_basic_f_q:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!0) = Basic f e" and         
-         a2: "Suc k<length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))" and
+         a2: "Suc j<length l \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l!j), toSeq (snd (l!j)))  \<rightarrow> 
+                                   (fst (l!(Suc j)), toSeq (snd (l!(Suc j)))))" and
          a3: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!0) \<in> Normal ` p \<and> 
                                         Sta q rely" and
-         a4:"p \<subseteq> {s. f s \<in> q}"
-           
-  shows "\<forall>j. 0\<le>j \<and> j\<noteq>k \<and> Suc j < (length l) \<longrightarrow> \<not>(\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))"
-proof -
+         a4:"p \<subseteq> {s. (f (fst s),snd s) \<in> q}"          
+       shows "fst (l!j) = Basic f e \<and> fst (l!Suc j) = Skip \<and> 
+                     (\<exists>na ng. snd (l!j) =Normal (na,ng) \<and> (na,ng) \<in> p \<and> 
+                              snd (l!Suc j) = Normal (f na, ng) \<and> (f na, ng) \<in> q) \<and> 
+             (\<forall>k. 0\<le>k \<and> j\<noteq>k \<and> Suc k < (length l) \<longrightarrow> 
+                    \<not>(\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                          (fst (l!(Suc k)), toSeq (snd (l!(Suc k))))))"
+proof-
   have  "\<forall>s1 s2 c1. \<Gamma>\<turnstile>\<^sub>c(Basic f e,s1)  \<rightarrow> ((c1,s2)) \<longrightarrow> (c1=Skip)" 
     using  basic_skip by blast
-  also obtain j where first:"(Suc j<length l \<and>  (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))) \<and> 
-                 (\<forall>k < j. \<not>((\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))))"
+  also obtain i where first:"Suc i<length l \<and>  
+                            (\<Gamma>\<turnstile>\<^sub>c (fst (l!i), toSeq (snd (l!i)))  \<rightarrow> 
+                                 (fst (l!(Suc i)), toSeq (snd (l!(Suc i))))) \<and> 
+                            (\<forall>k < i. \<not>(\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                                        (fst (l!(Suc k)), toSeq (snd (l!(Suc k))))))"
     by (metis (no_types) a2 exist_first_comp_tran')
-  moreover then have prg_j:"fst (l!j) = Basic f e"  using a1 a0
+  moreover then have prg_j:"fst (l!i) = Basic f e"  using a1 a0
    by (metis cptn_env_same_prog not_step_comp_step_env)
-  moreover have sta_j:"snd (l!j) \<in> Normal ` p"
+  moreover have sta_j:"snd (l!i) \<in> Normal ` p"
   proof -
-    have a0':"0\<le>j \<and> j<(length l)" using first by auto
-    have a1':"(\<forall>k. 0\<le>k \<and> k < j \<longrightarrow> ((\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k)))))" 
+    have a0':"0\<le>i \<and> i<(length l)" using first by auto
+    have a1':"(\<forall>k. 0\<le>k \<and> k < i \<longrightarrow> ((\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k)))))" 
       using first not_step_comp_step_env a0 by fastforce   
     thus ?thesis using stability first a3 a1'  a0' by blast 
   qed 
-  then have "snd (l!Suc j) \<in> Normal ` q" using a4 first prg_j
+  moreover obtain gl sl where lj:"snd (l!i) = Normal (gl, sl)"
+    using sta_j by moura  
+  then have "(snd (l!Suc i) \<in> Normal ` q) \<and> 
+             (snd (l!Suc i) =  Normal (f gl, sl))"     
   proof -
-    obtain s where "snd (l!j) = Normal s \<and> s\<in>p" using sta_j by fastforce
-    moreover then have "fst(l!Suc j) = Skip \<and> snd(l!Suc j) = Normal (f s)" using first
-      by (metis fst_conv prg_j snd_conv stepc_Normal_elim_cases(3) surjective_pairing)
-    ultimately show ?thesis using a4 by fastforce
+    obtain s where "snd (l!i) = Normal s \<and> s\<in>p" using sta_j by fastforce
+    moreover then have "fst(l!Suc i) = Skip \<and> toSeq(snd(l!Suc i)) = Normal (f (fst s))" 
+      using first
+      by (metis basic_skip prg_j snd_conv stepc_Normal_elim_cases(3) toSeq.simps(1))
+    moreover have "\<Gamma>\<turnstile>\<^sub>c(l!i) \<rightarrow>\<^sub>c\<^sub>e (l!(Suc i))"
+      using a0 cptn_tran_ce_i first by auto     
+    then have  "snd (l!Suc i) =  Normal (f (fst s), snd s)" 
+      using calculation first 
+           l1[of \<Gamma> "fst (l ! i)" "snd (l ! i)" "fst (l ! (Suc i))" "snd (l ! (Suc i))"]
+      by (metis prod.collapse sndI toSeq.simps(1) xstate.inject(1))      
+    ultimately show ?thesis using a4 lj by auto
   qed
-  then have "\<forall>i. 0\<le>i \<and> i\<noteq>j \<and> Suc i < (length l) \<longrightarrow> \<not>(\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))"
+  moreover have "\<forall>k. 0\<le>k \<and> k\<noteq>i \<and> Suc k < (length l) \<longrightarrow> \<not>(\<Gamma>\<turnstile>\<^sub>c(fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                                                       (fst (l!(Suc k)), toSeq (snd (l!(Suc k)))))"
     using only_one_component_tran_all_not_comp_basic[OF a0 a1] first a3 
-          a0 a1 calculation(1) only_one_component_tran1 prg_j by blast 
-  moreover then have "k=j" using a2 by fastforce
-  ultimately show ?thesis by auto
-qed   
+          a0 a1 only_one_component_tran1 prg_j calculation by blast 
+  moreover then have "i=j" using a2 by fastforce
+  ultimately show ?thesis using lj by auto
+qed
+
+lemma one_component_tran_basic:
+  assumes a0:"(\<Gamma>, l) \<in> cptn" and
+         a1: "fst (l!0) = Basic f e" and         
+         a2: "Suc k<length l \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                                   (fst (l!(Suc k)), toSeq (snd (l!(Suc k)))))" and
+         a3: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!0) \<in> Normal ` p \<and> 
+                                        Sta q rely" and
+         a4:"p \<subseteq> {s. (f (fst s),snd s) \<in> q}"           
+  shows "\<forall>j. 0\<le>j \<and> j\<noteq>k \<and> Suc j < (length l) \<longrightarrow> 
+                    \<not>(\<Gamma>\<turnstile>\<^sub>c (fst (l!j), toSeq (snd (l!j)))  \<rightarrow> 
+                          (fst (l!(Suc j)), toSeq (snd (l!(Suc j)))))"
+  using one_component_tran_basic_f_q[OF a0 a1 a2 a3 a4] by auto
 
 lemma one_component_tran_basic_env:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!0) = Basic f e" and         
-         a2: "Suc k<length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))" and
+         a2: "Suc k<length l \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                                (fst (l!(Suc k)), toSeq (snd (l!(Suc k)))))" and
          a3: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!0) \<in> Normal ` p \<and> 
                                         Sta q rely" and
-         a4:"p \<subseteq> {s. f s \<in> q}"           
-  shows "\<forall>j. 0\<le>j \<and> j\<noteq>k \<and> Suc j < (length l) \<longrightarrow> \<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j))"
+         a4:"p \<subseteq> {s. (f (fst s),snd s) \<in> q}"           
+  shows "fst (l!k) = Basic f e \<and> fst (l!Suc k) = Skip \<and> 
+                     (\<exists>na ng. snd (l!k) =Normal (na,ng) \<and> (na,ng) \<in> p \<and> 
+                              snd (l!Suc k) = Normal (f na, ng) \<and> (f na, ng) \<in> q) \<and> 
+          (\<forall>j. 0\<le>j \<and> j\<noteq>k \<and> Suc j < (length l) \<longrightarrow> \<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))"
 proof - 
-  have "\<forall>j. 0\<le>j \<and> j\<noteq>k \<and> Suc j < (length l) \<longrightarrow> \<not> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))"
-  using one_component_tran_basic[OF a0 a1 a2 a3 a4] by auto
-  thus ?thesis using  a0 
-     by (metis Suc_eq_plus1 cptn_tran_ce_i step_ce_elim_cases)
+  show ?thesis using  a0 one_component_tran_basic_f_q[OF a0 a1 a2 a3 a4]
+    by (metis Suc_eq_plus1 cptn_tran_ce_i prod.exhaust_sel step_ce_dest)
 qed
 
 lemma final_exist_component_tran_basic:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
           a1: "fst (l!i) = Basic f e" and               
           a2: "env_tran \<Gamma> q l R" and
-          a3: "i\<le>j \<and> j < length l \<and> final (l!j)" 
-  shows "\<exists>k. k\<ge>i \<and> k<j \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))"
+          a3: "i\<le>j \<and> j < length l \<and> final_glob (l!j)" 
+  shows "\<exists>k. k\<ge>i \<and> k<j \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                               (fst (l!(Suc k)), toSeq (snd (l!(Suc k)))))"
 proof - 
   show ?thesis using  a0 a1 a2 a3 final_exist_component_tran by blast
-qed   
+qed 
+  
 
 (*lemma assumes a0:"\<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>  c sat [p, R, G, q,a]"
       shows "\<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub>  c sat [p, R, G, q,a]"
@@ -2354,9 +3712,21 @@ proof-
   } then show ?thesis unfolding com_cvalidityn_def by auto
 qed *)
 
+lemma l2:
+  assumes a0:"\<Gamma>\<turnstile>\<^sub>c (c, toSeq s)  \<rightarrow> (c', toSeq s')" and      
+a1:"(\<Gamma>, l) \<in> cptn" and a2:"l!i = (c,s)" and a3:"l!(Suc i) = (c', s')" and a4:"Suc i < length l" and
+a5:"toSeq s = Normal ns" and
+a6:"toSeq s' = Normal ns'"
+shows"\<exists>gl.  s = Normal (ns, gl) \<and> s' = Normal (ns',gl)"
+proof-
+  have " \<Gamma>\<turnstile>\<^sub>c (c,  s)  \<rightarrow>\<^sub>c\<^sub>e (c',  s')" using a1 a2 a3 a4
+    by (metis Suc_eq_plus1 cptn_tran_ce_i)
+  thus ?thesis using l1[OF a0 _ a5 a6] by auto
+qed
+
 lemma Basic_sound1: 
-  assumes a0:"p \<subseteq> {s. f s \<in> q}" and
-      a1:"(\<forall>s t. s\<in>p \<and> (t=f s) \<longrightarrow> (Normal s,Normal t) \<in> G)" and
+  assumes a0:"p \<subseteq> {s. (f (fst s), snd s) \<in> q}" and
+      a1:"\<forall>s t. s\<in>p \<and> ((fst t)=f (fst s)) \<and> (snd s =  snd t) \<longrightarrow> (Normal s,Normal t) \<in> G" and
       a2:"Sta p R" and
       a3:"Sta q R" and
       a10:"c \<in> cp \<Gamma> (Basic f e) s" and a11:"c \<in> assum(p, R)"
@@ -2368,13 +3738,13 @@ proof -
              (\<Gamma>1)\<turnstile>\<^sub>c(l!i)  \<rightarrow>\<^sub>e (l!(Suc i)) \<longrightarrow>                 
                (snd(l!i), snd(l!(Suc i))) \<in> R)" 
    using a11 c_prod unfolding assum_def by simp
-   have concl:"(\<forall>i ns ns'. Suc i<length l \<longrightarrow> 
-           \<Gamma>1\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)) \<longrightarrow>                             
+   have concl:"(\<forall>i. Suc i<length l \<longrightarrow> 
+           \<Gamma>1\<turnstile>\<^sub>c(fst (l!i), toSeq(snd (l!i)))  \<rightarrow> (fst (l!Suc i), toSeq(snd (l!Suc i))) \<longrightarrow>                             
            (snd(l!i), snd(l!(Suc i))) \<in> G)"
    proof -
    { fix k
      assume a00:"Suc k<length l" and
-            a11:"\<Gamma>1\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))"                
+            a11:"\<Gamma>1\<turnstile>\<^sub>c(fst (l!k), toSeq(snd (l!k)))  \<rightarrow> (fst (l!Suc k), toSeq(snd (l!Suc k)))"  
      have len_l:"length l > 0" using cp using cptn.simps by blast 
      then obtain a l1 where l:"l=a#l1" by (metis SmallStepCon.nth_tl length_greater_0_conv)
      have last_l:"last l = l!(length l-1)"
@@ -2382,36 +3752,17 @@ proof -
      have env_tran:"env_tran \<Gamma> p l R" using assum env_tran_def cp by blast
      then have env_tran_right: "env_tran_right \<Gamma> l R" 
        using env_tran env_tran_right_def a2 unfolding env_tran_def by auto
-     then have all_event:"\<forall>j. 0\<le>j \<and> j \<noteq> k \<and> Suc j < length l \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))"
-       using one_component_tran_basic_env[of \<Gamma> l f e k R] a0 a00 a11 a2 a3 assum cp 
-             env_tran_right fst_conv
-       by metis
-     then have before_k_all_evn:"\<forall>j. 0\<le>j \<and> j < k  \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))"
-           using a00 a11  by fastforce
-     then have k_basic:"fst(l!k) = Basic f e \<and> snd (l!k) \<in> Normal ` (p)" 
-       using  cp env_tran_right a2 assum a00 a11  stability[of p R l 0 k k \<Gamma>]
-       by force
-     have suc_k_skip_q:"fst(l!Suc k) = Skip \<and> snd (l!(Suc k)) \<in> Normal ` q"
-     proof 
-       show suc_skip: "fst(l!Suc k) = Skip"
-         using a0 a00 a11  k_basic by (metis basic_skip surjective_pairing) 
-     next
-       obtain s' where k_s: "snd (l!k)=Normal s' \<and> s' \<in> (p)" 
-         using a00 a11  k_basic by auto
-       then have "snd (l!(Suc k)) = Normal (f s')"          
-         using a00 a11  k_basic stepc_Normal_elim_cases(3)
-         by (metis prod.inject surjective_pairing)          
-       then show "snd (l!(Suc k)) \<in> Normal ` q" using a0 k_s by blast
-     qed
-     obtain s' s'' where 
-        ss:"snd (l!k) = Normal s' \<and> s' \<in> (p) \<and>  
-           snd (l!(Suc k)) = Normal s'' \<and> s'' \<in> q"
-       using suc_k_skip_q k_basic by fastforce         
+     then obtain na ng where 
+       all_event:"fst (l!k) = Basic f e \<and> fst (l!Suc k) = Skip \<and> 
+                  snd (l!k) =Normal (na,ng) \<and> (na,ng) \<in> p \<and> 
+                  snd (l!Suc k) = Normal (f na, ng) \<and> (f na, ng) \<in> q \<and>
+                  (\<forall>j. 0\<le>j \<and> k \<noteq> j \<and> Suc j < length l \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j))))"
+       using one_component_tran_basic_env[of \<Gamma> l f e k R p q] a0 a00 a11 a2 a3 assum cp 
+             env_tran_right fst_conv by auto 
      then have "(snd(l!k), snd(l!(Suc k))) \<in>  G"
-       using a0 a1 a2
-       by (metis Pair_inject a11 k_basic prod.exhaust_sel stepc_Normal_elim_cases(3))
+        by (simp add: a1)    
    } thus ?thesis by auto qed
-   have concr:"(final (last l)  \<longrightarrow> 
+   have concr:"(final_glob (last l)  \<longrightarrow> 
                snd (last l) \<notin> Fault ` F  \<longrightarrow>
                ((fst (last l) = Skip \<and> 
                 snd (last l) \<in> Normal ` q)) \<or>
@@ -2419,7 +3770,7 @@ proof -
                 snd (last l) \<in> Normal ` (a)))"
    proof-
    { 
-     assume valid:"final (last l)"
+     assume valid:"final_glob (last l)"
      have len_l:"length l > 0" using cp using cptn.simps by blast 
      then obtain a l1 where l:"l=a#l1" by (metis SmallStepCon.nth_tl length_greater_0_conv)
      have last_l:"last l = l!(length l-1)"
@@ -2427,43 +3778,34 @@ proof -
      have env_tran:"env_tran \<Gamma> p l R" using assum env_tran_def cp by blast
      then have env_tran_right: "env_tran_right \<Gamma> l R" 
        using env_tran env_tran_right_def a2 unfolding env_tran_def by auto
-     have "\<exists>k. k\<ge>0 \<and> k<((length l) - 1) \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))"
+     have "\<exists>k. k\<ge>0 \<and> k<((length l) - 1) \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                                                (fst (l!(Suc k)), toSeq (snd (l!(Suc k)))))"
      proof -             
        have "0\<le> (length l-1)" using len_l last_l by auto
        moreover have "(length l-1) < length l" using len_l by auto
-       moreover have "final (l!(length l-1))" using valid last_l by auto
+       moreover have "final_glob (l!(length l-1))" using valid last_l by auto
        moreover have "fst (l!0) = Basic f e" using cp by auto
        ultimately show ?thesis 
          using cp final_exist_component_tran_basic env_tran a2 by blast 
      qed
-     then obtain k where k_comp_tran: "k\<ge>0 \<and> k<((length l) - 1) \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))"
+     then obtain k where k_comp_tran: "k\<ge>0 \<and> k<((length l) - 1) \<and> 
+                                       (\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                                             (fst (l!(Suc k)), toSeq (snd (l!(Suc k)))))"
        by auto
      moreover then have "Suc k < length l" by auto
-     ultimately have all_event:"\<forall>j. 0\<le>j \<and> j \<noteq> k \<and> Suc j < length l \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))"
-        using one_component_tran_basic_env[of \<Gamma> l f e k R] a0  a11 a2 a3 assum cp 
-             env_tran_right fst_conv by metis           
+     ultimately obtain na ng where all_event:"fst (l!k) = Basic f e \<and> fst (l!Suc k) = Skip \<and> 
+                          snd (l!k) =Normal (na,ng) \<and> (na,ng) \<in> p \<and> 
+                              snd (l!Suc k) = Normal (f na, ng) \<and> (f na, ng) \<in> q \<and> 
+            (\<forall>j. 0\<le>j \<and> j \<noteq> k \<and> Suc j < length l \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j))))"
+        using one_component_tran_basic_env[of \<Gamma> l f e k R p q] a0  a11 a2 a3 assum cp 
+             env_tran_right fst_conv by auto           
      then have before_k_all_evn:"\<forall>j. 0\<le>j \<and> j < k  \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))"
-           using k_comp_tran by fastforce
-     then have k_basic:"fst(l!k) = Basic f e \<and> snd (l!k) \<in> Normal ` (p)" 
-       using  cp env_tran_right a2 assum k_comp_tran stability[of p R l 0 k k \<Gamma>]
-       by force
-     have suc_k_skip_q:"fst(l!Suc k) = Skip \<and> snd (l!(Suc k)) \<in> Normal ` q"
-     proof 
-       show suc_skip: "fst(l!Suc k) = Skip"
-         using a0 k_comp_tran k_basic by (metis basic_skip surjective_pairing) 
-     next
-       obtain s' where k_s: "snd (l!k)=Normal s' \<and> s' \<in> (p)" 
-         using k_comp_tran k_basic by auto
-       then have "snd (l!(Suc k)) = Normal (f s')"          
-         using k_comp_tran k_basic stepc_Normal_elim_cases(3)
-         by (metis prod.inject surjective_pairing)          
-       then show "snd (l!(Suc k)) \<in> Normal ` q" using a0 using k_s by blast
-     qed
+           using k_comp_tran by fastforce     
      have after_k_all_evn:"\<forall>j. (Suc k)\<le>j \<and> Suc j < (length l)  \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))"
            using all_event k_comp_tran by fastforce                            
      then have fst_last_skip:"fst (last l) = Skip \<and> 
                          snd ((last l)) \<in> Normal ` q"
-     using  a2 last_l len_l cp env_tran_right a3 suc_k_skip_q assum k_comp_tran 
+     using  a2 last_l len_l cp env_tran_right a3 all_event assum k_comp_tran 
             stability [of q R l "Suc k" "((length l) - 1)" _ \<Gamma>] 
        by fastforce                 
    } thus ?thesis by auto qed
@@ -2473,15 +3815,15 @@ proof -
 
 
 lemma Basic_sound: 
-       "p \<subseteq> {s. f s \<in> q} \<Longrightarrow>
-      (\<forall>s t. s\<in>p \<and> (t=f s) \<longrightarrow> (Normal s,Normal t) \<in> G) \<Longrightarrow>       
+       "p \<subseteq> {s. (f (fst s), snd s) \<in> q} \<Longrightarrow>
+       \<forall>s t. s\<in>p \<and> ((fst t)=f (fst s)) \<and> (snd s =  snd t) \<longrightarrow> (Normal s,Normal t) \<in> G \<Longrightarrow>       
        Sta p R \<Longrightarrow>
        Sta q R \<Longrightarrow>       
        \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub>  (Basic f e) sat [p, R, G, q,a]"
 proof -  
  assume
-    a0:"p \<subseteq> {s. f s \<in> q}" and
-    a1:"(\<forall>s t. s\<in>p \<and> (t=f s) \<longrightarrow> (Normal s,Normal t) \<in> G)" and
+    a0:"p \<subseteq> {s. (f (fst s), snd s) \<in> q}" and
+    a1:"\<forall>s t. s\<in>p \<and> ((fst t)=f (fst s)) \<and> (snd s =  snd t) \<longrightarrow> (Normal s,Normal t) \<in> G" and
     a2:"Sta p R " and
     a3:"Sta q R" 
 {
@@ -2515,9 +3857,11 @@ qed
 lemma no_comp_tran_before_i_spec:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!k) = Spec r e" and         
-         a2: "Suc i<length l \<and> k\<le>i \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))" and
-         a3: "k\<le>j \<and> j < i \<and> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))" and
-         a4: "\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k)))" and
+         a2: "Suc i<length l \<and> k\<le>i \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                                          (fst (l ! Suc i), toSeq (snd (l ! Suc i))))" and
+         a3: "k\<le>j \<and> j < i \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                                  (fst (l ! Suc j), toSeq (snd (l ! Suc j))) )" and
+         a4: "\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k)))" and  
          a5: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!0) \<in> Normal ` p \<and> 
                                         Sta q rely \<and> snd (l!Suc j) \<in> Normal ` q" 
    shows "P"
@@ -2530,8 +3874,12 @@ qed
 lemma only_one_component_tran_i_spec:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!k) = Spec r e" and         
-         a2: "Suc i<length l \<and> k\<le>i \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))" and
-         a3: "k\<le>j \<and> j \<noteq> i \<and> Suc j < length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))) \<and> fst (l!j) =  Spec r e" and
+         a2: "Suc i<length l \<and> k\<le>i \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                                          (fst (l ! Suc i), toSeq (snd (l ! Suc i))))" and
+         a3: "k\<le>j \<and> j \<noteq> i \<and> Suc j < length l \<and> 
+                             ((\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                             (fst (l ! Suc j), toSeq (snd (l ! Suc j))) )) \<and> 
+              fst (l!j) =  Spec r e" and
          a4: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!k) \<in> Normal ` p \<and> 
                                         Sta q rely \<and> snd (l!Suc j) \<in> Normal ` q"     
    shows "P"
@@ -2544,7 +3892,9 @@ qed
 lemma only_one_component_tran_spec:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!k) = Spec r e" and         
-         a2: "k\<le>i  \<and> i \<noteq> j \<and> Suc i<length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i))) \<and> fst (l!i) =  Spec r e" and
+         a2: "k\<le>i  \<and> i \<noteq> j \<and> Suc i<length l \<and> 
+             (\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                  (fst (l ! Suc i), toSeq (snd (l ! Suc i)))) \<and> fst (l!i) =  Spec r e" and
          a3: "k\<le>j  \<and> Suc j < length l" and
          a4: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!k) \<in> Normal ` p \<and> 
                                         Sta q rely \<and> snd (l!Suc i) \<in> Normal ` q"       
@@ -2558,7 +3908,8 @@ qed
 lemma only_one_component_tran_all_env_spec:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!k) = Spec r e" and         
-         a2: "k\<le>i \<and> Suc i<length l \<and>(\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))  \<and> fst (l!i) =  Spec r e" and         
+         a2: "k\<le>i \<and> Suc i<length l \<and>((\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                                      (fst (l ! Suc i), toSeq (snd (l ! Suc i)))))  \<and> fst (l!i) =  Spec r e" and         
          a3: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!k) \<in> Normal ` p \<and> 
                                         Sta q rely \<and> snd (l!Suc i) \<in> Normal ` q"       
    shows "\<forall>j. k\<le>j \<and> j\<noteq>i \<and> Suc j < (length l) \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))"
@@ -2571,10 +3922,13 @@ qed
 lemma only_one_component_tran_all_not_comp_spec:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!k) = Spec r e" and         
-         a2: "k\<le>i \<and> Suc i<length l \<and>(\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))  \<and> fst (l!i) =  Spec r e" and         
+         a2: "k\<le>i \<and> Suc i<length l \<and> ((\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                                          (fst (l ! Suc i), toSeq (snd (l ! Suc i)))))  \<and> fst (l!i) =  Spec r e" and         
          a3: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!k) \<in> Normal ` p \<and> 
                                         Sta q rely \<and> snd (l!Suc i) \<in> Normal ` q"       
-   shows "\<forall>j. k\<le>j \<and> j\<noteq>i \<and> Suc j < (length l) \<longrightarrow> \<not>(\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))"
+       shows "\<forall>j. k\<le>j \<and> j\<noteq>i \<and> Suc j < (length l) \<longrightarrow> 
+                  \<not>(\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                        (fst (l ! Suc j), toSeq (snd (l ! Suc j))))"
 proof -
   have  "\<forall>s1 s2 c1. \<Gamma>\<turnstile>\<^sub>c(Spec r e,s1)  \<rightarrow> ((c1,s2)) \<longrightarrow> (c1=Skip)" 
     using  spec_skip by blast
@@ -2584,82 +3938,103 @@ qed
 lemma one_component_tran_spec:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!0) = Spec r e" and         
-         a2: "Suc k<length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))" and
+         a2: "Suc j<length l \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l!j), toSeq (snd (l!j)))  \<rightarrow> 
+                                    (fst (l!(Suc j)), toSeq (snd (l!(Suc j)))))" and
          a3: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!0) \<in> Normal ` p \<and> 
                                         Sta q rely" and
-         a4:"p \<subseteq> {s. (\<forall>t. (s,t)\<in>r \<longrightarrow> t \<in> q) \<and> (\<exists>t. (s,t) \<in> r)}"
+         a4:"p \<subseteq> {s. (\<forall>t. (fst s, t)\<in>r \<longrightarrow> ( t, snd s) \<in> q) \<and> (\<exists>t. (fst s,t) \<in> r)}"
            
-  shows "\<forall>j. 0\<le>j \<and> j\<noteq>k \<and> Suc j < (length l) \<longrightarrow> \<not>(\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))"
+     shows "fst (l!j) = Spec r e \<and> fst (l!Suc j) = Skip \<and> 
+            (\<exists>na ng nb. snd (l!j) =Normal (na,ng) \<and> (na,ng) \<in> p \<and> 
+                      snd (l!Suc j) = Normal (nb, ng) \<and> (na,nb)\<in>r \<and> (nb, ng) \<in> q) \<and>
+                (\<forall>k. 0\<le>k \<and> j\<noteq>k \<and> Suc k < (length l) \<longrightarrow> 
+                    \<not>(\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                          (fst (l!(Suc k)), toSeq (snd (l!(Suc k))))))"
 proof -
   have  "\<forall>s1 s2 c1. \<Gamma>\<turnstile>\<^sub>c(Spec r e,s1)  \<rightarrow> ((c1,s2)) \<longrightarrow> (c1=Skip)" 
     using  spec_skip by blast
-  also obtain j where first:"(Suc j<length l \<and>  (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!Suc j))) \<and> 
-                 (\<forall>k < j. \<not>((\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))))"
+  also obtain i where first:"Suc i<length l \<and>  
+                            (\<Gamma>\<turnstile>\<^sub>c (fst (l!i), toSeq (snd (l!i)))  \<rightarrow> 
+                                 (fst (l!(Suc i)), toSeq (snd (l!(Suc i))))) \<and> 
+                            (\<forall>k < i. \<not>(\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                                        (fst (l!(Suc k)), toSeq (snd (l!(Suc k))))))"
     by (metis (no_types) a2 exist_first_comp_tran')
-  moreover then have prg_j:"fst (l!j) = Spec r e" using a1 a0
+  moreover then have prg_j:"fst (l!i) = Spec r e" using a1 a0
    by (metis cptn_env_same_prog not_step_comp_step_env)
-  moreover have sta_j:"snd (l!j) \<in> Normal ` p"
+  moreover have sta_j:"snd (l!i) \<in> Normal ` p"
   proof -
-    have a0':"0\<le>j \<and> j<(length l)" using first by auto
-    have a1':"(\<forall>k. 0\<le>k \<and> k < j \<longrightarrow> ((\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k)))))" 
+    have a0':"0\<le>i \<and> i<(length l)" using first by auto
+    have a1':"(\<forall>k. 0\<le>k \<and> k < i \<longrightarrow> ((\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k)))))" 
       using first not_step_comp_step_env a0 by fastforce   
     thus ?thesis using stability first a3 a1'  a0' by blast 
   qed 
-  then have "snd (l!Suc j) \<in> Normal ` q" using a4 first prg_j
+  moreover obtain gl sl where lj:"snd (l!i) = Normal (gl, sl)"
+    using sta_j by moura 
+  then  obtain gl' where "(snd (l!Suc i) \<in> Normal ` q) \<and> 
+                         (snd (l!Suc i) =  Normal (gl', sl)) \<and> (gl, gl')\<in>r"  
   proof -
-    obtain s where s:"snd (l!j) = Normal s \<and> s\<in>p" using sta_j by fastforce       
-    then have suc_skip: "fst (l!Suc j) = Skip"
-      using spec_skip first prg_j a4 by (metis (no_types, lifting) prod.collapse)
-    moreover obtain s' where  "snd (l!Suc j) = Normal s' \<and> (s,s')\<in>r" 
-      proof -
-      { have f1:"(\<Gamma>\<turnstile>\<^sub>c(fst(l!j),snd(l!j))  \<rightarrow> (fst(l!Suc j),snd(l!Suc j)))" using first by auto
-        obtain t where "snd (l!Suc j) = Normal t"
-        using step_spec_skip_normal_normal[of \<Gamma> "fst(l!j)" "snd(l!j)" "fst(l!Suc j)" "snd(l!Suc j)" r] 
-         suc_skip prg_j s a4 f1 by blast
-        moreover then have "(s,t)\<in>r" using a4 s prg_j f1 suc_skip stepc_Normal_elim_cases(4)
-          by (metis (no_types, lifting)  stepc_Normal_elim_cases(4) prod.inject xstate.distinct(5) xstate.inject(1))
-        ultimately have "\<exists>t. snd (l!Suc j)= Normal t  \<and> (s,t)\<in>r" by auto
-      }
-      then show "(\<And>s'. snd (l ! Suc j) = Normal s' \<and> (s, s') \<in> r \<Longrightarrow> thesis) \<Longrightarrow> thesis" ..
-    qed             
-    then show ?thesis using a4 sta_j s by auto
-  qed
-  then have "\<forall>i. 0\<le>i \<and> i\<noteq>j \<and> Suc i < (length l) \<longrightarrow> \<not>(\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))"
+    { 
+      have gl:"toSeq (snd(l!i)) = Normal gl" using lj by auto
+      then obtain t where "(gl, t)\<in>r" using a4 sta_j lj by fastforce
+      then obtain gl' where "toSeq(snd (l!Suc i)) = Normal gl' \<and> (gl, gl')\<in> r"
+        using stepc_Normal_elim_cases(4) by (metis gl first prg_j snd_conv) 
+      moreover  have "\<Gamma>\<turnstile>\<^sub>c(l!i) \<rightarrow>\<^sub>c\<^sub>e (l!(Suc i))"
+        using a0 cptn_tran_ce_i first by auto 
+      then have "snd (l!Suc i) =  Normal (gl', sl)" 
+        using calculation lj first 
+             l1[of \<Gamma> "fst (l!i)" "snd (l!i)" "fst (l!(Suc i))" "snd (l!(Suc i))"]
+        by (metis gl prod.exhaust_sel snd_conv xstate.inject(1))        
+      moreover have "(gl', sl) \<in>  q" using a4 lj calculation sta_j 
+        by fastforce
+      then have  "snd (l!Suc i) \<in> Normal ` q" using calculation by auto         
+      ultimately have "\<exists>gl'. (snd (l!Suc i) \<in> Normal ` q) \<and> 
+                         (snd (l!Suc i) =  Normal (gl', sl)) \<and> (gl, gl')\<in>r" by auto
+  } then show "(\<And>gl'. (snd (l!Suc i) \<in> Normal ` q) \<and> 
+               (snd (l!Suc i) =  Normal (gl', sl)) \<and> (gl, gl')\<in>r \<Longrightarrow> thesis) \<Longrightarrow> thesis"
+    ..
+  qed    
+  moreover have "\<forall>k. 0\<le>k \<and> k\<noteq>i \<and> Suc k < (length l) \<longrightarrow> \<not>(\<Gamma>\<turnstile>\<^sub>c(fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                                                       (fst (l!(Suc k)), toSeq (snd (l!(Suc k)))))"
     using only_one_component_tran_all_not_comp_spec[OF a0 a1] first a3 
-          a0 a1 calculation(1) only_one_component_tran1 prg_j by blast
-  moreover then have "k=j" using a2 by fastforce
-  ultimately show ?thesis by auto
+          a0 a1 calculation(1) only_one_component_tran1 prg_j calculation by blast
+  moreover then have "i=j" using a2 by fastforce
+  ultimately show ?thesis using lj by auto
 qed   
 
 lemma one_component_tran_spec_env:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!0) = Spec r e" and         
-         a2: "Suc k<length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))" and
+         a2: "Suc k<length l \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                                    (fst (l!(Suc k)), toSeq (snd (l!(Suc k)))))" and
          a3: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!0) \<in> Normal ` p \<and> 
                                         Sta q rely" and
-         a4:"p \<subseteq> {s. (\<forall>t. (s,t)\<in>r \<longrightarrow> t \<in> q) \<and> (\<exists>t. (s,t) \<in> r)}"           
-  shows "\<forall>j. 0\<le>j \<and> j\<noteq>k \<and> Suc j < (length l) \<longrightarrow> \<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j))"
+         a4:"p \<subseteq> {s. (\<forall>t. (fst s, t)\<in>r \<longrightarrow> ( t, snd s) \<in> q) \<and> (\<exists>t. (fst s,t) \<in> r)}"           
+  shows "fst (l!k) = Spec r e \<and> fst (l!Suc k) = Skip \<and> 
+            (\<exists>na ng nb. snd (l!k) =Normal (na,ng) \<and> (na,ng) \<in> p \<and> 
+                      snd (l!Suc k) = Normal (nb, ng) \<and> (na,nb)\<in>r \<and> (nb, ng) \<in> q) \<and> 
+         (\<forall>j. 0\<le>j \<and> j\<noteq>k \<and> Suc j < (length l) \<longrightarrow> \<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))"
 proof - 
-  have "\<forall>j. 0\<le>j \<and> j\<noteq>k \<and> Suc j < (length l) \<longrightarrow> \<not> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))"
-  using one_component_tran_spec[OF a0 a1 a2 a3 a4] by auto
-  thus ?thesis using  a0 
-     by (metis Suc_eq_plus1 cptn_tran_ce_i step_ce_elim_cases)
+
+  show ?thesis using one_component_tran_spec[OF a0 a1 a2 a3 a4]  a0
+       by (metis Suc_eq_plus1 cptn_tran_ce_i prod.exhaust_sel step_ce_dest)
 qed
 
 lemma final_exist_component_tran_spec:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
           a1: "fst (l!i) = Spec r e" and               
           a2: "env_tran \<Gamma> q l R " and
-          a3: "i\<le>j \<and> j < length l \<and> final (l!j)" 
-  shows "\<exists>k. k\<ge>i \<and> k<j \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))"
+          a3: "i\<le>j \<and> j < length l \<and> final_glob (l!j)" 
+  shows "\<exists>k. k\<ge>i \<and> k<j \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                               (fst (l!(Suc k)), toSeq (snd (l!(Suc k)))))"
 proof -
   have  "\<forall>s1 s2 c1. \<Gamma>\<turnstile>\<^sub>c(Spec r e,s1)  \<rightarrow> ((c1,s2)) \<longrightarrow> (c1=Skip)" 
     using  spec_skip by blast
   thus ?thesis using  a0 a1 a2 a3 final_exist_component_tran by blast
 qed   
+
 lemma Spec_sound1: 
-       "p \<subseteq> {s. (\<forall>t. (s,t)\<in>r \<longrightarrow> t \<in> q) \<and> (\<exists>t. (s,t) \<in> r)} \<Longrightarrow>
-       (\<forall>s t. s\<in>p  \<and> (s,t)\<in>r \<longrightarrow> (Normal s, Normal t) \<in> G) \<Longrightarrow>       
+       "p \<subseteq> {s. (\<forall>t. (fst s, t)\<in>r \<longrightarrow> ( t, snd s) \<in> q) \<and> (\<exists>t. (fst s,t) \<in> r)} \<Longrightarrow>
+       (\<forall>s t. s\<in>p \<and> (fst s,fst t)\<in>r \<and> (snd s) = (snd t) \<longrightarrow> (Normal s,Normal t) \<in> G) \<Longrightarrow>       
        Sta p R \<Longrightarrow>
        Sta q R \<Longrightarrow> 
        c \<in> cp \<Gamma> (Spec r e) s \<Longrightarrow>
@@ -2667,8 +4042,8 @@ lemma Spec_sound1:
        c \<in> comm (G, (q,a)) F"   
 proof -  
  assume
-  a0:"p \<subseteq> {s. (\<forall>t. (s,t)\<in>r \<longrightarrow> t \<in> q) \<and> (\<exists>t. (s,t) \<in> r)}" and
-  a1:"(\<forall>s t. s\<in>p  \<and> (s,t)\<in>r \<longrightarrow> (Normal s,Normal t) \<in> G)" and
+  a0:"p \<subseteq> {s. (\<forall>t. (fst s, t)\<in>r \<longrightarrow> ( t, snd s) \<in> q) \<and> (\<exists>t. (fst s,t) \<in> r)}" and
+  a1:"(\<forall>s t. s\<in>p \<and> (fst s,fst t)\<in>r \<and> (snd s) = (snd t) \<longrightarrow> (Normal s,Normal t) \<in> G)" and
   a2:"Sta p R" and
   a3:"Sta q R" and 
   a10:"c \<in> cp \<Gamma> (Spec r e) s" and
@@ -2681,14 +4056,15 @@ proof -
                (snd(l!i), snd(l!(Suc i))) \<in> R)" 
    using a11 c_prod unfolding assum_def by simp
    have concl:"(\<forall>i ns ns'. Suc i<length l \<longrightarrow> 
-           \<Gamma>1\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)) \<longrightarrow>                                       
+           \<Gamma>1\<turnstile>\<^sub>c(fst (l!i), toSeq(snd (l!i)))  \<rightarrow> (fst (l!Suc i), toSeq(snd (l!Suc i))) \<longrightarrow>                                       
              (snd(l!i), snd(l!(Suc i))) \<in> G)"
    proof -
    { fix k
      assume a00:"Suc k<length l" and
-            a11:"\<Gamma>1\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))"                
+            a11:"\<Gamma>1\<turnstile>\<^sub>c(fst (l!k), toSeq(snd (l!k)))  \<rightarrow> (fst (l!Suc k), toSeq(snd (l!Suc k)))"                
      obtain ck sk csk ssk where tran_pair:
-       "\<Gamma>1\<turnstile>\<^sub>c (ck,sk)  \<rightarrow> (csk, ssk) \<and> (ck = fst (l!k)) \<and> (sk = snd (l!k)) \<and> (csk = fst (l!(Suc k))) \<and> (ssk = snd (l!(Suc k)))" 
+       "\<Gamma>1\<turnstile>\<^sub>c (ck,sk)  \<rightarrow> (csk, ssk) \<and> (ck = fst (l!k)) \<and> 
+        (sk = toSeq(snd (l!k))) \<and> (csk = fst (l!(Suc k))) \<and> (ssk = toSeq(snd (l!(Suc k))))" 
        using a11 by fastforce
      have len_l:"length l > 0" using cp using cptn.simps by blast 
      then obtain a l1 where l:"l=a#l1" by (metis SmallStepCon.nth_tl length_greater_0_conv)
@@ -2697,41 +4073,26 @@ proof -
      have env_tran:"env_tran \<Gamma> p l R" using assum env_tran_def cp by blast
      then have env_tran_right: "env_tran_right \<Gamma> l R" 
        using env_tran env_tran_right_def unfolding env_tran_def by auto
-     then have all_event:"\<forall>j. 0\<le>j \<and> j \<noteq> k \<and> Suc j < length l \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))"
-       using a00 a11   one_component_tran_spec_env[of \<Gamma> l r e k R] 
+     then obtain na nb ng where k_spec:
+       "fst (l!k) = Spec r e \<and> fst (l!Suc k) = Skip \<and> 
+            (snd (l!k) =Normal (na,ng) \<and> (na,ng) \<in> p \<and> 
+                      snd (l!Suc k) = Normal (nb, ng) \<and> (na,nb)\<in>r \<and> (nb, ng) \<in> q)"
+        and all_event:"(\<forall>j. 0\<le>j \<and> k \<noteq> j \<and> Suc j < length l \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j))))"
+       using a00 a11   one_component_tran_spec_env[of \<Gamma> l r e k R p q] 
              env_tran_right fst_conv a0 a2 a3 cp len_l assum
        by fastforce
      then have before_k_all_evn:"\<forall>j. 0\<le>j \<and> j < k  \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))"
-           using a00 a11  by fastforce
-     then have k_basic:"ck = Spec r e \<and> sk \<in> Normal ` (p)" 
-       using  cp  env_tran_right a2 assum a00 a11 stability[of p R l 0 k k \<Gamma>] tran_pair
-       by force
-     have suc_skip: "csk = Skip"
-        using a0 a00 k_basic tran_pair spec_skip by blast
-     obtain s' where ss:"sk = Normal s' \<and> s' \<in> (p)" 
-       using k_basic by fastforce
-     obtain s'' where suc_k_skip_q:"ssk = Normal s'' \<and> (s',s'')\<in>r "           
-     proof -                    
-       {from ss  obtain t where "ssk = Normal t" 
-         using step_spec_skip_normal_normal[of \<Gamma>1 ck sk csk ssk r e s'] 
-               k_basic tran_pair a0 suc_skip
-         by blast                      
-       moreover then have "(s',t)\<in>r" using a0 k_basic ss a11 suc_skip 
-         by (metis (no_types, lifting)  stepc_Normal_elim_cases(4) tran_pair prod.inject xstate.distinct(5) xstate.inject(1))            
-       ultimately have "\<exists>t. ssk= Normal t  \<and> (s',t)\<in>r" by auto
-       } 
-     then show "(\<And>s''. ssk = Normal s''  \<and> (s',s'')\<in>r\<Longrightarrow> thesis) \<Longrightarrow> thesis" ..
-     qed                                                                        
+           using a00 a11  by fastforce                                                                             
      then have "(snd(l!k), snd(l!(Suc k))) \<in> G"
-       using ss a1 tran_pair   by force
+       using k_spec a1 tran_pair
+       by (simp add: a1) 
    } thus ?thesis by auto qed
-   have concr:"(final (last l)  \<longrightarrow> ((fst (last l) = Skip \<and> 
-                                              snd (last l) \<in> Normal ` q)) \<or>
-                                              (fst (last l) = Throw \<and> 
-                                              snd (last l) \<in> Normal ` (a)))"
+  have concr:"(final_glob (last l)  \<longrightarrow> 
+      ((fst (last l) = Skip \<and> snd (last l) \<in> Normal ` q)) \<or>
+       (fst (last l) = Throw \<and> snd (last l) \<in> Normal ` (a)))"
    proof-
    { 
-     assume valid:"final (last l)"
+     assume valid:"final_glob (last l)"
      have len_l:"length l > 0" using cp using cptn.simps by blast 
      then obtain a l1 where l:"l=a#l1" by (metis SmallStepCon.nth_tl length_greater_0_conv)
      have last_l:"last l = l!(length l-1)"
@@ -2739,67 +4100,52 @@ proof -
      have env_tran:"env_tran \<Gamma> p l R" using assum env_tran_def cp by blast
      then have env_tran_right: "env_tran_right \<Gamma> l R" 
        using env_tran env_tran_right_def unfolding env_tran_def by auto
-     have "\<exists>k. k\<ge>0 \<and> k<((length l) - 1) \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))"
+     have "\<exists>k. k\<ge>0 \<and> k<((length l) - 1) \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                                                (fst (l!(Suc k)), toSeq (snd (l!(Suc k)))))"
      proof -             
        have "0\<le> (length l-1)" using len_l last_l by auto
        moreover have "(length l-1) < length l" using len_l by auto
-       moreover have "final (l!(length l-1))" using valid last_l by auto
+       moreover have "final_glob (l!(length l-1))" using valid last_l by auto
        moreover have "fst (l!0) = Spec r e" using cp by auto
        ultimately show ?thesis 
          using cp final_exist_component_tran_spec env_tran  by blast 
      qed
-     then obtain k  where k_comp_tran: "k\<ge>0 \<and> k<((length l) - 1) \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))"
+     then obtain k  where k_comp_tran: "k\<ge>0 \<and> k<((length l) - 1) \<and>  
+                                         (\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                                            (fst (l!(Suc k)), toSeq (snd (l!(Suc k)))))"
        by auto
      then obtain ck sk csk ssk where tran_pair:
-       "\<Gamma>1\<turnstile>\<^sub>c (ck,sk)  \<rightarrow> (csk, ssk) \<and> (ck = fst (l!k)) \<and> (sk = snd (l!k)) \<and> (csk = fst (l!(Suc k))) \<and> (ssk = snd (l!(Suc k)))" 
+       "\<Gamma>1\<turnstile>\<^sub>c (ck,sk)  \<rightarrow> (csk, ssk) \<and> (ck = fst (l!k)) \<and> 
+         (sk = toSeq(snd (l!k))) \<and> (csk = fst (l!(Suc k))) \<and> (ssk = toSeq(snd (l!(Suc k))))" 
        using cp by fastforce
      moreover then have "Suc k < length l" using k_comp_tran by auto
-     ultimately have all_event:"\<forall>j. 0\<le>j \<and> j \<noteq> k \<and> Suc j < length l \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))"
-       using one_component_tran_spec_env[of \<Gamma> l r e k R] a0  a11 a2 a3 assum cp 
-             env_tran_right fst_conv            
-       by fastforce
-     then have before_k_all_evn:"\<forall>j. 0\<le>j \<and> j < k  \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))"
-           using k_comp_tran by fastforce
-     then have k_basic:"ck = Spec r e \<and> sk \<in> Normal ` (p)" 
-       using cp env_tran_right a2 assum tran_pair k_comp_tran stability[of p R l 0 k k \<Gamma>] tran_pair
-       by force
-     have suc_skip: "csk = Skip"
-        using a0  k_basic tran_pair spec_skip by blast
-     have suc_k_skip_q:"ssk \<in> Normal ` q"           
-     proof -         
-       obtain s' where k_s: "sk =Normal s' \<and> s' \<in> (p)" 
-         using k_basic by auto
-       then obtain t where "ssk = Normal t" 
-       using step_spec_skip_normal_normal[of \<Gamma>1 ck sk csk ssk r] k_basic tran_pair a0 suc_skip
-       by blast           
-       then obtain t where "ssk= Normal t" by fastforce
-       then have "(s',t)\<in>r" using  k_basic k_s a11 suc_skip 
-         by (metis (no_types, lifting)  stepc_Normal_elim_cases(4) tran_pair prod.inject xstate.distinct(5) xstate.inject(1))
-       thus "ssk \<in> Normal ` q"  using a0 k_s `ssk = Normal t` by blast 
-     qed    
-     have after_k_all_evn:"\<forall>j. (Suc k)\<le>j \<and> Suc j < (length l)  \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))"
-           using all_event k_comp_tran by fastforce                            
+     ultimately obtain na nb ng where k_spec:
+       "fst (l!k) = Spec r e \<and> fst (l!Suc k) = Skip \<and> 
+            (snd (l!k) =Normal (na,ng) \<and> (na,ng) \<in> p \<and> 
+                      snd (l!Suc k) = Normal (nb, ng) \<and> (na,nb)\<in>r \<and> (nb, ng) \<in> q)"
+        and all_event:"(\<forall>j. 0\<le>j \<and> k \<noteq> j \<and> Suc j < length l \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j))))"
+       using one_component_tran_spec_env[of \<Gamma> l r e k R p q] 
+             env_tran_right  a0 a2 a3 cp assum
+       by fastforce                                       
      then have fst_last_skip:"fst (last l) = Skip \<and> 
                          snd ((last l)) \<in> Normal ` q"
-     using l tran_pair suc_skip last_l len_l cp 
-           env_tran_right a3 suc_k_skip_q 
-           assum k_comp_tran stability [of q R l "Suc k" "((length l) - 1)" _ \<Gamma>] 
-     by (metis One_nat_def Suc_eq_plus1 Suc_leI Suc_mono diff_Suc_1 lessI list.size(4))                  
+       using  k_spec a2 last_l len_l cp env_tran_right a3 all_event assum k_comp_tran 
+            stability [of q R l "Suc k" "((length l) - 1)" _ \<Gamma>] by fastforce       
    } thus ?thesis by auto qed
    note res = conjI [OF concl concr]                           
    thus ?thesis using c_prod unfolding comm_def by auto 
  qed
  
 lemma Spec_sound: 
-       "p \<subseteq> {s. (\<forall>t. (s,t)\<in>r \<longrightarrow> t \<in> q) \<and> (\<exists>t. (s,t) \<in> r)} \<Longrightarrow>
-       (\<forall>s t. s\<in>p  \<and> (s,t)\<in>r \<longrightarrow> (Normal s, Normal t) \<in> G) \<Longrightarrow>       
+       "p \<subseteq> {s. (\<forall>t. (fst s, t)\<in>r \<longrightarrow> ( t, snd s) \<in> q) \<and> (\<exists>t. (fst s,t) \<in> r)} \<Longrightarrow>
+       (\<forall>s t. s\<in>p \<and> (fst s,fst t)\<in>r \<and> (snd s) = (snd t) \<longrightarrow> (Normal s,Normal t) \<in> G) \<Longrightarrow>     
        Sta p R \<Longrightarrow>
        Sta q R \<Longrightarrow>    
        \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub>  (Spec r e) sat [p, R, G, q,a]"
 proof -  
  assume
-    a0:"p \<subseteq> {s. (\<forall>t. (s,t)\<in>r \<longrightarrow> t \<in> q) \<and> (\<exists>t. (s,t) \<in> r)}" and
-    a1:"(\<forall>s t. s\<in>p  \<and> (s,t)\<in>r \<longrightarrow> (Normal s,Normal t) \<in> G)" and
+    a0:"p \<subseteq> {s. (\<forall>t. (fst s, t)\<in>r \<longrightarrow> ( t, snd s) \<in> q) \<and> (\<exists>t. (fst s,t) \<in> r)}" and
+    a1:"(\<forall>s t. s\<in>p \<and> (fst s,fst t)\<in>r \<and> (snd s) = (snd t) \<longrightarrow> (Normal s,Normal t) \<in> G)" and
     a2:"Sta p R" and
     a3:"Sta q R" 
 {
@@ -2832,8 +4178,10 @@ qed
 lemma no_comp_tran_before_i_await:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!k) = Await b c e" and         
-         a2: "Suc i<length l \<and> k\<le>i \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))" and
-         a3: "k\<le>j \<and> j < i \<and> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))" and
+         a2: "Suc i<length l \<and> k\<le>i \<and>  (\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                                          (fst (l ! Suc i), toSeq (snd (l ! Suc i))))" and
+         a3: "k\<le>j \<and> j < i \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                                  (fst (l ! Suc j), toSeq (snd (l ! Suc j))) )" and
          a4: "\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k)))" and
          a5: "env_tran_right \<Gamma> l rely  \<and> Sta p rely \<and> snd (l!0) \<in> Normal ` p \<and> 
                                          Sta q rely \<and> snd (l!Suc j) \<in> Normal ` q"
@@ -2847,8 +4195,10 @@ qed
 lemma only_one_component_tran_i_await:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!k) = Await b c e" and         
-         a2: "Suc i<length l \<and> k\<le>i \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))" and
-         a3: "k\<le>j \<and> j \<noteq> i \<and> Suc j < length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))) \<and> fst (l!j) = Await b c e" and
+         a2: "Suc i<length l \<and> k\<le>i \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                                  (fst (l ! Suc i), toSeq (snd (l ! Suc i))) )" and
+         a3: "k\<le>j \<and> j \<noteq> i \<and> Suc j < length l \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                                  (fst (l ! Suc j), toSeq (snd (l ! Suc j))) ) \<and> fst (l!j) = Await b c e" and
          a4: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!k) \<in> Normal ` p \<and> 
                                         Sta q rely \<and> snd (l!Suc j) \<in> Normal ` q" 
    shows "P"
@@ -2861,7 +4211,10 @@ qed
 lemma only_one_component_tran_await:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!k) = Await b c e" and         
-         a2: " k\<le>i \<and> i \<noteq> j \<and>  Suc i<length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i))) \<and> fst (l!i) = Await b c e" and
+         a2: " k\<le>i \<and> i \<noteq> j \<and>  Suc i<length l \<and> 
+                                (\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                                  (fst (l ! Suc i), toSeq (snd (l ! Suc i))) ) \<and> 
+               fst (l!i) = Await b c e" and
          a3: "k\<le>j  \<and> Suc j < length l" and
          a4: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!k) \<in> Normal ` p \<and> 
                                        Sta q rely \<and> snd (l!Suc i) \<in> Normal ` q"     
@@ -2875,7 +4228,9 @@ qed
 lemma only_one_component_tran_all_env_await:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!k) = Await b c e" and         
-         a2: "Suc i<length l \<and> k\<le>i \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))  \<and> fst (l!i) = Await b c e" and         
+         a2: "Suc i<length l \<and> k\<le>i \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                                  (fst (l ! Suc i), toSeq (snd (l ! Suc i))) )  \<and> 
+              fst (l!i) = Await b c e" and         
          a3: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!k) \<in> Normal ` p \<and> 
                                        Sta q rely \<and> snd (l!Suc i) \<in> Normal ` q"       
    shows "\<forall>j. k\<le>j \<and> j\<noteq>i \<and> Suc j < (length l) \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))"
@@ -2889,10 +4244,13 @@ qed
 lemma only_one_component_tran_all_not_comp_await:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!k) = Await b c e" and         
-         a2: "Suc i<length l \<and> k\<le>i \<and> (\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))  \<and> fst (l!i) = Await b c e" and         
+         a2: "Suc i<length l \<and> k\<le>i \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                                  (fst (l ! Suc i), toSeq (snd (l ! Suc i))) )  \<and> fst (l!i) = Await b c e" and         
          a3: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!k) \<in> Normal ` p \<and> 
                                        Sta q rely \<and> snd (l!Suc i) \<in> Normal ` q" 
-   shows "\<forall>j. k\<le>j \<and> j\<noteq>i \<and> Suc j < (length l) \<longrightarrow> \<not>(\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))"
+       shows "\<forall>j. k\<le>j \<and> j\<noteq>i \<and> Suc j < (length l) \<longrightarrow> 
+                   \<not>(\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                    (fst (l ! Suc j), toSeq (snd (l ! Suc j))) )"
 proof -
   have  "\<forall>s1 s2 c1. \<Gamma>\<turnstile>\<^sub>c(Await b c e,s1)  \<rightarrow> ((c1,s2)) \<longrightarrow> (c1=Skip)\<or>(c1 = Throw \<and> (\<exists>s21. s2 =Normal s21 ))" 
     using  await_skip by blast
@@ -2902,25 +4260,33 @@ qed
 lemma one_component_tran_await:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!0) = Await b c e" and         
-         a2: "Suc k<length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))" and
+         a2: "Suc k<length l \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                                  (fst (l ! Suc k), toSeq (snd (l ! Suc k)))) " and
          a3: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!0) \<in> Normal ` p \<and> 
                                         Sta q rely \<and>
                                         Sta a rely" and
-         a4:"\<forall>V. \<Gamma>\<^sub>\<not>\<^sub>a,{}\<turnstile>\<^bsub>/F\<^esub> 
-             (p \<inter> b \<inter> {V}) c
-             ({s. (Normal V, Normal s) \<in> G} \<inter> q),
-             ({s. (Normal V, Normal s) \<in> G} \<inter> a)" and
+         a4:"p \<subseteq> {s. \<Gamma>\<^sub>\<not>\<^sub>a,{}\<turnstile>\<^bsub>/F\<^esub> 
+                  (b \<inter> {c. c = fst s}) c 
+                   {s'. (Normal s, Normal (s', snd s)) \<in> G \<and> (s',snd s)\<in> q},
+                   {s'. (Normal s, Normal (s', snd s)) \<in> G \<and> (s',snd s)\<in> a}}" and
          a5:"snd (last l) \<notin> Fault ` F"
            
-  shows "(\<forall>j. 0\<le>j \<and> j\<noteq>k \<and> Suc j < (length l) \<longrightarrow> \<not>(\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))) \<and>
-         (\<exists>s s'. fst (l!k) = Await b c e \<and> snd (l!k) \<in> Normal ` (p) \<and> snd (l!k) = Normal s \<and> snd (l!Suc k) = Normal s' \<and> 
-            (snd (l!Suc k) \<in> Normal ` ({s'. (Normal s, Normal s') \<in> G} \<inter> q) \<or> 
-             snd (l!Suc k) \<in> Normal ` ({s'. (Normal s, Normal s') \<in> G} \<inter> a)))"
+         shows "(\<forall>j. 0\<le>j \<and> j\<noteq>k \<and> Suc j < (length l) \<longrightarrow> 
+                     \<not>(\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                      (fst (l ! Suc j), toSeq (snd (l ! Suc j))) )) \<and>
+         (\<exists>na na' ng. fst (l!k) = Await b c e  \<and> 
+                      snd (l!k) =Normal (na,ng) \<and> (na,ng) \<in> p \<and>
+             snd (l!Suc k) = Normal (na', ng) \<and> 
+            (na' \<in> {s'. (Normal (na, ng), Normal (s', ng)) \<in> G \<and> (s',ng)\<in>q} \<and> fst (l!Suc k) = Skip \<or> 
+             na' \<in> {s'. (Normal (na, ng), Normal (s',ng)) \<in> G \<and> (s',ng)\<in>a}\<and> fst (l!Suc k) = Throw))"
 proof -
   have  suc_skip:"\<forall>s1 s2 c1. \<Gamma>\<turnstile>\<^sub>c(Await b c e,s1)  \<rightarrow> ((c1,s2)) \<longrightarrow> (c1=Skip)\<or> (c1=Throw \<and> (\<exists>s21. s2 =Normal s21 ))" 
     using  await_skip by blast
-  also obtain j where first:"(Suc j<length l \<and>  (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))) \<and> 
-                 (\<forall>k < j. \<not>((\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))))"
+  also obtain j where first:"(Suc j<length l \<and> 
+                              (\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                              (fst (l ! Suc j), toSeq (snd (l ! Suc j))) )) \<and> 
+                 (\<forall>k < j. \<not> (\<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                                  (fst (l ! Suc k), toSeq (snd (l ! Suc k))) ))"
     by (metis (no_types) a2 exist_first_comp_tran')
   moreover then have prg_j:"fst (l!j) = Await b c e" using a1 a0
    by (metis cptn_env_same_prog not_step_comp_step_env)
@@ -2931,83 +4297,111 @@ proof -
       using first not_step_comp_step_env a0 by fastforce   
     thus ?thesis using stability first a3 a1'  a0' by blast 
   qed 
-  from sta_j obtain s where 
-      k_basic:"fst (l!j) = Await b c e \<and> snd (l!j) = Normal s \<and>  s \<in> p \<and> snd(l!j) \<in> Normal ` p" 
+  from sta_j obtain na ng where 
+      k_basic:"fst (l!j) = Await b c e \<and> snd (l!j) = Normal (na, ng) \<and>  (na,ng) \<in> p \<and> snd(l!j) \<in> Normal ` p" 
       using sta_j prg_j by fastforce
-  then have conc:"snd (l!Suc j) \<in> Normal ` ({s'. (Normal s, Normal s') \<in> G} \<inter> q) \<or> 
-             snd (l!Suc j) \<in> Normal ` ({s'. (Normal s, Normal s') \<in> G} \<inter> a)" 
+  obtain na' where conc:
+    "snd (l!Suc j) = Normal (na', ng) \<and> 
+     (na' \<in> {s'. (Normal (na, ng), Normal (s', ng)) \<in> G \<and> (s',ng)\<in>q} \<and> fst (l!Suc j) = Skip \<or> 
+      na' \<in> {s'. (Normal (na, ng), Normal (s',ng)) \<in> G  \<and> (s',ng)\<in>a} \<and> fst (l!Suc j) = Throw)" 
   proof -    
-    have "\<Gamma>\<^sub>\<not>\<^sub>a,{}\<Turnstile>\<^bsub>/F\<^esub> 
-                     (p \<inter> b \<inter> {s}) c 
-                     ({s'. (Normal s, Normal s') \<in> G} \<inter> q),
-                     ({s'. (Normal s, Normal s') \<in> G} \<inter> a)"
-      using  a4 hoare_sound by fastforce
-    then have e_auto:"\<Gamma>\<^sub>\<not>\<^sub>a\<Turnstile>\<^bsub>/F\<^esub> (p \<inter> b \<inter> {s}) c 
-                     ({s'. (Normal s, Normal s') \<in> G} \<inter> q),
-                     ({s'. (Normal s, Normal s') \<in> G} \<inter> a)" 
+    { have "\<Gamma>\<^sub>\<not>\<^sub>a,{}\<Turnstile>\<^bsub>/F\<^esub> 
+            (b \<inter> {c. c = na}) c 
+             {s'. (Normal (na,ng), Normal (s', ng)) \<in> G \<and> (s',ng)\<in> q},
+             {s'. (Normal (na,ng), Normal (s', ng)) \<in> G \<and> (s',ng)\<in> a}"
+        using  a4 hoare_sound k_basic by fastforce
+      then have e_auto:"\<Gamma>\<^sub>\<not>\<^sub>a\<Turnstile>\<^bsub>/F\<^esub> 
+                (b \<inter> {c. c = na}) c 
+                 {s'. (Normal (na,ng), Normal (s', ng)) \<in> G \<and> (s',ng)\<in> q},
+                 {s'. (Normal (na,ng), Normal (s', ng)) \<in> G \<and> (s',ng)\<in> a}" 
       unfolding cvalid_def by auto    
-    have f': "\<Gamma>\<turnstile>\<^sub>c(fst (l!j), snd(l!j))  \<rightarrow> (fst(l!(Suc j)), snd(l!(Suc j)))"      
-      using first by auto
-    have step_await:"Suc j<length l \<and> \<Gamma>\<turnstile>\<^sub>c (Await b c e,snd(l!j))  \<rightarrow> (fst(l!(Suc j)), snd(l!(Suc j)))"
-             using f' k_basic first by fastforce           
-    then have s'_in_bp:"s\<in> b \<and> s \<in> p"  using k_basic stepc_Normal_elim_cases(8) by metis
-    then have "s \<in> (p \<inter> b)"  by fastforce
-    moreover have test:
-      "\<exists>t. \<Gamma>\<^sub>\<not>\<^sub>a\<turnstile> \<langle>c,Normal s\<rangle> \<Rightarrow> t \<and> 
-       ((\<exists>t'. t =Abrupt t' \<and> snd(l!Suc j) = Normal t') \<or>
-       (\<forall>t'. t \<noteq> Abrupt t' \<and> snd(l!Suc j)=t))"
-    proof -
-      fix t 
-      { assume "fst(l!Suc j) = Skip"
-        then have step:"\<Gamma>\<turnstile>\<^sub>c (Await b c e,Normal s)  \<rightarrow> (Skip, snd(l!Suc j))"
-          using step_await k_basic by fastforce
-        have s'_b:"s\<in>b" using s'_in_bp by fastforce
-        note step = stepc_elim_cases_Await_skip[OF step]
-        have h:"(s \<in> b \<Longrightarrow> \<Gamma>\<^sub>\<not>\<^sub>a\<turnstile> \<langle>c,Normal s\<rangle> \<Rightarrow> snd(l!Suc j) \<Longrightarrow> \<forall>t'. snd(l!Suc j) \<noteq> Abrupt t' \<Longrightarrow>
-              \<Gamma>\<^sub>\<not>\<^sub>a\<turnstile> \<langle>c,Normal s\<rangle> \<Rightarrow> snd(l!Suc j) \<and> (\<forall>t'. snd(l!Suc j) \<noteq> Abrupt t'))" by auto
-        have ?thesis 
-          using step[OF h] by fastforce
-      } note left = this
-      { assume "fst(l!Suc j)= Throw \<and> (\<exists>s1. snd(l!Suc j) = Normal s1)"
-        then obtain s1 where step:"fst(l!Suc j)= Throw \<and> snd(l!Suc j) = Normal s1"
-          by fastforce
-        then have step: "\<Gamma>\<turnstile>\<^sub>c (Await b c e,Normal s)  \<rightarrow> (Throw, snd(l!Suc j))"
-          using step_await k_basic by fastforce
-        have s'_b:"s\<in>b" using s'_in_bp by fastforce
-        note step = stepc_elim_cases_Await_throw[OF step]
-        have h:"(\<And>t'. snd(l!Suc j) = Normal t' \<Longrightarrow> s \<in> b \<Longrightarrow> \<Gamma>\<^sub>\<not>\<^sub>a\<turnstile> \<langle>c,Normal s\<rangle> \<Rightarrow> Abrupt t' \<Longrightarrow> 
-                \<Gamma>\<^sub>\<not>\<^sub>a\<turnstile> \<langle>c,Normal s\<rangle> \<Rightarrow> Abrupt t' \<and>  snd(l!Suc j) = Normal t')"
-        by auto                
-        have ?thesis using step[OF h] by blast 
-      } thus ?thesis using suc_skip  left  step_await suc_skip by blast 
-    qed
-    then obtain t where e_step:"\<Gamma>\<^sub>\<not>\<^sub>a\<turnstile> \<langle>c,Normal s\<rangle> \<Rightarrow> t \<and> 
-             ((\<exists>t'. t =Abrupt t' \<and> snd(l!Suc j) = Normal t') \<or>
-             (\<forall>t'. t \<noteq> Abrupt t' \<and> snd(l!Suc j)=t)) " by fastforce
-    moreover have "t \<notin> Fault ` F" 
-    proof -           
-       {assume a10:"t \<in> Fault ` F"
-       then obtain tf where "t=Fault tf \<and> tf\<in>F" by fastforce
-       then have "snd(l!Suc j) = Fault tf \<and> tf\<in>F" using e_step by fastforce
-       also have "snd(l!Suc j) \<notin> Fault  ` F" 
-         using last_not_F[of \<Gamma> l F] a5 a1 step_await a0 by blast
-       ultimately have False by auto
-       } thus ?thesis by auto
-    qed
-    ultimately have t_q_a:"t \<in> Normal ` ({s'. (Normal s, Normal s') \<in> G} \<inter>q) \<union> 
-                              Abrupt ` ({s'. (Normal s, Normal s') \<in> G} \<inter> a)" 
-      using e_auto unfolding valid_def by fastforce
-    thus ?thesis using e_step t_q_a  by blast                                                                       
-  qed       
-  then have "\<forall>i. 0\<le>i \<and> i\<noteq>j \<and> Suc i < (length l) \<longrightarrow> \<not>(\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))"
+      have f': "\<Gamma>\<turnstile>\<^sub>c(fst (l!j), toSeq(snd(l!j)))  \<rightarrow> (fst(l!(Suc j)), toSeq(snd(l!(Suc j))))"      
+        using first by auto
+      have step_await:"Suc j<length l \<and> \<Gamma>\<turnstile>\<^sub>c (Await b c e,toSeq(snd(l!j)))  \<rightarrow> (fst(l!(Suc j)), toSeq(snd(l!(Suc j))))"
+        using f' k_basic first by fastforce           
+      then have s'_in_bp:"na\<in> b \<and> (na,ng) \<in> p"  using k_basic stepc_Normal_elim_cases(8)
+        by (metis fst_conv toSeq.simps(1))
+      then have "na \<in> ((fst ` p)  \<inter> b)"
+        by force
+      moreover have test:
+        "\<exists>t. \<Gamma>\<^sub>\<not>\<^sub>a\<turnstile> \<langle>c,Normal na\<rangle> \<Rightarrow> t \<and> 
+          ((\<exists>t'. t =Abrupt t' \<and> toSeq(snd(l!Suc j)) = Normal t' \<and> fst(l!Suc j) = Throw) \<or>
+         (\<forall>t'. t \<noteq> Abrupt t' \<and> toSeq(snd(l!Suc j))=t \<and> fst(l!Suc j) = Skip))"
+      proof -
+        fix t 
+        { assume a00:"fst(l!Suc j) = Skip"
+          then have step:"\<Gamma>\<turnstile>\<^sub>c (Await b c e,Normal na)  \<rightarrow> (Skip, toSeq(snd(l!Suc j)))"
+            using step_await k_basic by fastforce
+          have s'_b:"na\<in>b" using s'_in_bp by fastforce
+          note step = stepc_elim_cases_Await_skip[OF step]
+          have h:"(na \<in> b \<Longrightarrow> \<Gamma>\<^sub>\<not>\<^sub>a\<turnstile> \<langle>c,Normal na\<rangle> \<Rightarrow> toSeq(snd(l!Suc j)) \<Longrightarrow> \<forall>t'. toSeq(snd(l!Suc j)) \<noteq> Abrupt t' \<Longrightarrow>
+                \<Gamma>\<^sub>\<not>\<^sub>a\<turnstile> \<langle>c,Normal na\<rangle> \<Rightarrow> toSeq(snd(l!Suc j)) \<and> (\<forall>t'. toSeq(snd(l!Suc j)) \<noteq> Abrupt t'))" by auto
+          have ?thesis 
+            using step[OF h] a00 by fastforce
+        } note left = this
+        moreover { assume a00:"fst(l!Suc j)= Throw \<and> (\<exists>s1. toSeq(snd(l!Suc j)) = Normal s1)"
+          then obtain s1 where step:"fst(l!Suc j)= Throw \<and> snd(l!Suc j) = Normal s1"
+            using toSeq_not_Normal by blast
+          then have step: "\<Gamma>\<turnstile>\<^sub>c (Await b c e,Normal na)  \<rightarrow> (Throw, toSeq(snd(l!Suc j)))"
+            using step_await k_basic by fastforce
+          have s'_b:"na\<in>b" using s'_in_bp by fastforce
+          note step = stepc_elim_cases_Await_throw[OF step]
+          have h:"(\<And>t'. toSeq(snd(l!Suc j)) = Normal t' \<Longrightarrow> na \<in> b \<Longrightarrow> \<Gamma>\<^sub>\<not>\<^sub>a\<turnstile> \<langle>c,Normal na\<rangle> \<Rightarrow> Abrupt t' \<Longrightarrow> 
+                  \<Gamma>\<^sub>\<not>\<^sub>a\<turnstile> \<langle>c,Normal na\<rangle> \<Rightarrow> Abrupt t' \<and>  toSeq(snd(l!Suc j)) = Normal t')"
+          by auto                
+          have ?thesis using step[OF h] a00 by blast 
+        } ultimately show ?thesis using suc_skip  left  step_await suc_skip by blast
+      qed
+      then obtain nna' where e_step:"\<Gamma>\<^sub>\<not>\<^sub>a\<turnstile> \<langle>c,Normal na\<rangle> \<Rightarrow> nna' \<and> 
+               ((\<exists>t'. nna' =Abrupt t' \<and> toSeq(snd(l!Suc j)) = Normal t' \<and> fst (l ! Suc j) = Throw) \<or>
+               (\<forall>t'. nna' \<noteq> Abrupt t' \<and> toSeq(snd(l!Suc j))=nna' \<and> fst (l ! Suc j) = Skip)) " 
+        by fastforce
+      moreover have "nna' \<notin> Fault ` F" 
+      proof -           
+         {assume a10:"nna' \<in> Fault ` F"
+         then obtain tf where "nna'=Fault tf \<and> tf\<in>F" by fastforce
+         then have "toSeq(snd(l!Suc j)) = Fault tf \<and> tf\<in>F" using e_step by fastforce
+         also have "toSeq(snd(l!Suc j)) \<notin> Fault  ` F" 
+           using last_not_F[of \<Gamma> l F] a5 a1 step_await a0
+           by (meson toSeq_not_in_fault)
+         ultimately have False by auto
+         } thus ?thesis by auto
+      qed
+      ultimately have t_q_a:
+                 "nna' \<in> Normal ` {s'. (Normal (na, ng), Normal (s', ng)) \<in> G \<and> (s',ng)\<in>q} \<union> 
+                     Abrupt ` {s'. (Normal (na, ng), Normal (s',ng)) \<in> G  \<and> (s',ng)\<in>a} "
+        using e_auto unfolding valid_def by fastforce            
+      then obtain na' where  na':"toSeq(snd(l!Suc j)) = Normal na'" and 
+                              "(na' \<in> {s'. (Normal (na, ng), Normal (s', ng)) \<in> G \<and> (s',ng)\<in>q} \<and> fst (l ! Suc j) = Skip \<or> 
+                              na' \<in> {s'. (Normal (na, ng), Normal (s',ng)) \<in> G  \<and> (s',ng)\<in>a} \<and> fst (l ! Suc j) = Throw)"
+        using e_step  by blast     
+      moreover have "snd (l!Suc j) = Normal (na', ng)" 
+        using  na' step_await s'_in_bp k_basic a0 l2[OF conjunct2[OF step_await] a0]            
+        by (auto, metis prod.exhaust_sel)
+      ultimately have "\<exists>na'. snd (l!Suc j) = Normal (na', ng) \<and> 
+                 (na' \<in> {s'. (Normal (na, ng), Normal (s', ng)) \<in> G \<and> (s',ng)\<in>q} \<and> fst (l ! Suc j) = Skip \<or> 
+                  na' \<in> {s'. (Normal (na, ng), Normal (s',ng)) \<in> G  \<and> (s',ng)\<in>a} \<and> fst (l ! Suc j) = Throw)"
+        by auto
+    } then show "(\<And>na'. snd (l ! Suc j) = Normal (na', ng) \<and>
+            (na' \<in> {s'. (Normal (na, ng), Normal (s', ng)) \<in> G \<and> (s',ng)\<in>q} \<and> fst (l ! Suc j) = Skip \<or> 
+             na' \<in> {s'. (Normal (na, ng), Normal (s',ng)) \<in> G  \<and> (s',ng)\<in>a} \<and> fst (l ! Suc j) = Throw) \<Longrightarrow>
+            thesis) \<Longrightarrow> thesis " .. 
+  qed         
+  then have "\<forall>i. 0\<le>i \<and> i\<noteq>j \<and> Suc i < (length l) \<longrightarrow> 
+                        \<not>((\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                           (fst (l ! Suc i), toSeq (snd (l ! Suc i))) ))"
     using only_one_component_tran_all_not_comp_await[OF a0 a1] first a3 
           a0 a1 calculation(1) only_one_component_tran1 prg_j by blast 
-  moreover then have k:"k=j" using a2 by fastforce
-  ultimately have "(\<forall>j. 0\<le>j \<and> j\<noteq>k \<and> Suc j < (length l) \<longrightarrow> \<not>(\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))))" by auto 
+  moreover then have k:"k=j" using a2  by fastforce
+  ultimately have "(\<forall>j. 0\<le>j \<and> j\<noteq>k \<and> Suc j < (length l) \<longrightarrow> 
+                          \<not>((\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                              (fst (l ! Suc j), toSeq (snd (l ! Suc j))))))" by auto 
   also from conc k k_basic have 
-     "(\<exists>s s'. fst (l!k) = Await b c e \<and> snd (l!k) \<in> Normal ` (p) \<and> snd (l!k) = Normal s \<and> snd (l!Suc k) = Normal s' \<and> 
-            (snd (l!Suc k) \<in> Normal ` ({s'. (Normal s, Normal s') \<in> G} \<inter> q) \<or> 
-             snd (l!Suc k) \<in> Normal ` ({s'. (Normal s, Normal s') \<in> G} \<inter> a)))"
+     " (\<exists>na na' ng. fst (l!k) = Await b c e \<and> 
+                      snd (l!k) =Normal (na,ng) \<and> (na,ng) \<in> p \<and>
+             snd (l!Suc k) = Normal (na', ng) \<and> 
+            (na' \<in> {s'. (Normal (na, ng), Normal (s', ng)) \<in> G \<and> (s',ng)\<in>q} \<and> fst (l!Suc k) = Skip \<or> 
+             na' \<in> {s'. (Normal (na, ng), Normal (s',ng)) \<in> G \<and> (s',ng)\<in>a}\<and> fst (l!Suc k) = Throw))"
      by fastforce
   ultimately show ?thesis by auto
 qed 
@@ -3015,37 +4409,37 @@ qed
 lemma one_component_tran_await_env:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
          a1: "fst (l!0) = Await b c e" and         
-         a2: "Suc k<length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))" and
+         a2: "Suc k<length l \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                                (fst (l ! Suc k), toSeq (snd (l ! Suc k))))" and
          a3: "env_tran_right \<Gamma> l rely \<and> Sta p rely \<and> snd (l!0) \<in> Normal ` p \<and> 
                                         Sta q rely \<and>
                                         Sta a rely" and
-         a4:"\<forall>V. \<Gamma>\<^sub>\<not>\<^sub>a,{}\<turnstile>\<^bsub>/F\<^esub> 
-             (p \<inter> b \<inter> {V}) c
-             ({s. (Normal V, Normal s) \<in> G} \<inter> q),
-             ({s. (Normal V, Normal s) \<in> G} \<inter> a)" and
+         a4:"p \<subseteq> {s. \<Gamma>\<^sub>\<not>\<^sub>a,{}\<turnstile>\<^bsub>/F\<^esub> 
+                  (b \<inter> {c. c = fst s}) c 
+                   {s'. (Normal s, Normal (s', snd s)) \<in> G \<and> (s',snd s)\<in> q},
+                   {s'. (Normal s, Normal (s', snd s)) \<in> G \<and> (s',snd s)\<in> a}}" and
          a5:"snd (last l) \<notin> Fault ` F"           
   shows "(\<forall>j. 0\<le>j \<and> j\<noteq>k \<and> Suc j < (length l) \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))) \<and> 
-           (\<exists>s s'. fst (l!k) = Await b c e \<and> snd (l!k) \<in> Normal ` (p) \<and> 
-                 snd (l!k) = Normal s \<and> snd (l!Suc k) = Normal s' \<and> 
-                  (snd (l!Suc k) \<in> Normal ` ({s'. (Normal s, Normal s') \<in> G} \<inter> q) \<or> 
-                   snd (l!Suc k) \<in> Normal ` ({s'. (Normal s, Normal s') \<in> G} \<inter> a)))"  
+         (\<exists>na na' ng. fst (l!k) = Await b c e  \<and> 
+                    snd (l!k) =Normal (na,ng) \<and> (na,ng) \<in> p \<and>
+           snd (l!Suc k) = Normal (na', ng) \<and> 
+          (na' \<in> {s'. (Normal (na, ng), Normal (s', ng)) \<in> G \<and> (s',ng)\<in>q} \<and> fst (l!Suc k) = Skip \<or> 
+           na' \<in> {s'. (Normal (na, ng), Normal (s',ng)) \<in> G \<and> (s',ng)\<in>a}\<and> fst (l!Suc k) = Throw))"  
 proof - 
-  have "(\<forall>j. 0\<le>j \<and> j\<noteq>k \<and> Suc j < (length l) \<longrightarrow> \<not> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j)))) \<and> 
-        (\<exists>s s'. fst (l!k) = Await b c e \<and> snd (l!k) \<in> Normal ` (p) \<and> 
-                snd (l!k) = Normal s \<and> snd (l!Suc k) = Normal s' \<and> 
-                  (snd (l!Suc k) \<in> Normal ` ({s'. (Normal s, Normal s') \<in> G} \<inter> q) \<or> 
-                   snd (l!Suc k) \<in> Normal ` ({s'. (Normal s, Normal s') \<in> G} \<inter> a)))"
-  using one_component_tran_await[OF a0 a1 a2 a3 a4 a5] by auto
-  thus ?thesis using  a0
-  by (metis Suc_eq_plus1 cptn_tran_ce_i step_ce_elim_cases)    
+  
+  have  "(\<forall>j. 0 \<le> j \<and> j \<noteq> k \<and> Suc j < (length l) \<longrightarrow> \<Gamma>\<turnstile>\<^sub>c (l ! j) \<rightarrow>\<^sub>e (l ! Suc j))"
+    using conjunct1[OF  one_component_tran_await[OF a0 a1 a2 a3 a4 a5]] 
+          a0 Suc_eq_plus1 cptn_tran_ce_i prod.exhaust_sel step_ce_dest by metis    
+  then show ?thesis using one_component_tran_await[OF a0 a1 a2 a3 a4 a5] by auto  
 qed
 
 lemma final_exist_component_tran_await:
   assumes a0:"(\<Gamma>, l) \<in> cptn" and
           a1: "fst (l!i) = Await b c e" and               
           a2: "env_tran \<Gamma> q l R " and
-          a3: "i\<le>j \<and> j < length l \<and> final (l!j)" 
-  shows "\<exists>k. k\<ge>i \<and> k<j \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))"
+          a3: "i\<le>j \<and> j < length l \<and> final_glob (l!j)" 
+  shows "\<exists>k. k\<ge>i \<and> k<j \<and> (\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                               (fst (l!(Suc k)), toSeq (snd (l!(Suc k)))))"
 proof -
   have  "\<forall>s1 s2 c1. \<Gamma>\<turnstile>\<^sub>c(Await b c e,s1)  \<rightarrow> ((c1,s2)) \<longrightarrow> (c1=Skip)\<or>(c1 = Throw \<and> (\<exists>s21. s2 =Normal s21 ))" 
     using  await_skip by blast
@@ -3056,20 +4450,20 @@ inductive_cases stepc_elim_cases_Await_Fault:
 "\<Gamma>\<turnstile>\<^sub>c (Await b c e, Normal s) \<rightarrow> (u,Fault f)"
 
 lemma Await_sound1: 
- "\<forall>V. \<Gamma>\<^sub>\<not>\<^sub>a,{}\<turnstile>\<^bsub>/F\<^esub> 
-    (p \<inter> b \<inter> {V}) e 
-    ({s. (Normal V, Normal s) \<in> G} \<inter> q),
-    ({s. (Normal V, Normal s) \<in> G} \<inter> a) \<Longrightarrow>     
+ "p \<subseteq> {s. \<Gamma>\<^sub>\<not>\<^sub>a,{}\<turnstile>\<^bsub>/F\<^esub> 
+                  (b \<inter> {c. c = fst s}) e 
+                   {s'. (Normal s, Normal (s', snd s)) \<in> G \<and> (s',snd s)\<in> q},
+                   {s'. (Normal s, Normal (s', snd s)) \<in> G \<and> (s',snd s)\<in> a}} \<Longrightarrow>     
  Sta p R \<Longrightarrow> Sta q R \<Longrightarrow> Sta a R \<Longrightarrow>   
  c \<in> cp \<Gamma> (Await b e e1) s \<Longrightarrow>
  c \<in> assum(p, R) \<Longrightarrow>
  c \<in> comm (G, (q,a)) F"
 proof -  
  assume
-  a0: "\<forall>V. \<Gamma>\<^sub>\<not>\<^sub>a,{}\<turnstile>\<^bsub>/F\<^esub> 
-        (p \<inter> b \<inter> {V}) e 
-        ({s. (Normal V, Normal s) \<in> G} \<inter> q),
-        ({s. (Normal V, Normal s) \<in> G} \<inter> a)" and
+  a0: "p \<subseteq> {s. \<Gamma>\<^sub>\<not>\<^sub>a,{}\<turnstile>\<^bsub>/F\<^esub> 
+                  (b \<inter> {c. c = fst s}) e 
+                   {s'. (Normal s, Normal (s', snd s)) \<in> G \<and> (s',snd s)\<in> q},
+                   {s'. (Normal s, Normal (s', snd s)) \<in> G \<and> (s',snd s)\<in> a}}" and
   a2:"Sta p R" and
   a3:"Sta q R" and
   a4:"Sta a R" and 
@@ -3083,41 +4477,44 @@ proof -
              (\<Gamma>1)\<turnstile>\<^sub>c(l!i)  \<rightarrow>\<^sub>e (l!(Suc i)) \<longrightarrow>                 
                (snd(l!i), snd(l!(Suc i))) \<in> R)" 
    using a11 c_prod unfolding assum_def by simp
-   have concl:"(\<forall>i ns ns'. Suc i<length l \<longrightarrow> 
-           \<Gamma>1\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)) \<longrightarrow>                              
+   have concl:"(\<forall>i. Suc i<length l \<longrightarrow> 
+           (\<Gamma>\<turnstile>\<^sub>c (fst (l!i), toSeq (snd (l!i)))  \<rightarrow> 
+                (fst (l!(Suc i)), toSeq (snd (l!(Suc i))))) \<longrightarrow>                              
              (snd(l!i), snd(l!(Suc i))) \<in> G)"
    proof -
    { fix k ns ns'
      assume a00:"Suc k<length l" and
-            a11:"\<Gamma>1\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))"                
+            a11:"(\<Gamma>1\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                (fst (l!(Suc k)), toSeq (snd (l!(Suc k)))))"                
      have len_l:"length l > 0" using cp using cptn.simps by blast 
      then obtain a1 l1 where l:"l=a1#l1" by (metis SmallStepCon.nth_tl length_greater_0_conv)
      have env_tran:"env_tran \<Gamma> p l R" using assum env_tran_def cp by blast
      then have env_tran_right: "env_tran_right \<Gamma> l R" 
        using env_tran env_tran_right_def unfolding env_tran_def by auto
      then have all_event:
-          "(\<exists>s s'. fst (l!k) = Await b e e1 \<and> snd (l!k) \<in> Normal ` (p) \<and> snd (l!k) = 
-                   Normal s \<and> snd (l!Suc k) = Normal s' \<and> 
-                  (snd (l!Suc k) \<in> Normal ` ({s'. (Normal s, Normal s') \<in> G} \<inter> q) \<or> 
-                   snd (l!Suc k) \<in> Normal ` ({s'. (Normal s, Normal s') \<in> G} \<inter> a)))"
+          "(\<exists>na na' ng. fst (l!k) = Await b e e1  \<and> 
+                    snd (l!k) =Normal (na,ng) \<and> (na,ng) \<in> p \<and>
+           snd (l!Suc k) = Normal (na', ng) \<and> 
+          (na' \<in> {s'. (Normal (na, ng), Normal (s', ng)) \<in> G \<and> (s',ng)\<in>q} \<and> fst (l!Suc k) = Skip \<or> 
+           na' \<in> {s'. (Normal (na, ng), Normal (s',ng)) \<in> G \<and> (s',ng)\<in>a}\<and> fst (l!Suc k) = Throw))"
        using a00 a11  one_component_tran_await_env[of \<Gamma> l b e e1 k R p q a F G] env_tran_right cp len_l
        using a0 a2 a3 a4 assum fst_conv last_fault by auto                                                                          
-     then obtain s' s'' where ss:
-       "snd (l!k) = Normal s' \<and> s' \<in> (p) \<and>  snd (l!Suc k) = Normal s'' 
-        \<and> (s'' \<in> (({s. (Normal s', Normal s) \<in> G} \<inter> q)) \<or> 
-           s''\<in> (({s. (Normal s', Normal s) \<in> G} \<inter> a)))"
+     then obtain na na' ng where ss:
+       "fst (l!k) = Await b e e1  \<and> 
+                    snd (l!k) =Normal (na,ng) \<and> (na,ng) \<in> p \<and>
+           snd (l!Suc k) = Normal (na', ng) \<and> 
+          (na' \<in> {s'. (Normal (na, ng), Normal (s', ng)) \<in> G \<and> (s',ng)\<in>q} \<and> fst (l!Suc k) = Skip \<or> 
+           na' \<in> {s'. (Normal (na, ng), Normal (s',ng)) \<in> G \<and> (s',ng)\<in>a}\<and> fst (l!Suc k) = Throw)"
      by fastforce 
      then have "(snd(l!k), snd(l!(Suc k))) \<in> G"
        using a2  by force
-   } thus ?thesis using c_prod by auto qed  
-   have concr:"(final (last l)  \<longrightarrow>                    
-               ((fst (last l) = Skip \<and> 
-                snd (last l) \<in> Normal ` q)) \<or>
-                (fst (last l) = Throw \<and> 
-                snd (last l) \<in> Normal ` (a)))"
+   } thus ?thesis using  cp by blast qed  
+   have concr:"(final_glob (last l)  \<longrightarrow>                    
+               ((fst (last l) = Skip \<and> snd (last l) \<in> Normal ` q)) \<or>
+                (fst (last l) = Throw \<and> snd (last l) \<in> Normal ` (a)))"
    proof-
    { 
-     assume valid:"final (last l)"         
+     assume valid:"final_glob (last l)"         
      have len_l:"length l > 0" using cp using cptn.simps by blast 
      then obtain a1 l1 where l:"l=a1#l1" by (metis SmallStepCon.nth_tl length_greater_0_conv)
      have last_l:"last l = l!(length l-1)"
@@ -3125,123 +4522,103 @@ proof -
      have env_tran:"env_tran \<Gamma> p l R" using assum env_tran_def cp by blast
      then have env_tran_right: "env_tran_right \<Gamma> l R" 
        using env_tran env_tran_right_def unfolding env_tran_def by auto
-     have "\<exists>k. k\<ge>0 \<and> k<((length l) - 1) \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))"
+     have "\<exists>k. k\<ge>0 \<and> k<((length l) - 1) \<and> 
+                (\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                (fst (l!(Suc k)), toSeq (snd (l!(Suc k)))))"
      proof -             
        have "0\<le> (length l-1)" using len_l last_l by auto
        moreover have "(length l-1) < length l" using len_l by auto
-       moreover have "final (l!(length l-1))" using valid last_l by auto
+       moreover have "final_glob (l!(length l-1))" using valid last_l by auto
        moreover have "fst (l!0) = Await b e e1" using cp by auto
        ultimately show ?thesis 
          using  cp final_exist_component_tran_await env_tran by blast 
      qed
-     then obtain k  where k_comp_tran: "k\<ge>0 \<and> Suc k < length l \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))"
-       by fastforce
-     then obtain ck sk csk ssk where tran_pair:
-       "\<Gamma>1\<turnstile>\<^sub>c (ck,sk)  \<rightarrow> (csk, ssk) \<and> (ck = fst (l!k)) \<and> (sk = snd (l!k)) \<and> (csk = fst (l!(Suc k))) \<and> (ssk = snd (l!(Suc k)))" 
-       using cp by fastforce         
-     have all_event:
-          "(\<forall>j. 0\<le>j \<and> j\<noteq>k \<and> Suc j < (length l) \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))) \<and>
-           (\<exists>s s'. fst (l!k) = Await b e e1 \<and> snd (l!k) \<in> Normal ` (p) \<and> snd (l!k) = 
-                   Normal s \<and> snd (l!Suc k) = Normal s' \<and> 
-                  (snd (l!Suc k) \<in> Normal ` ({s'. (Normal s, Normal s') \<in> G} \<inter> q) \<or> 
-                   snd (l!Suc k) \<in> Normal ` ({s'. (Normal s, Normal s') \<in> G} \<inter> a)))"
+     then obtain k  where k_comp_tran: "k\<ge>0 \<and> Suc k < length l \<and> 
+                (\<Gamma>\<turnstile>\<^sub>c (fst (l!k), toSeq (snd (l!k)))  \<rightarrow> 
+                (fst (l!(Suc k)), toSeq (snd (l!(Suc k)))))"
+       by fastforce            
+     obtain na na' ng where all_event:
+          "(\<forall>j. 0\<le>j \<and> j\<noteq>k \<and> Suc j < (length l) \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))) \<and> 
+         (fst (l!k) = Await b e e1  \<and> 
+                    snd (l!k) =Normal (na,ng) \<and> (na,ng) \<in> p \<and>
+           snd (l!Suc k) = Normal (na', ng) \<and> 
+          (na' \<in> {s'. (Normal (na, ng), Normal (s', ng)) \<in> G \<and> (s',ng)\<in>q} \<and> fst (l!Suc k) = Skip \<or> 
+           na' \<in> {s'. (Normal (na, ng), Normal (s',ng)) \<in> G \<and> (s',ng)\<in>a}\<and> fst (l!Suc k) = Throw))"
        using  one_component_tran_await_env[of \<Gamma> l b e e1 k R p q a F G] a0 a11 a2 a3 a4 assum cp 
               env_tran_right  len_l  fst_conv last_fault k_comp_tran  by fastforce
      then have before_k_all_evn:"\<forall>j. 0\<le>j \<and> j < k  \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))"
            using k_comp_tran by fastforce
-     then obtain s' where k_basic:"ck = Await b e e1 \<and> sk \<in> Normal ` (p) \<and> sk = Normal s'" 
-       using cp env_tran_right a2 assum tran_pair k_comp_tran stability[of p R l 0 k k \<Gamma>] tran_pair
-       by force        
-     have "\<Gamma>\<^sub>\<not>\<^sub>a,{}\<Turnstile>\<^bsub>/F\<^esub> 
-                 (p \<inter> b \<inter> {s'}) e 
-                 ({s. (Normal s', Normal s) \<in> G} \<inter> q),
-                 ({s. (Normal s', Normal s) \<in> G} \<inter> a)"
-       using  a0 hoare_sound k_basic
-         by fastforce
-       then have e_auto:"\<Gamma>\<^sub>\<not>\<^sub>a\<Turnstile>\<^bsub>/F\<^esub> (p \<inter> b \<inter> {s'}) e 
-                 ({s. (Normal s', Normal s) \<in> G} \<inter> q),
-                 ({s. (Normal s', Normal s) \<in> G} \<inter> a)" 
-         unfolding cvalid_def by auto   
-     have after_k_all_evn:"\<forall>j. (Suc k)\<le>j \<and> Suc j < (length l)  \<longrightarrow> (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)))"
-           using all_event k_comp_tran by fastforce          
-     have suc_skip: "csk = Skip  \<or> (csk = Throw \<and> (\<exists>s1. ssk = Normal s1))"
-        using a0  k_basic tran_pair await_skip by blast
-     moreover {
-       assume at:"csk = Skip" 
-       then have atom_tran:"\<Gamma>\<^sub>\<not>\<^sub>a\<turnstile>\<langle>e,sk\<rangle> \<Rightarrow> ssk"
-           using k_basic tran_pair k_basic cp stepc_elim_cases_Await_skip
-           by metis
-       have sk_in_normal_pb:"sk \<in> Normal ` (p \<inter> b)" 
-         using k_basic tran_pair at cp stepc_elim_cases_Await_skip
-          by (metis (no_types, lifting) IntI image_iff)                                  
-       then have "fst (last l) = Skip \<and> 
-                   snd ((last l)) \<in> Normal ` q" 
-       proof (cases ssk)
-         case (Normal t)                                                  
-         then have "ssk \<in> Normal ` q" 
-           using sk_in_normal_pb k_basic e_auto Normal atom_tran unfolding valid_def
-           by blast
-         thus ?thesis
-           using at l tran_pair last_l len_l cp 
-             env_tran_right a3  after_k_all_evn 
-             assum k_comp_tran stability [of q R l "Suc k" "((length l) - 1)" _ \<Gamma>]
-           by (metis (no_types, hide_lams) Suc_leI diff_Suc_eq_diff_pred diff_less less_one zero_less_diff)         
-       next
-          case (Abrupt t)
-          thus ?thesis 
-           using at k_basic tran_pair k_basic cp stepc_elim_cases_Await_skip
-             by metis                
-       next
-          case (Fault f1)              
-          then have "ssk \<in> Normal ` q \<or> ssk \<in> Fault ` F" 
-            using k_basic sk_in_normal_pb e_auto Fault atom_tran unfolding valid_def by auto                          
-          thus ?thesis
-          proof
-            assume "ssk \<in> Normal ` q" thus ?thesis using Fault by auto
-          next
-            assume suck_fault:"ssk \<in> Fault ` F"
-            have "\<forall>i<length l. snd (l ! i) \<notin> Fault ` F" 
-               using last_not_F[of \<Gamma> l F] last_fault cp by auto
-            thus ?thesis 
-               using cp tran_pair a11 k_comp_tran suck_fault
-               by (meson diff_less len_l less_imp_Suc_add less_one less_trans_Suc)                  
-          qed
-       next 
-          case (Stuck)             
-          then have "ssk \<in> Normal ` q" 
-           using k_basic sk_in_normal_pb e_auto Stuck atom_tran unfolding valid_def
-           by blast
-          thus ?thesis using Stuck by auto                             
-       qed            
-     }
-     moreover {
-       assume at:"(csk = Throw \<and> (\<exists>t. ssk = Normal t))"
-       then obtain t where ssk_normal:"ssk=Normal t" by auto
-       then have atom_tran:"\<Gamma>\<^sub>\<not>\<^sub>a\<turnstile>\<langle>e,sk\<rangle> \<Rightarrow> Abrupt t"
-           using at k_basic tran_pair k_basic ssk_normal cp stepc_elim_cases_Await_throw xstate.inject(1)
-           by metis                        
-       also have "sk \<in> Normal ` (p \<inter> b)" 
-           using k_basic tran_pair k_basic ssk_normal at cp stepc_elim_cases_Await_throw
-           by (metis (no_types, lifting) IntI imageE image_eqI stepc_elim_cases_Await_throw)               
-       then have "ssk \<in> Normal ` a" 
-         using e_auto k_basic ssk_normal atom_tran unfolding valid_def
-         by blast
-       then have "(fst (last l) = Throw \<and> snd (last l) \<in> Normal ` (a))"
-       using at l tran_pair last_l len_l cp 
-           env_tran_right a4  after_k_all_evn
-           assum k_comp_tran stability [of a R l "Suc k" "((length l) - 1)" _ \<Gamma>]        
-       by (metis (no_types, hide_lams) Suc_leI diff_Suc_eq_diff_pred diff_less less_one zero_less_diff)                    
-     }
-     ultimately have "fst (last l) = Skip \<and> 
-                         snd ((last l)) \<in> Normal ` q \<or>
-                        (fst (last l) = Throw \<and> snd (last l) \<in> Normal ` (a))"
-     by blast                     
+      then have 
+          k_basic:"Normal (na, ng) \<in> Normal ` (p)"
+        by (simp add: all_event)       
+     have after_k_all_evn:"\<forall>i. Suc k \<le> i \<and> i < length l - 1 \<longrightarrow> \<Gamma>\<turnstile>\<^sub>c l ! i \<rightarrow>\<^sub>e l ! Suc i"
+       using all_event k_comp_tran by fastforce   
+     then have stat:"((na',ng)\<in>q \<and> fst (l!Suc k) = Skip) \<or> ((na',ng)\<in>a \<and> fst (l!Suc k) = Throw)"
+       using all_event
+       by blast
+     have k:"Suc k \<le> length l - 1 \<and> length l - 1 < length l"
+       using k_comp_tran by linarith   
+     have "fst (last l) = Skip \<and> 
+                snd ((last l)) \<in> Normal ` q \<or>
+                (fst (last l) = Throw \<and> snd (last l) \<in> Normal ` (a))"
+     proof-
+       { assume a00:"((na',ng)\<in>q \<and> fst (l!Suc k) = Skip)"
+         then have q:"snd (l ! Suc k) \<in> Normal ` q"
+           using all_event  by fastforce               
+         have ?thesis 
+           using stability [OF a3 q k _  after_k_all_evn env_tran_right] using a00
+           by (simp add: last_l)
+       }
+       moreover {
+         assume a00:"((na',ng)\<in>a \<and> fst (l!Suc k) = Throw)"
+         then have q:"snd (l ! Suc k) \<in> Normal ` a"
+           using all_event  by fastforce
+         have ?thesis 
+           using stability [OF a4 q k _  after_k_all_evn env_tran_right] using a00
+           by (simp add: last_l)
+       }
+       ultimately show ?thesis using stat by auto
+     qed     
    } thus ?thesis by auto qed
    note res = conjI [OF concl concr]               
   }              
-  thus ?thesis using c_prod unfolding comm_def by auto 
+  thus ?thesis using c_prod a10 unfolding comm_def split_beta cp_def by auto 
 qed 
+
+lemma Await_sound: 
+ "p \<subseteq> {s. \<Gamma>\<^sub>\<not>\<^sub>a,{}\<turnstile>\<^bsub>/F\<^esub> 
+                  (b \<inter> {c. c = fst s}) e 
+                   {s'. (Normal s, Normal (s', snd s)) \<in> G \<and> (s',snd s)\<in> q},
+                   {s'. (Normal s, Normal (s', snd s)) \<in> G \<and> (s',snd s)\<in> a}} \<Longrightarrow>     
+ Sta p R \<Longrightarrow> Sta q R \<Longrightarrow> Sta a R \<Longrightarrow>   
+ \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub>  (Await b e e1) sat [p, R, G, q,a]"
+proof -  
+ assume
+  a0: "p \<subseteq> {s. \<Gamma>\<^sub>\<not>\<^sub>a,{}\<turnstile>\<^bsub>/F\<^esub> 
+                  (b \<inter> {c. c = fst s}) e 
+                   {s'. (Normal s, Normal (s', snd s)) \<in> G \<and> (s',snd s)\<in> q},
+                   {s'. (Normal s, Normal (s', snd s)) \<in> G \<and> (s',snd s)\<in> a}}" and
+  a2:"Sta p R" and
+  a3:"Sta q R" and
+  a4:"Sta a R"  
+{
+    fix s
+    have "cpn n \<Gamma> (Await b e e1) s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F"
+    proof -
+    {   
+      fix c     
+      assume a10:"c \<in> cpn n \<Gamma> (Await b e e1) s" and a11:"c \<in> assum(p, R)"
+      then have a10:"c\<in>cp \<Gamma> (Await b e e1) s"
+        using cp_def cpn_def cptn_if_cptn_mod cptn_mod_nest_cptn_mod by blast
+      have "c\<in>comm(G, (q,a)) F" using Await_sound1[OF a0 a2 a3 a4 a10 a11] by auto      
+    } thus ?thesis by auto
+    qed 
+  } 
+  thus ?thesis by (simp add: com_validityn_def[of \<Gamma>] com_cvalidityn_def) 
+qed
+
 subsection {* If sound *}
+
 
 lemma cptn_assum_induct:
 assumes
@@ -3272,64 +4649,29 @@ proof -
   qed  
 qed
 
-lemma Await_sound: 
- "\<forall>V. \<Gamma>\<^sub>\<not>\<^sub>a,{}\<turnstile>\<^bsub>/F\<^esub> 
-    (p \<inter> b \<inter> {V}) e 
-    ({s. (Normal V, Normal s) \<in> G} \<inter> q),
-    ({s. (Normal V, Normal s) \<in> G} \<inter> a) \<Longrightarrow>     
- Sta p R \<Longrightarrow> Sta q R \<Longrightarrow> Sta a R \<Longrightarrow>   
- \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub>  (Await b e e1) sat [p, R, G, q,a]"
-proof -  
- assume
-  a0: "\<forall>V. \<Gamma>\<^sub>\<not>\<^sub>a,{}\<turnstile>\<^bsub>/F\<^esub> 
-        (p \<inter> b \<inter> {V}) e 
-        ({s. (Normal V, Normal s) \<in> G} \<inter> q),
-        ({s. (Normal V, Normal s) \<in> G} \<inter> a)" and
-  a2:"Sta p R" and
-  a3:"Sta q R" and
-  a4:"Sta a R"  
-{
-    fix s
-    have "cpn n \<Gamma> (Await b e e1) s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F"
-    proof -
-    {   
-      fix c     
-      assume a10:"c \<in> cpn n \<Gamma> (Await b e e1) s" and a11:"c \<in> assum(p, R)"
-      then have a10:"c\<in>cp \<Gamma> (Await b e e1) s"
-        using cp_def cpn_def cptn_if_cptn_mod cptn_mod_nest_cptn_mod by blast
-      have "c\<in>comm(G, (q,a)) F" using Await_sound1[OF a0 a2 a3 a4 a10 a11] by auto      
-    } thus ?thesis by auto
-    qed 
-  } 
-  thus ?thesis by (simp add: com_validityn_def[of \<Gamma>] com_cvalidityn_def) 
-qed
-
-
 lemma cptn_comm_induct:
 assumes
   a0: "(\<Gamma>,l) \<in> (cp \<Gamma> c s)" and
   a1: "l1 = drop j l \<and> (\<Gamma>, l1)\<in> comm(G, (q,a)) F" and
   a2: "k \<ge> j \<and> j < length l" 
 shows "snd (last (l)) \<notin> Fault ` F  \<longrightarrow> ((Suc k < length l \<longrightarrow>
-       \<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)) \<longrightarrow>        
+       (\<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+        (fst (l ! Suc k), toSeq (snd (l ! Suc k))) ) \<longrightarrow>        
        (snd(l!k), snd(l!(Suc k))) \<in> G) 
-      \<and> (final (last (l))  \<longrightarrow>           
-            ((fst (last (l)) = Skip \<and> 
-              snd (last (l)) \<in> Normal ` q)) \<or>
-            (fst (last (l)) = Throw \<and> 
-              snd (last (l)) \<in> Normal ` (a))))"
+      \<and> (final_glob (last (l))  \<longrightarrow>           
+            ((fst (last (l)) = Skip \<and> snd (last (l)) \<in> Normal ` q)) \<or>
+            (fst (last (l)) = Throw \<and> snd (last (l)) \<in> Normal ` (a))))"
 proof -  
   have pair_\<Gamma>l:"fst (\<Gamma>,l1) = \<Gamma> \<and> snd (\<Gamma>,l1) = l1" by fastforce  
   have a03:"snd (last (l1)) \<notin> Fault ` F  \<longrightarrow>(\<forall>i.                 
                Suc i<length (snd (\<Gamma>, l1)) \<longrightarrow> 
-               fst (\<Gamma>, l1)\<turnstile>\<^sub>c((snd (\<Gamma>, l1))!i)  \<rightarrow> ((snd (\<Gamma>, l1))!(Suc i)) \<longrightarrow>                                             
+               (\<Gamma>\<turnstile>\<^sub>c (fst (l1 ! i), toSeq (snd (l1 ! i))) \<rightarrow> 
+                    (fst (l1 ! Suc i), toSeq (snd (l1 ! Suc i))) ) \<longrightarrow>                                             
                  (snd((snd (\<Gamma>, l1))!i), snd((snd (\<Gamma>, l1))!(Suc i))) \<in> G) \<and> 
-               (final (last (snd (\<Gamma>, l1)))  \<longrightarrow> 
+               (final_glob (last (snd (\<Gamma>, l1)))  \<longrightarrow> 
                 snd (last (snd (\<Gamma>, l1))) \<notin> Fault ` F  \<longrightarrow>
-                  ((fst (last (snd (\<Gamma>, l1))) = Skip \<and> 
-                    snd (last (snd (\<Gamma>, l1))) \<in> Normal ` q)) \<or>
-                  (fst (last (snd (\<Gamma>, l1))) = Throw \<and> 
-                    snd (last (snd (\<Gamma>, l1))) \<in> Normal ` (a)))"
+                  ((fst (last (snd (\<Gamma>, l1))) = Skip \<and> snd (last (snd (\<Gamma>, l1))) \<in> Normal ` q)) \<or>
+                  (fst (last (snd (\<Gamma>, l1))) = Throw \<and> snd (last (snd (\<Gamma>, l1))) \<in> Normal ` (a)))"
   using a1 unfolding comm_def by fastforce
   have last_l:"last l1 = last l" using a1 a2 by fastforce
   show ?thesis  
@@ -3344,34 +4686,36 @@ proof -
       then have l1_l:"(l!k = l1! (k - j) ) \<and> (l!Suc k = l1!Suc (k - j))"
         using a1 a2 by fastforce    
       have a00:"Suc (k - j) < length l1" using a1 a2 by fastforce
-      have "\<Gamma>\<turnstile>\<^sub>c(l1!(k-j))  \<rightarrow> (l1!(Suc (k-j))) \<longrightarrow>         
+      have "\<Gamma>\<turnstile>\<^sub>c(fst(l1!(k-j)),toSeq(snd (l1!(k-j))))  \<rightarrow> 
+               (fst(l1!(Suc (k-j))),toSeq(snd (l1!(Suc (k-j))))) \<longrightarrow>         
         (snd((snd (\<Gamma>, l1))!(k-j)), snd((snd (\<Gamma>, l1))!(Suc (k-j)))) \<in> G"
       using  pair_\<Gamma>l a00 l1_f a03 by presburger
-      then have " \<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)) \<longrightarrow> 
+      then have " (\<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                   (fst (l ! Suc k), toSeq (snd (l ! Suc k))) ) \<longrightarrow> 
         (snd (l ! k), snd (l ! Suc k)) \<in> G " 
         using l1_l last_l by auto
-    } then have l_side:"Suc k < length l \<longrightarrow>
-    \<Gamma>\<turnstile>\<^sub>c l ! k \<rightarrow> l ! Suc k \<longrightarrow>   
-    (snd (l ! k), snd (l ! Suc k)) \<in> G" by auto 
+    } 
+    then have l_side:
+       "Suc k < length l \<longrightarrow>
+        (\<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+        (fst (l ! Suc k), toSeq (snd (l ! Suc k))) ) \<longrightarrow>   
+         (snd (l ! k), snd (l ! Suc k)) \<in> G" 
+      by auto 
     { 
-      assume a10:"final (last (l))"              
-      then have final_eq: "final (last (l1))"
+      assume a10:"final_glob (last (l))"              
+      then have final_eq: "final_glob (last (l1))"
         using a10 a1 a2 by fastforce
       also have "snd (last (l1)) \<notin> Fault ` F"
         using last_l l1_f by fastforce
-      ultimately have "((fst (last (snd (\<Gamma>, l1))) = Skip \<and> 
-                        snd (last (snd (\<Gamma>, l1))) \<in> Normal ` q)) \<or>
-                      (fst (last (snd (\<Gamma>, l1))) = Throw \<and> 
-                        snd (last (snd (\<Gamma>, l1))) \<in> Normal ` (a))"
+      ultimately have "((fst (last (snd (\<Gamma>, l1))) = Skip \<and> snd (last (snd (\<Gamma>, l1))) \<in> Normal ` q)) \<or>
+                      (fst (last (snd (\<Gamma>, l1))) = Throw \<and> snd (last (snd (\<Gamma>, l1))) \<in> Normal ` (a))"
         using pair_\<Gamma>l a03 by presburger
-      then have "((fst (last (snd (\<Gamma>, l))) = Skip \<and> 
-              snd (last (snd (\<Gamma>, l))) \<in> Normal ` q)) \<or>
-              (fst (last (snd (\<Gamma>, l))) = Throw \<and> 
-             snd (last (snd (\<Gamma>, l))) \<in> Normal ` (a))"
+      then have "((fst (last (snd (\<Gamma>, l))) = Skip \<and> snd (last (snd (\<Gamma>, l))) \<in> Normal ` q)) \<or>
+              (fst (last (snd (\<Gamma>, l))) = Throw \<and> snd (last (snd (\<Gamma>, l))) \<in> Normal ` (a))"
         using final_eq a1 a2 by auto 
      } then have 
       r_side: 
-      "SmallStepCon.final (last l) \<longrightarrow>     
+      "final_glob (last l) \<longrightarrow>     
       fst (last l) = LanguageCon.com.Skip \<and> snd (last l) \<in> Normal ` q \<or>
        fst (last l) = LanguageCon.com.Throw \<and> snd (last l) \<in> Normal ` a"
        by fastforce
@@ -3414,9 +4758,10 @@ lemma cpn_comm_induct:
   a1: "l1 = drop j l \<and> (\<Gamma>, l1)\<in> comm(G, (q,a)) F" and
   a2: "k \<ge> j \<and> j < length l" 
 shows "snd (last (l)) \<notin> Fault ` F  \<longrightarrow> ((Suc k < length l \<longrightarrow>
-       \<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)) \<longrightarrow>        
+       (\<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+        (fst (l ! Suc k), toSeq (snd (l ! Suc k))) ) \<longrightarrow>        
        (snd(l!k), snd(l!(Suc k))) \<in> G) 
-      \<and> (final (last (l))  \<longrightarrow>           
+      \<and> (final_glob (last (l))  \<longrightarrow>           
             ((fst (last (l)) = Skip \<and> 
               snd (last (l)) \<in> Normal ` q)) \<or>
             (fst (last (l)) = Throw \<and> 
@@ -3425,9 +4770,10 @@ proof -
   have pair_\<Gamma>l:"fst (\<Gamma>,l1) = \<Gamma> \<and> snd (\<Gamma>,l1) = l1" by fastforce  
   have a03:"snd (last (l1)) \<notin> Fault ` F  \<longrightarrow>(\<forall>i.                 
                Suc i<length (snd (\<Gamma>, l1)) \<longrightarrow> 
-               fst (\<Gamma>, l1)\<turnstile>\<^sub>c((snd (\<Gamma>, l1))!i)  \<rightarrow> ((snd (\<Gamma>, l1))!(Suc i)) \<longrightarrow>                                             
+               (\<Gamma>\<turnstile>\<^sub>c (fst (l1 ! i), toSeq (snd (l1 ! i))) \<rightarrow> 
+                    (fst (l1 ! Suc i), toSeq (snd (l1 ! Suc i))) ) \<longrightarrow>                                             
                  (snd((snd (\<Gamma>, l1))!i), snd((snd (\<Gamma>, l1))!(Suc i))) \<in> G) \<and> 
-               (final (last (snd (\<Gamma>, l1)))  \<longrightarrow> 
+               (final_glob (last (snd (\<Gamma>, l1)))  \<longrightarrow> 
                 snd (last (snd (\<Gamma>, l1))) \<notin> Fault ` F  \<longrightarrow>
                   ((fst (last (snd (\<Gamma>, l1))) = Skip \<and> 
                     snd (last (snd (\<Gamma>, l1))) \<in> Normal ` q)) \<or>
@@ -3447,18 +4793,21 @@ proof -
       then have l1_l:"(l!k = l1! (k - j) ) \<and> (l!Suc k = l1!Suc (k - j))"
         using a1 a2 by fastforce    
       have a00:"Suc (k - j) < length l1" using a1 a2 by fastforce
-      have "\<Gamma>\<turnstile>\<^sub>c(l1!(k-j))  \<rightarrow> (l1!(Suc (k-j))) \<longrightarrow>         
+      have "\<Gamma>\<turnstile>\<^sub>c(fst(l1!(k-j)),toSeq(snd (l1!(k-j))))  \<rightarrow> 
+               (fst(l1!(Suc (k-j))),toSeq(snd (l1!(Suc (k-j))))) \<longrightarrow>         
         (snd((snd (\<Gamma>, l1))!(k-j)), snd((snd (\<Gamma>, l1))!(Suc (k-j)))) \<in> G"
       using  pair_\<Gamma>l a00 l1_f a03 by presburger
-      then have " \<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)) \<longrightarrow> 
+      then have "(\<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                   (fst (l ! Suc k), toSeq (snd (l ! Suc k))) ) \<longrightarrow> 
         (snd (l ! k), snd (l ! Suc k)) \<in> G " 
         using l1_l last_l by auto
     } then have l_side:"Suc k < length l \<longrightarrow>
-    \<Gamma>\<turnstile>\<^sub>c l ! k \<rightarrow> l ! Suc k \<longrightarrow>   
+    (\<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+         (fst (l ! Suc k), toSeq (snd (l ! Suc k))) ) \<longrightarrow>   
     (snd (l ! k), snd (l ! Suc k)) \<in> G" by auto 
     { 
-      assume a10:"final (last (l))"              
-      then have final_eq: "final (last (l1))"
+      assume a10:"final_glob (last (l))"              
+      then have final_eq: "final_glob (last (l1))"
         using a10 a1 a2 by fastforce
       also have "snd (last (l1)) \<notin> Fault ` F"
         using last_l l1_f by fastforce
@@ -3474,7 +4823,7 @@ proof -
         using final_eq a1 a2 by auto 
      } then have 
       r_side: 
-      "SmallStepCon.final (last l) \<longrightarrow>     
+      "final_glob (last l) \<longrightarrow>     
       fst (last l) = LanguageCon.com.Skip \<and> snd (last l) \<in> Normal ` q \<or>
        fst (last l) = LanguageCon.com.Throw \<and> snd (last l) \<in> Normal ` a"
        by fastforce
@@ -3485,26 +4834,26 @@ qed
 
 
 lemma If_sound: 
-      "\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c1 sat [p \<inter> b,  R, G, q,a] \<Longrightarrow>
-       (\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> b,  R, G, q,a]) \<Longrightarrow>
-       \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c2 sat [p \<inter> (-b),  R, G, q,a] \<Longrightarrow>
-       (\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> c2 sat [p \<inter> (-b),  R, G, q,a]) \<Longrightarrow>      
+      "\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c1 sat [p \<inter> {c. (fst c) \<in> b},  R, G, q,a] \<Longrightarrow>
+       (\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> {c. (fst c) \<in> b},  R, G, q,a]) \<Longrightarrow>
+       \<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c2 sat [p \<inter> {c. (fst c) \<in> (-b)},  R, G, q,a] \<Longrightarrow>
+       (\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> c2 sat [p \<inter> {c. (fst c) \<in> (-b)},  R, G, q,a]) \<Longrightarrow>      
        Sta p R \<Longrightarrow> (\<forall>s. (Normal s, Normal s) \<in> G)  \<Longrightarrow> 
        \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> (Cond b c1 c2) sat [p, R, G, q,a]"
 proof -  
  assume
-    a0:"\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c1 sat [p \<inter> b,  R, G, q,a]" and
-    a1:"\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c2 sat [p \<inter> (-b), R, G, q,a]" and    
-    a2: "\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> b, R, G, q,a]" and
-    a3: "\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> c2 sat [p \<inter> (-b), R, G, q,a]" and
+    a0:"\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c1 sat [p \<inter> {c. (fst c) \<in> b},  R, G, q,a]" and
+    a1:"\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c2 sat [p \<inter> {c. (fst c) \<in> (-b)}, R, G, q,a]" and    
+    a2: "\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> {c. (fst c) \<in> b}, R, G, q,a]" and
+    a3: "\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> c2 sat [p \<inter> {c. (fst c) \<in> (-b)}, R, G, q,a]" and
     a4: "Sta p R" and
     a5: "(\<forall>s. (Normal s, Normal s) \<in> G)"
   { 
     fix s
     assume all_call:"\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a]"
-    then have a3:"\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c2 sat [p \<inter> (-b), R, G, q,a]" 
+    then have a3:"\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c2 sat [p \<inter> {c. (fst c) \<in> (-b)}, R, G, q,a]" 
       using a3 com_cvalidityn_def  by fastforce 
-    have a2:"\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> b, R, G, q,a]"
+    have a2:"\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> {c. (fst c) \<in> b}, R, G, q,a]"
       using a2 all_call com_cvalidityn_def  by fastforce 
     have "cpn n \<Gamma> (Cond b c1 c2)  s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F"
     proof -
@@ -3528,36 +4877,54 @@ proof -
        then have env_tran_right: "env_tran_right \<Gamma> l R" 
          using env_tran env_tran_right_def unfolding env_tran_def by auto
        have concl:"(\<forall>i. Suc i<length l \<longrightarrow> 
-               \<Gamma>1\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)) \<longrightarrow>               
+               (\<Gamma>1\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                     (fst (l ! Suc i), toSeq (snd (l ! Suc i))) ) \<longrightarrow>               
                  (snd(l!i), snd(l!(Suc i))) \<in> G)"
        proof -
        { fix k ns ns'
          assume a00:"Suc k<length l" and
-                a21:"\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))"                                                                           
-         obtain j where before_k_all_evnt:"j\<le>k \<and>  (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))) \<and> (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
+                a21:"(\<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                          (fst (l ! Suc k), toSeq (snd (l ! Suc k))) )"                                                                           
+         obtain j where before_k_all_evnt:
+           "j\<le>k \<and>  (\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                         (fst (l ! Suc j), toSeq (snd (l ! Suc j))) ) \<and> 
+            (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
            using a00 a21 exist_first_comp_tran cp by blast
-         then obtain cj sj csj ssj where pair_j:"(\<Gamma>\<turnstile>\<^sub>c(cj,sj)  \<rightarrow> (csj,ssj)) \<and> cj = fst (l!j) \<and> sj = snd (l!j) \<and> csj = fst (l!(Suc j)) \<and> ssj = snd(l!(Suc j))"
-           by fastforce                                   
-         have k_basic:"cj = (Cond b c1 c2) \<and> sj \<in> Normal ` (p)" 
+         then obtain cj sj csj ssj where pair_j:
+              "(\<Gamma>\<turnstile>\<^sub>c(cj,sj)  \<rightarrow> (csj,ssj)) \<and> 
+                cj = fst (l!j) \<and> sj = toSeq(snd (l!j)) \<and> csj = fst (l!(Suc j)) \<and> 
+                 ssj = toSeq(snd(l!(Suc j)))"
+           by fastforce  
+         then have  pair_j1:"(\<Gamma>\<turnstile>\<^sub>c(fst (l!j),toSeq(snd (l!j)))  \<rightarrow> (fst (l!(Suc j)),toSeq(snd(l!(Suc j)))))"
+           by auto
+         have k_basic1:"cj = (Cond b c1 c2) \<and> snd (l!j) \<in> Normal ` (p)" 
            using pair_j before_k_all_evnt cp env_tran_right a4 assum a00 stability[of p R l 0 j j \<Gamma>]
          by force
-         then obtain s' where ss:"sj = Normal s' \<and> s'\<in> (p)" by auto 
-         then have ssj_normal_s:"ssj = Normal s'" using before_k_all_evnt k_basic pair_j
-           by (metis prod.collapse snd_conv stepc_Normal_elim_cases(6))          
+         have k_basic:"cj = (Cond b c1 c2) \<and> sj \<in> Normal ` (fst` p)" 
+           using pair_j before_k_all_evnt cp env_tran_right a4 assum a00 stability[of p R l 0 j j \<Gamma>]
+         by force
+         then obtain s' where ss:"sj = Normal s' \<and> s'\<in> (fst ` p)" by auto 
+         moreover have ssj_normal_s:"ssj = Normal s'" 
+           using before_k_all_evnt k_basic pair_j calculation
+           by (metis snd_conv stepc_Normal_elim_cases(6)) 
+         ultimately obtain sl where 
+           lj:"snd (l!j) = Normal (s', sl) \<and> snd (l!(Suc j)) = Normal (s', sl)"
+           using  cp  l2[of \<Gamma> ] a00
+           using before_k_all_evnt pair_j by fastforce           
          have "(snd(l!k), snd(l!(Suc k))) \<in> G"
            using ss a2 unfolding Satis_def         
          proof (cases "k=j")   
            case True          
-             have "(Normal s', Normal s') \<in> G" 
+             have "(Normal (s', sl), Normal (s', sl)) \<in> G" 
                using a5  by blast
              thus "(snd (l ! k), snd (l ! Suc k)) \<in> G"
-               using pair_j k_basic True ss ssj_normal_s by auto
+               using pair_j k_basic True ss ssj_normal_s lj by auto
          next
            case False
            have j_length:"Suc j < length l" using a00 before_k_all_evnt by fastforce 
-           have l_suc:"l!(Suc j) = (csj, Normal s')" 
-             using before_k_all_evnt pair_j  ssj_normal_s
-             by fastforce
+           have l_suc:"l!(Suc j) = (csj, Normal (s',sl))" 
+             using before_k_all_evnt pair_j lj ssj_normal_s
+             by (metis prod.exhaust_sel)
            have l_k:"j<k" using  before_k_all_evnt False by fastforce
            have "s'\<in>b \<or> s'\<notin>b" by auto                         
            thus "(snd (l ! k), snd (l ! Suc k)) \<in> G"
@@ -3565,12 +4932,13 @@ proof -
              assume a000:"s'\<in>b"
              then have cj:"csj=c1" using k_basic pair_j ss 
                by (metis (no_types) fst_conv stepc_Normal_elim_cases(6))
-             moreover have p1:"s' \<in> (p \<inter> b)" using a000 ss by blast              
-             moreover  have "cpn n \<Gamma> csj ssj \<inter> assum((p \<inter> b), R) \<subseteq> comm(G, (q,a)) F"
+             moreover have p1:"(s',sl) \<in> (p \<inter> {c. (fst c) \<in> b})" 
+               using a000 ss k_basic1 lj by auto              
+             moreover  have "cpn n \<Gamma> csj (Normal (s',sl)) \<inter> assum((p \<inter> {c. (fst c) \<in> b}), R) \<subseteq> comm(G, (q,a)) F"
                using calculation a2 com_validityn_def cj by blast             
              ultimately have drop_comm:"((\<Gamma>, drop (Suc j) l))\<in> comm(G, (q,a)) F"
                using l_suc j_length a10 a11 \<Gamma>1  ssj_normal_s
-                     cpn_assum_induct[of \<Gamma> l n "(LanguageCon.com.Cond b c1 c2)" s p R  "Suc j" c1 s' "(p \<inter> b)"]
+                     cpn_assum_induct[of \<Gamma> l n "(LanguageCon.com.Cond b c1 c2)" s p R  "Suc j" c1 "(s',sl)" "(p \<inter> {c. (fst c) \<in> b})"]
                by blast                         
              show ?thesis 
                using l_k drop_comm a00 a21  a10 \<Gamma>1 l_f  
@@ -3578,14 +4946,15 @@ proof -
                by fastforce                       
            next
              assume a000:"s'\<notin>b"
-              then have cj:"csj=c2" using k_basic pair_j ss 
-                  by (metis (no_types) fst_conv stepc_Normal_elim_cases(6))
-             moreover have p1:"s' \<in> (p \<inter> (-b))" using a000 ss by fastforce
-             moreover then have "cpn n \<Gamma> csj ssj \<inter> assum((p \<inter> (-b)), R)  \<subseteq> comm(G, (q,a)) F"
+             then have cj:"csj=c2" using k_basic pair_j ss 
+               by (metis (no_types) fst_conv stepc_Normal_elim_cases(6))
+             moreover have p1:"(s',sl) \<in> (p \<inter> {c. (fst c) \<in> (-b)})"  
+                  using a000 ss ss l_suc k_basic1 lj by auto     
+             moreover then have "cpn n \<Gamma> csj (Normal (s',sl)) \<inter> assum((p \<inter> {c. (fst c) \<in> (-b)}), R)  \<subseteq> comm(G, (q,a)) F"
                using a3 com_validityn_def cj by blast             
              ultimately have drop_comm:"((\<Gamma>, drop (Suc j) l))\<in> comm(G, (q,a)) F"
                using l_suc j_length a10 a11 \<Gamma>1  ssj_normal_s
-                     cpn_assum_induct[of \<Gamma> l n "(LanguageCon.com.Cond b c1 c2)" s p R  "Suc j" c2 s' "(p \<inter> (-b))"]
+                     cpn_assum_induct[of \<Gamma> l n "(LanguageCon.com.Cond b c1 c2)" s p R  "Suc j" c2 "(s',sl)" "(p \<inter> {c. (fst c) \<in> (-b)})"]
                by fastforce             
              show ?thesis 
              using l_k drop_comm a00 a21 a10 \<Gamma>1 l_f
@@ -3594,47 +4963,64 @@ proof -
            qed
          qed 
        } thus ?thesis by (simp add: c_prod cp) qed
-       have concr:"(final (last l)  \<longrightarrow>                    
-                   ((fst (last l) = Skip \<and> 
-                    snd (last l) \<in> Normal ` q)) \<or>
-                    (fst (last l) = Throw \<and> 
-                    snd (last l) \<in> Normal ` (a)))"
+       have concr:"(final_glob (last l)  \<longrightarrow>                    
+                   ((fst (last l) = Skip \<and> snd (last l) \<in> Normal ` q)) \<or>
+                    (fst (last l) = Throw \<and> snd (last l) \<in> Normal ` (a)))"
        proof-
        { 
-         assume valid:"final (last l)" 
+         assume valid:"final_glob (last l)" 
          assume not_fault:  "snd (last l) \<notin> Fault ` F"                 
-         have "\<exists>k. k\<ge>0 \<and> k<((length l) - 1) \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))) \<and> final (l!(Suc k))"
+         have "\<exists>k. k\<ge>0 \<and> k<((length l) - 1) \<and> 
+                          \<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                          (fst (l ! Suc k), toSeq (snd (l ! Suc k))) \<and> 
+                 final_glob (l!(Suc k))"
          proof -             
            have len_l:"length l > 0" using cp using cptn.simps by blast 
            then obtain a1 l1 where l:"l=a1#l1" by (metis SmallStepCon.nth_tl length_greater_0_conv)
            have last_l:"last l = l!(length l-1)"
              using last_length [of a1 l1] l by fastforce
-           have final_0:"\<not>final(l!0)" using cp unfolding final_def by auto
+           have final_0:"\<not>final_glob(l!0)" using cp unfolding final_glob_def by auto
            have "0\<le> (length l-1)" using len_l last_l by auto
            moreover have "(length l-1) < length l" using len_l by auto
-           moreover have "final (l!(length l-1))" using valid last_l by auto
+           moreover have "final_glob (l!(length l-1))" using valid last_l by auto
            moreover have "fst (l!0) = LanguageCon.com.Cond b c1 c2" using cp by auto
            ultimately show ?thesis 
              using cp final_exist_component_tran_final env_tran_right final_0  
              by blast 
          qed
-        then obtain k where a21: "k\<ge>0 \<and> k<((length l) - 1) \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))) \<and> final (l!(Suc k))"
+         then obtain k where a21: "k\<ge>0 \<and> k<((length l) - 1) \<and> 
+              \<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                (fst (l ! Suc k), toSeq (snd (l ! Suc k))) \<and> final_glob (l!(Suc k))"
            by auto
         then have a00:"Suc k<length l" by fastforce
-        then obtain j where before_k_all_evnt:"j\<le>k \<and>  (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))) \<and> (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
+        then obtain j where before_k_all_evnt:
+          "j\<le>k \<and>  \<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                       (fst (l ! Suc j), toSeq (snd (l ! Suc j))) \<and> (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
            using a00 a21 exist_first_comp_tran cp by blast
-       then obtain cj sj csj ssj where pair_j:"(\<Gamma>\<turnstile>\<^sub>c(cj,sj)  \<rightarrow> (csj,ssj)) \<and> cj = fst (l!j) \<and> sj = snd (l!j) \<and> csj = fst (l!(Suc j)) \<and> ssj = snd(l!(Suc j))"
+         then obtain cj sj csj ssj where 
+             pair_j:"\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                          (fst (l ! Suc j), toSeq (snd (l ! Suc j))) \<and> 
+                      cj = fst (l!j) \<and> sj = toSeq(snd (l!j)) \<and>  
+                      csj = fst (l!(Suc j)) \<and> ssj = toSeq(snd(l!(Suc j)))"
          by fastforce
        have j_length:"Suc j < length l" using a00 before_k_all_evnt by fastforce                                 
-       then have k_basic:"cj = (Cond b c1 c2) \<and> sj \<in> Normal ` (p)" 
+       then have k_basic1:"cj = (Cond b c1 c2) \<and> snd (l!j) \<in> Normal ` (p)" 
          using  pair_j before_k_all_evnt cp env_tran_right a4 assum a00 stability[of p R l 0 j j \<Gamma>]
-       by fastforce
-       then obtain s' where ss:"sj = Normal s' \<and> s'\<in> (p)" by auto 
-       then have ssj_normal_s:"ssj = Normal s'" using before_k_all_evnt k_basic pair_j
-         by (metis prod.collapse snd_conv stepc_Normal_elim_cases(6))       
-       have l_suc:"l!(Suc j) = (csj, Normal s')" 
-           using before_k_all_evnt pair_j  ssj_normal_s
-           by fastforce
+         by fastforce
+       have k_basic:"cj = (Cond b c1 c2) \<and> sj \<in> Normal ` (fst` p)" 
+           using pair_j before_k_all_evnt cp env_tran_right a4 assum a00 stability[of p R l 0 j j \<Gamma>]
+         by force
+       then obtain s' where ss:"sj = Normal s' \<and> s'\<in> (fst ` p)" by auto 
+       moreover have ssj_normal_s:"ssj = Normal s'" using before_k_all_evnt k_basic pair_j
+          using before_k_all_evnt k_basic pair_j calculation
+           by (metis snd_conv stepc_Normal_elim_cases(6)) 
+       ultimately obtain sl where 
+           lj:"snd (l!j) = Normal (s', sl) \<and> snd (l!(Suc j)) = Normal (s', sl)"
+           using  cp  l2[of \<Gamma> ] a00
+           using before_k_all_evnt pair_j by fastforce
+       have l_suc:"l!(Suc j) = (csj, Normal (s',sl))" 
+             using before_k_all_evnt pair_j lj ssj_normal_s
+             by (metis prod.exhaust_sel)
        have "s'\<in>b \<or> s'\<notin>b" by auto 
        then have "((fst (last l) = Skip \<and> 
                     snd (last l) \<in> Normal ` q)) \<or>
@@ -3644,12 +5030,12 @@ proof -
          assume a000:"s'\<in>b"
          then have cj:"csj=c1" using k_basic pair_j ss 
                   by (metis (no_types) fst_conv stepc_Normal_elim_cases(6))
-         moreover have p1:"s' \<in> (p \<inter> b)" using a000 ss by blast 
-         moreover then have "cpn n \<Gamma> csj ssj \<inter> assum((p \<inter> b), R)  \<subseteq> comm(G, (q,a)) F"
+         moreover have p1:"(s',sl) \<in> (p \<inter> {c. (fst c) \<in> b})" using a000 ss  k_basic1 lj by auto 
+         moreover then have "cpn n \<Gamma> csj (Normal (s', sl)) \<inter> assum((p \<inter> {c. (fst c) \<in> b}), R)  \<subseteq> comm(G, (q,a)) F"
            using a2 com_validityn_def cj by blast         
          ultimately have drop_comm:"((\<Gamma>, drop (Suc j) l))\<in> comm(G, (q,a)) F"
-           using l_suc j_length a10 a11 \<Gamma>1  ssj_normal_s
-                 cpn_assum_induct[of \<Gamma> l n "(LanguageCon.com.Cond b c1 c2)" s p R  "Suc j" c1 s' "(p \<inter> b)"]
+           using  j_length a10 a11 \<Gamma>1  ssj_normal_s l_suc
+                 cpn_assum_induct[of \<Gamma> l n "(LanguageCon.com.Cond b c1 c2)" s p R  "Suc j" c1 "(s',sl)" "(p \<inter> {c. (fst c) \<in> b})"]           
            by blast                   
          thus ?thesis       
            using j_length drop_comm   a10 \<Gamma>1  cpn_comm_induct valid not_fault 
@@ -3658,13 +5044,13 @@ proof -
          assume a000:"s'\<notin>b"
          then have cj:"csj=c2" using k_basic pair_j ss 
                   by (metis (no_types) fst_conv stepc_Normal_elim_cases(6))
-         moreover have p1:"s'\<in>(p \<inter> (-b))" using a000 ss by blast 
-         moreover then have "cpn n \<Gamma> csj ssj \<inter> assum((p \<inter> (-b)), R)  \<subseteq> comm(G, (q,a)) F"
+         moreover have p1:"(s',sl) \<in>{c. (fst c) \<in> (-b)}" using a000 ss k_basic1 lj by auto 
+         moreover then have "cpn n \<Gamma> csj (Normal (s',sl)) \<inter> assum((p \<inter> {c. (fst c) \<in> (-b)}), R)  \<subseteq> comm(G, (q,a)) F"
            using a3 com_validityn_def cj by blast         
          ultimately have drop_comm:"((\<Gamma>, drop (Suc j) l))\<in> comm(G, (q,a)) F"
-           using l_suc j_length a10 a11 \<Gamma>1  ssj_normal_s
-                 cpn_assum_induct[of \<Gamma> l n "(LanguageCon.com.Cond b c1 c2)" s p R  "Suc j" c2 s' "(p \<inter> (-b))"]
-           by blast                   
+           using j_length a10 a11 \<Gamma>1  l_suc k_basic1 lj 
+                 cpn_assum_induct[of \<Gamma> l n "(LanguageCon.com.Cond b c1 c2)" s p R  "Suc j" c2 "(s',sl)" "(p \<inter> {c. (fst c) \<in> (-b)})"]
+           by auto                   
          thus ?thesis       
            using j_length drop_comm a10 \<Gamma>1  cpn_comm_induct valid not_fault 
            by blast
@@ -3705,8 +5091,9 @@ proof(induct i)
 next
   case (Suc n)
   then have "\<exists>t1. snd ((cfg # l) ! n) = Normal t1 \<and> t1 \<in> p" by auto 
-  moreover have "\<Gamma>\<turnstile>\<^sub>c ((cfg#l)!n) \<rightarrow>\<^sub>e ((cfg#l)!(Suc n))" using Suc a0
-    by (metis Env calculation less_Suc_eq_le less_not_refl nat_le_linear prod.collapse)
+  moreover have "\<Gamma>\<turnstile>\<^sub>c ((cfg#l)!n) \<rightarrow>\<^sub>e ((cfg#l)!(Suc n))" using Suc a0 
+    using calculation
+    by (metis Suc_eq_plus1 cptn_tran_ce_i le_eq_less_or_eq lessI mod_env_not_component prod.exhaust_sel step_ce_dest)
   then have  "(snd ((cfg#l)!n),snd ((cfg#l)!(Suc n)))\<in>R" using a1 Suc(2) 
     unfolding assum_def by auto
   ultimately show ?case using a4 unfolding Sta_def by auto
@@ -3729,7 +5116,7 @@ proof-
         then show ?thesis using a02
           by (metis One_nat_def Suc_leI impossible_Cons length_greater_0_conv list.size(3) neq_Nil_conv nth_Cons_0 zero_neq_one) 
       qed 
-      then have "(\<Gamma>,l) \<in> comm(G, (q,a)) F" unfolding comm_def final_def by auto
+      then have "(\<Gamma>,l) \<in> comm(G, (q,a)) F" unfolding comm_def final_glob_def by auto
     }
     moreover {assume a02:"length l > 1"
       then obtain a1 ls where l:"l =(Call c, s)#a1#ls" using a01 unfolding cpn_def
@@ -3741,7 +5128,7 @@ proof-
           using cptn_eq_cptn_mod_set cptn_mod_cptn_mod_nest minimum_nest_call by blast
       { assume a03:"\<forall>i<length l. fst (l!i) = Call c"        
         then have "(\<Gamma>,l) \<in> comm(G, (q,a)) F" 
-          using no_comp_tran_no_final_comm[OF _ a03] a02 unfolding final_def
+          using no_comp_tran_no_final_comm[OF _ a03] a02 unfolding final_glob_def
           by fastforce 
       }
       moreover { assume a03:"\<not> (\<forall>i<length l. fst (l!i) = Call c)"
@@ -3750,27 +5137,29 @@ proof-
         then obtain j where cfg_j:"fst (l!j) \<noteq> Call c \<and> (\<forall>k<j. fst (l!k) = Call c)"                     
           by (fast dest: exists_first_occ[of "\<lambda>i. fst (l!i) \<noteq> Call c" i])
         moreover have j:"j>0 \<and> j<length l" using l i calculation
-          by (metis gr0I fstI leI le_less_trans nth_Cons') 
-        ultimately have step:"(\<Gamma>\<turnstile>\<^sub>c (l!(j-1)) \<rightarrow> (l!j))"
-          using l l_cptn
-          by (metis One_nat_def Suc_pred cptn_stepc_rtran diff_less not_eq_not_env prod.collapse 
-                   step_ce_elim_cases zero_less_one)
+          by (metis (no_types, lifting) Suc_lessD fst_conv less_trans_Suc linorder_neqE_nat nth_non_equal_first_eq)
+        ultimately have step:" (\<Gamma>\<turnstile>\<^sub>c (fst (l ! (j-1)), toSeq (snd (l ! (j-1)))) \<rightarrow> 
+                    (fst (l! j), toSeq (snd (l ! j))) )"
+          using l l_cptn cptn_stepc_rtran not_eq_not_env  step_ce_dest
+          by (metis (no_types, lifting) One_nat_def Suc_diff_Suc diff_less diff_zero prod.exhaust_sel zero_less_one)
         moreover obtain s' where j_1_cfg:"snd (l!(j-1)) = Normal s' \<and> s' \<in> p"
           using cfg_j l a01[simplified l] j[simplified l] i a1 events_p[OF l_cptn[simplified l] _ _ _ a1, of "j-1"]
           by force
-        then have j_cfg:"l!j = (the (\<Gamma> c), Normal s')" using cfg_j a0
-           stepc_Normal_elim_cases(9) calculation
-          by (metis diff_less domIff j option.sel prod.collapse zero_less_one)        
+        then have j_cfg:"(fst (l! j), toSeq (snd (l ! j)))  = (the (\<Gamma> c), Normal (fst s'))"
+          using cfg_j a0 l l_cptn 
+           stepc_Normal_elim_cases(9)[of \<Gamma> "c" "fst s'" "(fst (l! j),toSeq (snd (l!j)))"] 
+           calculation j 
+          by (metis (no_types, lifting) diff_less domIff option.sel toSeq.simps(1) zero_less_one)        
+        then have j_cfg_1:"l!j = (the (\<Gamma> c),Normal s')" using l2[OF step l_cptn _ _ ]
+          by (metis Suc_diff_1 eq_snd_iff fst_conv j j_1_cfg toSeq.simps(1))
         ultimately have False
         proof-
-          have "(0,\<Gamma>, drop (j-1) l) \<in> cptn_mod_nest_call" 
+          have cptn_drop:"(0,\<Gamma>, drop (j-1) l) \<in> cptn_mod_nest_call" 
             using a01 unfolding cpn_def 
             by (simp add: dropcptn_is_cptn1 j less_imp_diff_less)      
           then show ?thesis 
-            using redex_call_cptn_mod_min_nest_call_gr_zero  j j_cfg j_1_cfg cfg_j step a0
-            by (metis Cons_nth_drop_Suc One_nat_def SmallStepCon.redex.simps(7) Suc_pred  
-                 diff_less domIff less_imp_diff_less min_call_def not_less_zero prod.collapse 
-                 stepc_Normal_elim_cases(9) zero_less_one)             
+            using  j j_cfg j_1_cfg cfg_j  a0 j_cfg_1 elim_cptn_mod_nest_call_0_False
+            by (metis Cons_nth_drop_Suc One_nat_def Suc_diff_1 Suc_lessD diff_Suc_less domIff  option.exhaust_sel prod.exhaust_sel)               
         qed          
       }
       ultimately have "(\<Gamma>,l) \<in> comm(G, (q,a)) F" by auto
@@ -3817,31 +5206,45 @@ proof -
        then have env_tran_right: "env_tran_right \<Gamma> l R" 
          using env_tran env_tran_right_def unfolding env_tran_def by auto
        have concl:"(\<forall>i. Suc i<length l \<longrightarrow> 
-               \<Gamma>1\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)) \<longrightarrow>                              
+                (\<Gamma>1\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                    (fst (l ! Suc i), toSeq (snd (l ! Suc i))) ) \<longrightarrow>                              
                  (snd(l!i), snd(l!(Suc i))) \<in> G)"
        proof -
-       { fix k ns ns'
+       { fix k
          assume a00:"Suc k<length l" and
-                a21:"\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))"                                                      
-         obtain j where before_k_all_evnt:"j\<le>k \<and>  (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))) \<and> (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
+                a21:"(\<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                    (fst (l ! Suc k), toSeq (snd (l ! Suc k))) )"                                                      
+         obtain j where before_k_all_evnt:"j\<le>k \<and>  
+                  (\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                    (fst (l ! Suc j), toSeq (snd (l ! Suc j))) ) \<and> 
+                 (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
            using a00 a21 exist_first_comp_tran cp by blast
-         then obtain cj sj csj ssj where pair_j:"(\<Gamma>\<turnstile>\<^sub>c(cj,sj)  \<rightarrow> (csj,ssj)) \<and> cj = fst (l!j) \<and> sj = snd (l!j) \<and> csj = fst (l!(Suc j)) \<and> ssj = snd(l!(Suc j))"
-           by fastforce                                             
-         have k_basic:"cj = (Call f) \<and> sj \<in> Normal ` (p)" 
+         then obtain cj sj csj ssj where pair_j:
+           "(\<Gamma>\<turnstile>\<^sub>c(cj,sj)  \<rightarrow> (csj,ssj)) \<and> cj = fst (l!j) \<and> sj = toSeq(snd (l!j)) \<and> 
+             csj = fst (l!(Suc j)) \<and> ssj = toSeq(snd(l!(Suc j)))"
+           by fastforce              
+         have k_basic1:"cj = (Call f) \<and> snd (l!j)  \<in> Normal ` ( p)" 
            using  pair_j before_k_all_evnt cp env_tran_right a3 assum a00 stability[of p R l 0 j j \<Gamma>]
            by force
-         then obtain s' where ss:"sj = Normal s' \<and> s'\<in> (p)" by auto 
-         then have ssj_normal_s:"ssj = Normal s'" 
-           using before_k_all_evnt k_basic pair_j a0 
-           by (metis not_None_eq snd_conv stepc_Normal_elim_cases(9))                     
+         then have k_basic:"cj = (Call f) \<and> sj \<in> Normal ` (fst ` p)" 
+           using  pair_j toSeq.simps(1) 
+           by (metis (no_types, lifting) imageE imageI toSeq.simps(1))
+         then obtain s' where ss:"sj = Normal s' \<and> s'\<in> (fst ` p)" by auto 
+         moreover have ssj_normal_s:"ssj = Normal s'" 
+           using before_k_all_evnt k_basic pair_j a0 calculation
+           by (metis not_None_eq snd_conv stepc_Normal_elim_cases(9))  
+         ultimately obtain sl where 
+           lj:"snd (l!j) = Normal (s', sl) \<and> snd (l!(Suc j)) = Normal (s', sl)"
+           using  cp  l2[of \<Gamma> ] a00
+           using before_k_all_evnt pair_j by fastforce 
          have "(snd(l!k), snd(l!(Suc k))) \<in> G"
            using ss a2 
          proof (cases "k=j")   
            case True                                  
-           have "(Normal s', Normal s') \<in> G" 
+           have "(Normal (s',sl), Normal (s',sl)) \<in> G" 
              using a4 by fastforce 
            thus "(snd (l ! k), snd (l ! Suc k)) \<in> G"
-             using pair_j k_basic True ss ssj_normal_s by auto
+             using pair_j k_basic True ss ssj_normal_s lj by auto
          next
            case False   
            have j_k:"j<k" using  before_k_all_evnt False by fastforce                      
@@ -3850,12 +5253,13 @@ proof -
              have j_length:"Suc j < length l" using a00 before_k_all_evnt by fastforce
              have cj:"csj=bdy" using k_basic pair_j ss a0
                by (metis fst_conv option.distinct(1) option.sel stepc_Normal_elim_cases(9))                
-             moreover have p1:"s'\<in>p" using ss by blast 
-             moreover then have "cpn n \<Gamma> csj ssj \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F"
+             moreover have p1:"(s',sl)\<in>p" using lj k_basic1
+               by auto 
+             moreover then have "cpn n \<Gamma> csj (Normal (s',sl)) \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F"
                using a2 com_validityn_def cj by blast
-             moreover then have "l!(Suc j) = (csj, Normal s')" 
-               using before_k_all_evnt pair_j cj ssj_normal_s
-               by fastforce
+             moreover then have "l!(Suc j) = (csj, Normal (s',sl))" 
+               using  pair_j  lj
+               by (metis prod.exhaust_sel)
              ultimately have drop_comm:"((\<Gamma>, drop (Suc j) l))\<in> comm(G, (q,a)) F"
                using  j_length a10 a11 \<Gamma>1  ssj_normal_s                     
                by (meson contra_subsetD cpn_assum_induct)                                
@@ -3866,60 +5270,73 @@ proof -
           qed            
        qed 
        } thus ?thesis by (simp add: c_prod cp) qed
-       have concr:"(final (last l)  \<longrightarrow>                   
-                   ((fst (last l) = Skip \<and> 
-                    snd (last l) \<in> Normal ` q)) \<or>
-                    (fst (last l) = Throw \<and> 
-                    snd (last l) \<in> Normal ` (a)))"
+       have concr:"(final_glob (last l)  \<longrightarrow>                   
+                   ((fst (last l) = Skip \<and>  snd (last l) \<in> Normal ` q)) \<or>
+                    (fst (last l) = Throw \<and> snd (last l) \<in> Normal ` (a)))"
        proof-
        { 
-         assume valid:"final (last l)"                       
-         have "\<exists>k. k\<ge>0 \<and> k<((length l) - 1) \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))) \<and> final (l!(Suc k))"
+         assume valid:"final_glob (last l)"                       
+         have "\<exists>k. k\<ge>0 \<and> k<((length l) - 1) \<and> 
+                \<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                    (fst (l ! Suc k), toSeq (snd (l ! Suc k))) \<and> final_glob (l!(Suc k))"
          proof -             
            have len_l:"length l > 0" using cp using cptn.simps by blast 
            then obtain a1 l1 where l:"l=a1#l1" by (metis SmallStepCon.nth_tl length_greater_0_conv)
            have last_l:"last l = l!(length l-1)"
             using last_length [of a1 l1] l by fastforce         
-           have final_0:"\<not>final(l!0)" using cp unfolding final_def by auto
+           have final_0:"\<not>final_glob(l!0)" using cp unfolding final_glob_def by auto
            have "0\<le> (length l-1)" using len_l last_l by auto
            moreover have "(length l-1) < length l" using len_l by auto
-           moreover have "final (l!(length l-1))" using valid last_l by auto
+           moreover have "final_glob (l!(length l-1))" using valid last_l by auto
            moreover have "fst (l!0) = Call f" using cp by auto
            ultimately show ?thesis 
              using  cp final_exist_component_tran_final env_tran_right final_0 
              by blast 
           qed
-          then obtain k where a21: "k\<ge>0 \<and> k<((length l) - 1) \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))) \<and> final (l!(Suc k))"
-            by auto
+          then obtain k where a21: "k\<ge>0 \<and> k<((length l) - 1) \<and> 
+              \<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                (fst (l ! Suc k), toSeq (snd (l ! Suc k))) \<and> final_glob (l!(Suc k))"
+           by auto
           then have a00:"Suc k<length l" by fastforce
-          then obtain j where before_k_all_evnt:"j\<le>k \<and>  (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))) \<and> (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
-            using a00 a21 exist_first_comp_tran cp by blast
-          then obtain cj sj csj ssj where pair_j:"(\<Gamma>\<turnstile>\<^sub>c(cj,sj)  \<rightarrow> (csj,ssj)) \<and> cj = fst (l!j) \<and> sj = snd (l!j) \<and> csj = fst (l!(Suc j)) \<and> ssj = snd(l!(Suc j))"
-            by fastforce         
+                  then obtain j where before_k_all_evnt:
+          "j\<le>k \<and>  \<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                       (fst (l ! Suc j), toSeq (snd (l ! Suc j))) \<and> (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
+           using a00 a21 exist_first_comp_tran cp by blast
+         then obtain cj sj csj ssj where 
+             pair_j:"\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                          (fst (l ! Suc j), toSeq (snd (l ! Suc j))) \<and> 
+                      cj = fst (l!j) \<and> sj = toSeq(snd (l!j)) \<and>  
+                      csj = fst (l!(Suc j)) \<and> ssj = toSeq(snd(l!(Suc j)))"
+         by fastforce
+       have j_length:"Suc j < length l" using a00 before_k_all_evnt by fastforce         
           have "((fst (last l) = Skip \<and> 
                     snd (last l) \<in> Normal ` q)) \<or>
                     (fst (last l) = Throw \<and> 
                     snd (last l) \<in> Normal ` (a))"
           proof -
             have j_length:"Suc j < length l" using a00 before_k_all_evnt by fastforce                                 
-            then have k_basic:"cj = (Call f) \<and> sj \<in> Normal ` (p)" 
+            then have k_basic:"cj = (Call f) \<and> sj \<in> Normal ` (fst ` p) \<and> snd (l!j) \<in> Normal ` (p)" 
               using  pair_j before_k_all_evnt cp env_tran_right a3 assum a00 stability[of p R l 0 j j \<Gamma>]
               by force
-            then obtain s' where ss:"sj = Normal s' \<and> s'\<in> (p)" by auto 
-            then have ssj_normal_s:"ssj = Normal s'" 
-              using before_k_all_evnt k_basic pair_j a0 
+            then obtain s' where ss:"sj = Normal s' \<and> s'\<in> (fst  `p)" by auto 
+            moreover have ssj_normal_s:"ssj = Normal s'" 
+              using before_k_all_evnt k_basic pair_j a0 calculation
               by (metis not_None_eq snd_conv stepc_Normal_elim_cases(9))
+            ultimately obtain sl where 
+              lj:"snd (l!j) = Normal (s', sl) \<and> snd (l!(Suc j)) = Normal (s', sl)"
+              using  cp  l2[of \<Gamma> ] a00
+              using before_k_all_evnt pair_j by fastforce
             have cj:"csj=bdy" using k_basic pair_j ss a0
               by (metis fst_conv option.distinct(1) option.sel stepc_Normal_elim_cases(9))                
-            moreover have p1:"s'\<in>p" using ss by blast 
-            moreover then have "cpn n \<Gamma> csj ssj \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F"
+            moreover have p1:"s'\<in>(fst ` p)" using ss by blast 
+            moreover then have "cpn n \<Gamma> csj (Normal (s', sl)) \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F"
               using a2 com_validityn_def cj by blast
-            moreover then have "l!(Suc j) = (csj, Normal s')" 
-              using before_k_all_evnt pair_j cj ssj_normal_s
-              by fastforce
+            moreover then have "l!(Suc j) = (csj, Normal (s', sl))" 
+              using before_k_all_evnt pair_j lj ssj_normal_s
+              by (metis prod.exhaust_sel)
             ultimately have drop_comm:"((\<Gamma>, drop (Suc j) l))\<in> comm(G, (q,a)) F"
-              using  j_length a10 a11 \<Gamma>1  ssj_normal_s              
-              by (meson contra_subsetD cpn_assum_induct)              
+              using  j_length   ssj_normal_s   lj   k_basic \<Gamma>1  a10 a11 cpn_assum_induct 
+              by fastforce                            
             thus ?thesis       
               using j_length l_f drop_comm a10' \<Gamma>1 cptn_comm_induct[of \<Gamma> l "Call f" s _ "Suc j" G q a F "Suc j"] valid  
               by blast
@@ -4014,7 +5431,7 @@ proof -
                 by (metis One_nat_def Suc_leI impossible_Cons 
                      length_greater_0_conv list.size(3) neq_Nil_conv nth_Cons_0 zero_neq_one) 
             qed 
-            then have "(\<Gamma>,l) \<in> comm(G, (q,a)) F" unfolding comm_def final_def by auto
+            then have "(\<Gamma>,l) \<in> comm(G, (q,a)) F" unfolding comm_def final_glob_def by auto
           }
           moreover {assume a02:"length l > 1"
             then obtain a1 ls where l:"l =(Call c, s)#a1#ls" using a01 unfolding cpn_def
@@ -4026,7 +5443,7 @@ proof -
               using cptn_eq_cptn_mod_set cptn_mod_cptn_mod_nest minimum_nest_call by blast
             { assume a03:"\<forall>i<length l. fst (l!i) = Call c"     
               then have "(\<Gamma>,l) \<in> comm(G, (q,a)) F" 
-                using no_comp_tran_no_final_comm[OF _ a03] a02 unfolding final_def
+                using no_comp_tran_no_final_comm[OF _ a03] a02 unfolding final_glob_def
                 by fastforce 
             }                                     
             moreover{
@@ -4036,50 +5453,54 @@ proof -
               then obtain j where cfg_j:"fst (l!j) \<noteq> Call c \<and> (\<forall>k<j. fst (l!k) = Call c)"                     
                 by (fast dest: exists_first_occ[of "\<lambda>i. fst (l!i) \<noteq> Call c" i])
               moreover have j:"j>0 \<and> j<length l" using l i calculation
-                by (metis gr0I fstI leI le_less_trans nth_Cons') 
-              ultimately have step:"(\<Gamma>\<turnstile>\<^sub>c (l!(j-1)) \<rightarrow> (l!j))"
-                using l l_cptn
-                by (metis One_nat_def Suc_pred cptn_stepc_rtran diff_less not_eq_not_env prod.collapse 
-                   step_ce_elim_cases zero_less_one)
-              then obtain s' where j_1_cfg:"snd (l!(j-1)) = Normal s' \<and> s' \<in> p"
+                by (metis (no_types) cfg_j fst_conv i l le_less_trans neq0_conv not_le_imp_less nth_Cons_0)
+              ultimately have step:" (\<Gamma>\<turnstile>\<^sub>c (fst (l ! (j-1)), toSeq (snd (l ! (j-1)))) \<rightarrow> 
+                    (fst (l! j), toSeq (snd (l ! j))) )"
+                using l l_cptn cptn_stepc_rtran not_eq_not_env  step_ce_dest
+                by (metis (no_types, lifting) One_nat_def Suc_diff_Suc diff_less diff_zero prod.exhaust_sel zero_less_one)
+              moreover obtain s' where j_1_cfg:"snd (l!(j-1)) = Normal s' \<and> s' \<in> p"
                 using cfg_j l a01[simplified l] j[simplified l] i Sta events_p[OF l_cptn[simplified l] _ _ _ Sta, of "j-1"]
                 by force
-              then have j_cfg:"l!j = (the (\<Gamma> c), Normal s')" 
-                using cfg_j c_dom stepc_Normal_elim_cases(9) step
-                by (metis diff_less domIff j option.sel prod.collapse zero_less_one)  
+              then have j_cfg:"(fst (l! j), toSeq (snd (l ! j)))  = (the (\<Gamma> c), Normal (fst s'))"
+                using cfg_j a0 l l_cptn 
+                 stepc_Normal_elim_cases(9)[of \<Gamma> "c" "fst s'" "(fst (l! j),toSeq (snd (l!j)))"] 
+                 calculation j
+                by (metis c_dom diff_less domIff option.sel toSeq.simps(1) zero_less_one)  
+              then have j_cfg_1:"l!j = (the (\<Gamma> c),Normal s')" using l2[OF step l_cptn _ _ ]
+                by (metis Suc_diff_1 eq_snd_iff fst_conv j j_1_cfg toSeq.simps(1))
               then have suc_n_call:"(Suc n,\<Gamma>, drop (j-1) l) \<in> cptn_mod_nest_call" 
                 using a01 unfolding cpn_def
                 by (simp add: dropcptn_is_cptn1 j less_imp_diff_less)
               have "(n,\<Gamma>, drop j l) \<in> cptn_mod_nest_call" 
               proof-
                 have "\<not> (\<Gamma>\<turnstile>\<^sub>c (l!(j-1)) \<rightarrow>\<^sub>e (l!j))" using step
-                  by (metis etranE mod_env_not_component)
+                  by (metis cfg_j diff_less env_c_c' j prod.exhaust_sel zero_less_one)
                 then have "(Suc n,\<Gamma>, (Call c, Normal s')#(the (\<Gamma> c),Normal s')#(drop (j+1) l)) \<in> cptn_mod_nest_call"
-                  using a01 j step cfg_j j_cfg j_1_cfg  suc_n_call
+                  using a01 j step cfg_j j_cfg j_1_cfg  suc_n_call j_cfg_1                 
                   by (metis (no_types, lifting) Cons_nth_drop_Suc One_nat_def Suc_eq_plus1 
                     Suc_less_eq Suc_pred diff_less less_SucI prod.collapse zero_less_one)                  
                 then have "(n,\<Gamma>, (the (\<Gamma> c),Normal s')#(drop (j+1) l)) \<in> cptn_mod_nest_call"
-                  using cfg_j j_cfg  elim_cptn_mod_nest_call_n_dec[OF _ ] c_dom by fastforce
+                  using cfg_j j_cfg  elim_cptn_mod_nest_call_n_dec[of "Suc n" \<Gamma> c s'] c_dom by fastforce
                 then show ?thesis
-                  by (metis Cons_nth_drop_Suc Suc_eq_plus1 j j_cfg)
+                  by (metis Cons_nth_drop_Suc Suc_eq_plus1 j j_cfg_1)
               qed
               moreover have "(\<Gamma>, drop j l) \<in> assum(p,R)" 
               proof-   
                 have "(\<Gamma>, take j l @ l ! j # drop (Suc j) l) \<in> assum (p, R)"
                   using conjunct2[OF a01] id_take_nth_drop[OF conjunct2[OF j]] by auto                             
                 then show ?thesis 
-                  using sub_assum_r[OF ]  j_1_cfg l j_cfg j
-                  by (metis Cons_nth_drop_Suc image_eqI snd_conv)                  
+                  using sub_assum_r[of \<Gamma> "take j l" "l!j"]  j_1_cfg l  j j_cfg_1 
+                  by (metis Int_iff a01 cpn_assum_induct)                  
               qed                              
               ultimately have comm_drop:"(\<Gamma>, drop j l)\<in> comm(G, (q,a)) F"
-                using valid_body j_cfg j unfolding com_validityn_def cpn_def 
+                using valid_body j_cfg_1 j unfolding com_validityn_def cpn_def 
                 by fastforce
               have "(\<Gamma>,l) \<in> comm(G, (q,a)) F" 
               proof-
                 have h:"\<forall>j<length (take j l). fst ((take j l)!j) = (Call c)" using j cfg_j by fastforce
                 then have comm_take:"(\<Gamma>,take j l) \<in> comm(G, (q,a)) F"
                   using no_comp_tran_no_final_comm[of "take j l" "Call c"] j_1_cfg l j_cfg j cfg_j 
-                  unfolding final_def by auto                
+                  unfolding final_glob_def by auto                
                 moreover have "(snd (last (take j l)), snd (drop j l ! 0)) \<in> G"
                 proof-
                   have "length (take j l) = j"using l j_1_cfg j j_cfg by auto
@@ -4087,7 +5508,8 @@ proof -
                     using l j_1_cfg j j_cfg by auto
                   ultimately have "last (take j l) = l!(j-1)"
                     using  j by (metis last_conv_nth less_numeral_extra(3) list.size(3)) 
-                  then  show ?thesis using l j_1_cfg j j_cfg guar by auto
+                  then  show ?thesis using l j_1_cfg j j_cfg_1 
+                    by (simp add: guar)
                 qed                                 
                 ultimately show ?thesis using  j_1_cfg j_cfg j cfg_j j l_cptn
                   comm_union[OF comm_take comm_drop] by fastforce
@@ -4104,8 +5526,7 @@ qed
 
 lemma Seq_env_P:assumes a0:"\<Gamma>\<turnstile>\<^sub>c(Seq P Q,s) \<rightarrow>\<^sub>e (Seq P Q,t)"
       shows "\<Gamma>\<turnstile>\<^sub>c(P,s) \<rightarrow>\<^sub>e (P,t)"
-using a0
-by (metis env_not_normal_s snormal_enviroment)
+using a0 env_intro by blast
 
 lemma map_eq_state:
 assumes 
@@ -4165,8 +5586,7 @@ proof -
         using  a0 a1 a4  a2 a3 l2prod map_eq_state l1prod
         by (metis Suc_lessD  nth_map snd_conv snd_lift)        
       ultimately show "\<Gamma>\<turnstile>\<^sub>c l1 ! i \<rightarrow>\<^sub>e (l1 ! Suc i)" 
-        using a4 l1prod l2prod
-        by (metis Env_n env_c_c' env_not_normal_s step_e.Env)
+        using a4 l1prod l2prod env_c_c' env_intro by fastforce
     } 
     {
       assume a4:"\<Gamma>\<turnstile>\<^sub>c l1 ! i \<rightarrow>\<^sub>e l1 ! Suc i"
@@ -4178,11 +5598,10 @@ proof -
         using  a0 a1 a2 a3 a4  map_eq_seq_c l1prod
         by (metis Suc_lessD  fst_conv length_map)
       also have "s2i=s1i \<and> s2si=s1si"
-        using  a0 a1 a4  a2 a3 l2prod map_eq_state l1prod
+        using  a0 a1 a4  a2 a3 l2prod l1prod
         by (metis Suc_lessD  nth_map snd_conv snd_lift)        
       ultimately show "\<Gamma>\<turnstile>\<^sub>c l2 ! i \<rightarrow>\<^sub>e (l2 ! Suc i)" 
-        using a4 l1prod l2prod        
-        by (metis Env_n LanguageCon.com.inject(3) env_c_c' env_not_normal_s step_e.Env)   
+        using a4 l1prod l2prod env_c_c' env_intro by fastforce           
     }
     qed
    } 
@@ -4197,8 +5616,11 @@ assumes
   a1:"(\<Gamma>,l2) \<in> (cp \<Gamma> c1 s) " and
   a2:"l1=map (lift c2) l2"
 shows
-"\<forall>i. Suc i<length l2 \<longrightarrow> \<Gamma>\<turnstile>\<^sub>c(l2!i)  \<rightarrow> (l2!(Suc i)) = 
-            \<Gamma>\<turnstile>\<^sub>c(l1!i)  \<rightarrow> (l1!(Suc i))" 
+"\<forall>i. Suc i<length l2 \<longrightarrow> 
+        \<Gamma>\<turnstile>\<^sub>c (fst (l2 ! i), toSeq (snd (l2 ! i))) \<rightarrow> 
+            (fst (l2 ! Suc i), toSeq (snd (l2 ! Suc i)))  = 
+      \<Gamma>\<turnstile>\<^sub>c (fst (l1 ! i), toSeq (snd (l1 ! i))) \<rightarrow> 
+            (fst (l1 ! Suc i), toSeq (snd (l1 ! Suc i)))" 
 proof -
   have a0a:"(\<Gamma>,l1) \<in>cptn \<and> l1!0 = ((Seq c1 c2),s)" 
     using a0 unfolding cp_def by blast
@@ -4207,11 +5629,14 @@ proof -
   {
     fix i
     assume a3:"Suc i< length l2"
-    have "\<Gamma>\<turnstile>\<^sub>c(l2!i)  \<rightarrow> (l2!(Suc i)) = 
-            \<Gamma>\<turnstile>\<^sub>c(l1!i)  \<rightarrow> (l1!(Suc i))"
+    have "\<Gamma>\<turnstile>\<^sub>c (fst (l1 ! i), toSeq (snd (l1 ! i))) \<rightarrow> 
+            (fst (l1 ! Suc i), toSeq (snd (l1 ! Suc i))) =
+       \<Gamma>\<turnstile>\<^sub>c (fst (l2 ! i), toSeq (snd (l2 ! i))) \<rightarrow> 
+            (fst (l2 ! Suc i), toSeq (snd (l2 ! Suc i)))"
     proof
     {
-      assume a4:"\<Gamma>\<turnstile>\<^sub>c l2 ! i \<rightarrow> l2 ! Suc i"
+      assume a4:"\<Gamma>\<turnstile>\<^sub>c (fst (l2 ! i), toSeq (snd (l2 ! i))) \<rightarrow> 
+                (fst (l2 ! Suc i), toSeq (snd (l2 ! Suc i)))"
       obtain c1i s1i c1si s1si where l1prod:"l1 ! i=(c1i,s1i) \<and> l1!Suc i = (c1si,s1si)"
         by fastforce
       obtain c2i s2i c2si s2si where l2prod:"l2 ! i=(c2i,s2i) \<and> l2!Suc i = (c2si,s2si)"
@@ -4220,14 +5645,16 @@ proof -
         using  a0 a1 a2 a3 a4  map_eq_seq_c l1prod
         by (metis Suc_lessD  fst_conv length_map)
       also have "s2i=s1i \<and> s2si=s1si"
-        using  a0 a1 a4  a2 a3 l2prod map_eq_state l1prod
+        using  a0 a1 a4  a2 a3 l2prod  l1prod
         by (metis Suc_lessD  nth_map snd_conv snd_lift)        
-      ultimately show "\<Gamma>\<turnstile>\<^sub>c l1 ! i \<rightarrow> (l1 ! Suc i)" 
+      ultimately show "\<Gamma>\<turnstile>\<^sub>c (fst (l1 ! i), toSeq (snd (l1 ! i))) \<rightarrow> 
+            (fst (l1 ! Suc i), toSeq (snd (l1 ! Suc i)))" 
         using a4 l1prod l2prod
         by (simp add: Seqc)        
     } 
     {
-      assume a4:"\<Gamma>\<turnstile>\<^sub>c l1 ! i \<rightarrow> l1 ! Suc i"
+      assume a4:"\<Gamma>\<turnstile>\<^sub>c (fst (l1 ! i), toSeq (snd (l1 ! i))) \<rightarrow> 
+            (fst (l1 ! Suc i), toSeq (snd (l1 ! Suc i)))"
       obtain c1i s1i c1si s1si where l1prod:"l1 ! i=(c1i,s1i) \<and> l1!Suc i = (c1si,s1si)"
         by fastforce
       obtain c2i s2i c2si s2si where l2prod:"l2 ! i=(c2i,s2i) \<and> l2!Suc i = (c2si,s2si)"
@@ -4236,9 +5663,10 @@ proof -
         using  a0 a1 a2 a3 a4  map_eq_seq_c l1prod
         by (metis Suc_lessD  fst_conv length_map)
       also have "s2i=s1i \<and> s2si=s1si"
-        using  a0 a1 a4  a2 a3 l2prod map_eq_state l1prod
+        using  a0 a1 a4  a2 a3 l2prod  l1prod
         by (metis Suc_lessD  nth_map snd_conv snd_lift)        
-      ultimately show "\<Gamma>\<turnstile>\<^sub>c l2 ! i \<rightarrow> (l2 ! Suc i)" 
+      ultimately show "\<Gamma>\<turnstile>\<^sub>c (fst (l2 ! i), toSeq (snd (l2 ! i))) \<rightarrow> 
+                (fst (l2 ! Suc i), toSeq (snd (l2 ! Suc i)))"
         using a4 l1prod l2prod stepc_elim_cases_Seq_Seq
       by auto           
     }
@@ -4288,17 +5716,20 @@ assumes
   a2:"l1=map (lift c2) l2" 
 shows
   "snd (last l1) \<notin> Fault ` F  \<longrightarrow>(Suc k < length l1 \<longrightarrow>
-       \<Gamma>\<turnstile>\<^sub>c(l1!k)  \<rightarrow> (l1!(Suc k)) \<longrightarrow> 
+       \<Gamma>\<turnstile>\<^sub>c (fst (l1 ! k), toSeq (snd (l1 ! k))) \<rightarrow> 
+                (fst (l1 ! Suc k), toSeq (snd (l1 ! Suc k))) \<longrightarrow> 
        (snd(l1!k), snd(l1!(Suc k))) \<in>  G) \<and> 
-   (fst (last l1) = (Seq c c2) \<and> final (c, snd (last l1)) \<longrightarrow>     
+   (fst (last l1) = (Seq c c2) \<and> final_glob (c, snd (last l1)) \<longrightarrow>     
       (fst (last l1) = (Seq Skip c2) \<and> 
         (snd (last  l1) \<in> Normal ` q) \<or>
       (fst (last l1) = (Seq Throw c2) \<and> 
         snd (last l1) \<in> Normal ` (a))))
      "
 proof -
-  have a3:"\<forall>i. Suc i<length l2 \<longrightarrow> \<Gamma>\<turnstile>\<^sub>c(l2!i)  \<rightarrow> (l2!(Suc i)) = 
-            \<Gamma>\<turnstile>\<^sub>c(l1!i)  \<rightarrow> (l1!(Suc i))" 
+  have a3:"\<forall>i. Suc i<length l2 \<longrightarrow> \<Gamma>\<turnstile>\<^sub>c (fst (l2 ! i), toSeq (snd (l2 ! i))) \<rightarrow> 
+                (fst (l2 ! Suc i), toSeq (snd (l2 ! Suc i))) = 
+            \<Gamma>\<turnstile>\<^sub>c (fst (l1 ! i), toSeq (snd (l1 ! i))) \<rightarrow> 
+                (fst (l1 ! Suc i), toSeq (snd (l1 ! Suc i)))" 
     using a0 a1 a2 same_comp_seq_c
     by fastforce
   have pair_\<Gamma>l1:"fst (\<Gamma>,l1) = \<Gamma> \<and> snd (\<Gamma>,l1) = l1" by fastforce
@@ -4315,9 +5746,10 @@ proof -
        using last_conv_nth l2_not_empty by auto 
   have a03:"snd (last l2) \<notin> Fault ` F  \<longrightarrow>(\<forall>i ns ns'.                 
                Suc i<length (snd (\<Gamma>, l2)) \<longrightarrow> 
-               fst (\<Gamma>, l2)\<turnstile>\<^sub>c((snd (\<Gamma>, l2))!i)  \<rightarrow> ((snd (\<Gamma>, l2))!(Suc i)) \<longrightarrow>                               
+               \<Gamma>\<turnstile>\<^sub>c (fst (l2 ! i), toSeq (snd (l2 ! i))) \<rightarrow> 
+                (fst (l2 ! Suc i), toSeq (snd (l2 ! Suc i))) \<longrightarrow>                               
                  (snd((snd (\<Gamma>, l2))!i), snd((snd (\<Gamma>, l2))!(Suc i))) \<in> G) \<and> 
-               (final (last (snd (\<Gamma>, l2)))  \<longrightarrow>                 
+               (final_glob (last (snd (\<Gamma>, l2)))  \<longrightarrow>                 
                   ((fst (last (snd (\<Gamma>, l2))) = Skip \<and> 
                     snd (last (snd (\<Gamma>, l2))) \<in> Normal ` q)) \<or>
                   (fst (last (snd (\<Gamma>, l2))) = Throw \<and> 
@@ -4339,25 +5771,27 @@ proof -
         using last_lenl1 last_lenl2 by auto
       thus ?thesis using a00a by auto
     qed
-    then have "snd (last l1) \<notin> Fault ` F \<longrightarrow>\<Gamma>\<turnstile>\<^sub>c(l1!k)  \<rightarrow> (l1!(Suc k)) \<longrightarrow>       
+    then have "snd (last l1) \<notin> Fault ` F \<longrightarrow>
+               \<Gamma>\<turnstile>\<^sub>c (fst (l1 ! k), toSeq (snd (l1 ! k))) \<rightarrow> 
+                (fst (l1 ! Suc k), toSeq (snd (l1 ! Suc k))) \<longrightarrow>       
       (snd((snd (\<Gamma>, l1))!k), snd((snd (\<Gamma>, l1))!(Suc k))) \<in>  G"
     using  pair_\<Gamma>l1 pair_\<Gamma>l2 a00  a03 a3  eq_length a00a
      by (metis Suc_lessD a0 a1 a2 map_eq_state)
   } note l=this
   {
-    assume a00: "fst (last l1) = (Seq c c2) \<and> final (c, snd (last l1))" and
+    assume a00: "fst (last l1) = (Seq c c2) \<and> final_glob (c, snd (last l1))" and
            a01:"snd (last (l1)) \<notin> Fault ` F"
     then have c:"c=Skip \<or> c = Throw"
-     unfolding final_def by auto    
+     unfolding final_glob_def by auto    
     then have fst_last_l2:"fst (last l2) = c"                               
       using  last_lenl1 a00 l1_not_empty eq_length len0 a2 last_conv_nth last_lift 
       by fastforce      
     also have last_eq:"snd (last l2) = snd (last l1)"      
       using l2_not_empty a2 last_conv_nth last_lenl1 last_snd 
       by fastforce
-    ultimately have "final (fst (last l2),snd (last l2))" 
+    ultimately have "final_glob (fst (last l2),snd (last l2))" 
      using a00 by auto
-    then have "final (last l2)" by auto
+    then have "final_glob (last l2)" by auto
     also have "snd (last (l2)) \<notin> Fault ` F"
        using  last_eq a01 by auto
     ultimately have "(fst (last  l2)) = Skip \<and> 
@@ -4381,17 +5815,20 @@ assumes
   a2:"l1=map (lift c2) l2" 
 shows
   "snd (last l1) \<notin> Fault ` F \<longrightarrow> ((Suc k < length l1 \<longrightarrow>
-       \<Gamma>\<turnstile>\<^sub>c(l1!k)  \<rightarrow> (l1!(Suc k)) \<longrightarrow>        
+       \<Gamma>\<turnstile>\<^sub>c (fst (l1 ! k), toSeq (snd (l1 ! k))) \<rightarrow> 
+            (fst (l1 ! Suc k), toSeq (snd (l1 ! Suc k))) \<longrightarrow>        
        (snd(l1!k), snd(l1!(Suc k))) \<in> G) \<and> 
-   (final (last l1) \<longrightarrow>     
+   (final_glob (last l1) \<longrightarrow>     
       (fst (last l1) = Skip \<and> 
         (snd (last  l1) \<in> Normal ` r) \<or>
       (fst (last l1) = Throw \<and> 
         snd (last l1) \<in> Normal ` (a)))))
      "
 proof -
-  have a3:"\<forall>i. Suc i<length l2 \<longrightarrow> \<Gamma>\<turnstile>\<^sub>c(l2!i)  \<rightarrow> (l2!(Suc i)) = 
-            \<Gamma>\<turnstile>\<^sub>c(l1!i)  \<rightarrow> (l1!(Suc i))" 
+  have a3:"\<forall>i. Suc i<length l2 \<longrightarrow> \<Gamma>\<turnstile>\<^sub>c (fst (l2 ! i), toSeq (snd (l2 ! i))) \<rightarrow> 
+                (fst (l2 ! Suc i), toSeq (snd (l2 ! Suc i))) = 
+            \<Gamma>\<turnstile>\<^sub>c (fst (l1 ! i), toSeq (snd (l1 ! i))) \<rightarrow> 
+                (fst (l1 ! Suc i), toSeq (snd (l1 ! Suc i)))" 
     using a0 a1 a2 same_comp_seq_c
     by fastforce
   have pair_\<Gamma>l1:"fst (\<Gamma>,l1) = \<Gamma> \<and> snd (\<Gamma>,l1) = l1" by fastforce
@@ -4406,11 +5843,12 @@ proof -
         using last_conv_nth l1_not_empty by auto
   have last_lenl2:"last l2 = l2!((length l2) -1)" 
        using last_conv_nth l2_not_empty by auto 
-  have a03:"snd (last l2) \<notin> Fault ` F \<longrightarrow>(\<forall>i ns ns'.                 
+  have a03:"snd (last l2) \<notin> Fault ` F  \<longrightarrow>(\<forall>i ns ns'.                 
                Suc i<length (snd (\<Gamma>, l2)) \<longrightarrow> 
-               fst (\<Gamma>, l2)\<turnstile>\<^sub>c((snd (\<Gamma>, l2))!i)  \<rightarrow> ((snd (\<Gamma>, l2))!(Suc i)) \<longrightarrow>                                            
+               \<Gamma>\<turnstile>\<^sub>c (fst (l2 ! i), toSeq (snd (l2 ! i))) \<rightarrow> 
+                (fst (l2 ! Suc i), toSeq (snd (l2 ! Suc i))) \<longrightarrow>                               
                  (snd((snd (\<Gamma>, l2))!i), snd((snd (\<Gamma>, l2))!(Suc i))) \<in> G) \<and> 
-               (final (last (snd (\<Gamma>, l2)))  \<longrightarrow>                 
+               (final_glob (last (snd (\<Gamma>, l2)))  \<longrightarrow>                 
                   ((fst (last (snd (\<Gamma>, l2))) = Skip \<and> 
                     snd (last (snd (\<Gamma>, l2))) \<in> Normal ` q)) \<or>
                   (fst (last (snd (\<Gamma>, l2))) = Throw \<and> 
@@ -4432,15 +5870,16 @@ proof -
         using last_lenl1 last_lenl2 by auto
       thus ?thesis using a00a by auto
     qed 
-    then have "\<Gamma>\<turnstile>\<^sub>c(l1!k)  \<rightarrow> (l1!(Suc k)) \<longrightarrow>         
+    then have " \<Gamma>\<turnstile>\<^sub>c (fst (l1 ! k), toSeq (snd (l1 ! k))) \<rightarrow> 
+                (fst (l1 ! Suc k), toSeq (snd (l1 ! Suc k))) \<longrightarrow>         
         (snd((snd (\<Gamma>, l1))!k), snd((snd (\<Gamma>, l1))!(Suc k))) \<in> G"
        using  pair_\<Gamma>l1 pair_\<Gamma>l2 a00  a03 a3  eq_length a00a
       by (metis (no_types,lifting) a2 Suc_lessD nth_map snd_lift)
     } note l= this
     {
-     assume a00: "final (last l1)"           
+     assume a00: "final_glob (last l1)"           
      then have c:"fst (last l1)=Skip \<or> fst (last l1) = Throw"
-       unfolding final_def by auto 
+       unfolding final_glob_def by auto 
      moreover have "fst (last l1) = Seq (fst (last l2)) c2" 
        using a2 last_lenl1 eq_length
       proof -
@@ -4463,9 +5902,10 @@ shows
 proof - 
   {fix i 
    have "snd (last l1) \<notin> Fault ` F  \<longrightarrow>(Suc i < length (l1) \<longrightarrow>
-        \<Gamma>\<turnstile>\<^sub>c (l1 ! i) \<rightarrow> (l1 ! (Suc i)) \<longrightarrow>       
+         \<Gamma>\<turnstile>\<^sub>c (fst (l1 ! i), toSeq (snd (l1 ! i))) \<rightarrow> 
+             (fst (l1 ! Suc i), toSeq (snd (l1 ! Suc i))) \<longrightarrow>       
         (snd (l1 ! i), snd (l1 ! Suc i)) \<in> G) \<and>
-        (SmallStepCon.final (last l1) \<longrightarrow>                  
+        (final_glob (last l1) \<longrightarrow>                  
                    fst (last l1) = LanguageCon.com.Skip \<and>
                    snd (last l1) \<in> Normal ` r \<or>
                    fst (last l1) = LanguageCon.com.Throw \<and>
@@ -4485,7 +5925,7 @@ assumes
   a0:"(n,\<Gamma>,x)\<in>cptn_mod_nest_call" and
   a1:"x!0 = ((Seq P Q),s)" and
   a2:"\<forall>i<length x. fst (x!i)\<noteq> Q" and
-  a3:"\<not> final (last x)" and
+  a3:"\<not> final_glob (last x)" and
   a4:"env_tran_right \<Gamma> x rely" and
   a5:"snd (x!0)\<in> Normal ` p \<and> Sta p rely \<and> Sta a rely " and 
   a6: "\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> P sat [p, rely, G, q,a]" 
@@ -4506,7 +5946,7 @@ next
      have "((C, t1) # xsa) ! 0 = (LanguageCon.com.Seq P Q, t1)" using C by auto
      moreover have "\<forall>i<length ((C, t1) # xsa). fst (((C, t1) # xsa) ! i) \<noteq> Q"
        using CptnModNestEnv(5) by fastforce
-     moreover have "\<not> SmallStepCon.final (last ((C, t1) # xsa))" using CptnModNestEnv(6) 
+     moreover have "\<not> final_glob (last ((C, t1) # xsa))" using CptnModNestEnv(6) 
        by fastforce
      moreover have "snd (((C, t1) # xsa) ! 0) \<in> Normal ` p" 
        using CptnModNestEnv(8) CptnModNestEnv(1) CptnModNestEnv(7)
@@ -4584,9 +6024,9 @@ next
       using cpP1 CptnModNestSeq3(13)  CptnModNestSeq3.prems(1) unfolding com_validityn_def by auto
     thus ?thesis   
       using CptnModNestSeq3(3)  CptnModNestSeq3(4)
-      unfolding comm_def final_def by fastforce
+      unfolding comm_def final_glob_def by fastforce
   qed
-  have "final (last ((LanguageCon.com.Throw, Normal s')# ys))"
+  have "final_glob (last ((LanguageCon.com.Throw, Normal s')# ys))"
   proof -
     have cptn_mod:"(n, \<Gamma>, (LanguageCon.com.Throw, Normal s') # ys) \<in> cptn_mod_nest_call" 
       using CptnModNestSeq3(5) by (simp add: cptn_eq_cptn_mod_set)
@@ -4602,7 +6042,7 @@ next
                      snd (last ((LanguageCon.com.Throw, Normal s') # ys)) = Normal st'" 
     using zero_throw_all_throw[of \<Gamma> "((Throw, Normal s') # ys)" "s'" "(length ((Throw, Normal s') # ys))-1" a rely]
           s'_a CptnModNestSeq3(11) CptnModNestSeq3(12) by fastforce      
-    thus ?thesis using CptnModNestSeq3(10) final_def by blast
+    thus ?thesis using CptnModNestSeq3(10) final_glob_def by blast
   qed
   thus ?case using CptnModNestSeq3(10) CptnModNestSeq3(7)
     by force
@@ -4646,17 +6086,19 @@ next
       moreover then have "xs\<noteq>[]" using cptn.simps by fastforce  
       ultimately obtain xsa' where "xs=((P,t1)#xsa')" using SmallStepCon.nth_tl by fastforce 
       thus ?thesis
-        using hi using \<open>(\<Gamma>, xs) \<in> cptn \<and> xs ! 0 = (P, t1)\<close> by auto 
+        using hi using \<open>(\<Gamma>, xs) \<in> cptn \<and> xs ! 0 = (P, t1)\<close>
+        by blast 
   qed
   then obtain xsa' s'' ys where xs:"xs=((P,t1)#xsa') \<and> (\<Gamma>,((P,t1)#xsa'))\<in>cptn \<and> (C, t1) # xsa = map (lift Q) ((P,t1)#xsa')@((Throw, Normal s'')#ys)"
     by fastforce
   have env_tran:"\<Gamma>\<turnstile>\<^sub>c(P,s1) \<rightarrow>\<^sub>e (P,t1)" using CptnModEnv Seq_env_P by (metis fst_conv nth_Cons_0)  
-  then have "(\<Gamma>,(P,s1)#(P,t1)#xsa')\<in>cptn" using xs env_tran CptnEnv by fastforce  
+  then have "(\<Gamma>,(P,s1)#(P,t1)#xsa')\<in>cptn" using xs env_tran
+    using cptn_eq_cptn_mod_set cptn_mod.CptnModEnv by blast  
   then have "(\<Gamma>,(P,s1)#(P,t1)#xsa') \<in> cp \<Gamma> P s" 
     using cp_def s1_s by fastforce
   moreover have "(C,s1)#(C, t1) # xsa = map (lift Q) ((P,s1)#(P,t1)#xsa')@((Throw, Normal s'')#ys)"
     using xs C unfolding lift_def by fastforce
-  ultimately show ?case by auto
+  ultimately show ?case by blast
 next
   case (CptnModSkip)
   thus ?case by (metis SmallStepCon.redex_not_Seq fst_conv nth_Cons_0)
@@ -4701,7 +6143,7 @@ next
     by (simp add: prod_eqI)    
   ultimately show ?case using  CptnModSeq3(7)
     using Cons_lift_append by blast      
-qed (auto)
+qed (force, auto)
 
 
 lemma Seq_sound2': 
@@ -4743,7 +6185,7 @@ next
       moreover then have "xs\<noteq>[]" using cptn_mod_nest_call.simps by fastforce  
       ultimately obtain xsa' where "xs=((P,t1)#xsa')" using SmallStepCon.nth_tl by fastforce 
       thus ?thesis
-        using hi using \<open>(n, \<Gamma>, xs) \<in> cptn_mod_nest_call \<and> xs ! 0 = (P, t1)\<close> by auto 
+        using hi using \<open>(n, \<Gamma>, xs) \<in> cptn_mod_nest_call \<and> xs ! 0 = (P, t1)\<close> by blast 
   qed
   then obtain xsa' s'' ys where xs:"xs=((P,t1)#xsa') \<and> (n, \<Gamma>,((P,t1)#xsa'))\<in>cptn_mod_nest_call \<and> 
                 (C, t1) # xsa = map (lift Q) ((P,t1)#xsa')@((Throw, Normal s'')#ys)"
@@ -4754,7 +6196,7 @@ next
     using cpn_def s1_s by fastforce
   moreover have "(C,s1)#(C, t1) # xsa = map (lift Q) ((P,s1)#(P,t1)#xsa')@((Throw, Normal s'')#ys)"
     using xs C unfolding lift_def by fastforce
-  ultimately show ?case by auto
+  ultimately show ?case by blast
 next
   case (CptnModNestSkip)
   thus ?case by (metis SmallStepCon.redex_not_Seq fst_conv nth_Cons_0)
@@ -4808,48 +6250,57 @@ assumes
   a2:"\<forall>i<length x. fst (x!i)\<noteq> Q" and
   a3:"fst(last x) = Skip"  
 shows 
-  "\<exists>c s' i. i<length x \<and> x!i = (Seq c Q,s') \<and> final (c,s')"
+  "\<exists>c s' i. i<length x \<and> x!i = (Seq c Q,s') \<and> final_glob (c,s')"
 using a0 a1 a2 a3 
 proof (induct arbitrary: P s)
   case (CptnOne \<Gamma> c s1) thus ?case by fastforce 
 next
-  case (CptnEnv \<Gamma> C st t xsa) 
-  thus ?case 
-  proof -         
-    have "LanguageCon.com.Seq P Q = C"
-      using CptnEnv.prems(1) by auto
-    then show ?thesis
-      using CptnEnv.hyps(3) CptnEnv.prems(2) CptnEnv.prems(3) by fastforce
-  qed
-next
-  case (CptnComp \<Gamma> C st C' st' xsa) 
-  then have c_seq:"C = (Seq P Q) \<and> st = s" by force
-  from CptnComp show ?case proof(cases)
-    case (Seqc P1 P1' P2) 
-    then have "\<exists>c s' i. i < length ((C', st') # xsa) \<and> 
+  case (Cptn \<Gamma> C st C' st' xsa) 
+  then have "\<Gamma>\<turnstile>\<^sub>c (C, st) \<rightarrow>\<^sub>c\<^sub>e (C', st')" by auto
+  then have "\<Gamma>\<turnstile>\<^sub>c (C, st) \<rightarrow>\<^sub>e (C', st') \<or> \<Gamma>\<turnstile>\<^sub>c (C, toSeq st) \<rightarrow> (C', toSeq st')"
+    using step_ce_dest by blast
+  moreover {assume "\<Gamma>\<turnstile>\<^sub>c (C, st) \<rightarrow>\<^sub>e (C', st')"
+   moreover have "LanguageCon.com.Seq P Q = C"
+     using Cptn.prems(1) by auto
+   moreover have  "C' = C" using env_c_c' calculation Cptn by fastforce
+   ultimately have ?case using Cptn
+     by (metis Suc_less_eq last_length length_Cons nth_Cons_0 nth_Cons_Suc)  
+  }
+  moreover {
+    assume  a00:"\<Gamma>\<turnstile>\<^sub>c (C, toSeq st) \<rightarrow> (C', toSeq st')"
+    then have c_seq:"C = (Seq P Q) \<and> st = s" using Cptn by force
+    from a00 c_seq have ?case 
+    proof(cases)
+      case (Seqc P1 P1' P2) 
+      then have "\<exists>c s' i. i < length ((C', st') # xsa) \<and> 
                         ((C', st') # xsa) ! i = (LanguageCon.com.Seq c Q, s') \<and> 
-                        SmallStepCon.final (c, s')"
-      using CptnComp last.simps  by fastforce
-    thus ?thesis by fastforce 
-  next
-    case (SeqThrowc C2 s') 
-    thus ?thesis 
-    proof -
-      have "LanguageCon.com.Seq LanguageCon.com.Throw Q = C"
-        using \<open>C = LanguageCon.com.Seq LanguageCon.com.Throw C2\<close> c_seq by blast
-      then show ?thesis
-        using \<open>st = Normal s'\<close> unfolding final_def by force
-    qed
-  next
-    case (FaultPropc) thus ?thesis 
-      using c_seq redex_not_Seq by blast
-  next
-    case (StuckPropc) thus ?thesis 
-      using c_seq redex_not_Seq by blast
-  next 
-    case (AbruptPropc) thus ?thesis
-     using c_seq redex_not_Seq by blast 
-  qed (auto)
+                        final_glob (c, s')"
+        using Cptn last.simps  by fastforce
+      thus ?thesis by fastforce 
+    next
+      case (SeqThrowc C2 s') 
+      thus ?thesis 
+      proof -
+        have "LanguageCon.com.Seq LanguageCon.com.Throw Q = C"
+          using \<open>C = LanguageCon.com.Seq LanguageCon.com.Throw C2\<close> c_seq by blast
+        then show ?thesis
+          using Cptn unfolding final_glob_def
+          by (metis a00 c_seq fst_conv l1 length_Cons local.SeqThrowc(2) snd_conv step_ce_notNormal zero_less_Suc)
+      qed
+    next
+      case (SeqSkipc ) thus ?thesis
+        using Cptn.prems(2) c_seq by auto 
+    next
+      case (FaultPropc) thus ?thesis 
+        using c_seq redex_not_Seq by blast
+    next
+      case (StuckPropc) thus ?thesis 
+        using c_seq redex_not_Seq by blast
+    next 
+      case (AbruptPropc) thus ?thesis
+        using c_seq redex_not_Seq by blast     
+    qed (fastforce, auto)
+  } ultimately show ?case by auto
 qed
 
 lemma Seq_sound3:                                                       
@@ -4893,7 +6344,8 @@ next
 next
   case (CptnModNestSeq1 n \<Gamma> P0 sa xsa zs P1)
   obtain cl where "fst (last ((LanguageCon.com.Seq P0 P1, sa) # zs)) = Seq cl P1"
-    using CptnModNestSeq1(3) by (metis One_nat_def fst_conv last.simps last_conv_nth last_lift map_is_Nil_conv)
+    using CptnModNestSeq1(3)
+    by (metis Cons_lift last_length length_Cons lessI map_lift_all_seq)
   thus ?case using CptnModNestSeq1(6) by auto
 next
  case (CptnModNestSeq2 n \<Gamma> P0 sa xsa P1 ys zs) 
@@ -4935,7 +6387,7 @@ next
       using cpnP1 CptnModNestSeq3(13)  CptnModNestSeq3.prems(1) unfolding com_validityn_def by auto
     thus ?thesis   
       using CptnModNestSeq3(3)  CptnModNestSeq3(4)
-      unfolding comm_def final_def by fastforce
+      unfolding comm_def final_glob_def by fastforce
   qed
   have "fst (last ((LanguageCon.com.Throw, Normal s') # ys)) = Throw"
   proof -
@@ -5100,7 +6552,7 @@ next
   case (CptnModNestEnv \<Gamma> C st t n xsa)    
   have a1:"Seq P Q \<noteq> Q" by simp    
   then have C_seq:"C=(Seq P Q)" using CptnModNestEnv by fastforce
-  then have "fst(((C, st) # (C, t) # xsa)!0) \<noteq>Q" using CptnEnv a1 by auto
+  then have "fst(((C, st) # (C, t) # xsa)!0) \<noteq>Q" using  a1 by auto
   moreover have  n_q:"fst(((C, st) # (C, t) # xsa)!1) \<noteq>Q" using CptnModNestEnv a1 by auto
   moreover have "fst(((C, st) # (C, t) # xsa)!i) =Q" using CptnModNestEnv by auto
   ultimately have i_suc: "i> (Suc 0)" 
@@ -5239,7 +6691,7 @@ next
           using cpP1 CptnModNestSeq3(13)  CptnModNestSeq3.prems(1) unfolding com_validityn_def by auto
         thus ?thesis   
           using CptnModNestSeq3(3)  CptnModNestSeq3(4)
-          unfolding comm_def final_def by fastforce
+          unfolding comm_def final_glob_def by fastforce
       qed
       have all_throw:"\<forall>i<length ((LanguageCon.com.Throw, Normal s')# ys). 
               fst (((LanguageCon.com.Throw, Normal s')# ys)!i) = Throw"
@@ -5302,7 +6754,15 @@ apply (rule stepc_elim_cases_Seq_skip_c2)
 apply fastforce
 apply (auto)+
 apply (fastforce intro:redex_not_Seq)+
-done
+  done
+
+lemma step_ce_eq:   
+  assumes step_m: "\<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow>\<^sub>c\<^sub>e (c', s')" and
+          step_ce:"\<Gamma>\<turnstile>\<^sub>c (c, toSeq s) \<rightarrow> (c', toSeq s')" and
+          eq:"toSeq s = toSeq s'"
+   shows "s = s'"
+  by (metis ce_not_normal_s eq l1 step_ce step_m toSeq.simps(1))
+  
 
 lemma Seq_sound: 
       "\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c1 sat [p, R, G, q,a] \<Longrightarrow>
@@ -5349,21 +6809,20 @@ proof -
        then have env_tran_right: "env_tran_right \<Gamma> l R" 
          using env_tran env_tran_right_def unfolding env_tran_def by auto       
        have "(\<forall>i. Suc i<length l \<longrightarrow> 
-               \<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)) \<longrightarrow>                                             
+               (\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                    (fst (l ! Suc i), toSeq (snd (l ! Suc i)))) \<longrightarrow>                                             
                  (snd(l!i), snd(l!(Suc i))) \<in> G)\<and>
-             (final (last l)  \<longrightarrow>                    
-                   ((fst (last l) = Skip \<and> 
-                    snd (last l) \<in> Normal `  r)) \<or>
-                    (fst (last l) = Throw \<and> 
-                    snd (last l) \<in> Normal ` a))"
+             (final_glob (last l)  \<longrightarrow>                    
+                   ((fst (last l) = Skip \<and> snd (last l) \<in> Normal `  r)) \<or>
+                    (fst (last l) = Throw \<and> snd (last l) \<in> Normal ` a))"
        proof (cases "\<forall>i<length l. fst (l!i)\<noteq> c2")
          case True 
          then have no_c2:"\<forall>i<length l. fst (l!i)\<noteq> c2" by assumption
          show ?thesis
-         proof (cases "final (last l)")
+         proof (cases "final_glob (last l)")
            case True
            then obtain s' where "fst (last l) = Skip \<or> (fst (last l) = Throw \<and> snd (last l) = Normal s')"  
-             using final_def by fast           
+             using final_glob_def by fast           
            thus ?thesis
            proof
              assume "fst (last l) = LanguageCon.com.Skip" 
@@ -5417,41 +6876,43 @@ proof -
                by (simp add:lc1_not_empty nth_append)
              then have lm_lc1:"l!(?lm_lc1) = (Throw, Normal s1')"
                using cpn_lc1 by (meson nth_append_length) 
-             then have step:"\<Gamma>\<turnstile>\<^sub>c(l!(?lm_lc1-1)) \<rightarrow> (l!(?lm_lc1))"
+             have step_ce:"\<Gamma>\<turnstile>\<^sub>c(l!(?lm_lc1-1)) \<rightarrow>\<^sub>c\<^sub>e (l!(?lm_lc1))"
              proof -
-               have "\<Gamma>\<turnstile>\<^sub>c(l!(?lm_lc1-1)) \<rightarrow>\<^sub>c\<^sub>e (l!(?lm_lc1))"
-               proof -
-                 have f1: "\<forall>n na. \<not> n < na \<or> Suc (na - Suc n) = na - n"
-                   by (meson Suc_diff_Suc)
-                 have "map (lift c2) lc1 \<noteq> []"
-                   by (metis lc1_not_empty map_is_Nil_conv)
-                 then have f2: "0 < length (map (lift c2) lc1)"
-                   by (meson length_greater_0_conv)
-                 then have "length (map (lift c2) lc1) - 1 + 1 < length (map (lift c2) lc1 @ (LanguageCon.com.Throw, Normal s1') # ys)"
-                   by simp
-                 then show ?thesis
-                   using f2 f1
-                   by (metis Suc_pred' cp cpn_lc1 cptn_tran_ce_i)
-               qed
-               moreover have "\<not>\<Gamma>\<turnstile>\<^sub>c(l!(?lm_lc1-1)) \<rightarrow>\<^sub>e (l!(?lm_lc1))"
-               using  last_m_lc1 last_length l_map
-               proof -
-                 have "(LanguageCon.com.Seq (fst (last lc1)) c2, snd (last lc1)) = l ! (length (map (lift c2) lc1) - 1)"
-                   using l_map last_m_lc1 local.last_length by presburger
-                 then show ?thesis
-                   by (metis (no_types) LanguageCon.com.distinct(71) \<open>l ! length (map (lift c2) lc1) = (LanguageCon.com.Throw, Normal s1')\<close> env_c_c')
-               qed
-               ultimately show ?thesis using step_ce_elim_cases by blast        
+               have f1: "\<forall>n na. \<not> n < na \<or> Suc (na - Suc n) = na - n"
+                 by (meson Suc_diff_Suc)
+               have "map (lift c2) lc1 \<noteq> []"
+                 by (metis lc1_not_empty map_is_Nil_conv)
+               then have f2: "0 < length (map (lift c2) lc1)"
+                 by (meson length_greater_0_conv)
+               then have "length (map (lift c2) lc1) - 1 + 1 < length (map (lift c2) lc1 @ (LanguageCon.com.Throw, Normal s1') # ys)"
+                 by simp
+               then show ?thesis
+                 using f2 f1
+                 by (metis Suc_pred' cp cpn_lc1 cptn_tran_ce_i)
              qed
+             then have step:"(\<Gamma>\<turnstile>\<^sub>c (fst (l ! (?lm_lc1-1)), toSeq (snd (l ! (?lm_lc1-1)))) \<rightarrow> 
+                             (fst (l ! ?lm_lc1), toSeq (snd (l ! (?lm_lc1)))))"
+               using l_map last_m_lc1 lm_lc1 local.last_length not_eq_not_env 
+                      step_ce_not_step_e_step_c by fastforce
+             have eq_to_seq:"toSeq (snd (l ! (length (map (lift c2) lc1) - 1))) = toSeq (snd (l ! (length (map (lift c2) lc1))))"               
+               by (metis fst_conv l_map last_m_lc1 lm_lc1 local.last_length local.step snd_conv stepc_elim_cases_Seq_throw toSeq.simps(1))              
+             then have step':"\<Gamma>\<turnstile>\<^sub>c (LanguageCon.com.Seq (fst (last lc1)) c2, Normal (fst s1')) \<rightarrow>
+                             (Throw, Normal (fst s1')) "
+               using lm_lc1
+               by (metis fst_conv l_map last_m_lc1 lm_lc1 local.last_length local.step snd_conv toSeq.simps(1))                           
+             then have "snd (l ! (length (map (lift c2) lc1) - 1)) =snd (l ! (length (map (lift c2) lc1)))"
+               using step_ce_Normal_eq_l step_ce step' step_ce_eq  eq_to_seq 
+                     l_map last_m_lc1 lm_lc1 local.last_length by fastforce                
              then have last_lc1_suc:"snd (l!(?lm_lc1-1)) = snd (l!?lm_lc1) \<and> fst (l!(?lm_lc1-1)) = Seq Throw c2"
-               using lm_lc1 stepc_elim_cases_Seq_throw
-               by (metis One_nat_def asm0 append_is_Nil_conv cpn_lc1 diff_Suc_less fst_conv l_map last_conv_nth last_m_lc1 length_greater_0_conv list.simps(3) local.last_length no_c2 snd_conv)                            
+               using  stepc_elim_cases_Seq_throw[OF step']  asm0 cpn_lc1 l_map last_m_lc1 local.last_length no_c2 
+               by (metis One_nat_def append_is_Nil_conv diff_Suc_less fst_conv 
+                         last_conv_nth length_greater_0_conv list.simps(3))
              then have a_normal:"snd (l!?lm_lc1) \<in> Normal ` (a)" 
              proof
                have last_lc1:"fst (last lc1) = Throw \<and> snd (last lc1) = Normal s1'" 
                using last_length l_map lm_lc1 last_m_lc1 last_lc1_suc
                by (metis LanguageCon.com.inject(3) fst_conv snd_conv)  
-               have "final (last lc1)" using last_lc1 final_def 
+               have "final_glob (last lc1)" using last_lc1 final_glob_def 
                  by blast
                moreover have "snd (last lc1)\<notin> Fault ` F" 
                  using last_lc1 by fastforce
@@ -5459,14 +6920,16 @@ proof -
                       snd (last lc1) \<in> Normal ` (a))" 
                  using lc1_comm last_lc1 unfolding comm_def by force
                thus ?thesis  using  l_map last_lc1_suc last_m_lc1 last_length by auto
-             qed                                         
+             qed              
              have concl:"(\<forall>i. Suc i<length l \<longrightarrow> 
-               \<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)) \<longrightarrow>                                           
+                       (\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                        (fst (l ! Suc i), toSeq (snd (l ! Suc i)))) \<longrightarrow>                                           
                  (snd(l!i), snd(l!(Suc i))) \<in> G)"
              proof-
-             { fix k ns ns'
+             { fix k 
                assume a00:"Suc k<length l" and
-                a21:"\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))"   
+                a21:"(\<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                      (fst (l ! Suc k), toSeq (snd (l ! Suc k))))"   
                 then have i_m_l:"\<forall>i <?lm_lc1  . l!i = ?m_lc1!i" 
                   using cp_lc1
                 proof -
@@ -5480,7 +6943,8 @@ proof -
                 have "(snd(l!k), snd(l!(Suc k))) \<in> G"
                 proof (cases "Suc k< ?lm_lc1")
                   case True 
-                  then have a11': "\<Gamma>\<turnstile>\<^sub>c(?m_lc1!k)  \<rightarrow> (?m_lc1!(Suc k))" 
+                  then have a11': "(\<Gamma>\<turnstile>\<^sub>c (fst (?m_lc1 ! k), toSeq (snd (?m_lc1!k))) \<rightarrow> 
+                                        (fst (?m_lc1!(Suc k)), toSeq (snd (?m_lc1!(Suc k)))))" 
                     using a11 i_m_l True
                   proof -
                     have "\<forall>n na. \<not> 0 < n - Suc na \<or> na < n "
@@ -5499,7 +6963,7 @@ proof -
                     {assume suck:"(Suc k=?lm_lc1)"
                      then have k:"k=?lm_lc1-1" by auto
                      have G_s1':"(Normal s1', Normal s1')\<in>G" 
-                       using a5 by auto               
+                       using a5 by blast               
                      then show "(snd (l!k), snd (l!Suc k)) \<in> G"               
                      proof -
                        have "snd (l!Suc k) = Normal s1'" 
@@ -5511,7 +6975,8 @@ proof -
                   { 
                     assume a001:"Suc k>?lm_lc1"
                     have "\<forall>i. i\<ge>(length lc1) \<and> (Suc i < length l) \<longrightarrow> 
-                            \<not>(\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))"
+                            \<not>(\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                              (fst (l ! Suc i), toSeq (snd (l ! Suc i))))"
                     using lm_lc1 lc1_not_empty
                     proof -
                       have "env_tran_right \<Gamma> l R"
@@ -5521,7 +6986,8 @@ proof -
                              lm_lc1 only_one_component_tran_j[of \<Gamma> l ?lm_lc1 s1' a k R] snd_conv a21 a001 a00
                              a4 by auto
                     qed
-                    then have "\<not>(\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))"
+                    then have "\<not>(\<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                                (fst (l ! Suc k), toSeq (snd (l ! Suc k))))"
                       using a00 a001  by auto                    
                     then show ?thesis using a21 by fastforce                    
                   }
@@ -5529,7 +6995,7 @@ proof -
                 qed
               } thus ?thesis by auto 
              qed 
-             have concr:"(final (last l)  \<longrightarrow>                    
+             have concr:"(final_glob (last l)  \<longrightarrow>                    
                    ((fst (last l) = Skip \<and> 
                     snd (last l) \<in> Normal ` r)) \<or>
                     (fst (last l) = Throw \<and> 
@@ -5540,7 +7006,7 @@ proof -
                have "?lm_lc1 \<le> length l -1" using cpn_lc1 by fastforce
                then have "snd (l ! (length l - 1)) \<in> Normal ` a"
                  using  cp a_normal a4  fst_conv  lm_lc1 snd_conv 
-                         env_tran_right i_throw_all_throw[of \<Gamma> l ?lm_lc1 s1' "(length l -1)" _ R a ]
+                         env_tran_right i_throw_all_throw[of \<Gamma> l ?lm_lc1 s1' "(length l -1)" R a ]
                        by (metis (no_types, lifting) One_nat_def diff_is_0_eq diff_less diff_less_Suc diff_zero image_iff length_greater_0_conv lessI less_antisym list.size(3) xstate.inject(1))                               
                thus ?thesis using l_t 
                  by (simp add:  cpn_lc1 last_conv_nth)
@@ -5653,7 +7119,8 @@ proof -
            using a1 cp_lc1 by (meson IntI com_validityn_def contra_subsetD)
          then have m_lc1_comm:"(\<Gamma>,?m_lc1) \<in> comm(G, (q,a)) F"
            using map_cp' map_assum comm_map cp_lc1' by fastforce         
-         then have i_step:"\<Gamma>\<turnstile>\<^sub>c(l!(i-1)) \<rightarrow> (l!i)"
+         then have i_step:"(\<Gamma>\<turnstile>\<^sub>c (fst (l ! (i-1)), toSeq (snd (l ! (i-1)))) \<rightarrow> 
+                           (fst (l ! i), toSeq (snd (l ! i))))"
          proof -
            have "\<Gamma>\<turnstile>\<^sub>c(l!(i-1)) \<rightarrow>\<^sub>c\<^sub>e (l!(i))"
            proof -
@@ -5677,16 +7144,17 @@ proof -
            moreover have "\<not>\<Gamma>\<turnstile>\<^sub>c(l!(i-1)) \<rightarrow>\<^sub>e (l!i)"           
              using li last_m_lc1
              by (metis (no_types, lifting) env_c_c' seq_and_if_not_eq(4))
-           ultimately show ?thesis using step_ce_elim_cases by blast
+           ultimately show ?thesis using step_ce_dest
+             by (metis prod.exhaust_sel)
          qed         
-         then have step:"\<Gamma>\<turnstile>\<^sub>c(Seq (fst (last lc1)) c2,s2) \<rightarrow> (c2, s2)"
+         then have step:"\<Gamma>\<turnstile>\<^sub>c(Seq (fst (last lc1)) c2,toSeq s2) \<rightarrow> (c2, toSeq s2)"
            using last_m_lc1  li by fastforce
          then obtain s2' where 
            last_lc1:"fst (last lc1) = Skip \<or> 
             fst (last lc1) = Throw \<and> (s2 = Normal s2')" 
-           using seq_skip_throw by blast    
-         have final:"final (last lc1)" 
-           using last_lc1 l_is unfolding final_def by auto
+           using seq_skip_throw toSeq_not_Normal by blast    
+         have final:"final_glob (last lc1)" 
+           using last_lc1 l_is unfolding final_glob_def by fastforce
 (* look here for the property *******************************************************************************)
          have normal_last:"fst (last lc1) = Skip \<and> snd (last lc1) \<in> Normal ` q \<or>
                         fst (last lc1) = Throw \<and> snd (last lc1) \<in> Normal ` (a)" 
@@ -5699,15 +7167,17 @@ proof -
          obtain s2' where lastlc1_normal:"snd (last lc1) = Normal s2'" 
            using normal_last by blast
          then have Normals2:"s2 = Normal s2'" by (simp add: l_is ) 
-         have Gs2':"(Normal s2', Normal s2')\<in>G" using a5 by auto                     
+         have Gs2':"(Normal s2', Normal s2')\<in>G" using a5 by blast                     
          have concl:
            "(\<forall>i. Suc i<length l \<longrightarrow> 
-           \<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)) \<longrightarrow>                                    
+             (\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                  (fst (l ! Suc i), toSeq (snd (l ! Suc i)))) \<longrightarrow>                                    
              (snd(l!i), snd(l!(Suc i))) \<in> G)"
          proof-
          { fix k 
            assume a00:"Suc k<length l" and
-            a21:"\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))" 
+            a21:"\<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                    (fst (l ! Suc k), toSeq (snd (l ! Suc k)))" 
             have i_m_l:"\<forall>j <i . l!j = ?m_lc1!j"             
             proof -
               have "map (lift c2) lc1 \<noteq> []"
@@ -5718,7 +7188,8 @@ proof -
             have "(snd(l!k), snd(l!(Suc k))) \<in> G"
             proof (cases "Suc k< i")
               case True 
-              then have a11': "\<Gamma>\<turnstile>\<^sub>c(?m_lc1!k)  \<rightarrow> (?m_lc1!(Suc k))" 
+              then have a11': "(\<Gamma>\<turnstile>\<^sub>c (fst (?m_lc1 ! k), toSeq (snd (?m_lc1 ! k))) \<rightarrow> 
+                                    (fst (?m_lc1 ! Suc k), toSeq (snd (?m_lc1 ! Suc k))))" 
                 using a11 i_m_l True
               proof -
                 have "\<forall>n na. \<not> 0 < n - Suc na \<or> na < n "
@@ -5762,16 +7233,17 @@ proof -
                    using image_iff snd_conv xstate.inject(1) by auto
                 
                  then have "\<forall>k. k\<ge>i \<and> (Suc k < length l) \<longrightarrow> 
-                            \<not>(\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))"
+                            \<not>(\<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                                  (fst (l ! Suc k), toSeq (snd (l ! Suc k))))"
                   using Normals2 li lastlc1_normal a21 a001 a00 a4
-                        a0 throw env_tran_right only_one_component_tran_j snd_conv 
+                        a0 throw  only_one_component_tran_j snd_conv 
                    by (metis  cp env_tran_right)
                   then have ?thesis using a21 a001 k a00 by blast                                  
                 }  note left=this
                 {assume "\<not>(c2=Throw \<and> fst (last lc1) = Throw)"
                  then have "fst (last lc1) = Skip"
-                   using last_m_lc1 last_lc1
-                   by (metis step a0 l_is li prod.collapse stepc_Normal_elim_cases(11) stepc_Normal_elim_cases(5))                 
+                   using last_m_lc1 last_lc1 step a0 l_is li
+                   by (metis fst_conv stepc_Normal_elim_cases(11) stepc_Normal_elim_cases(5) toSeq.simps(1))                 
                  then have s2_normal:"s2 \<in> Normal ` q" 
                    using normal_last lastlc1_normal Normals2
                    by fastforce
@@ -5804,7 +7276,8 @@ proof -
                    using lc2_l lc2_not_empty l_f cp_lc1 by fastforce
                  have suck':"Suc k' < length lc2" 
                    using k' a00 length_lc2 by arith
-                 moreover then have "\<Gamma>\<turnstile>\<^sub>c(lc2!k')  \<rightarrow> (lc2!(Suc k'))"  
+                 moreover then have "(\<Gamma>\<turnstile>\<^sub>c (fst (lc2 ! k'), toSeq (snd (lc2 ! k'))) \<rightarrow> 
+                                          (fst (lc2 ! Suc k'), toSeq (snd (lc2 ! Suc k'))))"   
                    using k' lc2_l a21 by fastforce
                  ultimately have "(snd (lc2! k'), snd (lc2 ! Suc k')) \<in> G"
                    using comm_lc2 lc2_last_f comm_dest1[of \<Gamma> lc2 G r a F k'] 
@@ -5817,15 +7290,15 @@ proof -
             qed
           } thus ?thesis by auto 
          qed note left=this
-         have right:"(final (last l)  \<longrightarrow>                    
+         have right:"(final_glob (last l)  \<longrightarrow>                    
                    ((fst (last l) = Skip \<and> 
                     snd (last l) \<in> Normal `  r)) \<or>
                     (fst (last l) = Throw \<and> 
                     snd (last l) \<in> Normal ` a))"
          proof -
-         { assume final_l:"final (last l)" 
+         { assume final_l:"final_glob (last l)" 
            have eq_last_lc2_l:"last l=last lc2" by (simp add: cp_lc1 lc2_not_empty)
-           then have final_lc2:"final (last lc2)" using final_l by auto
+           then have final_lc2:"final_glob (last lc2)" using final_l by auto
            {
              assume lst_lc1_throw:"fst (last lc1) = Throw"                        
              then have c2_throw:"c2 = Throw" 
@@ -5841,11 +7314,13 @@ proof -
                  using Normals2 i_map normal_last li lastlc1_normal 
                  using image_iff snd_conv xstate.inject(1) lst_lc1_throw by auto
                then have "\<forall>k. k\<ge>i \<and> (Suc k < length l) \<longrightarrow> 
-                            \<not>(\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))"
+                            \<not>(\<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                                  (fst (l ! Suc k), toSeq (snd (l ! Suc k))))"
                  using Normals2 li lastlc1_normal   a4
                      a0 c2_throw env_tran_right only_one_component_tran_j snd_conv 
                  by (metis  cp env_tran_right)  
-               thus ?thesis by (metis Suc_eq_plus1 cp cptn_tran_ce_i step_ce_elim_cases)      
+               thus ?thesis using Suc_eq_plus1 cp cptn_tran_ce_i step_ce_dest
+                 by (metis prod.exhaust_sel)      
              qed    
              then have Throw:"fst (l!(length l - 1)) = Throw"
              using cp c2_throw a0 cptn_i_env_same_prog[of \<Gamma> l "((length l)-1)" i] 
@@ -5917,8 +7392,7 @@ qed
 
 lemma Catch_env_P:assumes a0:"\<Gamma>\<turnstile>\<^sub>c(Catch P Q,s) \<rightarrow>\<^sub>e (Catch P Q,t)"
       shows "\<Gamma>\<turnstile>\<^sub>c(P,s) \<rightarrow>\<^sub>e (P,t)"
-using a0
-by (metis env_not_normal_s snormal_enviroment)
+using a0 env_intro by fast
 
 lemma map_catch_eq_state:
 assumes 
@@ -5978,8 +7452,8 @@ proof -
         using  a0 a1 a4  a2 a3 l2prod  l1prod
         by (simp add: lift_catch_def)         
       ultimately show "\<Gamma>\<turnstile>\<^sub>c l1 ! i \<rightarrow>\<^sub>e (l1 ! Suc i)" 
-        using a4 l1prod l2prod
-        by (metis Env_n env_c_c' env_not_normal_s step_e.Env)
+        using a4 l1prod l2prod env_intro
+        by (metis  env_c_c')
     } 
     {
       assume a4:"\<Gamma>\<turnstile>\<^sub>c l1 ! i \<rightarrow>\<^sub>e l1 ! Suc i"
@@ -5994,8 +7468,8 @@ proof -
         using  a0 a1 a4  a2 a3 l2prod l1prod
         by (simp add: lift_catch_def)      
       ultimately show "\<Gamma>\<turnstile>\<^sub>c l2 ! i \<rightarrow>\<^sub>e (l2 ! Suc i)" 
-        using a4 l1prod l2prod       
-        by (metis Env_n LanguageCon.com.inject(9) env_c_c' env_not_normal_s step_e.Env)   
+        using a4 l1prod l2prod   env_intro    
+        by (metis LanguageCon.com.inject(9) env_c_c')   
     }
     qed
    } 
@@ -6009,8 +7483,11 @@ assumes
   a1:"(\<Gamma>,l2) \<in> (cp \<Gamma> c1 s) " and
   a2:"l1=map (lift_catch c2) l2"
 shows
-"\<forall>i. Suc i<length l2 \<longrightarrow> \<Gamma>\<turnstile>\<^sub>c(l2!i)  \<rightarrow> (l2!(Suc i)) = 
-            \<Gamma>\<turnstile>\<^sub>c(l1!i)  \<rightarrow> (l1!(Suc i))" 
+"\<forall>i. Suc i<length l2 \<longrightarrow> 
+        \<Gamma>\<turnstile>\<^sub>c (fst (l2 ! i), toSeq (snd (l2 ! i))) \<rightarrow> 
+            (fst (l2 ! Suc i), toSeq (snd (l2 ! Suc i)))  = 
+      \<Gamma>\<turnstile>\<^sub>c (fst (l1 ! i), toSeq (snd (l1 ! i))) \<rightarrow> 
+            (fst (l1 ! Suc i), toSeq (snd (l1 ! Suc i)))" 
 proof -
   have a0a:"(\<Gamma>,l1) \<in>cptn \<and> l1!0 = ((Catch c1 c2),s)" 
     using a0 unfolding cp_def by blast
@@ -6019,11 +7496,14 @@ proof -
   {
     fix i
     assume a3:"Suc i< length l2"
-    have "\<Gamma>\<turnstile>\<^sub>c(l2!i)  \<rightarrow> (l2!(Suc i)) = 
-            \<Gamma>\<turnstile>\<^sub>c(l1!i)  \<rightarrow> (l1!(Suc i))"
+    have "\<Gamma>\<turnstile>\<^sub>c (fst (l1 ! i), toSeq (snd (l1 ! i))) \<rightarrow> 
+            (fst (l1 ! Suc i), toSeq (snd (l1 ! Suc i))) =
+       \<Gamma>\<turnstile>\<^sub>c (fst (l2 ! i), toSeq (snd (l2 ! i))) \<rightarrow> 
+            (fst (l2 ! Suc i), toSeq (snd (l2 ! Suc i)))"
     proof
     {
-      assume a4:"\<Gamma>\<turnstile>\<^sub>c l2 ! i \<rightarrow> l2 ! Suc i"
+      assume a4:"\<Gamma>\<turnstile>\<^sub>c (fst (l2 ! i), toSeq (snd (l2 ! i))) \<rightarrow> 
+                (fst (l2 ! Suc i), toSeq (snd (l2 ! Suc i)))"
       obtain c1i s1i c1si s1si where l1prod:"l1 ! i=(c1i,s1i) \<and> l1!Suc i = (c1si,s1si)"
         by fastforce
       obtain c2i s2i c2si s2si where l2prod:"l2 ! i=(c2i,s2i) \<and> l2!Suc i = (c2si,s2si)"
@@ -6034,12 +7514,14 @@ proof -
       also have "s2i=s1i \<and> s2si=s1si"
         using  a0 a1 a4  a2 a3 l2prod map_eq_state l1prod
         by (simp add: lift_catch_def)          
-      ultimately show "\<Gamma>\<turnstile>\<^sub>c l1 ! i \<rightarrow> (l1 ! Suc i)" 
+      ultimately show "\<Gamma>\<turnstile>\<^sub>c (fst (l1 ! i), toSeq (snd (l1 ! i))) \<rightarrow> 
+            (fst (l1 ! Suc i), toSeq (snd (l1 ! Suc i)))"
         using a4 l1prod l2prod
         by (simp add: Catchc)        
     } 
     {
-      assume a4:"\<Gamma>\<turnstile>\<^sub>c l1 ! i \<rightarrow> l1 ! Suc i"
+      assume a4:"\<Gamma>\<turnstile>\<^sub>c (fst (l1 ! i), toSeq (snd (l1 ! i))) \<rightarrow> 
+            (fst (l1 ! Suc i), toSeq (snd (l1 ! Suc i)))"
       obtain c1i s1i c1si s1si where l1prod:"l1 ! i=(c1i,s1i) \<and> l1!Suc i = (c1si,s1si)"
         by fastforce
       obtain c2i s2i c2si s2si where l2prod:"l2 ! i=(c2i,s2i) \<and> l2!Suc i = (c2si,s2si)"
@@ -6050,9 +7532,10 @@ proof -
       also have "s2i=s1i \<and> s2si=s1si"
         using  a0 a1 a4  a2 a3 l2prod  l1prod
         by (simp add: lift_catch_def)          
-      ultimately show "\<Gamma>\<turnstile>\<^sub>c l2 ! i \<rightarrow> (l2 ! Suc i)" 
-        using a4 l1prod l2prod stepc_elim_cases_Catch_Catch Catch_not_c
-        by (metis (no_types))
+      ultimately show "\<Gamma>\<turnstile>\<^sub>c (fst (l2 ! i), toSeq (snd (l2 ! i))) \<rightarrow> 
+                (fst (l2 ! Suc i), toSeq (snd (l2 ! Suc i)))"
+        using a4 l1prod l2prod stepc_elim_cases_Catch_Catch 
+        by auto
     }
     qed
    } 
@@ -6100,17 +7583,20 @@ assumes
   a2:"l1=map (lift_catch c2) l2" 
 shows
   "snd (last l1) \<notin> Fault ` F  \<longrightarrow>(Suc k < length l1 \<longrightarrow>
-       \<Gamma>\<turnstile>\<^sub>c(l1!k)  \<rightarrow> (l1!(Suc k)) \<longrightarrow>        
+        \<Gamma>\<turnstile>\<^sub>c (fst (l1 ! k), toSeq (snd (l1 ! k))) \<rightarrow> 
+                (fst (l1 ! Suc k), toSeq (snd (l1 ! Suc k))) \<longrightarrow>        
        (snd(l1!k), snd(l1!(Suc k))) \<in> G) \<and> 
-   (fst (last l1) = (Catch c c2) \<and> final (c, snd (last l1)) \<longrightarrow>     
+   (fst (last l1) = (Catch c c2) \<and> final_glob (c, snd (last l1)) \<longrightarrow>     
       (fst (last l1) = (Catch Skip c2) \<and> 
         (snd (last  l1) \<in> Normal ` q) \<or>
       (fst (last l1) = (Catch Throw c2) \<and> 
         snd (last l1) \<in> Normal ` (a))))
      "
 proof -
-  have a3:"\<forall>i. Suc i<length l2 \<longrightarrow> \<Gamma>\<turnstile>\<^sub>c(l2!i)  \<rightarrow> (l2!(Suc i)) = 
-            \<Gamma>\<turnstile>\<^sub>c(l1!i)  \<rightarrow> (l1!(Suc i))" 
+  have a3:"\<forall>i. Suc i<length l2 \<longrightarrow> \<Gamma>\<turnstile>\<^sub>c (fst (l2 ! i), toSeq (snd (l2 ! i))) \<rightarrow> 
+                (fst (l2 ! Suc i), toSeq (snd (l2 ! Suc i))) = 
+            \<Gamma>\<turnstile>\<^sub>c (fst (l1 ! i), toSeq (snd (l1 ! i))) \<rightarrow> 
+                (fst (l1 ! Suc i), toSeq (snd (l1 ! Suc i)))" 
     using a0 a1 a2 same_comp_catch_c
     by fastforce
   have pair_\<Gamma>l1:"fst (\<Gamma>,l1) = \<Gamma> \<and> snd (\<Gamma>,l1) = l1" by fastforce
@@ -6128,9 +7614,10 @@ proof -
        using last_conv_nth l2_not_empty by auto 
   have a03:"snd (last l2) \<notin> Fault ` F  \<longrightarrow>(\<forall>i ns ns'.                 
                Suc i<length (snd (\<Gamma>, l2)) \<longrightarrow> 
-               fst (\<Gamma>, l2)\<turnstile>\<^sub>c((snd (\<Gamma>, l2))!i)  \<rightarrow> ((snd (\<Gamma>, l2))!(Suc i)) \<longrightarrow>                               
+               \<Gamma>\<turnstile>\<^sub>c (fst (l2 ! i), toSeq (snd (l2 ! i))) \<rightarrow> 
+                (fst (l2 ! Suc i), toSeq (snd (l2 ! Suc i))) \<longrightarrow>                               
                  (snd((snd (\<Gamma>, l2))!i), snd((snd (\<Gamma>, l2))!(Suc i))) \<in> G) \<and> 
-               (final (last (snd (\<Gamma>, l2)))  \<longrightarrow>                 
+               (final_glob (last (snd (\<Gamma>, l2)))  \<longrightarrow>                 
                   ((fst (last (snd (\<Gamma>, l2))) = Skip \<and> 
                     snd (last (snd (\<Gamma>, l2))) \<in> Normal ` q)) \<or>
                   (fst (last (snd (\<Gamma>, l2))) = Throw \<and> 
@@ -6152,25 +7639,27 @@ proof -
         using last_lenl1 last_lenl2 by auto
       thus ?thesis using a00a by auto
     qed
-    then have "snd (last l1) \<notin> Fault ` F \<longrightarrow>\<Gamma>\<turnstile>\<^sub>c(l1!k)  \<rightarrow> (l1!(Suc k)) \<longrightarrow>       
+    then have "snd (last l1) \<notin> Fault ` F \<longrightarrow>
+                \<Gamma>\<turnstile>\<^sub>c (fst (l1 ! k), toSeq (snd (l1 ! k))) \<rightarrow> 
+                (fst (l1 ! Suc k), toSeq (snd (l1 ! Suc k))) \<longrightarrow>       
       (snd((snd (\<Gamma>, l1))!k), snd((snd (\<Gamma>, l1))!(Suc k))) \<in> G"
     using  pair_\<Gamma>l1 pair_\<Gamma>l2 a00  a03 a3  eq_length a00a
      by (metis Suc_lessD a0 a1 a2 map_catch_eq_state)
   } note l=this
   {
-    assume a00: "fst (last l1) = (Catch c c2) \<and> final (c, snd (last l1))" and
+    assume a00: "fst (last l1) = (Catch c c2) \<and> final_glob (c, snd (last l1))" and
            a01:"snd (last (l1)) \<notin> Fault ` F"
     then have c:"c=Skip \<or> c = Throw"
-     unfolding final_def by auto    
+     unfolding final_glob_def by auto    
     then have fst_last_l2:"fst (last l2) = c"                               
       using  last_lenl1 a00 l1_not_empty eq_length len0 a2 last_conv_nth last_lift_catch 
       by fastforce      
     also have last_eq:"snd (last l2) = snd (last l1)"      
       using l2_not_empty a2 last_conv_nth last_lenl1 last_snd_catch
       by fastforce
-    ultimately have "final (fst (last l2),snd (last l2))" 
+    ultimately have "final_glob (fst (last l2),snd (last l2))" 
      using a00 by auto
-    then have "final (last l2)" by auto
+    then have "final_glob (last l2)" by auto
     also have "snd (last (l2)) \<notin> Fault ` F"
        using  last_eq a01 by auto
     ultimately have "(fst (last  l2)) = Skip \<and> 
@@ -6194,17 +7683,19 @@ assumes
   a2:"l1=map (lift_catch c2) l2" 
 shows
   "snd (last l1) \<notin> Fault ` F \<longrightarrow> ((Suc k < length l1 \<longrightarrow>
-       \<Gamma>\<turnstile>\<^sub>c(l1!k)  \<rightarrow> (l1!(Suc k)) \<longrightarrow>        
-       (snd(l1!k), snd(l1!(Suc k))) \<in>  G) \<and> 
-   (final (last l1) \<longrightarrow>     
+       \<Gamma>\<turnstile>\<^sub>c (fst (l1 ! k), toSeq (snd (l1 ! k))) \<rightarrow> 
+            (fst (l1 ! Suc k), toSeq (snd (l1 ! Suc k))) \<longrightarrow>        
+       (snd(l1!k), snd(l1!(Suc k))) \<in> G) \<and> 
+   (final_glob (last l1) \<longrightarrow>     
       (fst (last l1) = Skip \<and> 
         (snd (last  l1) \<in> Normal ` r) \<or>
       (fst (last l1) = Throw \<and> 
-        snd (last l1) \<in> Normal ` a))))
-     "
+        snd (last l1) \<in> Normal ` (a)))))"
 proof -
-  have a3:"\<forall>i. Suc i<length l2 \<longrightarrow> \<Gamma>\<turnstile>\<^sub>c(l2!i)  \<rightarrow> (l2!(Suc i)) = 
-            \<Gamma>\<turnstile>\<^sub>c(l1!i)  \<rightarrow> (l1!(Suc i))" 
+  have a3:"\<forall>i. Suc i<length l2 \<longrightarrow> \<Gamma>\<turnstile>\<^sub>c (fst (l2 ! i), toSeq (snd (l2 ! i))) \<rightarrow> 
+                (fst (l2 ! Suc i), toSeq (snd (l2 ! Suc i))) = 
+            \<Gamma>\<turnstile>\<^sub>c (fst (l1 ! i), toSeq (snd (l1 ! i))) \<rightarrow> 
+                (fst (l1 ! Suc i), toSeq (snd (l1 ! Suc i)))" 
     using a0 a1 a2 same_comp_catch_c
     by fastforce
   have pair_\<Gamma>l1:"fst (\<Gamma>,l1) = \<Gamma> \<and> snd (\<Gamma>,l1) = l1" by fastforce
@@ -6220,11 +7711,12 @@ proof -
         using last_conv_nth l1_not_empty by auto
   have last_lenl2:"last l2 = l2!((length l2) -1)" 
        using last_conv_nth l2_not_empty by auto 
-  have a03:"snd (last l2) \<notin> Fault ` F \<longrightarrow>(\<forall>i ns ns'.                 
+  have a03:"snd (last l2) \<notin> Fault ` F  \<longrightarrow>(\<forall>i ns ns'.                 
                Suc i<length (snd (\<Gamma>, l2)) \<longrightarrow> 
-               fst (\<Gamma>, l2)\<turnstile>\<^sub>c((snd (\<Gamma>, l2))!i)  \<rightarrow> ((snd (\<Gamma>, l2))!(Suc i)) \<longrightarrow>                                              
+               \<Gamma>\<turnstile>\<^sub>c (fst (l2 ! i), toSeq (snd (l2 ! i))) \<rightarrow> 
+                (fst (l2 ! Suc i), toSeq (snd (l2 ! Suc i))) \<longrightarrow>                               
                  (snd((snd (\<Gamma>, l2))!i), snd((snd (\<Gamma>, l2))!(Suc i))) \<in> G) \<and> 
-               (final (last (snd (\<Gamma>, l2)))  \<longrightarrow>                 
+               (final_glob (last (snd (\<Gamma>, l2)))  \<longrightarrow>                 
                   ((fst (last (snd (\<Gamma>, l2))) = Skip \<and> 
                     snd (last (snd (\<Gamma>, l2))) \<in> Normal ` q)) \<or>
                   (fst (last (snd (\<Gamma>, l2))) = Throw \<and> 
@@ -6246,15 +7738,16 @@ proof -
         using last_lenl1 last_lenl2 by auto
       thus ?thesis using a00a by auto
     qed 
-    then have "\<Gamma>\<turnstile>\<^sub>c(l1!k)  \<rightarrow> (l1!(Suc k)) \<longrightarrow>          
+    then have " \<Gamma>\<turnstile>\<^sub>c (fst (l1 ! k), toSeq (snd (l1 ! k))) \<rightarrow> 
+                (fst (l1 ! Suc k), toSeq (snd (l1 ! Suc k))) \<longrightarrow>         
         (snd((snd (\<Gamma>, l1))!k), snd((snd (\<Gamma>, l1))!(Suc k))) \<in> G"
        using  pair_\<Gamma>l1 pair_\<Gamma>l2 a00  a03 a3  eq_length a00a
       by (metis (no_types,lifting) a2 Suc_lessD nth_map snd_lift_catch)
     } note l= this
     {
-     assume a00: "final (last l1)"           
+     assume a00: "final_glob (last l1)"           
      then have c:"fst (last l1)=Skip \<or> fst (last l1) = Throw"
-       unfolding final_def by auto 
+       unfolding final_glob_def by auto 
      moreover have "fst (last l1) = Catch (fst (last l2)) c2" 
        using a2 last_lenl1 eq_length
       proof -
@@ -6277,9 +7770,10 @@ shows
 proof - 
   {fix i ns ns'
    have "snd (last l1) \<notin> Fault ` F  \<longrightarrow>(Suc i < length (l1) \<longrightarrow>
-        \<Gamma>\<turnstile>\<^sub>c (l1 ! i) \<rightarrow> (l1 ! (Suc i)) \<longrightarrow>       
+         \<Gamma>\<turnstile>\<^sub>c (fst (l1 ! i), toSeq (snd (l1 ! i))) \<rightarrow> 
+             (fst (l1 ! Suc i), toSeq (snd (l1 ! Suc i))) \<longrightarrow>       
         (snd (l1 ! i), snd (l1 ! Suc i)) \<in> G) \<and>
-        (SmallStepCon.final (last l1) \<longrightarrow>                  
+        (final_glob (last l1) \<longrightarrow>                  
                    fst (last l1) = LanguageCon.com.Skip \<and>
                    snd (last l1) \<in> Normal ` r \<or>
                    fst (last l1) = LanguageCon.com.Throw \<and>
@@ -6294,7 +7788,7 @@ assumes
   a0:"(n,\<Gamma>,x)\<in>cptn_mod_nest_call" and
   a1:"x!0 = ((Catch P Q),s)" and
   a2:"\<forall>i<length x. fst (x!i)\<noteq> Q" and
-  a3:"\<not> final (last x)" and
+  a3:"\<not> final_glob (last x)" and
   a4:"env_tran_right \<Gamma> x rely"
 shows
   "\<exists>xs. (\<Gamma>,xs) \<in> cpn n \<Gamma> P s \<and> x = map (lift_catch Q) xs"
@@ -6313,7 +7807,7 @@ next
      have "((C, t1) # xsa) ! 0 = (Catch P Q, t1)" using C by auto
      moreover have "\<forall>i<length ((C, t1) # xsa). fst (((C, t1) # xsa) ! i) \<noteq> Q"
        using CptnModNestEnv(5) by fastforce
-     moreover have "\<not> SmallStepCon.final (last ((C, t1) # xsa))" using CptnModNestEnv(6) 
+     moreover have "\<not> final_glob (last ((C, t1) # xsa))" using CptnModNestEnv(6) 
        by fastforce
      ultimately show ?thesis
        using CptnModNestEnv(3) CptnModNestEnv(7) env_tran_tail by blast     
@@ -6354,7 +7848,7 @@ next
     using Cons_lift_catch CptnModNestCatch1.hyps(3) a1 by blast   
 next
  case (CptnModNestCatch2 n \<Gamma> P1 sa xsa  ys zs Q1)
-  have "final (last ((Skip, sa)# ys))"
+  have "final_glob (last ((Skip, sa)# ys))"
   proof -
     have cptn:"(n, \<Gamma>, (Skip,snd (last ((P1, sa) # xsa))) # ys) \<in> cptn_mod_nest_call" 
       using CptnModNestCatch2(4) by (simp add: cptn_eq_cptn_mod_set)
@@ -6369,15 +7863,17 @@ next
       using  CptnModNestCatch2.hyps(6) CptnModNestCatch2.prems(4) env_tran_subl env_tran_tail by blast          
     ultimately obtain st' where "fst (last ((Skip,snd (last ((P1, sa) # xsa))) # ys)) = Skip \<and>        
                      snd (last ((Skip,snd (last ((P1, sa) # xsa))) # ys)) = Normal st'" 
-      using  CptnModNestCatch2 zero_skip_all_skip[of \<Gamma> "((Skip,snd (last ((P1, sa) # xsa))) # ys)" "(length ((Skip,snd (last ((P1, sa) # xsa))) # ys))-1"]
-      by (metis (no_types, hide_lams) SmallStepCon.final_def append_Cons diff_less fst_conv 
+      using  CptnModNestCatch2 zero_skip_all_skip[of \<Gamma> "((Skip,snd (last ((P1, sa) # xsa))) # ys)" "(length ((Skip,snd (last ((P1, sa) # xsa))) # ys))-1"]     
+      by (metis (no_types, hide_lams) final_glob_def append_Cons diff_less fst_conv 
          last_appendR list.simps(3) zero_less_one)      
-    thus ?thesis using final_def by (metis fst_conv last.simps)       
+    thus ?thesis using final_glob_def by (metis fst_conv last.simps)       
   qed
-  thus ?case 
-    by (metis (no_types, lifting) CptnModNestCatch2.hyps(3) CptnModNestCatch2.hyps(6) 
-        CptnModNestCatch2.prems(3) SmallStepCon.final_def append_is_Nil_conv last.simps 
-        last_appendR list.simps(3) prod.collapse)     
+  thus ?case
+    by (metis (no_types, lifting) ComputationConGlob.final_glob_def CptnModNestCatch2.hyps(3) 
+                CptnModNestCatch2.hyps(6) CptnModNestCatch2.prems(3) append_is_Nil_conv 
+                last_ConsR last_appendR last_length list.simps(3) list.size(3) 
+            nth_Cons_0 prod.exhaust_sel) 
+
 next
   case (CptnModNestCatch3 n \<Gamma> P0 sa xsa sa' P1 ys zs)
   then have "P0 = P \<and> P1 = Q" by auto
@@ -6432,7 +7928,7 @@ next
                                     map (lift_catch Q) ((P,t1)#xsa')@((Skip,snd(last ((P,s1)#(P,t1)#xsa')))#ys)"
     by fastforce
   have env_tran:"\<Gamma>\<turnstile>\<^sub>c(P,s1) \<rightarrow>\<^sub>e (P,t1)" using CptnModNestEnv Catch_env_P by (metis fst_conv nth_Cons_0)  
-  then have "(n,\<Gamma>,(P,s1)#(P,t1)#xsa')\<in>cptn_mod_nest_call" using xs env_tran CptnEnv    
+  then have "(n,\<Gamma>,(P,s1)#(P,t1)#xsa')\<in>cptn_mod_nest_call" using xs env_tran     
     by (simp add: cptn_mod_nest_call.CptnModNestEnv)   
   then have "(\<Gamma>,(P,s1)#(P,t1)#xsa') \<in> cpn n \<Gamma> P s" 
     using cpn_def s1_s by fastforce
@@ -6467,7 +7963,8 @@ next
   proof -
     assume a1: "\<And>s'. last zs = (LanguageCon.com.Skip, s') \<Longrightarrow> thesis"
     have "\<exists>x. last zs = (LanguageCon.com.Skip, x)"
-      by (metis (no_types) CptnModNestCatch2.hyps(6) CptnModNestCatch2.prems(3) append_is_Nil_conv last_ConsR list.simps(3) prod.exhaust_sel)
+      by (metis (no_types) CptnModNestCatch2.hyps(6) CptnModNestCatch2.prems(3) 
+           append_is_Nil_conv last_ConsR list.simps(3) prod.exhaust_sel)
     then show ?thesis
       using a1 by metis
   qed        
@@ -6478,7 +7975,8 @@ next
   then have "P0 = P \<and> P1 = Q \<and> s=Normal sa" by auto
   then obtain i where zs:"fst (zs!i) = Q \<and> (i< (length zs))" 
     using CptnModNestCatch3    
-    by (metis (no_types, lifting) add_diff_cancel_left' fst_conv length_Cons length_append nth_append_length zero_less_Suc zero_less_diff)    
+    by (metis (no_types, lifting) add_diff_cancel_left' fst_conv length_Cons 
+        length_append nth_append_length zero_less_Suc zero_less_diff)    
   then have si:"Suc i< length ((Catch P0 P1,Normal sa)#zs)" by fastforce
   then have "fst (((Seq P0 P1, Normal sa) # zs)!Suc i) = Q" using zs by fastforce    
   thus ?case using CptnModNestCatch3(9) zs
@@ -6494,55 +7992,61 @@ assumes
   a4:"env_tran_right \<Gamma> x rely "
 shows
   "False"
-using a0 a1 a2 a3 a4
-proof (induct arbitrary: P s)
-  case (CptnOne \<Gamma> C s1) thus ?case by auto
-next
-  case (CptnEnv \<Gamma> C st t xsa) 
-    thus ?case
-    proof -
-      have f1: "env_tran_right \<Gamma> ((C, t) # xsa) rely"
-        using CptnEnv.prems(4) env_tran_tail by blast
-      have "LanguageCon.com.Catch P Q = C"
-        using CptnEnv.prems(1) by auto
-      then show ?thesis
-        using f1 CptnEnv.hyps(3) CptnEnv.prems(2) CptnEnv.prems(3) by moura
-    qed
-next  
-  case (CptnComp \<Gamma> C st C' st' xsa)
-  then have c_catch:"C = (Catch P Q) \<and> st = s" by force
-  from CptnComp show ?case proof(cases)
-    case (Catchc P1 P1' P2) thus ?thesis
-    proof -
-      have f1: "env_tran_right \<Gamma> ((C', st') # xsa) rely"
-        using CptnComp.prems(4) env_tran_tail by blast
-      have "Q = P2"
-        using c_catch Catchc(1)  by blast
-      then show ?thesis
-        using f1 CptnComp.hyps(3) CptnComp.prems(2) CptnComp.prems(3) Catchc(2) by moura
-    qed
+  using a0 a1 a2 a3 a4
+  proof (induct arbitrary: P s)
+    case (CptnOne \<Gamma> C s1) thus ?case by auto
   next
-    case  (CatchSkipc) thus ?thesis
-    proof -
-      have "fst (((C', st') # xsa) ! 0) = LanguageCon.com.Skip"
-        by (simp add: local.CatchSkipc(2))
-      then show ?thesis
-        by (metis (no_types) CptnComp.hyps(2) CptnComp.prems(3) LanguageCon.com.distinct(17) 
-            last_ConsR last_length length_Cons lessI list.simps(3) zero_skip_all_skip)
-    qed    
-  next
-    case (SeqThrowc C2 s') thus ?thesis
-     by (simp add: c_catch)    
-  next
-     case (FaultPropc) thus ?thesis 
-      using c_catch redex_not_Catch by blast 
-  next
-    case (StuckPropc) thus ?thesis 
-      using c_catch redex_not_Catch by blast
-  next
-    case (AbruptPropc) thus ?thesis 
-      using c_catch redex_not_Catch by blast
-  qed (auto)
+    case (Cptn \<Gamma> C st C' st' xsa)
+    then have "\<Gamma>\<turnstile>\<^sub>c (C, st) \<rightarrow>\<^sub>c\<^sub>e (C', st')" by auto
+    then have "\<Gamma>\<turnstile>\<^sub>c (C, st) \<rightarrow>\<^sub>e (C', st') \<or> \<Gamma>\<turnstile>\<^sub>c (C, toSeq st) \<rightarrow> (C', toSeq st')"
+      using step_ce_dest by blast
+    moreover {assume "\<Gamma>\<turnstile>\<^sub>c (C, st) \<rightarrow>\<^sub>e (C', st')"
+    moreover have "LanguageCon.com.Catch P Q = C"
+      using Cptn.prems(1) by auto
+    moreover have  "C' = C" using env_c_c' calculation Cptn by fastforce
+    ultimately have ?case using Cptn
+      by (metis Suc_less_eq env_tran_tail last_length length_Cons nth_Cons_0 nth_Cons_Suc)
+  }
+  moreover {
+    assume a00:"\<Gamma>\<turnstile>\<^sub>c (C, toSeq st) \<rightarrow> (C', toSeq st')"
+    then have c_catch:"C = (Catch P Q) \<and> st = s" using Cptn by force
+    from a00 c_catch have ?case
+    proof(cases)
+      case (Catchc P1 P1' P2) thus ?thesis
+      proof -
+        have f1: "env_tran_right \<Gamma> ((C', st') # xsa) rely"
+          using Cptn env_tran_tail by blast
+        have "Q = P2"
+          using c_catch Catchc(1)  by blast
+        then show ?thesis
+          using f1 Cptn Catchc(2) by moura
+      qed
+    next
+      case  (CatchSkipc) thus ?thesis
+      proof -
+        have "fst (((C', st') # xsa) ! 0) = LanguageCon.com.Skip"
+          by (simp add: local.CatchSkipc(2))
+        then show ?thesis
+          by (metis (no_types) Cptn LanguageCon.com.distinct(17) 
+              last_ConsR last_length length_Cons lessI list.simps(3) zero_skip_all_skip)
+      qed    
+    next
+      case (CatchThrowc)
+      thus ?thesis using Cptn by auto
+    next
+      case (SeqThrowc C2 s') thus ?thesis
+       by (simp add: c_catch)    
+    next
+       case (FaultPropc) thus ?thesis 
+        using c_catch redex_not_Catch by blast 
+    next
+      case (StuckPropc) thus ?thesis 
+        using c_catch redex_not_Catch by blast
+    next
+      case (AbruptPropc) thus ?thesis 
+        using c_catch redex_not_Catch by blast
+    qed (fastforce,auto)     
+  } ultimately show ?case by auto
 qed
 
 lemma catch_map_xs_ys':
@@ -6617,7 +8121,7 @@ proof (induct arbitrary: i sj P s)
   case (CptnModNestEnv \<Gamma> C st t n xsa)  
   have a1:"Catch P Q \<noteq> Q" by simp    
   then have C_catch:"C=(Catch P Q)" using CptnModNestEnv by fastforce
-  then have "fst(((C, st) # (C, t) # xsa)!0) \<noteq>Q" using CptnEnv a1 by auto
+  then have "fst(((C, st) # (C, t) # xsa)!0) \<noteq>Q" using Cptn a1 by auto
   moreover have  "fst(((C, st) # (C, t) # xsa)!1) \<noteq>Q" using CptnModNestEnv a1 by auto
   moreover have "fst(((C, st) # (C, t) # xsa)!i) =Q" using CptnModNestEnv by auto
   ultimately have i_suc: "i> (Suc 0)" using CptnModNestEnv 
@@ -6810,21 +8314,20 @@ proof -
        then have env_tran_right: "env_tran_right \<Gamma> l R" 
          using env_tran env_tran_right_def unfolding env_tran_def by auto       
        have "(\<forall>i. Suc i<length l \<longrightarrow> 
-               \<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i))  \<longrightarrow>              
+               (\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                    (fst (l ! Suc i), toSeq (snd (l ! Suc i)))) \<longrightarrow>                                             
                  (snd(l!i), snd(l!(Suc i))) \<in> G)\<and>
-             (final (last l)  \<longrightarrow>                    
-                   ((fst (last l) = Skip \<and> 
-                    snd (last l) \<in> Normal ` q)) \<or>
-                    (fst (last l) = Throw \<and> 
-                    snd (last l) \<in> Normal ` (a)))"
+             (final_glob (last l)  \<longrightarrow>                    
+                   ((fst (last l) = Skip \<and> snd (last l) \<in> Normal ` q)) \<or>
+                    (fst (last l) = Throw \<and> snd (last l) \<in> Normal ` a))"
        proof (cases "\<forall>i<length l. fst (l!i)\<noteq> c2")
          case True 
          then have no_c2:"\<forall>i<length l. fst (l!i)\<noteq> c2" by assumption
          show ?thesis
-         proof (cases "final (last l)")
+         proof (cases "final_glob (last l)")
            case True
            then obtain s' where "fst (last l) = Skip \<or> (fst (last l) = Throw \<and> snd (last l) = Normal s')"  
-             using final_def by fast           
+             using final_glob_def by fast           
            thus ?thesis
            proof
              assume "fst (last l)= LanguageCon.com.Throw \<and> snd (last l) = Normal s'" 
@@ -6878,39 +8381,43 @@ proof -
                by (simp add:lc1_not_empty nth_append)
              then have lm_lc1:"l!(?lm_lc1) = (Skip, snd (last lc1))"
                using cp_lc1 by (meson nth_append_length) 
-             then have step:"\<Gamma>\<turnstile>\<^sub>c(l!(?lm_lc1-1)) \<rightarrow> (l!(?lm_lc1))"
+             have step_ce:"\<Gamma>\<turnstile>\<^sub>c(l!(?lm_lc1-1)) \<rightarrow>\<^sub>c\<^sub>e (l!(?lm_lc1))"
              proof -
-               have "\<Gamma>\<turnstile>\<^sub>c(l!(?lm_lc1-1)) \<rightarrow>\<^sub>c\<^sub>e (l!(?lm_lc1))"
-               proof -
-                 have f1: "0 \<le> length ys"
-                   by blast
-                 moreover have  "Suc (length (map (lift_catch c2) lc1) + length ys) = 
-                      length (map (lift_catch c2) lc1 @ (LanguageCon.com.Skip, snd (last lc1)) # ys)"
-                   by force
-                 ultimately show ?thesis
-                   by (metis (no_types) Suc_diff_1 Suc_eq_plus1 cp' cp_lc1 cptn_tran_ce_i 
-                              lc1_not_empty le_add_same_cancel1 length_greater_0_conv 
-                    less_Suc_eq_le list.map_disc_iff)
-               qed                              
-               moreover have "\<not>\<Gamma>\<turnstile>\<^sub>c(l!(?lm_lc1-1)) \<rightarrow>\<^sub>e (l!(?lm_lc1))"
-               using  last_m_lc1 last_length l_map
-               proof -
-                 have "(LanguageCon.com.Catch (fst (last lc1)) c2, snd (last lc1)) = l ! (length (map (lift_catch c2) lc1) - 1)"
-                   using l_map last_m_lc1 local.last_length by presburger
-                 then show ?thesis
-                   by (metis LanguageCon.com.simps(30) env_c_c' lm_lc1)                   
-               qed
-               ultimately show ?thesis using step_ce_elim_cases by blast        
-             qed
+               have f1: "0 \<le> length ys"
+                 by blast
+               moreover have  "Suc (length (map (lift_catch c2) lc1) + length ys) = 
+                    length (map (lift_catch c2) lc1 @ (LanguageCon.com.Skip, snd (last lc1)) # ys)"
+                 by force
+               ultimately show ?thesis
+                 by (metis (no_types) Suc_diff_1 Suc_eq_plus1 cp' cp_lc1 cptn_tran_ce_i 
+                            lc1_not_empty le_add_same_cancel1 length_greater_0_conv 
+                  less_Suc_eq_le list.map_disc_iff)
+             qed 
+             then have step:"(\<Gamma>\<turnstile>\<^sub>c (fst (l ! (?lm_lc1-1)), toSeq (snd (l ! (?lm_lc1-1)))) \<rightarrow> 
+                             (fst (l ! ?lm_lc1), toSeq (snd (l ! (?lm_lc1)))))"
+               using l_map last_m_lc1 lm_lc1 local.last_length 
+                     not_eq_not_env step_ce_dest by fastforce
              have last_lc1_suc:"snd (l!(?lm_lc1-1)) = snd (l!?lm_lc1)"
                using l_map  last_m_lc1 lm_lc1 local.last_length by force
-             then have step_catch:"\<Gamma>\<turnstile>\<^sub>c(Catch (fst (last lc1)) c2,snd (last lc1)) \<rightarrow> (Skip, snd (last lc1))"               
-               using l_map last_m_lc1 lm_lc1 local.last_length local.step 
-               by presburger 
+             then have eq_to_seq:"toSeq (snd (l ! (length (map (lift_catch c2) lc1) - 1))) = 
+                                  toSeq (snd (l ! (length (map (lift_catch c2) lc1))))"
+               by simp
+             then have step':"\<Gamma>\<turnstile>\<^sub>c (LanguageCon.com.Catch (fst (last lc1)) c2, toSeq (snd (l ! (?lm_lc1-1)))) \<rightarrow>
+                             (Skip, toSeq (snd (l ! (?lm_lc1)))) "
+               using lm_lc1 step
+               using l_map last_m_lc1 local.last_length by auto
+             then have eq_l:"snd (l ! (length (map (lift c2) lc1) - 1)) =snd (l ! (length (map (lift c2) lc1)))"
+               using step_ce_Normal_eq_l step_ce step' step_ce_eq  eq_to_seq 
+                     l_map last_m_lc1 lm_lc1 local.last_length by fastforce                
+             then have step_catch:"\<Gamma>\<turnstile>\<^sub>c(Catch (fst (last lc1)) c2,toSeq (snd (last lc1))) \<rightarrow> (Skip, toSeq(snd (last lc1)))"               
+               using l_map last_m_lc1 lm_lc1 local.last_length local.step'
+               by auto 
              then obtain s2' where 
                last_lc1:"fst (last lc1) = Skip  \<or> 
                fst (last lc1) = Throw \<and> (snd (last lc1) = Normal s2') \<and> c2 = Skip"
-             using catch_skip_throw1 by fastforce              
+             using catch_skip_throw1
+             by (metis append_is_Nil_conv asm0 cp_lc1 diff_less last_conv_nth 
+                       length_greater_0_conv list.distinct(1) no_c2 zero_less_one)              
              then have last_lc1_skip:"fst (last lc1) = Skip" 
              proof 
                 assume "fst (last lc1) = LanguageCon.com.Throw \<and>
@@ -6932,7 +8439,7 @@ proof -
              proof -
                have last_lc1:"fst (last lc1) = Skip" 
                using last_lc1_skip by fastforce  
-               have "final (last lc1)" using last_lc1 final_def 
+               have "final_glob (last lc1)" using last_lc1 final_glob_def 
                  by blast              
                then show ?thesis 
                  using lc1_comm last_lc1 last_not_F 
@@ -6942,13 +8449,15 @@ proof -
              qed                                             
              then obtain s1' where normal_lm_lc1:"snd (l!?lm_lc1) = Normal s1' \<and> s1' \<in>q" 
                by auto
-             have concl:"(\<forall>i ns ns'. Suc i<length l \<longrightarrow> 
-               \<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)) \<longrightarrow>              
+             have concl:"(\<forall>i. Suc i<length l \<longrightarrow> 
+               (\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+               (fst (l ! Suc i), toSeq (snd (l ! Suc i)))) \<longrightarrow>              
                  (snd(l!i), snd(l!(Suc i))) \<in> G)"
              proof-
              { fix k ns ns'
                assume a00:"Suc k<length l" and
-                a21:"\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))"   
+                a21:"(\<Gamma>\<turnstile>\<^sub>c (fst (l !k), toSeq (snd (l ! k))) \<rightarrow> 
+                        (fst (l ! Suc k), toSeq (snd (l ! Suc k))))"   
                 then have i_m_l:"\<forall>i <?lm_lc1  . l!i = ?m_lc1!i" 
                   using cp_lc1
                 proof -
@@ -6960,7 +8469,8 @@ proof -
                 have "(snd(l!k), snd(l!(Suc k))) \<in> G"
                 proof (cases "Suc k< ?lm_lc1")
                   case True 
-                  then have a11': "\<Gamma>\<turnstile>\<^sub>c(?m_lc1!k)  \<rightarrow> (?m_lc1!(Suc k))" 
+                  then have a11': "(\<Gamma>\<turnstile>\<^sub>c (fst (?m_lc1!k), toSeq (snd (?m_lc1!k))) \<rightarrow> 
+                                    (fst (?m_lc1!(Suc k)), toSeq (snd (?m_lc1!(Suc k)))))" 
                     using a11 i_m_l True
                   proof -
                     have "\<forall>n na. \<not> 0 < n - Suc na \<or> na < n "
@@ -6980,7 +8490,7 @@ proof -
                      then have k:"k=?lm_lc1-1" by auto
                      then obtain s1' where s1'_normal:"snd(l!?lm_lc1) = Normal s1'"
                        using q_normal by fastforce
-                     have G_s1':"(Normal s1', Normal s1')\<in> G" using a5 by auto
+                     have G_s1':"(Normal s1', Normal s1')\<in> G" using a5 by blast
                      then show "(snd (l!k), snd (l!Suc k)) \<in> G"
                      proof -
                        have "snd (l ! k) = Normal s1'"
@@ -6993,7 +8503,8 @@ proof -
                   { 
                     assume a001:"Suc k>?lm_lc1"
                     have "\<forall>i. i\<ge>(length lc1) \<and> (Suc i < length l) \<longrightarrow> 
-                            \<not>(\<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)))"
+                            \<not>((\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                              (fst (l ! Suc i), toSeq (snd (l ! Suc i)))))"
                     using lm_lc1 lc1_not_empty
                     proof -
                       have "env_tran_right \<Gamma>1 l R"
@@ -7003,7 +8514,8 @@ proof -
                               normal_lm_lc1 
                         by (metis (no_types) only_one_component_tran_j)
                     qed
-                    then have "\<not>(\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))"
+                    then have "\<not>((\<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                              (fst (l ! Suc k), toSeq (snd (l ! Suc k)))))"
                       using a00 a001 by auto                    
                     then show ?thesis using a21 by fastforce                    
                   }
@@ -7011,19 +8523,17 @@ proof -
                 qed
               } thus ?thesis by auto 
              qed 
-             have concr:"(final (last l)  \<longrightarrow>                    
-                   ((fst (last l) = Skip \<and> 
-                    snd (last l) \<in> Normal ` q)) \<or>
-                    (fst (last l) = Throw \<and> 
-                    snd (last l) \<in> Normal ` (a)))" 
+             have concr:"(final_glob (last l)  \<longrightarrow>                    
+                   ((fst (last l) = Skip \<and> snd (last l) \<in> Normal ` q)) \<or>
+                    (fst (last l) = Throw \<and> snd (last l) \<in> Normal ` (a)))" 
              proof -
                have l_t:"fst (last l) = Skip" 
                  using lm_lc1 by (simp add: asm0)
                have "?lm_lc1 \<le> length l -1" using cp_lc1 by fastforce               
                also have "\<forall>i. ?lm_lc1 \<le>i \<and> i<(length l -1) \<longrightarrow>  \<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow>\<^sub>e (l!(Suc i))"        
-                 using cp' fst_conv length_map lm_lc1 a4
+                 using cp' fst_conv length_map lm_lc1 a4 step_ce_dest cptn_tran_ce_i env_tran_right
                       normal_lm_lc1 only_one_component_tran_j[of \<Gamma> l ?lm_lc1 s1' q ]
-                 by (metis Suc_eq_plus1 cptn_tran_ce_i env_tran_right less_diff_conv  step_ce_elim_cases)                                                                       
+                 by (metis Suc_eq_plus1 less_diff_conv prod.exhaust_sel)                                                                       
                ultimately have "snd (l ! (length l - 1)) \<in> Normal ` q"
                  using cp_lc1 q_normal a4 env_tran_right stability[of q R l ?lm_lc1 "(length l) -1" _ \<Gamma>] 
                  by fastforce               
@@ -7126,7 +8636,8 @@ proof -
            using a1 cp_lc1 by (meson IntI com_validityn_def contra_subsetD)
          then have m_lc1_comm:"(\<Gamma>,?m_lc1) \<in> comm(G, (q,r)) F"
            using map_cp' map_assum comm_map_catch cp_lc1 cp_lc1'  by blast         
-         then have "\<Gamma>\<turnstile>\<^sub>c(l!(i-1)) \<rightarrow> (l!i)"
+         then have "(\<Gamma>\<turnstile>\<^sub>c (fst (l ! (i-1)), toSeq (snd (l ! (i-1)))) \<rightarrow> 
+                         (fst (l ! i), toSeq (snd (l ! i))))"
          proof -
            have "\<Gamma>\<turnstile>\<^sub>c(l!(i-1)) \<rightarrow>\<^sub>c\<^sub>e (l!(i))"
              by (metis Suc_eq_plus1 Suc_pred' a0 cp' cptn_tran_ce_i i_map 
@@ -7134,16 +8645,17 @@ proof -
            moreover have "\<not>\<Gamma>\<turnstile>\<^sub>c(l!(i-1)) \<rightarrow>\<^sub>e (l!i)"           
              using li last_m_lc1
              by (metis (no_types, lifting) env_c_c' seq_and_if_not_eq(12))
-           ultimately show ?thesis using step_ce_elim_cases by blast
+           ultimately show ?thesis using step_ce_dest
+             by (metis prod.exhaust_sel)
          qed         
-         then have step:"\<Gamma>\<turnstile>\<^sub>c(Catch (fst (last lc1)) c2,s2) \<rightarrow> (c2, s2)"
+         then have step:"\<Gamma>\<turnstile>\<^sub>c(Catch (fst (last lc1)) c2,toSeq s2) \<rightarrow> (c2, toSeq s2)"
            using last_m_lc1  li by fastforce
          then obtain s2' where 
            last_lc1:"(fst (last lc1) = Skip \<and> c2 = Skip) \<or> 
             fst (last lc1) = Throw \<and> (s2 = Normal s2')" 
-           using catch_skip_throw by blast    
-         have final:"final (last lc1)" 
-           using last_lc1 l_is unfolding final_def by auto
+           using catch_skip_throw toSeq_not_Normal by blast    
+         have final:"final_glob (last lc1)" 
+           using last_lc1 l_is unfolding final_glob_def by fastforce
          have normal_last:"fst (last lc1) = Skip \<and> snd (last lc1) \<in> Normal ` q \<or>
                         fst (last lc1) = Throw \<and> snd (last lc1) \<in> Normal ` r"
          proof -         
@@ -7155,15 +8667,17 @@ proof -
          obtain s2' where lastlc1_normal:"snd (last lc1) = Normal s2'" 
            using normal_last by blast
          then have Normals2:"s2 = Normal s2'" by (simp add: l_is) 
-         have Gs2':" (Normal s2', Normal s2')\<in>G" using a5 by auto              
+         have Gs2':" (Normal s2', Normal s2')\<in>G" using a5 by blast              
          have concl:
            "(\<forall>i. Suc i<length l \<longrightarrow> 
-           \<Gamma>\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)) \<longrightarrow>                              
+           (\<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                 (fst (l ! (Suc i)), toSeq (snd (l ! (Suc i))))) \<longrightarrow>                              
              (snd(l!i), snd(l!(Suc i))) \<in> G)"
          proof-
          { fix k ns ns'
            assume a00:"Suc k<length l" and
-            a21:"\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))"   
+            a21:"(\<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                      (fst (l !(Suc k)), toSeq (snd (l ! (Suc k)))))"   
             have i_m_l:"\<forall>j <i . l!j = ?m_lc1!j"             
             proof -
               have "map (lift c2) lc1 \<noteq> []"
@@ -7174,7 +8688,8 @@ proof -
             have "(snd(l!k), snd(l!(Suc k))) \<in> G"
             proof (cases "Suc k< i")
               case True 
-              then have a11': "\<Gamma>\<turnstile>\<^sub>c(?m_lc1!k)  \<rightarrow> (?m_lc1!(Suc k))" 
+              then have a11': "(\<Gamma>\<turnstile>\<^sub>c (fst (?m_lc1 ! k), toSeq (snd (?m_lc1 ! k))) \<rightarrow> 
+                                    (fst (?m_lc1 ! Suc k), toSeq (snd (?m_lc1 ! Suc k))))" 
                 using a11 i_m_l True
               proof -
                 have "\<forall>n na. \<not> 0 < n - Suc na \<or> na < n "
@@ -7204,10 +8719,11 @@ proof -
                   using add.commute le_Suc_ex by blast
                 {assume skip:"c2=Skip"
                  then have "\<forall>k. k\<ge>i \<and> (Suc k < length l) \<longrightarrow> 
-                            \<not>(\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k)))"
+                            \<not>(\<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                                  (fst (l ! Suc k), toSeq (snd (l ! Suc k))))"
                   using Normals2 li lastlc1_normal a21 a001 a00 a4
                         a0 skip env_tran_right cp'
-                  by (metis SmallStepCon.final_def SmallStepCon.no_step_final' Suc_lessD skip_com_all_skip)                                      
+                  by (metis Suc_lessD i_skip_all_skip stepc_elim_cases(1))                                      
                  then have ?thesis using a21 a001 k a00 by blast
                 }  note left=this
                 {assume "c2\<noteq>Skip"
@@ -7244,7 +8760,8 @@ proof -
                    using lc2_l lc2_not_empty l_f cp_lc1 by fastforce
                  have suck':"Suc k' < length lc2" 
                    using k' a00 length_lc2 by arith
-                 moreover then have "\<Gamma>\<turnstile>\<^sub>c(lc2!k')  \<rightarrow> (lc2!(Suc k'))"  
+                 moreover then have "(\<Gamma>\<turnstile>\<^sub>c (fst (lc2 ! k'), toSeq (snd (lc2 ! k'))) \<rightarrow> 
+                                          (fst (lc2 ! Suc k'), toSeq (snd (lc2 ! Suc k'))))"  
                    using k' lc2_l a21 by fastforce                 
                  ultimately have "(snd (lc2! k'), snd (lc2 ! Suc k')) \<in> G"
                    using comm_lc2  lc2_last_f comm_dest1[of \<Gamma> lc2 G q a F k'] 
@@ -7257,15 +8774,15 @@ proof -
             qed
           } thus ?thesis by auto 
          qed note left=this
-         have right:"(final (last l)  \<longrightarrow>                    
+         have right:"(final_glob (last l)  \<longrightarrow>                    
                    ((fst (last l) = Skip \<and> 
                     snd (last l) \<in> Normal ` q)) \<or>
                     (fst (last l) = Throw \<and> 
                     snd (last l) \<in> Normal ` (a)))"
          proof -
-         { assume final_l:"final (last l)" 
+         { assume final_l:"final_glob (last l)" 
            have eq_last_lc2_l:"last l=last lc2" by (simp add: cp_lc1 lc2_not_empty)
-           then have final_lc2:"final (last lc2)" using final_l by auto
+           then have final_lc2:"final_glob (last lc2)" using final_l by auto
            {
              assume lst_lc1_skip:"fst (last lc1) = Skip"                        
              then have c2_skip:"c2 = Skip" 
@@ -7273,16 +8790,17 @@ proof -
                by auto                            
              have Skip:"fst (l!(length l - 1)) = Skip"
              using li Normals2  env_tran_right cp' c2_skip a0
-                     i_skip_all_skip[of \<Gamma> l i "(length l) - 1" _] 
+                     i_skip_all_skip[of \<Gamma> l i "(length l) - 1"] 
                 by fastforce                       
              have s2_a:"s2 \<in> Normal ` q"
                using normal_last 
                by (simp add: lst_lc1_skip l_is)
              then have "\<forall>ia. i \<le> ia \<and> ia < length l - 1 \<longrightarrow> \<Gamma>\<turnstile>\<^sub>c l ! ia \<rightarrow>\<^sub>e l ! Suc ia"
-               using c2_skip li Normals2 a0 cp' env_tran_right  final_def
-               by (metis (no_types, hide_lams) One_nat_def SmallStepCon.no_step_final' 
-                   Suc_lessD add.right_neutral add_Suc_right 
-                   cptn_tran_ce_i i_skip_all_skip less_diff_conv step_ce_elim_cases)                           
+               using c2_skip li Normals2 a0 cp' env_tran_right  
+                     no_step_final'  cptn_tran_ce_i i_skip_all_skip  step_ce_dest 
+               unfolding final_glob_def
+               by (metis (no_types, lifting) Suc_eq_plus1 Suc_lessD 
+                    less_diff_conv prod.exhaust_sel stepc_elim_cases(1))                                       
              then have "snd (l!(length l - 1)) \<in> Normal ` q \<and> fst (l!(length l - 1)) = Skip"               
                using a0 s2_a li a4 env_tran_right stability[of q R l i "(length l) -1" _ \<Gamma>] Skip                
                by (metis One_nat_def Suc_pred length_greater_0_conv lessI linorder_not_less list.size(3) 
@@ -7351,21 +8869,21 @@ qed
 
 
 lemma DynCom_sound: 
-      "(\<forall>s \<in> p. ((\<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> (c1 s) sat [p, R, G, q,a]) \<and> 
+      "(\<forall>s \<in> fst ` p. ((\<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> (c1 s) sat [p, R, G, q,a]) \<and> 
                  (\<forall>n. (\<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> (c1 s) sat [p,R, G, q,a])))) \<Longrightarrow>
         (\<forall>s. (Normal s, Normal s) \<in> G) \<Longrightarrow>
        (Sta p R) \<and> (Sta q R) \<and> (Sta a R) \<Longrightarrow>        
         \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> (DynCom c1) sat [p,  R, G, q,a]"
 proof -  
   assume
-    a0:"(\<forall>s \<in> p. ((\<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> (c1 s) sat [p, R, G, q,a]) \<and> 
+    a0:"(\<forall>s \<in> fst ` p. ((\<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> (c1 s) sat [p, R, G, q,a]) \<and> 
                  (\<forall>n. (\<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> (c1 s) sat [p, R, G, q,a]))))" and    
     a1:"\<forall>s. (Normal s, Normal s) \<in> G" and  
     a2: "(Sta p R) \<and> (Sta q R) \<and> (Sta a R)"               
   { 
     fix s
     assume all_DynCom:"\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a]"     
-    then have a0:"(\<forall>s \<in> p. (\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> (c1 s) sat [p, R, G, q,a]))"
+    then have a0:"(\<forall>s \<in> fst ` p. (\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> (c1 s) sat [p, R, G, q,a]))"
       using a0 unfolding com_cvalidityn_def by fastforce     
     have "cpn n \<Gamma>(DynCom c1) s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F"
     proof -
@@ -7392,37 +8910,51 @@ proof -
        obtain ns where s_normal:"s=Normal ns \<and> ns\<in> p" 
          using cp assum by fastforce       
        have concl:"(\<forall>i. Suc i<length l \<longrightarrow> 
-               \<Gamma>1\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)) \<longrightarrow>             
+               (\<Gamma>1\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                  (fst (l ! Suc i), toSeq (snd (l ! Suc i)))) \<longrightarrow>             
                  (snd(l!i), snd(l!(Suc i))) \<in> G)"
        proof -
-       { fix k ns ns'
+       { fix k 
          assume a00:"Suc k<length l" and
-                a21:"\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))"                                     
-         obtain j where before_k_all_evnt:"j\<le>k \<and>  (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))) \<and> (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
+                a21:"\<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                    (fst (l ! Suc k), toSeq (snd (l ! Suc k)))"                                     
+         obtain j where before_k_all_evnt:"j\<le>k \<and>  (\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                                                        (fst (l ! Suc j), toSeq (snd (l ! Suc j)))) \<and> 
+                                            (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
            using a00 a21 exist_first_comp_tran cp by blast
-         then obtain cj sj csj ssj where pair_j:"(\<Gamma>\<turnstile>\<^sub>c(cj,sj)  \<rightarrow> (csj,ssj)) \<and> cj = fst (l!j) \<and> sj = snd (l!j) \<and> csj = fst (l!(Suc j)) \<and> ssj = snd(l!(Suc j))"
-           by fastforce                                             
-         have k_basic:"cj = (DynCom c1) \<and> sj \<in> Normal ` (p)" 
+         then obtain cj sj csj ssj where 
+            pair_j:"(\<Gamma>\<turnstile>\<^sub>c(cj,sj)  \<rightarrow> (csj,ssj)) \<and> 
+                     cj = fst (l!j) \<and> sj = toSeq (snd (l!j)) \<and> 
+                     csj = fst (l!(Suc j)) \<and> ssj = toSeq(snd(l!(Suc j)))"
+           by fastforce      
+         have k_basic1:"cj = (DynCom c1) \<and> snd(l!j) \<in> Normal ` (p)" 
            using  pair_j before_k_all_evnt a2 cp env_tran_right  assum a00 stability[of p R l 0 j j \<Gamma>]
            by force
-         then obtain s' where ss:"sj = Normal s' \<and> s'\<in> (p)" by auto 
-         then have ssj_normal_s:"ssj = Normal s'" 
-           using before_k_all_evnt k_basic pair_j a0 
-           by (metis snd_conv stepc_Normal_elim_cases(10))                     
+         have k_basic:"cj = (DynCom c1) \<and> sj \<in> Normal ` (fst ` p)" 
+           using  pair_j before_k_all_evnt a2 cp env_tran_right  assum a00 stability[of p R l 0 j j \<Gamma>]
+           by force
+         then obtain s' where ss:"sj = Normal s' \<and> s'\<in> (fst ` p)" by auto 
+         moreover have ssj_normal_s:"ssj = Normal s'" 
+           using before_k_all_evnt k_basic pair_j a0 calculation
+           by (metis snd_conv stepc_Normal_elim_cases(10))      
+         ultimately obtain sl where 
+           lj:"snd (l!j) = Normal (s', sl) \<and> snd (l!(Suc j)) = Normal (s', sl)"
+           using  cp  l2[of \<Gamma> ] a00
+           using before_k_all_evnt pair_j by fastforce           
          have "(snd(l!k), snd(l!(Suc k))) \<in> G"
            using ss a2 unfolding Satis_def
          proof (cases "k=j")   
            case True                                  
-           have "(Normal s', Normal s')\<in>G" using a1 by fastforce
+           have "(Normal (s',sl), Normal (s',sl))\<in>G" using a1 by fastforce
            thus "(snd (l ! k), snd (l ! Suc k)) \<in>  G"
-             using pair_j k_basic True ss ssj_normal_s by auto
+             using pair_j k_basic True ss ssj_normal_s lj by auto
          next
            case False   
            have j_k:"j<k" using  before_k_all_evnt False by fastforce                      
            thus "(snd (l ! k), snd (l ! Suc k)) \<in> G"
            proof -
              have j_length:"Suc j < length l" using a00 before_k_all_evnt by fastforce
-             have p1:"s'\<in>p \<and> ssj=Normal s'" using ss ssj_normal_s by fastforce
+             have p1:"s'\<in>fst ` p \<and> ssj=Normal s'" using ss ssj_normal_s by fastforce
              then have c1_valid:"(\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> (c1 s') sat [p, R, G, q,a])"
                using a0 by fastforce
              have cj:"csj= (c1 s')" using k_basic pair_j ss a0 s_normal
@@ -7434,74 +8966,93 @@ proof -
                then show ?thesis
                  by blast
              qed                                                       
-             moreover then have "cpn n \<Gamma> csj ssj \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F"
+             moreover then have "cpn n \<Gamma> csj (Normal (s', sl)) \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F"
                using a2 com_validityn_def cj p1 c1_valid by blast             
-             moreover then have "l!(Suc j) = (csj, Normal s')" 
-               using before_k_all_evnt pair_j cj ssj_normal_s
-               by fastforce
+             moreover then have "l!(Suc j) = (csj, Normal (s',sl))" 
+               using before_k_all_evnt pair_j cj ssj_normal_s lj
+               by (metis prod.exhaust_sel)                
              ultimately have drop_comm:"((\<Gamma>, drop (Suc j) l))\<in> comm(G, (q,a)) F"
-               using  p1 j_length  a11 \<Gamma>1  ssj_normal_s                     
-               using a10 cpn_assum_induct by fastforce                                        
+               using  p1 j_length  a11 \<Gamma>1  ssj_normal_s a10 k_basic1 lj
+               cpn_assum_induct[of \<Gamma> l n "LanguageCon.com.DynCom c1" s p R "Suc j" "c1 s'" "(s',sl)" p]
+                by auto                           
              then show ?thesis 
-             using a00 a21  a10' \<Gamma>1  j_k j_length l_f
+             using a00 a21  a10' \<Gamma>1  j_k j_length l_f 
              cptn_comm_induct[of \<Gamma> l "DynCom c1" s _ "Suc j" G q a F k ]
              unfolding Satis_def by fastforce                         
           qed            
        qed 
        } thus ?thesis by (simp add: c_prod cp) qed
-       have concr:"(final (last l)  \<longrightarrow>                   
-                   ((fst (last l) = Skip \<and> 
-                    snd (last l) \<in> Normal ` q)) \<or>
-                    (fst (last l) = Throw \<and> 
-                    snd (last l) \<in> Normal ` (a)))"
+       have concr:"(final_glob (last l)  \<longrightarrow>                   
+                   ((fst (last l) = Skip \<and> snd (last l) \<in> Normal ` q)) \<or>
+                    (fst (last l) = Throw \<and> snd (last l) \<in> Normal ` (a)))"
        proof-
        { 
-         assume valid:"final (last l)"                       
-         have "\<exists>k. k\<ge>0 \<and> k<((length l) - 1) \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))) \<and> final (l!(Suc k))"
+         assume valid:"final_glob (last l)"                       
+         have "\<exists>k. k\<ge>0 \<and> k<((length l) - 1) \<and> 
+                      \<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                          (fst (l ! Suc k), toSeq (snd (l ! Suc k))) \<and> 
+                   final_glob (l!(Suc k))"
          proof -             
            have len_l:"length l > 0" using cp using cptn.simps by blast 
            then obtain a1 l1 where l:"l=a1#l1" by (metis SmallStepCon.nth_tl length_greater_0_conv)
            have last_l:"last l = l!(length l-1)"
             using last_length [of a1 l1] l by fastforce         
-           have final_0:"\<not>final(l!0)" using cp unfolding final_def by auto
+           have final_0:"\<not>final_glob(l!0)" using cp unfolding final_glob_def by auto
            have "0\<le> (length l-1)" using len_l last_l by auto
            moreover have "(length l-1) < length l" using len_l by auto
-           moreover have "final (l!(length l-1))" using valid last_l by auto
+           moreover have "final_glob (l!(length l-1))" using valid last_l by auto
            moreover have "fst (l!0) = DynCom c1" using cp by auto
            ultimately show ?thesis 
              using a2 cp final_exist_component_tran_final env_tran_right final_0 
              by blast 
           qed
-          then obtain k where a21: "k\<ge>0 \<and> k<((length l) - 1) \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))) \<and> final (l!(Suc k))"
+          then obtain k where 
+                a21: "k\<ge>0 \<and> k<((length l) - 1) \<and> 
+                      \<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                          (fst (l ! Suc k), toSeq (snd (l ! Suc k))) \<and> 
+                      final_glob (l!(Suc k))"
             by auto
           then have a00:"Suc k<length l" by fastforce
-          then obtain j where before_k_all_evnt:"j\<le>k \<and>  (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))) \<and> (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
+          then obtain j where 
+             before_k_all_evnt:"j\<le>k \<and>  \<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                                           (fst (l ! Suc j), toSeq (snd (l ! Suc j))) \<and> 
+                                (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
             using a00 a21 exist_first_comp_tran cp by blast
-          then obtain cj sj csj ssj where pair_j:"(\<Gamma>\<turnstile>\<^sub>c(cj,sj)  \<rightarrow> (csj,ssj)) \<and> cj = fst (l!j) \<and> sj = snd (l!j) \<and> csj = fst (l!(Suc j)) \<and> ssj = snd(l!(Suc j))"
+          then obtain cj sj csj ssj where 
+            pair_j:"(\<Gamma>\<turnstile>\<^sub>c(cj,sj)  \<rightarrow> (csj,ssj)) \<and> 
+                     cj = fst (l!j) \<and> sj = toSeq (snd (l!j)) \<and> 
+                     csj = fst (l!(Suc j)) \<and> ssj = toSeq(snd(l!(Suc j)))"
             by fastforce         
           have "((fst (last l) = Skip \<and> 
                     snd (last l) \<in> Normal ` q)) \<or>
                     (fst (last l) = Throw \<and> 
                     snd (last l) \<in> Normal ` (a))"
           proof -
-            have j_length:"Suc j < length l" using a00 before_k_all_evnt by fastforce                                 
-            then have k_basic:"cj = (DynCom c1) \<and> sj \<in> Normal ` (p)" 
+            have j_length:"Suc j < length l" using a00 before_k_all_evnt by fastforce 
+            then have k_basic1:"cj = (DynCom c1) \<and> snd(l!j) \<in> Normal ` p" 
               using a2 pair_j before_k_all_evnt cp env_tran_right assum stability[of p R l 0 j j \<Gamma>]
               by force
-            then obtain s' where ss:"sj = Normal s' \<and> s'\<in> (p)" by auto 
-            then have ssj_normal_s:"ssj = Normal s'" 
-              using before_k_all_evnt k_basic pair_j a0 
+            then have k_basic:"cj = (DynCom c1) \<and> sj \<in> Normal ` (fst ` p)" 
+              using a2 pair_j before_k_all_evnt cp env_tran_right assum stability[of p R l 0 j j \<Gamma>]
+              by force
+            then obtain s' where ss:"sj = Normal s' \<and> s'\<in> (fst ` p)" by auto 
+            moreover  have ssj_normal_s:"ssj = Normal s'" 
+              using before_k_all_evnt k_basic pair_j a0 calculation
               by (metis snd_conv stepc_Normal_elim_cases(10))
+            ultimately obtain sl where
+              lj: "snd (l!j) = Normal (s', sl) \<and> snd (l!(Suc j)) = Normal (s', sl)"
+              using  cp  l2[of \<Gamma> ] a00
+              using before_k_all_evnt pair_j by fastforce
             have cj:"csj=c1 s'" using k_basic pair_j ss a0
               by (metis fst_conv stepc_Normal_elim_cases(10))                
-            moreover have p1:"s'\<in>p" using ss by blast 
-            moreover then have "cpn n \<Gamma> csj ssj \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F"
-              using a0 com_validityn_def cj by blast
-            moreover then have "l!(Suc j) = (csj, Normal s')" 
-              using before_k_all_evnt pair_j cj ssj_normal_s
-              by fastforce
+            moreover have p1:"(s',sl)\<in>p" using  k_basic1 cj lj by auto 
+            moreover then have "cpn n \<Gamma> csj (Normal (s', sl)) \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F"
+              using a0 com_validityn_def cj lj k_basic1 ss by blast
+            moreover then have "l!(Suc j) = (csj, Normal (s', sl))" 
+              using before_k_all_evnt pair_j cj ssj_normal_s cj
+              by (metis lj prod.exhaust_sel)              
             ultimately have drop_comm:"((\<Gamma>, drop (Suc j) l))\<in> comm(G, (q,a)) F"
-              using  j_length a10 a11 \<Gamma>1  ssj_normal_s              
+              using  j_length a10 a11 \<Gamma>1  ssj_normal_s lj k_basic1        
               by (meson contra_subsetD cpn_assum_induct)               
             thus ?thesis       
               using j_length l_f drop_comm a10' \<Gamma>1 cptn_comm_induct[of \<Gamma> l "DynCom c1" s _ "Suc j" G q a F "Suc j"] valid  
@@ -7516,26 +9067,26 @@ proof -
 qed
 
 lemma Guard_sound:
-  "\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c1 sat [p \<inter> g, R, G, q,a] \<Longrightarrow>
-   (\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> g, R, G, q,a]) \<Longrightarrow>   
-   Sta (p \<inter> g) R \<Longrightarrow> (\<forall>s. (Normal s, Normal s) \<in> G) \<Longrightarrow>
-    \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> (Guard f g c1) sat [p \<inter> g, R, G, q,a]"
+  "\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c1 sat [p \<inter> {c. (fst c) \<in> g}, R, G, q,a] \<Longrightarrow>
+   (\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> {c. (fst c) \<in> g}, R, G, q,a]) \<Longrightarrow>   
+   Sta (p \<inter> {c. (fst c) \<in> g}) R \<Longrightarrow> (\<forall>s. (Normal s, Normal s) \<in> G) \<Longrightarrow>
+    \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> (Guard f g c1) sat [p \<inter> {c. (fst c) \<in> g}, R, G, q,a]"
 proof -  
   assume
-    a0:"\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c1 sat [(p \<inter> g) , R, G, q,a]" and
-    a1:"(\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> g, R, G, q,a])" and        
-    a2: "Sta (p \<inter> g) R" and
+    a0:"\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c1 sat [(p \<inter> {c. (fst c) \<in> g}) , R, G, q,a]" and
+    a1:"(\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> {c. (fst c) \<in> g}, R, G, q,a])" and        
+    a2: "Sta (p \<inter> {c. (fst c) \<in> g}) R" and
     a3: "\<forall>s. (Normal s, Normal s) \<in> G"
   { 
     fix s
     assume all_call:"\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a]"  
-    then have a1:"\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> g, R, G, q,a]" 
+    then have a1:"\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> {c. (fst c) \<in> g}, R, G, q,a]" 
       using a1 com_cvalidityn_def by fastforce
-    have "cpn n \<Gamma> (Guard f g c1)  s \<inter> assum(p \<inter> g, R) \<subseteq> comm(G, (q,a)) F"
+    have "cpn n \<Gamma> (Guard f g c1)  s \<inter> assum(p \<inter> {c. (fst c) \<in> g}, R) \<subseteq> comm(G, (q,a)) F"
     proof -
     {   
       fix c     
-      assume a10:"c \<in> cpn n \<Gamma> (Guard f g c1) s" and a11:"c \<in> assum(p \<inter> g, R)"
+      assume a10:"c \<in> cpn n \<Gamma> (Guard f g c1) s" and a11:"c \<in> assum(p \<inter> {c. (fst c) \<in> g}, R)"
       then have a10':"c \<in> cp \<Gamma> (Guard f g c1) s" 
         unfolding cpn_def cp_def using cptn_eq_cptn_mod_set cptn_mod_nest_cptn_mod by fastforce
       obtain \<Gamma>1 l where c_prod:"c=(\<Gamma>1,l)" by fastforce
@@ -7544,38 +9095,55 @@ proof -
       {assume l_f:"snd (last l) \<notin> Fault ` F"       
         have cp:"l!0=((Guard f g c1),s) \<and> (\<Gamma>,l) \<in> cptn \<and> \<Gamma>=\<Gamma>1" using a10' cp_def c_prod by fastforce
         have \<Gamma>1:"(\<Gamma>, l) = c" using c_prod cp by blast
-        have assum:"snd(l!0) \<in> Normal ` (p \<inter> g) \<and> (\<forall>i. Suc i<length l \<longrightarrow> 
+        have assum:"snd(l!0) \<in> Normal ` (p \<inter> {c. (fst c) \<in> g}) \<and> (\<forall>i. Suc i<length l \<longrightarrow> 
                  (\<Gamma>1)\<turnstile>\<^sub>c(l!i)  \<rightarrow>\<^sub>e (l!(Suc i)) \<longrightarrow>                 
                    (snd(l!i), snd(l!(Suc i))) \<in> R)" 
        using a11 c_prod unfolding assum_def by simp
-       then have env_tran:"env_tran \<Gamma> (p \<inter> g) l R" using env_tran_def cp by blast
+       then have env_tran:"env_tran \<Gamma> (p \<inter> {c. (fst c) \<in> g}) l R" using env_tran_def cp by blast
        then have env_tran_right: "env_tran_right \<Gamma> l R" 
          using env_tran env_tran_right_def unfolding env_tran_def by auto
        have concl:"(\<forall>i. Suc i<length l \<longrightarrow> 
-               \<Gamma>1\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)) \<longrightarrow>                                            
+               (\<Gamma>1\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                     (fst (l ! Suc i), toSeq (snd (l ! Suc i))) ) \<longrightarrow>                                            
                  (snd(l!i), snd(l!(Suc i))) \<in> G)"
        proof -
        { fix k ns ns'
          assume a00:"Suc k<length l" and
-                a21:"\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))"                                                        
-         obtain j where before_k_all_evnt:"j\<le>k \<and>  (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))) \<and> (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
+                a21:"(\<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                          (fst (l ! Suc k), toSeq (snd (l ! Suc k))) )"                                                        
+         obtain j where before_k_all_evnt:
+           "j\<le>k \<and>  (\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                         (fst (l ! Suc j), toSeq (snd (l ! Suc j))) ) \<and> 
+            (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
            using a00 a21 exist_first_comp_tran cp by blast
-         then obtain cj sj csj ssj where pair_j:"(\<Gamma>\<turnstile>\<^sub>c(cj,sj)  \<rightarrow> (csj,ssj)) \<and> cj = fst (l!j) \<and> sj = snd (l!j) \<and> csj = fst (l!(Suc j)) \<and> ssj = snd(l!(Suc j))"
-           by fastforce                                             
-         have k_basic:"cj =(Guard f g c1) \<and> sj \<in> Normal ` (p \<inter> g)" 
-           using  pair_j before_k_all_evnt cp env_tran_right a2 assum a00 stability[of "p \<inter> g" R l 0 j j \<Gamma>]
+         then obtain cj sj csj ssj where pair_j:
+              "(\<Gamma>\<turnstile>\<^sub>c(cj,sj)  \<rightarrow> (csj,ssj)) \<and> 
+                cj = fst (l!j) \<and> sj = toSeq(snd (l!j)) \<and> csj = fst (l!(Suc j)) \<and> 
+                 ssj = toSeq(snd(l!(Suc j)))"
+           by fastforce     
+         then have  pair_j1:"(\<Gamma>\<turnstile>\<^sub>c(fst (l!j),toSeq(snd (l!j)))  \<rightarrow> (fst (l!(Suc j)),toSeq(snd(l!(Suc j)))))"
+           by auto
+         have k_basic1:"cj =(Guard f g c1) \<and> snd (l!j) \<in> Normal ` (p \<inter>  {c. (fst c) \<in> g})" 
+           using  pair_j before_k_all_evnt cp env_tran_right a2 assum a00 stability[of "p \<inter> {c. (fst c) \<in> g}" R l 0 j j \<Gamma>]
            by force
-         then obtain s' where ss:"sj = Normal s' \<and> s'\<in> (p \<inter> g)" by auto 
-         then have ssj_normal_s:"ssj = Normal s'" 
-           using before_k_all_evnt k_basic pair_j a0 stepc_Normal_elim_cases(2)
-           by (metis (no_types, lifting)  IntD2 prod.inject)                                
+         have k_basic:"cj =(Guard f g c1) \<and> sj \<in> Normal ` ((fst ` p) \<inter> g)" 
+           using  pair_j before_k_all_evnt cp env_tran_right a2 assum a00 stability[of "p \<inter> {c. (fst c) \<in> g}" R l 0 j j \<Gamma>]
+           by force
+         then obtain s' where ss:"sj = Normal s' \<and> s'\<in> ((fst`p)\<inter> g)" by auto 
+         moreover have ssj_normal_s:"ssj = Normal s'" 
+           using before_k_all_evnt k_basic pair_j a0 stepc_Normal_elim_cases(2) calculation
+           by (metis (no_types, lifting)  IntD2 prod.inject)
+         ultimately obtain sl where 
+           lj:"snd (l!j) = Normal (s', sl) \<and> snd (l!(Suc j)) = Normal (s', sl)"
+           using  cp  l2[of \<Gamma> ] a00
+           using before_k_all_evnt pair_j by fastforce 
          have "(snd(l!k), snd(l!(Suc k))) \<in> G"
            using ss a2 unfolding Satis_def
          proof (cases "k=j")   
            case True                                  
-           have " (Normal s', Normal s')\<in>G" using a3 by auto 
+           have " (Normal (s', sl), Normal (s', sl))\<in>G" using a3 by blast 
            thus "(snd (l ! k), snd (l ! Suc k)) \<in>  G"
-             using pair_j k_basic True ss ssj_normal_s by auto
+             using pair_j k_basic True ss ssj_normal_s lj by auto
          next
            case False   
            have j_k:"j<k" using  before_k_all_evnt False by fastforce                      
@@ -7584,16 +9152,17 @@ proof -
              have j_length:"Suc j < length l" using a00 before_k_all_evnt by fastforce
              have cj:"csj=c1" using k_basic pair_j ss a0
                by (metis (no_types, lifting) IntD2 fst_conv stepc_Normal_elim_cases(2))                             
-             moreover have p1:"s' \<in> (p \<inter> g)" using ss by blast 
-             moreover then have "cpn n \<Gamma> csj ssj \<inter> assum(p \<inter> g, R) \<subseteq> comm(G, (q,a)) F"
-               using a1 com_validityn_def cj by blast
-             moreover then have "l!(Suc j) = (csj, Normal s')" 
-               using before_k_all_evnt pair_j cj ssj_normal_s
-               by fastforce
+             moreover have p1:"s' \<in> (fst ` p \<inter> g)" using ss by blast 
+             moreover then have "cpn n \<Gamma> csj (Normal (s',sl)) \<inter> assum(p \<inter> {c. (fst c) \<in> g}, R) \<subseteq> comm(G, (q,a)) F"
+               using a1 com_validityn_def cj lj by blast
+             moreover then have "l!(Suc j) = (csj, Normal (s',sl))" 
+               using before_k_all_evnt pair_j cj ssj_normal_s lj
+               by (metis prod.exhaust_sel)
              ultimately have drop_comm:"((\<Gamma>, drop (Suc j) l))\<in> comm(G, (q,a)) F"
-               using  j_length a10 a11 \<Gamma>1  ssj_normal_s
-                     cpn_assum_induct
-               by fastforce                         
+               using  j_length a10 a11 \<Gamma>1  ssj_normal_s  k_basic1 
+                     cpn_assum_induct[of \<Gamma> l n "Guard f g c1" s "p \<inter> {c. (fst c) \<in> g}" R 
+                               "Suc j" c1 "(s',sl)" "p \<inter> {c. (fst c) \<in> g}" ] lj
+               by auto               
              then show ?thesis 
              using a00 a21  a10' \<Gamma>1  j_k j_length l_f
              cptn_comm_induct[of \<Gamma> l "(Guard f g c1)" s _ "Suc j" G q a F k ]
@@ -7601,62 +9170,79 @@ proof -
           qed            
        qed 
        } thus ?thesis by (simp add: c_prod cp) qed
-       have concr:"(final (last l)  \<longrightarrow>                   
+       have concr:"(final_glob (last l)  \<longrightarrow>                   
                    ((fst (last l) = Skip \<and> 
                     snd (last l) \<in> Normal ` q)) \<or>
                     (fst (last l) = Throw \<and> 
                     snd (last l) \<in> Normal ` (a)))"
        proof-
        { 
-         assume valid:"final (last l)"                       
-         have "\<exists>k. k\<ge>0 \<and> k<((length l) - 1) \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))) \<and> final (l!(Suc k))"
+         assume valid:"final_glob (last l)"                       
+         have "\<exists>k. k\<ge>0 \<and> k<((length l) - 1) \<and> 
+                      \<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                          (fst (l ! Suc k), toSeq (snd (l ! Suc k))) \<and> final_glob (l!(Suc k))"
          proof -             
            have len_l:"length l > 0" using cp using cptn.simps by blast 
            then obtain a1 l1 where l:"l=a1#l1" by (metis SmallStepCon.nth_tl length_greater_0_conv)
            have last_l:"last l = l!(length l-1)"
             using last_length [of a1 l1] l by fastforce         
-           have final_0:"\<not>final(l!0)" using cp unfolding final_def by auto
+           have final_0:"\<not>final_glob(l!0)" using cp unfolding final_glob_def by auto
            have "0\<le> (length l-1)" using len_l last_l by auto
            moreover have "(length l-1) < length l" using len_l by auto
-           moreover have "final (l!(length l-1))" using valid last_l by auto
+           moreover have "final_glob (l!(length l-1))" using valid last_l by auto
            moreover have "fst (l!0) = (Guard f g c1)" using cp by auto
            ultimately show ?thesis 
              using  cp final_exist_component_tran_final env_tran_right final_0 
              by blast 
           qed
-          then obtain k where a21: "k\<ge>0 \<and> k<((length l) - 1) \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))) \<and> final (l!(Suc k))"
+          then obtain k where a21: "k\<ge>0 \<and> k<((length l) - 1) \<and> 
+            \<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                (fst (l ! Suc k), toSeq (snd (l ! Suc k))) \<and> final_glob (l!(Suc k))"
             by auto
           then have a00:"Suc k<length l" by fastforce
-          then obtain j where before_k_all_evnt:"j\<le>k \<and>  (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))) \<and> (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
+          then obtain j where before_k_all_evnt:"j\<le>k \<and>  
+               \<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                   (fst (l ! Suc j), toSeq (snd (l ! Suc j))) \<and> (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
             using a00 a21 exist_first_comp_tran cp by blast
-          then obtain cj sj csj ssj where pair_j:"(\<Gamma>\<turnstile>\<^sub>c(cj,sj)  \<rightarrow> (csj,ssj)) \<and> cj = fst (l!j) \<and> sj = snd (l!j) \<and> csj = fst (l!(Suc j)) \<and> ssj = snd(l!(Suc j))"
-            by fastforce         
-          have "((fst (last l) = Skip \<and> 
-                    snd (last l) \<in> Normal ` q)) \<or>
-                    (fst (last l) = Throw \<and> 
-                    snd (last l) \<in> Normal ` (a))"
+          then obtain cj sj csj ssj where 
+             pair_j:"\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                          (fst (l ! Suc j), toSeq (snd (l ! Suc j))) \<and> 
+                      cj = fst (l!j) \<and> sj = toSeq(snd (l!j)) \<and>  
+                      csj = fst (l!(Suc j)) \<and> ssj = toSeq(snd(l!(Suc j)))"
+          by fastforce        
+          have "((fst (last l) = Skip \<and> snd (last l) \<in> Normal ` q)) \<or>
+                    (fst (last l) = Throw \<and> snd (last l) \<in> Normal ` (a))"
           proof -
-            have j_length:"Suc j < length l" using a00 before_k_all_evnt by fastforce                                 
-            then have k_basic:"cj = (Guard f g c1) \<and> sj \<in> Normal ` (p \<inter> g)" 
-              using  pair_j before_k_all_evnt cp env_tran_right a2 assum a00 stability[of "p \<inter> g" R l 0 j j \<Gamma>]
+            have j_length:"Suc j < length l" using a00 before_k_all_evnt by fastforce    
+            then have k_basic1:"cj = (Guard f g c1) \<and> snd (l!j) \<in> Normal ` (p \<inter> {c. fst c \<in> g})" 
+              using  pair_j before_k_all_evnt cp env_tran_right a2 assum a00 stability[of "p \<inter> {c. fst c \<in> g}" R l 0 j j \<Gamma>]
               by force
-            then obtain s' where ss:"sj = Normal s' \<and> s'\<in> (p \<inter> g)" by auto 
-            then have ssj_normal_s:"ssj = Normal s'" 
-              using before_k_all_evnt k_basic pair_j a1
-              by (metis (no_types, lifting) IntD2 Pair_inject stepc_Normal_elim_cases(2))               
+            then have k_basic:"cj = (Guard f g c1) \<and> sj \<in> Normal ` ((fst`p) \<inter> g)" 
+              using  pair_j before_k_all_evnt cp env_tran_right a2 assum a00 
+                     stability[of "p \<inter> {c. fst c \<in> g}" R l 0 j j \<Gamma>]
+              by force
+            then obtain s' where ss:"sj = Normal s' \<and> s'\<in> ((fst`p) \<inter> g)" by auto 
+            moreover have ssj_normal_s:"ssj = Normal s'" 
+              using before_k_all_evnt k_basic pair_j a1 calculation
+              by (metis (no_types, lifting) IntD2 Pair_inject stepc_Normal_elim_cases(2))
+            ultimately obtain sl where 
+              lj:"snd (l!j) = Normal (s', sl) \<and> snd (l!(Suc j)) = Normal (s', sl)"
+              using  cp  l2[of \<Gamma> ] a00
+              using before_k_all_evnt pair_j by fastforce
             have cj:"csj=c1" using k_basic pair_j ss a0
               by (metis (no_types, lifting) fst_conv IntD2 stepc_Normal_elim_cases(2))                              
-            moreover have p1:"s' \<in> (p \<inter> g)" using ss by blast 
-            moreover then have "cpn n \<Gamma> csj ssj \<inter> assum((p \<inter> g), R) \<subseteq> comm(G, (q,a)) F"
+            moreover have p1:"s' \<in> ((fst`p) \<inter> g)" using ss by blast 
+            moreover then have "cpn n \<Gamma> csj (Normal (s',sl)) \<inter> assum((p \<inter> {c. fst c \<in> g}), R) \<subseteq> comm(G, (q,a)) F"
               using a1 com_validityn_def cj by blast
-            moreover then have "l!(Suc j) = (csj, Normal s')" 
-              using before_k_all_evnt pair_j cj ssj_normal_s
-              by fastforce
+            moreover then have "l!(Suc j) = (csj, Normal (s',sl))" 
+              using before_k_all_evnt pair_j cj ssj_normal_s k_basic1 lj
+              by (metis prod.exhaust_sel)
             ultimately have drop_comm:"((\<Gamma>, drop (Suc j) l))\<in> comm(G, (q,a)) F"
-              using  j_length a10 a11 \<Gamma>1  ssj_normal_s cpn_assum_induct
+              using  j_length a10 a11 \<Gamma>1  ssj_normal_s cpn_assum_induct k_basic1 lj
               by fastforce    
             thus ?thesis       
-              using j_length l_f drop_comm a10' \<Gamma>1 cptn_comm_induct[of \<Gamma> l "(Guard f g c1)" s _ "Suc j" G q a F "Suc j"] valid  
+              using j_length l_f drop_comm a10' \<Gamma>1 
+                    cptn_comm_induct[of \<Gamma> l "(Guard f g c1)" s _ "Suc j" G q a F "Suc j"] valid  
               by blast
            qed
          } thus ?thesis by auto 
@@ -7669,23 +9255,23 @@ qed
 
 
 lemma Guarantee_sound:
-  "\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c1 sat [(p \<inter> g),  R, G, q,a] \<Longrightarrow>
-   \<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> g, R, G, q,a] \<Longrightarrow>  
+  "\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c1 sat [(p \<inter> {c. (fst c) \<in> g}),  R, G, q,a] \<Longrightarrow>
+   \<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> {c. (fst c) \<in> g}, R, G, q,a] \<Longrightarrow>  
    Sta p R \<Longrightarrow> 
    f\<in>F \<Longrightarrow>
    (\<forall>s. (Normal s, Normal s) \<in> G) \<Longrightarrow> 
    \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> (Guard f g c1) sat [p, R, G, q,a]"
 proof -  
   assume
-    a0:"\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c1 sat [p \<inter> g, R, G, q,a]" and
-    a1:"\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> g, R, G, q,a]" and      
+    a0:"\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c1 sat [p \<inter> {c. (fst c) \<in> g}, R, G, q,a]" and
+    a1:"\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> {c. (fst c) \<in> g}, R, G, q,a]" and      
     a2: "Sta p R" and
     a3: "(\<forall>s. (Normal s, Normal s) \<in> G)" and
     a4: "f\<in>F"    
   { 
     fix s
     assume all_call:"\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a]"  
-    then have a1:"\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> g, R, G, q,a]" 
+    then have a1:"\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> {c. (fst c) \<in> g}, R, G, q,a]" 
       using a1 com_cvalidityn_def by fastforce
     have "cpn n \<Gamma> (Guard f g c1)  s \<inter> assum(p, R) \<subseteq> comm(G, (q,a)) F"
     proof -
@@ -7707,59 +9293,80 @@ proof -
        then have env_tran:"env_tran \<Gamma> p l R" using env_tran_def cp by blast
        then have env_tran_right: "env_tran_right \<Gamma> l R" 
          using env_tran env_tran_right_def unfolding env_tran_def by auto                     
-       have concl:"(\<forall>i ns ns'. Suc i<length l \<longrightarrow> 
-               \<Gamma>1\<turnstile>\<^sub>c(l!i)  \<rightarrow> (l!(Suc i)) \<longrightarrow>                 
+       have concl:"(\<forall>i. Suc i<length l \<longrightarrow> 
+               (\<Gamma>1\<turnstile>\<^sub>c (fst (l ! i), toSeq (snd (l ! i))) \<rightarrow> 
+                     (fst (l ! Suc i), toSeq (snd (l ! Suc i))) ) \<longrightarrow>                                            
                  (snd(l!i), snd(l!(Suc i))) \<in> G)"
        proof -
        { fix k ns ns'
+         fix k ns ns'
          assume a00:"Suc k<length l" and
-                a21:"\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))"                                         
-         obtain j where before_k_all_evnt:"j\<le>k \<and>  (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))) \<and> (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
+                a21:"(\<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                          (fst (l ! Suc k), toSeq (snd (l ! Suc k))) )"                                          
+         obtain j where before_k_all_evnt:
+           "j\<le>k \<and>  (\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                         (fst (l ! Suc j), toSeq (snd (l ! Suc j))) ) \<and> 
+            (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
            using a00 a21 exist_first_comp_tran cp by blast
-         then obtain cj sj csj ssj where pair_j:"(\<Gamma>\<turnstile>\<^sub>c(cj,sj)  \<rightarrow> (csj,ssj)) \<and> cj = fst (l!j) \<and> sj = snd (l!j) \<and> csj = fst (l!(Suc j)) \<and> ssj = snd(l!(Suc j))"
-           by fastforce                                                               
-         have k_basic:"cj =(Guard f g c1) \<and> sj \<in> Normal ` (p)" 
+         then obtain cj sj csj ssj where pair_j:
+              "(\<Gamma>\<turnstile>\<^sub>c(cj,sj)  \<rightarrow> (csj,ssj)) \<and> 
+                cj = fst (l!j) \<and> sj = toSeq(snd (l!j)) \<and> csj = fst (l!(Suc j)) \<and> 
+                 ssj = toSeq(snd(l!(Suc j)))"
+           by fastforce   
+         then have  pair_j1:"(\<Gamma>\<turnstile>\<^sub>c(fst (l!j),toSeq(snd (l!j)))  \<rightarrow> (fst (l!(Suc j)),toSeq(snd(l!(Suc j)))))"
+           by auto
+         have k_basic1:"cj =(Guard f g c1) \<and> snd(l!j) \<in> Normal ` (p)" 
            using  pair_j before_k_all_evnt cp env_tran_right a2 assum a00 stability[of p R l 0 j j \<Gamma>]
            by force
-         then obtain s' where ss:"sj = Normal s' \<and> s'\<in> (p)" by auto          
+         have k_basic:"cj =(Guard f g c1) \<and> sj \<in> Normal ` (fst`p)" 
+           using  pair_j before_k_all_evnt cp env_tran_right a2 assum a00 stability[of p R l 0 j j \<Gamma>]
+           by force
+         then obtain s' where ss:"sj = Normal s' \<and> s'\<in> (fst`p)" by auto                 
          have or:"s'\<in> (g \<union> (-g))" by fastforce
-         {assume "s' \<in> g"
-          then have k_basic:"cj =(Guard f g c1) \<and> sj \<in> Normal ` (p \<inter> g)" 
+         {assume a000:"s' \<in> g"
+          then have k_basic:"cj =(Guard f g c1) \<and> sj \<in> Normal ` (fst`p \<inter> g)" 
             using ss k_basic by fastforce
-          then have ss: "sj = Normal s' \<and> s'\<in>  (p \<inter> g)"
-            using ss by fastforce
-          have ssj_normal_s:"ssj = Normal s'" 
-           using ss before_k_all_evnt k_basic pair_j a0 stepc_Normal_elim_cases(2)
-           by (metis (no_types, lifting) IntD2 prod.inject)                                
+          have k_basic1:"cj =(Guard f g c1) \<and> snd(l!j) \<in> Normal ` (p \<inter> {c. fst c \<in>g})" 
+            using a000 k_basic1
+            using pair_j ss by auto
+          then have ss: "sj = Normal s' \<and> s'\<in>  (fst`p \<inter> g)"
+            using ss k_basic by fastforce
+          moreover have ssj_normal_s:"ssj = Normal s'" 
+            using ss before_k_all_evnt k_basic pair_j a0 stepc_Normal_elim_cases(2) calculation
+            by (metis a000 snd_conv)   
+          ultimately obtain sl where 
+           lj:"snd (l!j) = Normal (s', sl) \<and> snd (l!(Suc j)) = Normal (s', sl)"
+           using  cp  l2[of \<Gamma> ] a00
+           using before_k_all_evnt pair_j by fastforce 
           have "(snd(l!k), snd(l!(Suc k))) \<in> G"
-           using ss a2 unfolding Satis_def
-         proof (cases "k=j")   
-           case True                                  
-           have "(Normal s', Normal s') \<in> G" using a3 by auto
-           thus "(snd (l ! k), snd (l ! Suc k)) \<in>  G"
-             using pair_j k_basic True ss ssj_normal_s by auto
-         next
-           case False   
-           have j_k:"j<k" using  before_k_all_evnt False by fastforce                      
-           thus "(snd (l ! k), snd (l ! Suc k)) \<in>  G"
-           proof -
-             have j_length:"Suc j < length l" using a00 before_k_all_evnt by fastforce
-             have cj:"csj=c1" using k_basic pair_j ss a0
-               by (metis (no_types, lifting) fst_conv IntD2 stepc_Normal_elim_cases(2))                             
-             moreover have p1:"s' \<in> (p \<inter> g)" using ss by blast 
-             moreover then have "cpn n \<Gamma> csj ssj \<inter> assum((p \<inter> g), R) \<subseteq> comm(G, (q,a)) F"
-               using a1 com_validityn_def cj by blast
-             moreover then have "l!(Suc j) = (csj, Normal s')" 
-               using before_k_all_evnt pair_j cj ssj_normal_s
-               by fastforce
-             ultimately have drop_comm:"((\<Gamma>, drop (Suc j) l))\<in> comm(G, (q,a)) F"
-               using  j_length a10 a11 \<Gamma>1  ssj_normal_s cpn_assum_induct
-               by fastforce                     
-              then show ?thesis 
-              using a3 a00 a21  a10' \<Gamma>1  j_k j_length l_f
-               cptn_comm_induct[of \<Gamma> l "(Guard f g c1)" s _ "Suc j" G q a F k]
-              unfolding Satis_def by fastforce                         
-            qed            
+            using ss a2 unfolding Satis_def
+           proof (cases "k=j")   
+             case True                                               
+             thus "(snd (l ! k), snd (l ! Suc k)) \<in>  G"
+               using pair_j k_basic True ss ssj_normal_s lj a3 by auto
+           next
+             case False   
+             have j_k:"j<k" using  before_k_all_evnt False by fastforce                      
+             thus "(snd (l ! k), snd (l ! Suc k)) \<in>  G"
+             proof -
+               have j_length:"Suc j < length l" using a00 before_k_all_evnt by fastforce
+               have cj:"csj=c1" using k_basic pair_j ss a0
+                 by (metis (no_types, lifting) fst_conv IntD2 stepc_Normal_elim_cases(2))                             
+               moreover have p1:"s' \<in> (fst`p \<inter> g)" using ss by blast 
+               moreover then have "cpn n \<Gamma> csj (Normal (s',sl)) \<inter> assum((p \<inter> {c. fst c \<in>g}), R) \<subseteq> comm(G, (q,a)) F"
+                 using a1 com_validityn_def cj by blast
+               moreover then have "l!(Suc j) = (csj, Normal (s',sl))" 
+                 using before_k_all_evnt pair_j cj ssj_normal_s lj k_basic1
+                 by (metis prod.exhaust_sel)
+               ultimately have drop_comm:"((\<Gamma>, drop (Suc j) l))\<in> comm(G, (q,a)) F"
+                 using  j_length a10 a11 \<Gamma>1  ssj_normal_s k_basic1 
+                     cpn_assum_induct[of \<Gamma> l n "Guard f g c1" s p R "Suc j" c1 "(s',sl)" "p \<inter> {c. (fst c) \<in> g}"] lj imageE subset_eq
+                 by fastforce                     
+                then show ?thesis 
+                using a3 a00 a21  a10' \<Gamma>1  j_k j_length l_f
+                 cptn_comm_induct[of \<Gamma> l "(Guard f g c1)" s _ "Suc j" G q a F k]
+                unfolding Satis_def by fastforce                         
+              qed            
           qed
          } note p1=this
          {(* assume "s' \<in> (Collect (not (set_fun g)))"
@@ -7773,15 +9380,17 @@ proof -
             proof -
               have f1: "k < length l"
                 using a00 by linarith
-              have "\<not> SmallStepCon.final (l ! k)"
-                by (metis SmallStepCon.no_step_final' a21)
+              have "\<not> final_glob (l ! k)"
+                using ComputationConGlob.final_eq SmallStepCon.no_step_final' a21 by blast
               then have "\<not> Suc j \<le> k"
-                using f1 SmallStepCon.final_def cp csj_skip i_skip_all_skip pair_j by blast
+                using f1 cp csj_skip i_skip_all_skip pair_j
+                by (metis a21 stepc_elim_cases(1))
               then show ?thesis
                 by (metis Suc_leI before_k_all_evnt le_eq_less_or_eq)
             qed
             then have False
-              using pair_j csj_skip by (metis a00 a4 cp image_eqI l_f last_not_F)
+              using pair_j csj_skip a00 a4 cp image_eqI l_f last_not_F
+              by (metis toSeq_not_in_fault)
             then show ?thesis
               by metis
           qed
@@ -7790,66 +9399,85 @@ proof -
          then have "(snd(l!k), snd(l!(Suc k))) \<in> G"
            using p1 or by fastforce
        } thus ?thesis by (simp add: c_prod cp) qed
-       have concr:"(final (last l)  \<longrightarrow>                   
+       have concr:"(final_glob (last l)  \<longrightarrow>                   
                    ((fst (last l) = Skip \<and> 
                     snd (last l) \<in> Normal ` q)) \<or>
                     (fst (last l) = Throw \<and> 
                     snd (last l) \<in> Normal ` (a)))"
        proof-
        { 
-         assume valid:"final (last l)"                       
-         have "\<exists>k. k\<ge>0 \<and> k<((length l) - 1) \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))) \<and> final (l!(Suc k))"
+         assume valid:"final_glob (last l)"                       
+         have "\<exists>k. k\<ge>0 \<and> k<((length l) - 1) \<and>  \<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                          (fst (l ! Suc k), toSeq (snd (l ! Suc k))) \<and> final_glob (l!(Suc k))"
          proof -             
            have len_l:"length l > 0" using cp using cptn.simps by blast 
            then obtain a1 l1 where l:"l=a1#l1" by (metis SmallStepCon.nth_tl length_greater_0_conv)
            have last_l:"last l = l!(length l-1)"
             using last_length [of a1 l1] l by fastforce         
-           have final_0:"\<not>final(l!0)" using cp unfolding final_def by auto
+           have final_0:"\<not>final_glob(l!0)" using cp unfolding final_glob_def by auto
            have "0\<le> (length l-1)" using len_l last_l by auto
            moreover have "(length l-1) < length l" using len_l by auto
-           moreover have "final (l!(length l-1))" using valid last_l by auto
+           moreover have "final_glob (l!(length l-1))" using valid last_l by auto
            moreover have "fst (l!0) = (Guard f g c1)" using cp by auto
            ultimately show ?thesis 
              using  cp final_exist_component_tran_final env_tran_right final_0 
              by blast 
           qed
-          then obtain k where a21: "k\<ge>0 \<and> k<((length l) - 1) \<and> (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow> (l!(Suc k))) \<and> final (l!(Suc k))"
+          then obtain k where a21: "k\<ge>0 \<and> k<((length l) - 1) \<and> 
+            \<Gamma>\<turnstile>\<^sub>c (fst (l ! k), toSeq (snd (l ! k))) \<rightarrow> 
+                (fst (l ! Suc k), toSeq (snd (l ! Suc k))) \<and> final_glob (l!(Suc k))"
             by auto
           then have a00:"Suc k<length l" by fastforce
-          then obtain j where before_k_all_evnt:"j\<le>k \<and>  (\<Gamma>\<turnstile>\<^sub>c(l!j)  \<rightarrow> (l!(Suc j))) \<and> (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
+          then obtain j where before_k_all_evnt:"j\<le>k \<and>  
+               \<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                   (fst (l ! Suc j), toSeq (snd (l ! Suc j))) \<and> (\<forall>k < j. (\<Gamma>\<turnstile>\<^sub>c(l!k)  \<rightarrow>\<^sub>e (l!(Suc k))))"
             using a00 a21 exist_first_comp_tran cp by blast
-          then obtain cj sj csj ssj where pair_j:"(\<Gamma>\<turnstile>\<^sub>c(cj,sj)  \<rightarrow> (csj,ssj)) \<and> cj = fst (l!j) \<and> sj = snd (l!j) \<and> csj = fst (l!(Suc j)) \<and> ssj = snd(l!(Suc j))"
-            by fastforce         
-          have "((fst (last l) = Skip \<and> 
-                    snd (last l) \<in> Normal ` q)) \<or>
-                    (fst (last l) = Throw \<and> 
-                    snd (last l) \<in> Normal ` (a))"
+          then obtain cj sj csj ssj where 
+             pair_j:"\<Gamma>\<turnstile>\<^sub>c (fst (l ! j), toSeq (snd (l ! j))) \<rightarrow> 
+                          (fst (l ! Suc j), toSeq (snd (l ! Suc j))) \<and> 
+                      cj = fst (l!j) \<and> sj = toSeq(snd (l!j)) \<and>  
+                      csj = fst (l!(Suc j)) \<and> ssj = toSeq(snd(l!(Suc j)))"
+          by fastforce         
+          have "((fst (last l) = Skip \<and> snd (last l) \<in> Normal ` q)) \<or>
+                    (fst (last l) = Throw \<and> snd (last l) \<in> Normal ` (a))"
           proof -
-            have j_length:"Suc j < length l" using a00 before_k_all_evnt by fastforce                                 
-            have k_basic:"cj =(Guard f g c1) \<and> sj \<in> Normal ` (p)" 
+            have j_length:"Suc j < length l" using a00 before_k_all_evnt by fastforce    
+            have k_basic1:"cj =(Guard f g c1) \<and> snd (l!j) \<in> Normal ` (p)" 
+              using  pair_j before_k_all_evnt cp env_tran_right a2 assum a00 stability[of p R l 0 j j \<Gamma>]
+              by force
+            have k_basic:"cj =(Guard f g c1) \<and> sj \<in> Normal ` (fst`p)" 
              using  pair_j before_k_all_evnt cp env_tran_right a2 assum a00 stability[of p R l 0 j j \<Gamma>]
              by force
-            then obtain s' where ss:"sj = Normal s' \<and> s'\<in> (p)" by auto 
+            then obtain s' where ss:"sj = Normal s' \<and> s'\<in> (fst`p)" by auto 
             have or:"s'\<in> (g \<union> (-g))" by fastforce
-            {assume "s' \<in> g"
-             then have k_basic:"cj =(Guard f g c1) \<and> sj \<in> Normal ` (p \<inter> g)" 
-               using ss k_basic by fastforce
-             then have ss: "sj = Normal s' \<and> s'\<in> (p \<inter> g)"
-               using ss by fastforce
-             then have ssj_normal_s:"ssj = Normal s'" 
-              using before_k_all_evnt k_basic pair_j a1
-              by (metis (no_types, lifting) Pair_inject IntD2 stepc_Normal_elim_cases(2))               
-             have cj:"csj=c1" using k_basic pair_j ss a0
-              by (metis (no_types, lifting) fst_conv IntD2 stepc_Normal_elim_cases(2))                              
-             moreover have p1:"s'\<in>(p \<inter> g)" using ss by blast 
-             moreover then have "cpn n \<Gamma> csj ssj \<inter> assum((p \<inter> g), R)  \<subseteq> comm(G, (q,a)) F"
-               using a1 com_validityn_def cj by blast
-             moreover then have "l!(Suc j) = (csj, Normal s')" 
-               using before_k_all_evnt pair_j cj ssj_normal_s
-               by fastforce
+            { assume a000:"s' \<in> g"
+              then have k_basic:"cj =(Guard f g c1) \<and> sj \<in> Normal ` (fst`p \<inter> g)" 
+                using ss k_basic by fastforce
+              have k_basic1:"cj =(Guard f g c1) \<and> snd(l!j) \<in> Normal ` (p \<inter> {c. fst c \<in>g})" 
+                using a000 k_basic1
+                using pair_j ss by auto
+              then have k_basic:"cj =(Guard f g c1) \<and> sj \<in> Normal ` (fst`p \<inter> g)" 
+                using ss k_basic by fastforce
+              then have ss: "sj = Normal s' \<and> s'\<in> (fst`p \<inter> g)"
+                using ss by fastforce
+              moreover have ssj_normal_s:"ssj = Normal s'" 
+                using before_k_all_evnt k_basic pair_j a1 calculation
+                by (metis (no_types, lifting) Pair_inject IntD2 stepc_Normal_elim_cases(2))               
+              ultimately obtain sl where 
+                lj:"snd (l!j) = Normal (s', sl) \<and> snd (l!(Suc j)) = Normal (s', sl)"
+                using  cp  l2[of \<Gamma> ] a00
+                using before_k_all_evnt pair_j by fastforce
+              have cj:"csj=c1" using k_basic pair_j ss a0
+                by (metis (no_types, lifting) fst_conv IntD2 stepc_Normal_elim_cases(2))                              
+              moreover have p1:"s'\<in>(fst`p \<inter> g)" using ss by blast 
+              moreover then have "cpn n \<Gamma> csj (Normal (s',sl)) \<inter> assum((p \<inter> {c. fst c\<in>g}), R)  \<subseteq> comm(G, (q,a)) F"
+                using a1 com_validityn_def cj by blast
+             moreover then have "l!(Suc j) = (csj, Normal (s',sl))" 
+               using before_k_all_evnt pair_j cj ssj_normal_s k_basic1 lj
+              by (metis prod.exhaust_sel)
              ultimately have drop_comm:"((\<Gamma>, drop (Suc j) l))\<in> comm(G, (q,a)) F"
-               using  j_length a10 a11 \<Gamma>1  ssj_normal_s cpn_assum_induct
-               by fastforce                 
+              using  j_length a10 a11 \<Gamma>1  ssj_normal_s cpn_assum_induct k_basic1 lj
+              by fastforce                 
             then have ?thesis       
               using j_length l_f drop_comm a10' \<Gamma>1 
                      cptn_comm_induct[of \<Gamma> l "(Guard f g c1)" s _ "Suc j" G q a F "Suc j"] valid  
@@ -7859,11 +9487,11 @@ proof -
             (* assume "s' \<in> (Collect (not (set_fun g)))"
             then have "s'\<notin>g" by fastforce *)
              assume "s'\<notin>g"
-          then have "csj= Skip \<and> ssj=Fault f" using k_basic ss pair_j 
-            by (meson Pair_inject stepc_Normal_elim_cases(2))
-          then have "snd (last l) = Fault f" using pair_j
-            by (metis a4 cp imageI j_length l_f last_not_F)            
-          then have False using a4 l_f by auto           
+             then have "csj= Skip \<and> ssj=Fault f" using k_basic ss pair_j
+               by (metis prod.inject stepc_Normal_elim_cases(2))
+             then have "snd (last l) = Fault f" using pair_j a4 cp imageI j_length l_f last_not_F
+               by (metis toSeq_not_in_fault)            
+             then have False using a4 l_f by auto           
            }
            thus ?thesis using or left by auto qed
          } thus ?thesis by auto 
@@ -7875,68 +9503,80 @@ proof -
 qed
 
 lemma WhileNone:   
-   "\<Gamma>\<turnstile>\<^sub>c (While b c1, s1) \<rightarrow> (LanguageCon.com.Skip, t1) \<Longrightarrow>   
+   "\<Gamma>\<turnstile>\<^sub>c (While b c1, toSeq s1) \<rightarrow> (LanguageCon.com.Skip, toSeq t1) \<Longrightarrow>   
+    \<forall>ns ns'. 
+              (s1 = Normal ns \<or> s1 = Abrupt ns) \<and> 
+              (t1 = Normal ns' \<or> t1 = Abrupt ns') \<longrightarrow> snd ns = snd ns' \<Longrightarrow>
     (n,\<Gamma>, (Skip, t1) # xsa) \<in> cptn_mod_nest_call \<Longrightarrow>  
-    \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> b,R, G, p,a] \<Longrightarrow>
+    \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> {c. fst c \<in> b},R, G, p,a] \<Longrightarrow>
     Sta p R \<Longrightarrow>
-    Sta (p \<inter> (-b)) R \<Longrightarrow>
+    Sta (p \<inter> ({c. fst c \<in> -b})) R \<Longrightarrow>
     Sta a R \<Longrightarrow>
     (\<forall>s. (Normal s, Normal s) \<in> G) \<Longrightarrow>            
     (\<Gamma>, (While b c1, s1) # (LanguageCon.com.Skip, t1) # xsa) \<in> assum (p, R) \<Longrightarrow>    
-    (\<Gamma>, (While b c1, s1) # (LanguageCon.com.Skip, t1) # xsa) \<in> comm (G,(p \<inter> (-b)),a) F"
+    (\<Gamma>, (While b c1, s1) # (LanguageCon.com.Skip, t1) # xsa) \<in> comm (G,(p \<inter> {c. fst c \<in> -b}),a) F"
 proof -
-  assume a0:"\<Gamma>\<turnstile>\<^sub>c (While b c1, s1) \<rightarrow> (LanguageCon.com.Skip, t1)" and
+  assume a0:"\<Gamma>\<turnstile>\<^sub>c (While b c1, toSeq s1) \<rightarrow> (LanguageCon.com.Skip, toSeq t1)" and 
+         a0':"\<forall>ns ns'. 
+              (s1 = Normal ns \<or> s1 = Abrupt ns) \<and> 
+              (t1 = Normal ns' \<or> t1 = Abrupt ns') \<longrightarrow> snd ns = snd ns'" and
          a1:"(n,\<Gamma>, (Skip, t1) # xsa) \<in> cptn_mod_nest_call" and
-         a2:" \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> b,R, G, p,a]" and
+         a2:" \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> {c. fst c \<in> b},R, G, p,a]" and
          a3:"Sta p R" and
-         a4:"Sta (p \<inter> (-b)) R" and
+         a4:"Sta (p \<inter> ({c. fst c \<in> -b})) R" and
          a5:"Sta a R" and
          a6:"\<forall>s. (Normal s, Normal s) \<in> G" and
          a7:"(\<Gamma>, (While b c1, s1) # (LanguageCon.com.Skip, t1) # xsa) \<in> assum (p, R)"         
-  obtain s1' where s1N:"s1=Normal s1' \<and> s1'\<in>p" using a7 unfolding assum_def by fastforce
-  then have s1_t1:"s1'\<notin> b \<and> t1=s1" using a0
-    using LanguageCon.com.distinct(5) prod.inject 
-    by (fastforce elim:stepc_Normal_elim_cases(7))
-  then have t1_Normal_post:"t1\<in> Normal ` (p \<inter> (-b))"
-    using s1N by fastforce
+  obtain s1' where ps1N:"s1=Normal s1' \<and> s1'\<in>p" using a7 unfolding assum_def by fastforce
+  then obtain ss1' where s1N:"toSeq s1 = Normal ss1' \<and> ss1' \<in> fst ` p"
+    by (meson image_eqI toSeq.simps(1))    
+  then have s1_t1:"ss1'\<notin> b \<and> toSeq t1=toSeq s1" using a0
+    using LanguageCon.com.distinct(5) prod.inject
+    by (metis stepc_Normal_elim_cases(7))    
+  have eq_t1_s1:"s1'\<notin> {c. fst c \<in> b} \<and> t1 = s1" using a0'
+    by (metis s1_t1 mem_Collect_eq prod_eqI ps1N s1N toSeq.simps(1) toSeq_not_Normal xstate.inject(1)) 
+  then have st1_Normal_post:"t1\<in> Normal ` (p \<inter> {c. fst c \<in> -b})"
+    by (simp add: ps1N)
   also have "(\<Gamma>, (While b c1, s1) # (LanguageCon.com.Skip, t1) # xsa)\<in>cptn"
-    using a1 a0 cptn.simps
-    using cptn_eq_cptn_mod_set cptn_mod_nest_cptn_mod by fastforce
+    using a1 a0 cptn.simps             
+    using cptn_eq_cptn_mod_set  a0' cptn_onlyif_cptn_mod_aux[OF _ _ a0 a0' cptn_mod_nest_cptn_mod[OF a1]]
+    by fastforce
   ultimately have assum_skip:
-    "(\<Gamma>,(LanguageCon.com.Skip, t1) # xsa) \<in> assum (( p \<inter> (-b)), R)"
-    using a1 a7 tl_of_assum_in_assum1 t1_Normal_post by fastforce
+    "(\<Gamma>,(LanguageCon.com.Skip, t1) # xsa) \<in> assum (( p \<inter> {c. fst c \<in> -b}), R)"
+    using a1 a7 tl_of_assum_in_assum1 st1_Normal_post by fastforce
   have skip_comm:"(\<Gamma>,(LanguageCon.com.Skip, t1) # xsa) \<in> 
-               comm (G,(( p \<inter> (-b)),a)) F" 
+               comm (G,(( p \<inter> {c. fst c \<in> -b}),a)) F" 
   proof- 
     obtain \<Theta> where  "(\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> (Call c) sat [p , R, G, q,a])" by auto
-    moreover have "\<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> Skip sat [( p \<inter> (-b)), R, G, ( p \<inter> (-b)),a]"
-      using Skip_sound[of "(p \<inter> - b)"]  a4 a6   by blast
+    moreover have "\<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> Skip sat [( p \<inter> {c. fst c \<in> -b}), R, G, ( p \<inter> {c. fst c \<in> -b}),a]"
+      using Skip_sound[of "(p \<inter> {c. fst c \<in> -b})"]  a4 a6   by blast
     ultimately show ?thesis
       using assum_skip  a1  unfolding com_cvalidityn_def com_validityn_def cpn_def
       by fastforce
   qed    
   have G_ref:"(Normal s1', Normal s1')\<in>G" using a6 by fastforce
-  thus ?thesis using skip_comm ctran_in_comm[of s1'] s1N s1_t1 by blast
+  thus ?thesis using skip_comm ctran_in_comm[of s1']  
+    using eq_t1_s1 ps1N by blast
 qed 
 
 lemma while1:
-   "(n,\<Gamma>, ((c, Normal s1) # xs1)) \<in> cptn_mod_nest_call \<Longrightarrow>    
-    s1 \<in> b \<Longrightarrow>
+   "(n,\<Gamma>, ((c, Normal s1) # xs1)) \<in> cptn_mod_nest_call \<Longrightarrow>        
+    s1 \<in> {c. fst c \<in> b} \<Longrightarrow>
     xsa = map (lift (While b c)) xs1 \<Longrightarrow>
-    \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c sat [p \<inter> b,R, G, p,a] \<Longrightarrow>    
+    \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c sat [p \<inter>{c. fst c \<in> b},R, G, p,a] \<Longrightarrow>    
     (\<Gamma>, (While b c, Normal s1) #
         (Seq c (LanguageCon.com.While b c), Normal s1) # xsa)
        \<in> assum (p, R)  \<Longrightarrow>               
     \<forall>s. (Normal s, Normal s) \<in> G \<Longrightarrow> 
      (\<Gamma>, (LanguageCon.com.While b c, Normal s1) #
          (LanguageCon.com.Seq c (LanguageCon.com.While b c), Normal s1) # xsa)
-    \<in> comm (G, p\<inter>(-b), a) F"
+    \<in> comm (G, p\<inter>{c. fst c \<in> -b}, a) F"
 proof -
 assume   
-  a0:"(n,\<Gamma>, ((c, Normal s1) # xs1)) \<in> cptn_mod_nest_call" and
-  a1:"s1 \<in> b" and
+  a0:"(n,\<Gamma>, ((c, Normal s1) # xs1)) \<in> cptn_mod_nest_call" and  
+  a1:"s1 \<in>{c. fst c \<in> b}" and
   a2:"xsa = map (lift (While b c)) xs1" and
-  a3:"\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c sat [p \<inter> b,R, G, p,a]" and
+  a3:"\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c sat [p \<inter> {c. fst c \<in> b},R, G, p,a]" and
   a4:"(\<Gamma>, (While b c, Normal s1) #
         (Seq c (While b c), Normal s1) # xsa)
        \<in> assum (p, R) " and  
@@ -7944,17 +9584,18 @@ assume
   have seq_map:"(Seq c (While b c), Normal s1) # xsa=
            map (lift (While b c)) ((c,Normal s1)#xs1)"
   using a2 unfolding lift_def by fastforce
-  have step:"\<Gamma>\<turnstile>\<^sub>c(While b c,Normal s1) \<rightarrow> (Seq c (While b c),Normal s1)" using a1
+  have step:"\<Gamma>\<turnstile>\<^sub>c(While b c,toSeq (Normal s1)) \<rightarrow> (Seq c (While b c),toSeq(Normal s1))" using a1
     WhileTruec by fastforce
-  have s1_normal:"s1 \<in> p \<and> s1 \<in> b " using a4 a1 unfolding assum_def by fastforce
+  have s1_normal:"s1 \<in> p \<and> s1 \<in> {c. fst c \<in> b} " using a4 a1 unfolding assum_def by fastforce
   then have G_ref:"(Normal s1, Normal s1) \<in> G"  using a5 by fastforce 
-  have s1_collect_p: "Normal s1\<in> Normal ` (p \<inter> b)" using s1_normal by fastforce
+  have s1_collect_p: "Normal s1\<in> Normal ` (p \<inter> {c. fst c \<in> b})" using s1_normal by fastforce
   have "(\<Gamma>, map (lift (While b c)) ((c,Normal s1)#xs1))\<in>cptn" 
     using a2 cptn_eq_cptn_mod_nest lift_is_cptn a0  by blast 
   then have cptn_seq:"(\<Gamma>,(Seq c (While b c), Normal s1) # xsa) \<in>cptn" 
     using seq_map by auto
-  then have "(\<Gamma>, (While b c, Normal s1) # (Seq c (While b c), Normal s1) # xsa) \<in> cptn"
-    using step by (simp add: cptn.CptnComp) 
+  moreover have "fst s1 \<in> b" using a1 by force
+  ultimately have "(\<Gamma>, (While b c, Normal s1) # (Seq c (While b c), Normal s1) # xsa) \<in> cptn"
+    by (metis (no_types) a0 a2 cptn_eq_cptn_mod_set cptn_mod.CptnModWhile1 cptn_mod_nest_cptn_mod)
   then have assum_seq:"(\<Gamma>,(Seq c (While b c), Normal s1) # xsa)\<in>assum (p, R)"
     using a4 tl_of_assum_in_assum1 s1_collect_p by fastforce
   have cp_c:"(\<Gamma>, ((c, Normal s1) # xs1)) \<in> (cpn n \<Gamma> c (Normal s1))"
@@ -7965,16 +9606,17 @@ assume
     using cptn_seq unfolding cp_def by fastforce
   ultimately have "(\<Gamma>, ((c, Normal s1) # xs1)) \<in> assum(p,R)"  
     using assum_map assum_seq seq_map by fastforce  
-  then have "(\<Gamma>, ((c, Normal s1) # xs1)) \<in> assum((p \<inter> b),R)"
+  then have "(\<Gamma>, ((c, Normal s1) # xs1)) \<in> assum((p \<inter> {c. fst c \<in> b}),R)"
     unfolding assum_def using s1_collect_p by fastforce
   then have "(\<Gamma>, ((c, Normal s1) # xs1)) \<in> comm(G,(p,a)) F"
     using a3 cp_c unfolding com_validityn_def by fastforce
   then have "(\<Gamma>, (Seq c (While b c), Normal s1) # xsa) \<in> comm(G,(p,a)) F"
     using cp_seq cp_c' comm_map seq_map by fastforce
   then have "(\<Gamma>, (While b c, Normal s1) # (Seq c (While b c), Normal s1) # xsa) \<in> comm(G,(p,a)) F"
-    using G_ref ctran_in_comm by fastforce
-  also have "\<not> final (last ((While b c, Normal s1) # (Seq c (While b c), Normal s1) # xsa))"
-    using seq_map unfolding final_def lift_def  by (simp add: case_prod_beta' last_map)  
+    using G_ref ctran_in_comm
+    by (simp add: ctran_in_comm)
+  also have "\<not> final_glob (last ((While b c, Normal s1) # (Seq c (While b c), Normal s1) # xsa))"
+    using seq_map unfolding final_glob_def lift_def  by (simp add: case_prod_beta' last_map)  
   ultimately show ?thesis using not_final_in_comm[of \<Gamma>] by blast
 qed
 
@@ -7983,43 +9625,43 @@ lemma while2:
          (Seq c (While b c), Normal s1) # xsa) \<in>cptn_mod_nest_call \<Longrightarrow>
     (n, \<Gamma>, (c, Normal s1) # xs1) \<in> cptn_mod_nest_call \<Longrightarrow>
     fst (last ((c, Normal s1) # xs1)) = LanguageCon.com.Skip \<Longrightarrow>
-    s1 \<in> b \<Longrightarrow>
+    s1 \<in> {c. fst c \<in> b} \<Longrightarrow>
     xsa = map (lift (While b c)) xs1 @
     (While b c, snd (last ((c, Normal s1) # xs1))) # ys \<Longrightarrow>
     (n, \<Gamma>, (While b c, snd (last ((c, Normal s1) # xs1))) # ys)
       \<in> cptn_mod_nest_call \<Longrightarrow>
-     (\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c sat [p \<inter> b, R, G, p,a] \<Longrightarrow>    
+     (\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c sat [p \<inter> {c. fst c \<in> b}, R, G, p,a] \<Longrightarrow>    
        (\<Gamma>, (While b c, snd (last ((c, Normal s1) # xs1))) # ys)
          \<in> assum (p, R) \<Longrightarrow>
        (\<Gamma>, (While b c, snd (last ((c, Normal s1) # xs1))) # ys)
-          \<in> comm (G, p \<inter> (-b), a) F) \<Longrightarrow>
-    \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c sat [ p \<inter> b, R, G, p,a] \<Longrightarrow>
+          \<in> comm (G, p \<inter> {c. fst c \<in> -b}, a) F) \<Longrightarrow>
+    \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c sat [ p \<inter> {c. fst c \<in> b}, R, G, p,a] \<Longrightarrow>
     (\<Gamma>, (While b c, Normal s1) #
       (Seq c (While b c), Normal s1) # xsa)
       \<in> assum (p, R)  \<Longrightarrow>
      \<forall>s. (Normal s,Normal s) \<in> G  \<Longrightarrow>     
     (\<Gamma>, (While b c, Normal s1) #
          (Seq c (While b c), Normal s1) # xsa)
-      \<in> comm (G,( p \<inter> (-b), a)) F"
+      \<in> comm (G,( p \<inter> {c. fst c \<in> -b}, a)) F"
 proof -
 assume a00:"(n, \<Gamma>, (While b c, Normal s1) #
          (Seq c (While b c), Normal s1) # xsa) \<in>cptn_mod_nest_call" and
        a0:"(n,\<Gamma>, (c, Normal s1) # xs1) \<in> cptn_mod_nest_call" and
        a1:" fst (last ((c, Normal s1) # xs1)) = LanguageCon.com.Skip" and
-       a2:"s1 \<in> b" and
+       a2:"s1 \<in> {c. fst c \<in> b}" and
        a3:"xsa = map (lift (While b c)) xs1 @
             (While b c, snd (last ((c, Normal s1) # xs1))) # ys" and
        a4:"(n,\<Gamma>, (While b c, snd (last ((c, Normal s1) # xs1))) # ys)
             \<in> cptn_mod_nest_call" and
-       a5:"\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c sat [p \<inter> b, R, G, p,a]" and       
+       a5:"\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c sat [p \<inter> {c. fst c \<in> b}, R, G, p,a]" and       
        a6:"(\<Gamma>, (While b c, Normal s1) #
                (Seq c (While b c), Normal s1) # xsa)
              \<in> assum (p, R)" and
-       a7:"(\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c sat [p \<inter> b, R, G, p,a] \<Longrightarrow>    
+       a7:"(\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c sat [p \<inter> {c. fst c \<in> b}, R, G, p,a] \<Longrightarrow>    
            (\<Gamma>, (While b c, snd (last ((c, Normal s1) # xs1))) # ys)
              \<in> assum (p, R) \<Longrightarrow>
            (\<Gamma>, (While b c, snd (last ((c, Normal s1) # xs1))) # ys)
-             \<in> comm (G,p \<inter> (-b), a) F)" and
+             \<in> comm (G,p \<inter> {c. fst c \<in> -b}, a) F)" and
        a8:"\<forall>s. (Normal s, Normal s) \<in> G" 
   let ?l= "(While b c, Normal s1) #
            (Seq c (While b c), Normal s1) # xsa"
@@ -8035,12 +9677,12 @@ assume a00:"(n, \<Gamma>, (While b c, Normal s1) #
   have seq_map:"(Seq c (While b c), Normal s1) # map (lift (While b c)) xs1=
            map (lift (While b c)) ((c,Normal s1)#xs1)"
   using a2 unfolding lift_def by fastforce
-  have step:"\<Gamma>\<turnstile>\<^sub>c(While b c,Normal s1) \<rightarrow> (Seq c (While b c),Normal s1)" using a2
+  have step:"\<Gamma>\<turnstile>\<^sub>c(While b c,toSeq (Normal s1)) \<rightarrow> (Seq c (While b c),toSeq (Normal s1))" using a2
     WhileTruec by fastforce
-  have s1_normal:"s1\<in>p \<and> s1 \<in> b " using a6 a2 unfolding assum_def by fastforce
+  have s1_normal:"s1\<in>p \<and> s1 \<in> {c. fst c \<in> b} " using a6 a2 unfolding assum_def by fastforce
   have G_ref:"(Normal s1, Normal s1)\<in>G " 
     using a8 by blast
-  have s1_collect_p: "Normal s1\<in> Normal ` (p \<inter> b)" using s1_normal by fastforce
+  have s1_collect_p: "Normal s1\<in> Normal ` (p \<inter> {c. fst c \<in> b})" using s1_normal by fastforce
   have "(\<Gamma>, map (lift (While b c)) ((c,Normal s1)#xs1))\<in>cptn" 
     using a2 cptn_eq_cptn_mod lift_is_cptn a0' by fastforce
   then have cptn_seq:"(\<Gamma>,(Seq c (While b c), Normal s1) # map (lift (While b c)) xs1) \<in>cptn" 
@@ -8048,7 +9690,9 @@ assume a00:"(n, \<Gamma>, (While b c, Normal s1) #
   then have "(\<Gamma>, (While b c, Normal s1) # 
                  (Seq c (While b c), Normal s1) # 
                   map (lift (While b c)) xs1) \<in> cptn"
-    using step by (simp add: cptn.CptnComp) 
+    using step
+    by (metis (no_types) LanguageCon.com.distinct(5) a0' cptn_eq_cptn_mod_set cptn_mod.CptnModWhile1 
+             local.step prod.inject stepc_Normal_elim_cases(7) toSeq.simps(1)) 
   also have "(\<Gamma>, (While b c, Normal s1) #
                  (Seq c (While b c), Normal s1) #
                   map (lift (While b c)) xs1)
@@ -8062,11 +9706,12 @@ assume a00:"(n, \<Gamma>, (While b c, Normal s1) #
     using a0 unfolding cpn_def by fastforce
   have cp_c:"(\<Gamma>, ((c, Normal s1) # xs1)) \<in> (cp \<Gamma> c (Normal s1))"
     using a0' unfolding cp_def by fastforce  
-  also have cp_seq:"(\<Gamma>, (Seq c (While b c), Normal s1) # map (lift (While b c)) xs1) \<in> (cp \<Gamma> (Seq c (While b c)) (Normal s1))"
+  also have cp_seq:"(\<Gamma>, (Seq c (While b c), Normal s1) # map (lift (While b c)) xs1) \<in> 
+                      (cp \<Gamma> (Seq c (While b c)) (Normal s1))"
     using cptn_seq unfolding cp_def by fastforce
   ultimately have "(\<Gamma>, ((c, Normal s1) # xs1)) \<in> assum(p,R) "  
     using assum_map assum_seq seq_map  by fastforce  
-  then have "(\<Gamma>, ((c, Normal s1) # xs1)) \<in> assum((p \<inter> b),R) "
+  then have "(\<Gamma>, ((c, Normal s1) # xs1)) \<in> assum((p \<inter> {c. fst c \<in> b}),R) "
     unfolding assum_def using s1_collect_p by fastforce
   then have c_comm:"(\<Gamma>, ((c, Normal s1) # xs1)) \<in> comm(G,(p,a)) F"
     using a5 cpn_c unfolding com_validityn_def by fastforce
@@ -8075,9 +9720,10 @@ assume a00:"(n, \<Gamma>, (While b c, Normal s1) #
   then have comm_while:"(\<Gamma>, (While b c, Normal s1) # 
                             (Seq c (While b c), Normal s1) # 
                             map (lift (While b c)) xs1) \<in> comm(G,(p,a)) F"
-    using G_ref ctran_in_comm by fastforce
-  have final_last_c:"final (last ((c,Normal s1)#xs1))"
-    using a1 a3 unfolding final_def by fastforce
+    using G_ref 
+    by (simp add: ctran_in_comm)
+  have final_last_c:"final_glob (last ((c,Normal s1)#xs1))"
+    using a1 a3 unfolding final_glob_def by fastforce
   have last_while1:"snd (last (map (lift (While b c)) ((c,Normal s1)#xs1))) = snd (last ((c, Normal s1) # xs1))"
     unfolding lift_def by (simp add: case_prod_beta' last_map)
   have last_while2:"(last (map (lift (While b c)) ((c,Normal s1)#xs1))) =
@@ -8095,9 +9741,9 @@ assume a00:"(n, \<Gamma>, (While b c, Normal s1) #
       by (metis (no_types) Cons_lift_append  a3 diff_Suc_1 last_length length_Cons lessI nth_Cons_Suc nth_append)
   qed
   then have last_c_normal:"snd (last ( (c,Normal s1)#xs1)) \<in> Normal ` (p)"
-    using c_comm a1 unfolding comm_def final_def by fastforce    
+    using c_comm a1 unfolding comm_def final_glob_def by fastforce    
   then obtain sl where sl:"snd (last ( (c,Normal s1)#xs1)) = Normal sl" by fastforce
-  have while_comm:"(\<Gamma>, (While b c, snd (last ((c, Normal s1) # xs1))) # ys) \<in> comm(G,(p\<inter>(-b),a)) F"
+  have while_comm:"(\<Gamma>, (While b c, snd (last ((c, Normal s1) # xs1))) # ys) \<in> comm(G,(p\<inter>({c. fst c \<in> -b}),a)) F"
   proof -
     have assum_while: "(\<Gamma>, (While b c, snd (last ((c, Normal s1) # xs1))) # ys)
              \<in> assum (p, R)"
@@ -8106,7 +9752,7 @@ assume a00:"(n, \<Gamma>, (While b c, Normal s1) #
     thus ?thesis using a5 a7 by fastforce
   qed      
   have "sl\<in>p" using last_c_normal sl by fastforce
-  then have G1_ref:"(Normal sl, Normal sl)\<in>G" using a8 by auto
+  then have G1_ref:"(Normal sl, Normal sl)\<in>G" using a8 by blast
   also have "snd (last ?sub_l) = Normal sl"
     using last_while1 last_while2 sl by fastforce
   ultimately have ?thesis 
@@ -8122,10 +9768,10 @@ qed
 lemma while3:
    "(n, \<Gamma>, (c, Normal s1) # xs1) \<in> cptn_mod_nest_call \<Longrightarrow>    
     fst (last ((c, Normal s1) # xs1)) = Throw \<Longrightarrow>
-    s1 \<in> b \<Longrightarrow>
+    s1 \<in> {c. fst c \<in> b} \<Longrightarrow>
     snd (last ((c, Normal s1) # xs1)) = Normal sl \<Longrightarrow>
     (n,\<Gamma>, (Throw, Normal sl) # ys) \<in> cptn_mod_nest_call   \<Longrightarrow>
-    \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c sat [p \<inter> b,R, G, p,a] \<Longrightarrow>    
+    \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c sat [p \<inter> {c. fst c \<in> b},R, G, p,a] \<Longrightarrow>    
     (\<Gamma>, (While b c, Normal s1) #
          (Seq c (While b c), Normal s1) #  
          (map (lift (While b c)) xs1 @
@@ -8136,15 +9782,15 @@ lemma while3:
     (\<Gamma>, (While b c, Normal s1) #
          (Seq c (While b c), Normal s1) #          
          ((map (lift (While b c)) xs1 @
-           (Throw, Normal sl) # ys))) \<in> comm (G, p\<inter> (-b), a) F
+           (Throw, Normal sl) # ys))) \<in> comm (G, p\<inter> ({c. fst c \<in> -b}), a) F
 "
 proof -
 assume a0:"(n,\<Gamma>, (c, Normal s1) # xs1) \<in> cptn_mod_nest_call" and
        a1:"fst (last ((c, Normal s1) # xs1)) = Throw" and
-       a2:"s1 \<in> b" and
+       a2:"s1 \<in> {c. fst c \<in> b}" and
        a3:"snd (last ((c, Normal s1) # xs1)) = Normal sl" and
        a4:"(n,\<Gamma>, (Throw, Normal sl) # ys) \<in> cptn_mod_nest_call" and
-       a5:"\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c sat [p \<inter> b, R, G, p,a]" and
+       a5:"\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c sat [p \<inter> {c. fst c \<in> b}, R, G, p,a]" and
        a6:"(\<Gamma>, (While b c, Normal s1) #
            (Seq c (While b c), Normal s1) #  
            (map (lift (While b c)) xs1 @
@@ -8156,20 +9802,21 @@ assume a0:"(n,\<Gamma>, (c, Normal s1) # xs1) \<in> cptn_mod_nest_call" and
   have seq_map:"(Seq c (While b c), Normal s1) # map (lift (While b c)) xs1=
            map (lift (While b c)) ((c,Normal s1)#xs1)"
   using a2 unfolding lift_def by fastforce
-  have step:"\<Gamma>\<turnstile>\<^sub>c(While b c,Normal s1) \<rightarrow> (Seq c (While b c),Normal s1)" using a2
+  have step:"\<Gamma>\<turnstile>\<^sub>c(While b c,toSeq(Normal s1)) \<rightarrow> (Seq c (While b c),toSeq(Normal s1))" using a2
     WhileTruec by fastforce
-  have s1_normal:"s1\<in>p \<and> s1 \<in> b " using a6 a2 unfolding assum_def by fastforce
-  then have G_ref:"(Normal s1, Normal s1)\<in>G" using a10 by auto
-  have s1_collect_p: "Normal s1\<in> Normal ` (p \<inter> b)" using s1_normal by fastforce
+  have s1_normal:"s1\<in>p \<and> s1 \<in> {c. fst c \<in> b} " using a6 a2 unfolding assum_def by fastforce
+  then have G_ref:"(Normal s1, Normal s1)\<in>G" using a10 by blast
+  have s1_collect_p: "Normal s1\<in> Normal ` (p \<inter>{c. fst c \<in> b})" using s1_normal by fastforce
   have "(n, \<Gamma>, map (lift (While b c)) ((c,Normal s1)#xs1))\<in>cptn_mod_nest_call" 
-    using a2  lift_is_cptn a0
+    using a2  a0
     by (metis cptn_mod_nest_call.CptnModNestSeq1 seq_map) 
   then have cptn_seq:"(n,\<Gamma>,(Seq c (While b c), Normal s1) # map (lift (While b c)) xs1) \<in>cptn_mod_nest_call" 
     using seq_map by auto
   then have cptn:"(n,\<Gamma>, (While b c, Normal s1) # 
                  (Seq c (While b c), Normal s1) # 
                   map (lift (While b c)) xs1) \<in> cptn_mod_nest_call"
-     by (meson a0 a2 cptn_mod_nest_call.CptnModNestWhile1) 
+    using a0 a2 cptn_mod_nest_call.CptnModNestWhile1
+    by blast 
   also have "(\<Gamma>, (LanguageCon.com.While b c, Normal s1) #
          (LanguageCon.com.Seq c (LanguageCon.com.While b c), Normal s1) #
          map (lift (LanguageCon.com.While b c)) xs1)
@@ -8189,16 +9836,16 @@ assume a0:"(n,\<Gamma>, (c, Normal s1) # xs1) \<in> cptn_mod_nest_call" and
     unfolding cp_def cpn_def using cptn_eq_cptn_mod_nest by auto
   ultimately have "(\<Gamma>, ((c, Normal s1) # xs1)) \<in> assum(p,R)"  
     using assum_map assum_seq seq_map  by fastforce
-  then have "(\<Gamma>, ((c, Normal s1) # xs1)) \<in> assum((p \<inter> b),R)"
+  then have "(\<Gamma>, ((c, Normal s1) # xs1)) \<in> assum((p \<inter> {c. fst c \<in> b}),R)"
     unfolding assum_def using s1_collect_p by fastforce
   then have c_comm:"(\<Gamma>, ((c, Normal s1) # xs1)) \<in> comm(G,(p,a)) F"
     using a5 cpn_c unfolding com_validityn_def by fastforce
   then have "(\<Gamma>, (Seq c (While b c), Normal s1) # map (lift (While b c)) xs1) \<in> comm(G,(p,a)) F"
     using cp_seq' cp_c comm_map seq_map by fastforce
   then have comm_while:"(\<Gamma>, (While b c, Normal s1) # (Seq c (While b c), Normal s1) # map (lift (While b c)) xs1) \<in> comm(G,(p,a)) F"
-    using G_ref ctran_in_comm by fastforce
-  have final_last_c:"final (last ((c,Normal s1)#xs1))"
-    using a1 a3 unfolding final_def by fastforce
+    using G_ref ctran_in_comm by blast
+  have final_last_c:"final_glob (last ((c,Normal s1)#xs1))"
+    using a1 a3 unfolding final_glob_def by fastforce
   have not_fault_final_last_c:
     "snd (last ( (c,Normal s1)#xs1)) \<notin> Fault ` F"
     using a3 by fastforce
@@ -8211,7 +9858,7 @@ assume a0:"(n,\<Gamma>, (c, Normal s1) # xs1) \<in> cptn_mod_nest_call" and
   have last_while2:"(last (map (lift (While b c)) ((c,Normal s1)#xs1))) =
            last ((While b c, Normal s1) # (Seq c (While b c), Normal s1) # map (lift (While b c)) xs1)"
     using seq_map by fastforce
-  have throw_comm:"(\<Gamma>, (Throw, Normal sl) # ys) \<in> comm(G,(p\<inter>(-b),a)) F"
+  have throw_comm:"(\<Gamma>, (Throw, Normal sl) # ys) \<in> comm(G,(p\<inter>({c. fst c \<in> -b}),a)) F"
   proof -
     have assum_throw: "(\<Gamma>, (Throw, Normal sl) # ys) \<in> assum (a,R)"
       using sl_a a6 sub_assum_r[of _ "(LanguageCon.com.While b c, Normal s1) #
@@ -8229,7 +9876,7 @@ assume a0:"(n,\<Gamma>, (c, Normal s1) # xs1) \<in> cptn_mod_nest_call" and
     [] \<and>
     (LanguageCon.com.Throw, Normal sl) # ys \<noteq> []" by auto  
   have "sl \<in> a" using sl_a by fastforce
-  then have G1_ref:"(Normal sl, Normal sl) \<in> G" using a10 by auto
+  then have G1_ref:"(Normal sl, Normal sl) \<in> G" using a10 by blast
   moreover have "snd (last ((While b c, Normal s1) # 
                   (Seq c (While b c), Normal s1) # 
                   map (lift (While b c)) xs1)) = Normal sl"
@@ -8245,7 +9892,8 @@ assume a0:"(n,\<Gamma>, (c, Normal s1) # xs1) \<in> cptn_mod_nest_call" and
           map (lift (LanguageCon.com.While b c)) xs1) @
          (LanguageCon.com.Throw, Normal sl) # ys)
     \<in> cptn" using cptn a4  a0 a1 a3 a4 cptn_eq_cptn_mod_set cptn_mod.CptnModWhile3 s1_normal 
-             cptn_eq_cptn_mod_nest by (metis append_Cons)
+             cptn_eq_cptn_mod_nest
+    by (metis append_Cons mem_Collect_eq) 
   show ?thesis using a0  comm_union[OF comm_while throw_comm p1 G cptn] by auto       
 qed
 
@@ -8255,36 +9903,36 @@ inductive_cases stepc_elim_cases_while_throw [cases set]:
 
 
 lemma WhileSound_aux:
- "\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> b, R, G, p,a] \<Longrightarrow>
+ "\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> {c. fst c \<in> b}, R, G, p,a] \<Longrightarrow>
   Sta p R \<Longrightarrow>
-  Sta  (p \<inter> (-b)) R \<Longrightarrow> 
+  Sta  (p \<inter> ({c. fst c \<in> -b})) R \<Longrightarrow> 
   Sta a R \<Longrightarrow>    
   (n, \<Gamma>,x)\<in> cptn_mod_nest_call \<Longrightarrow> 
   \<forall>s. (Normal s, Normal s) \<in> G \<Longrightarrow>
   \<forall>s xs. x = ((While b c1),s)#xs \<longrightarrow> 
      (\<Gamma>,x)\<in>assum(p,R) \<longrightarrow> 
-     (\<Gamma>,x) \<in> comm (G,(( p \<inter> (-b)),a)) F"
+     (\<Gamma>,x) \<in> comm (G,(( p \<inter> ({c. fst c \<in> -b})),a)) F"
 proof -
-  assume a0: "\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> b, R, G, p,a] " and
+  assume a0: "\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> {c. fst c \<in> b}, R, G, p,a] " and
          a1: "Sta p R" and
-         a2: "Sta  (p \<inter> (-b)) R" and
+         a2: "Sta  (p \<inter> ({c. fst c \<in> -b})) R" and
          a3: "Sta a R" and
          a4: "(n,\<Gamma>,x)\<in> cptn_mod_nest_call" and
          a5: "\<forall>s. (Normal s, Normal s) \<in> G" 
    {fix xs s 
    assume while_xs:"x=((While b c1),s)#xs" and
           x_assum:"(\<Gamma>,x)\<in>assum(p,R)"
-   have "(\<Gamma>,x) \<in> comm (G,(( p \<inter> (-b)),a)) F"
+   have "(\<Gamma>,x) \<in> comm (G,(( p \<inter> {c. fst c \<in> -b}),a)) F"
    using a4 a0  while_xs x_assum
    proof (induct arbitrary: xs s c1 rule:cptn_mod_nest_call.induct)
      case (CptnModNestOne  \<Gamma> C s1) thus ?case 
-       using CptnModOne unfolding comm_def final_def
+       using CptnModOne unfolding comm_def final_glob_def
        by auto
    next
      case (CptnModNestEnv  \<Gamma> C s1 t1 n xsa) 
      then have c_while:"C = While b c1" by fastforce
      have "(\<Gamma>, (C, t1) # xsa) \<in> assum (p, R) \<longrightarrow>
-                (\<Gamma>, (C, t1) # xsa) \<in> comm (G, p \<inter> (-b), a) F"  
+                (\<Gamma>, (C, t1) # xsa) \<in> comm (G, p \<inter> {c. fst c \<in> -b}, a) F"  
      using CptnModNestEnv by fastforce  
      moreover have"(n,\<Gamma>,(C, s1)#(C, t1) # xsa) \<in> cptn_mod_nest_call"
        using CptnModNestEnv(1,2) CptnModNestEnv.hyps(1) CptnModNestEnv.hyps(2)
@@ -8294,9 +9942,9 @@ proof -
      then have "(\<Gamma>, (C, t1) # xsa) \<in> assum (p, R)"   
        using tl_of_assum_in_assum CptnModNestEnv(6) a1 a2 a3 a4 a5
        by blast
-     ultimately have "(\<Gamma>, (C, t1) # xsa) \<in> comm (G, p \<inter> (-b), a) F"
+     ultimately have "(\<Gamma>, (C, t1) # xsa) \<in> comm (G, p \<inter> {c. fst c \<in> -b}, a) F"
        by auto
-     also have " \<not> (\<Gamma>\<turnstile>\<^sub>c((C,s1))  \<rightarrow> ((C,t1)))"
+     also have " \<not> (\<Gamma>\<turnstile>\<^sub>c((C,toSeq s1))  \<rightarrow> ((C,toSeq t1)))"
        by (simp add: mod_env_not_component)      
      ultimately show ?case 
        using cptn_mod etran_in_comm by blast
@@ -8304,7 +9952,8 @@ proof -
      case (CptnModNestSkip \<Gamma> C s1 t1 n xsa) 
      then have "C=While b c1" by auto
      also have "(n,\<Gamma>, (LanguageCon.com.Skip, t1) # xsa) \<in> cptn_mod_nest_call"
-       using cptn_eq_cptn_mod_set CptnModNestSkip(4) by fastforce
+       using cptn_eq_cptn_mod_set CptnModNestSkip(4)
+       using CptnModNestSkip.hyps(5) by blast
      thus ?case using WhileNone CptnModNestSkip a1 a2 a3 a4 a5  by blast
    next
      case (CptnModNestThrow  \<Gamma> C s1 t1 n xsa) 
@@ -8330,7 +9979,7 @@ proof -
      then have "(\<Gamma>, (While b c, Normal s1) #
          (Seq c (While b c), Normal s1) #          
          ((map (lift (While b c)) xs1 @
-           (Throw, Normal sl) # ys))) \<in> comm (G, p\<inter>(-b), a) F"        
+           (Throw, Normal sl) # ys))) \<in> comm (G, p\<inter>{c. fst c \<in> -b}, a) F"        
        using a1 a3 a4 a5 CptnModNestWhile3 while3[of n \<Gamma> c s1 xs1 b sl ys F p R G a] 
        by fastforce   
      thus ?case using eqs CptnModNestWhile3 by auto
@@ -8341,25 +9990,25 @@ qed
 
 
 lemma While_sound: 
-      "\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c1 sat [p \<inter> b, R, G, p,a] \<Longrightarrow>
-       (\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> b, R, G, p,a]) \<Longrightarrow>       
+      "\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c1 sat [p \<inter> {c. fst c \<in> b}, R, G, p,a] \<Longrightarrow>
+       (\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> {c. fst c \<in> b}, R, G, p,a]) \<Longrightarrow>       
        Sta p R \<Longrightarrow>     
-       Sta (p \<inter> (-b)) R \<Longrightarrow> Sta a R \<Longrightarrow> \<forall>s. (Normal s, Normal s) \<in> G  \<Longrightarrow>
-       \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> (While b c1) sat [p, R, G, p \<inter> (-b),a]"
+       Sta (p \<inter> {c. fst c \<in> -b}) R \<Longrightarrow> Sta a R \<Longrightarrow> \<forall>s. (Normal s, Normal s) \<in> G  \<Longrightarrow>
+       \<Gamma>,\<Theta> \<Turnstile>n\<^bsub>/F\<^esub> (While b c1) sat [p, R, G, p \<inter> {c. fst c \<in> -b},a]"
 proof -  
   assume
-    a0:"\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c1 sat [p \<inter> b, R, G, p,a]" and
-    a1:"\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n \<^bsub>/F\<^esub> c1 sat [p \<inter> b, R, G, p,a]" and    
+    a0:"\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> c1 sat [p \<inter> {c. fst c \<in> b}, R, G, p,a]" and
+    a1:"\<forall>n. \<Gamma>,\<Theta> \<Turnstile>n \<^bsub>/F\<^esub> c1 sat [p \<inter> {c. fst c \<in> b}, R, G, p,a]" and    
     a2: "Sta p R" and
-    a3: "Sta (p \<inter> (-b)) R" and
+    a3: "Sta (p \<inter> {c. fst c \<in> -b}) R" and
     a4: "Sta a R" and
     a5: "\<forall>s. (Normal s, Normal s) \<in> G" 
   { 
     fix s
     assume all_call:"\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a]"  
-    then have a1:"(\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> b, R, G, p,a])" 
+    then have a1:"(\<Gamma> \<Turnstile>n\<^bsub>/F\<^esub> c1 sat [p \<inter> {c. fst c \<in> b}, R, G, p,a])" 
       using a1 com_cvalidityn_def by fastforce
-    have "cpn n \<Gamma> (While b c1)  s \<inter> assum(p, R) \<subseteq> comm(G, (p \<inter> (-b),a)) F"
+    have "cpn n \<Gamma> (While b c1)  s \<inter> assum(p, R) \<subseteq> comm(G, (p \<inter> {c. fst c \<in> -b},a)) F"
     proof-
       {fix c     
         assume a10:"c \<in> cpn n \<Gamma> (While b c1) s" and a11:"c \<in> assum(p, R)"
@@ -8378,7 +10027,7 @@ proof -
       qed 
       moreover have "(n,\<Gamma>,l)\<in>cptn_mod_nest_call" using a10
         using \<Gamma>1 cpn_def by fastforce  
-      ultimately have "c \<in> comm(G, (p \<inter> (-b),a)) F"
+      ultimately have "c \<in> comm(G, (p \<inter> {c. fst c \<in> -b},a)) F"
       using a1 a2 a3 a4   WhileSound_aux a11 \<Gamma>1 a5 
         by blast
       } thus ?thesis by auto qed
@@ -8571,7 +10220,8 @@ next
 next
   case Guarantee thus ?case by (simp add: Guarantee_sound)
 next
-  case While thus ?case by (simp add: While_sound)
+  case (While p R b a G \<Gamma> \<Theta> F c)
+  thus ?case using While_sound[of \<Gamma>] by simp
 next
   case (Conseq p R G q a \<Gamma> \<Theta> F P) thus ?case 
     using Conseq_sound by simp
@@ -8584,162 +10234,283 @@ next
 qed   
 
 
-definition ParallelCom :: "('s,'p,'f,'e) rgformula list \<Rightarrow> ('s,'p,'f,'e) par_com"
+definition ParallelCom :: "('g,'l,'p,'f,'e) p_rgformula list \<Rightarrow> ('g,'l,'p,'f,'e) par_com"
 where
 "ParallelCom Ps \<equiv> map fst Ps"
 
-lemma ParallelCom_Com:"i<length xs \<Longrightarrow> (ParallelCom xs)!i = Com (xs!i)"
-unfolding ParallelCom_def Com_def by fastforce
-
-
-lemma etran_ctran_eq_p_normal_s: "\<Gamma>\<turnstile>\<^sub>c s1  \<rightarrow> s1' \<Longrightarrow>
-             \<Gamma>\<turnstile>\<^sub>c s1  \<rightarrow>\<^sub>e s1' \<Longrightarrow>
-            fst s1 = fst s1' \<and> snd s1 = snd s1' \<and> (\<exists>ns1. snd s1 = Normal ns1)"
-proof -
-   assume a0: "\<Gamma>\<turnstile>\<^sub>c s1  \<rightarrow> s1'" and
-          a1: "\<Gamma>\<turnstile>\<^sub>c s1  \<rightarrow>\<^sub>e s1'"
-   then obtain ps1 ss1 ps1' ss1' where prod:"s1 = (ps1,ss1) \<and> s1' = (ps1', ss1')"
-     by fastforce
-   then have "ps1=ps1'" using a1 etranE by fastforce
-   thus ?thesis using prod  a0 by (simp add: mod_env_not_component)
-qed
+lemma ParallelCom_Com:"i<length xs \<Longrightarrow> (ParallelCom xs)!i = Par_Com (xs!i)"
+  unfolding ParallelCom_def Par_Com_def by fastforce
 
 lemma step_e_step_c_eq:"\<lbrakk> 
   (\<Gamma>,l) \<propto> clist;
   Suc m < length l;
   i < length clist; 
-  (fst (clist!i))\<turnstile>\<^sub>c((snd (clist!i))!m) \<rightarrow>\<^sub>e  ((snd (clist!i))!Suc m);          
-  (fst (clist!i))\<turnstile>\<^sub>c((snd (clist!i))!m) \<rightarrow>  ((snd (clist!i))!Suc m);
+  (fst (clist!i))\<turnstile>\<^sub>c(fst ((snd (clist!i))!m),  toSeq_xstate i (snd((snd (clist!i))!m))) \<rightarrow>\<^sub>e  
+                   (fst ((snd (clist!i))!(Suc m)), toSeq_xstate  i (snd((snd (clist!i))!(Suc m))));         
+  (fst (clist!i))\<turnstile>\<^sub>c(fst ((snd (clist!i))!m),  toSeq (toSeq_xstate i (snd((snd (clist!i))!m)))) \<rightarrow>  
+                   (fst ((snd (clist!i))!(Suc m)), toSeq (toSeq_xstate  i (snd((snd (clist!i))!(Suc m)))));
   (\<forall>l<length clist. 
-     l\<noteq>i \<longrightarrow>  (fst (clist!l))\<turnstile>\<^sub>c (snd (clist!l))!m  \<rightarrow>\<^sub>e ((snd (clist!l))!(Suc m)))
+     l\<noteq>i \<longrightarrow>  (fst (clist!l))\<turnstile>\<^sub>c(fst ((snd (clist!l))!m),  toSeq_xstate l (snd((snd (clist!l))!m))) \<rightarrow>\<^sub>e  
+                   (fst ((snd (clist!l))!(Suc m)), toSeq_xstate  l (snd((snd (clist!l))!(Suc m)))))
   \<rbrakk> \<Longrightarrow> 
   l!m = l!(Suc m) \<and> (\<exists>ns. snd (l!m) = Normal ns )"
-proof -
+  using etran_ctran_False by fastforce
+
+
+lemma takecptni_is_cptni [rule_format, elim!]:
+  "\<forall>j. (i',\<Gamma>,c) \<in> cptni \<longrightarrow> (i',\<Gamma>, take (Suc j) c) \<in> cptni"
+apply(induct "c")
+ apply(force elim: cptn.cases)
+apply clarify
+apply(case_tac j)
+ apply simp
+  apply (simp add: cptni.CptnOnei)
+apply simp
+apply(force intro:cptni.intros elim:cptni.cases)
+done
+
+
+
+lemma dropcptni_is_cptni [rule_format,elim!]:
+  "\<forall>j<length c. (i',\<Gamma>,c) \<in> cptni \<longrightarrow> (i',\<Gamma>, drop j c) \<in> cptni"
+apply(induct "c")
+ apply(force elim: cptni.cases)
+apply clarify
+apply(case_tac j,simp+)
+apply(erule cptni.cases)
+  apply simp
+ apply force
+  done
+
+lemma  wf_local_vars:"(\<Gamma>,l) \<propto> clist \<Longrightarrow> 
+        i<length clist \<Longrightarrow> 
+        j<length (snd (clist!i)) \<Longrightarrow> (\<Gamma>,l) \<in> par_cp  \<Gamma> (ParallelCom xs) s \<Longrightarrow>
+        \<forall>na. snd(snd (clist!i)!j) = Abrupt na \<or> snd(snd (clist!i)!j) = Normal na \<longrightarrow>
+        i<length (snd na)"
+proof-
   assume a0:"(\<Gamma>,l) \<propto> clist" and
-         a1:"Suc m < length l" and
-         a2:"i < length clist" and
-         a3:"(fst (clist!i))\<turnstile>\<^sub>c((snd (clist!i))!m) \<rightarrow>\<^sub>e  ((snd (clist!i))!Suc m)" and
-         a4:"(fst (clist!i))\<turnstile>\<^sub>c((snd (clist!i))!m) \<rightarrow>  ((snd (clist!i))!Suc m)" and
-         a5:"(\<forall>l<length clist. 
-                 l\<noteq>i \<longrightarrow> (fst (clist!l))\<turnstile>\<^sub>c (snd (clist!l))!m  \<rightarrow>\<^sub>e ((snd (clist!l))!(Suc m)))"
-  obtain fp fs sp ss 
-    where prod_step: " 
-               \<Gamma>\<turnstile>\<^sub>c (fp, fs) \<rightarrow> (sp,ss) \<and> 
-              fp = fst (((snd (clist!i))!m)) \<and> fs = snd (((snd (clist!i))!m)) \<and> 
-              sp = fst ((snd (clist!i))!(Suc m)) \<and> ss = snd((snd (clist!i))!(Suc m)) \<and>
-              \<Gamma> = fst (clist!i)"
-    using a0 a2 a1 a4 unfolding conjoin_def same_functions_def by fastforce 
-  have snd_lj:"(snd (l!m)) = snd ((snd (clist!i))!m)"
-            using a0 a1 a2  unfolding conjoin_def same_state_def
-            by fastforce 
-  have fst_clist_\<Gamma>:"\<forall>i<length clist. fst(clist!i) = \<Gamma>" 
-    using a0 unfolding conjoin_def same_functions_def by fastforce
-  have all_env: "\<forall>l<length clist. 
-                    (fst (clist!l))\<turnstile>\<^sub>c (snd (clist!l))!m  \<rightarrow>\<^sub>e ((snd (clist!l))!(Suc m))"
-    using a3 a5 a2 fst_clist_\<Gamma> by fastforce
-  then have allP:"\<forall>l< length clist. fst ((snd (clist!l))!m) = fst ((snd (clist!l))!(Suc m))"
-    by (fastforce elim:etranE)         
-  then have "fst (l!m) = (fst (l!(Suc m)))"
-    using a0 conjoin_same_program_i_j [of "(\<Gamma>,l)"] a1 by fastforce
-  also have snd_l_normal:"snd (l!m) = snd (l!(Suc m)) \<and> (\<exists>ns. snd (l!m) = Normal ns )"
-  proof -                        
-    have "(snd (l!Suc m)) = snd ((snd (clist!i))!(Suc m))"
-      using a0 a1 a2 unfolding conjoin_def same_state_def
-      by fastforce
-    also have "fs = ss \<and> 
-               (\<exists>ns.  (snd ((snd (clist!i))!m) = Normal ns ))"
-      using a1 a2  all_env prod_step allP
-      by (metis step_change_p_or_eq_s)       
-    ultimately show ?thesis using snd_lj prod_step a1  by fastforce
-  qed 
-  ultimately show ?thesis using prod_eq_iff by blast      
+        a1:"i<length clist" and
+        a2:"j<length (snd (clist!i))" and 
+        a3:"(\<Gamma>,l) \<in> par_cp  \<Gamma> (ParallelCom xs) s"
+  then have len0:"\<forall>na. snd(l!0) =Normal na \<or>
+                  snd(l!0) =Abrupt na  \<longrightarrow> length (snd na)= length (fst (l!0))"
+    using a0 unfolding conjoin_def same_length_state_program_def same_length_def
+    by auto  
+  {fix na
+    assume a00:"snd(snd (clist!i)!j) = Abrupt na \<or> snd(snd (clist!i)!j) = Normal na" 
+    have j_len:"j<length l" using a2 a0  conjoin_same_length unfolding conjoin_def same_length_def
+      by (simp add: a1)
+    have j_v:"snd (l!j) = Normal na \<or> snd (l!j) = Abrupt na" using a00 a0 unfolding par_cp_def
+      using a1 conjoin_def j_len same_state_def by fastforce
+    have "i<length (snd na)" using len0 a0 a3 all_same_length_state_program[OF _ _ j_len j_v] 
+      unfolding par_cp_def conjoin_def
+      using a0 a1 conjoin_same_length j_len by fastforce 
+  } thus ?thesis by auto  
 qed
 
+
+
+
+lemma cpi_par_state_image_cp:
+  assumes a0:"(\<Gamma>1,l) \<in> cpi m i \<Gamma> C s" and 
+          a1:"\<forall>sn. s = Normal sn \<or> s = Abrupt sn \<longrightarrow>  
+                     i< length (snd sn)"
+      shows "(\<Gamma>1,l) \<in>({(s, p). fst p = fst s \<and>  (snd s, snd p)\<in>par_xstate_list_rel i} `` 
+                (cp \<Gamma> C ((toSeq_xstate i s))))"
+  using a0  unfolding cp_def cpi_def Image_def
+proof(auto)
+  assume a01:"l!0=(C,s)" and
+         a02:"(i, \<Gamma>, l) \<in> cptni"  
+  then have a1:"\<forall>sn. snd(l!0) = Normal sn \<or> snd(l!0) = Abrupt sn \<longrightarrow> i< length (snd sn)" 
+    using a1 by auto
+  then have  "(\<Gamma>, toSeqCptn i l) \<in> cptn"
+    using cptni_cptn[OF a02] unfolding toSeqCptn_def by auto
+  moreover have "length (toSeqCptn i l)>0" 
+     using cptn.cases calculation  unfolding toSeqCptn_def by blast
+  then have  " toSeqCptn i l  ! 0 = (C, toSeq_xstate i s)"
+     using a01 unfolding toSeqCptn_def  by auto
+   moreover have  "(toSeqCptn i l , l) \<in> par_xstate_list_rel i"
+     using toSeqCptn_in_rel a1 a02 cptni_length_locs_less_i[OF a02 a1]
+     by blast
+   ultimately show "\<exists>b. b ! 0 = (C, toSeq_xstate i s) \<and> (\<Gamma>, b) \<in> cptn \<and> (b, l) \<in> par_xstate_list_rel i"
+     by auto    
+qed
+
+
+lemma assum_cpi_in_rel_image:
+  assumes 
+  a0:"(\<Gamma>, l) \<in> assum_p i (P, R)" and
+  a1:"(\<Gamma>, l) \<in> cpi m i \<Gamma> C s" and
+  a2:"\<forall>sn. s = Normal sn \<or> s = Abrupt sn \<longrightarrow>  
+                     i< length (snd sn)"
+shows "(\<Gamma>, l)\<in> ({(s, p). fst p = fst s \<and>  (snd s, snd p)\<in>par_xstate_list_rel i} `` ((cp \<Gamma> C (toSeq_xstate i s)) \<inter> 
+                  assum (Seq_pred i P, Seq_rel i R)))"
+proof-
+  have  "cpi m i \<Gamma> C s \<subseteq> ({(s, p). fst p = fst s \<and>  (snd s, snd p)\<in>par_xstate_list_rel i} `` 
+         (cp \<Gamma> C ((toSeq_xstate i s))))"    
+  proof-
+    {fix l1 \<Gamma>1
+      assume a01:"(\<Gamma>1,l1)\<in>cpi m i \<Gamma> C s"
+      have "(\<Gamma>1,l1)\<in> {(s, p). fst p = fst s \<and>  (snd s, snd p)\<in>par_xstate_list_rel i} `` 
+         (cp \<Gamma> C ((toSeq_xstate i s)))"
+        using cpi_par_state_image_cp[OF a01 a2] by auto
+    } thus ?thesis by auto
+  qed        
+  then have "(\<Gamma>, l) \<in> ({(s, p). fst p = fst s \<and>  (snd s, snd p)\<in>par_xstate_list_rel i} `` 
+         (cp \<Gamma> C ((toSeq_xstate i s))))" using a1 by fastforce
+  moreover have  "assum_p i (P, R) = {(s, p). fst p = fst s \<and>  (snd s, snd p)\<in>par_xstate_list_rel i} `` 
+                                    assum (Seq_pred i P, Seq_rel i R)"
+    unfolding assum_p_def Let_def split_beta  by force
+  then have "(\<Gamma>, l) \<in>{(s, p). fst p = fst s \<and>  (snd s, snd p)\<in>par_xstate_list_rel i} `` 
+                                    assum (Seq_pred i P, Seq_rel i R)" using a0 by fastforce
+  ultimately show ?thesis unfolding Image_def apply auto
+    using par_xstate_list_rel_eq by (metis IntI fst_conv snd_conv)
+qed
+
+lemma assum_p_cpi_in_com_p:
+  assumes a0: "(\<Gamma>, l) \<in> assum_p i (P, R)" and
+    a1:"(\<Gamma>, l) \<in> cpi m i \<Gamma> C s" and 
+    a1':"\<forall>sn. s = Normal sn \<or> s = Abrupt sn \<longrightarrow>  
+                     i< length (snd sn)" and
+    a2:"\<forall>(c, p, R, G, q, a)\<in>\<Theta>.
+          Pred_wf i p \<and> Rel_wf i R \<and> Rel_wf i G \<and> Pred_wf i q \<and> Pred_wf i a \<longrightarrow> \<Gamma> \<Turnstile>\<^bsub>/F\<^esub>
+          LanguageCon.com.Call c sat i [p,R, G, q,a]" and
+    a3:"\<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> C sat i [P,R, G, Q,A]" 
+shows " (\<Gamma>, l) \<in> comm_p i (G, Q, A) F"
+proof-
+  have "\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> C sat i [P,R, G, Q,A]"
+    using a2 a3 unfolding comp_cvalidity_def by auto
+  moreover have "(\<Gamma>, l)\<in> ({(s, p). fst p = fst s \<and>  (snd s, snd p)\<in>par_xstate_list_rel i} `` 
+                   ((cp \<Gamma> C (toSeq_xstate i s)) \<inter> 
+                  assum (Seq_pred i P, Seq_rel i R)))"
+    using assum_cpi_in_rel_image[OF a0 a1 a1'] by fastforce
+  ultimately show ?thesis unfolding comp_validity_def by fastforce
+qed
+
+
+
+lemma cptni_wf:
+  assumes a0:"(i,\<Gamma>,cpt)\<in>cptni" and
+   a1:"snd (cpt ! 0) \<in> Normal ` P" and
+   a2:"Pred_wf i P" 
+  shows "\<forall>j<length cpt. (\<forall>ns. snd(cpt!j) = Normal ns \<or> snd(cpt!j)= Abrupt ns \<longrightarrow> 
+                           i<length (snd ns))"
+proof-
+  obtain ns where "snd(cpt!0) = Normal ns \<and> ns \<in> P"
+    using a1 by auto
+  then have "\<forall>ns. snd(cpt!0) = Normal ns \<or> snd(cpt!0)= Abrupt ns \<longrightarrow> 
+                               i<length (snd ns)" 
+    using a2 unfolding Pred_wf_def by auto
+  then show ?thesis using a0
+    using cptni_length_locs_less_i by blast
+qed
+
+
 lemma two': 
-  "\<lbrakk> \<forall>i<length xs. R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Guar (xs ! j)))
-       \<subseteq> (Rely (xs ! i));
-   p \<subseteq> (\<Inter>i<length xs. (Pre (xs ! i)));
+  "\<lbrakk> \<forall>i<length xs. R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Par_Guar (xs ! j)))
+       \<subseteq> (Par_Rely (xs ! i));
+   p \<subseteq> (\<Inter>i<length xs. (Par_Pre (xs ! i)));
    \<forall>i<length xs.
-    \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>  Com (xs ! i) sat [Pre (xs!i), Rely (xs ! i), Guar (xs ! i), Post (xs ! i),Abr (xs ! i)];
+    \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>  Par_Com (xs ! i) sat i [Par_Pre (xs!i), Par_Rely (xs ! i), 
+                                 Par_Guar (xs ! i), Par_Post (xs ! i),Par_Abr (xs ! i)];
    length xs=length clist; (\<Gamma>,l) \<in> par_cp \<Gamma> (ParallelCom xs) s; (\<Gamma>,l)\<in>par_assum (p, R) ;
-  \<forall>i<length clist. clist!i\<in>cp \<Gamma> (Com(xs!i)) s; (\<Gamma>,l) \<propto> clist;(\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a]);
+  \<forall>i<length clist. clist!i\<in>cpi (length xs) i \<Gamma> (Par_Com(xs!i)) s; (\<Gamma>,l) \<propto> clist;
+  (\<forall>i<length xs.\<forall>(c,p,R,G,q,a)\<in> \<Theta>.  Pred_wf i p \<and> Rel_wf i R \<and>  Rel_wf i G \<and> Pred_wf i q \<and>  Pred_wf i a \<longrightarrow> 
+    \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat i [p, R, G, q,a]); \<forall>i<length xs. Rel_wf i (Par_Guar(xs!i));  
+   \<forall>i<length xs. Pred_wf i p;
   snd (last l) \<notin> Fault ` F\<rbrakk>
-  \<Longrightarrow> \<forall>j i ns ns'. i<length clist \<and> Suc j<length l \<longrightarrow> 
-      \<Gamma>\<turnstile>\<^sub>c((snd (clist!i))!j) \<rightarrow>\<^sub>e  ((snd (clist!i))!Suc j) \<longrightarrow> 
-      (snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j)) \<in> Rely(xs!i)"
+  \<Longrightarrow> \<forall>i j. i<length clist \<and> Suc j<length l \<longrightarrow> 
+      \<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!i))!j),  toSeq_xstate i (snd((snd (clist!i))!j))) \<rightarrow>\<^sub>e  
+         (fst ((snd (clist!i))!(Suc j)), toSeq_xstate  i (snd((snd (clist!i))!(Suc j)))) \<longrightarrow> 
+      (snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j)) \<in> Par_Rely(xs!i)"
 proof -
-  assume a0:"\<forall>i<length xs. R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Guar (xs ! j)))
-       \<subseteq> (Rely (xs ! i))" and
-         a1:"p \<subseteq> (\<Inter>i<length xs. (Pre (xs ! i)))" and
-         a2:"\<forall>i<length xs.
-    \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>  Com (xs ! i) sat [Pre (xs!i), Rely (xs ! i), Guar (xs ! i), Post (xs ! i),Abr (xs ! i)]" and
+  assume a0:"\<forall>i<length xs. R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Par_Guar (xs ! j)))
+       \<subseteq> (Par_Rely (xs ! i))" and
+         a1:" p \<subseteq> (\<Inter>i<length xs. (Par_Pre (xs ! i)))" and
+         a2:"\<forall>i<length xs. \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>  Par_Com (xs ! i) sat i [Par_Pre (xs!i), Par_Rely (xs ! i), 
+                                 Par_Guar (xs ! i), Par_Post (xs ! i),Par_Abr (xs ! i)]" and
          a3: "length xs=length clist" and
-         a4: "(\<Gamma>,l) \<in> par_cp \<Gamma> (ParallelCom xs) s" and
+         a4: "(\<Gamma>,l) \<in> par_cp  \<Gamma> (ParallelCom xs) s" and
          a5: "(\<Gamma>,l)\<in>par_assum (p, R)" and
-         a6: "\<forall>i<length clist. clist!i\<in>cp \<Gamma> (Com(xs!i)) s" and
+         a6: " \<forall>i<length clist. clist!i\<in>cpi (length xs) i \<Gamma> (Par_Com(xs!i)) s" and
          a7: "(\<Gamma>,l) \<propto> clist" and
-         a8: "(\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a])" and 
-         a9: "snd (last l) \<notin> Fault ` F"
+         a8: "\<forall>i<length xs.(\<forall>(c,p,R,G,q,a)\<in> \<Theta>.  Pred_wf i p \<and> Rel_wf i R \<and>  Rel_wf i G \<and> 
+                     Pred_wf i q \<and>  Pred_wf i a \<longrightarrow>
+                   \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat i [p, R, G, q,a])" and 
+         a9: "snd (last l) \<notin> Fault ` F" and a9':"\<forall>i<length xs. Rel_wf i (Par_Guar(xs!i))" and
+         a9'':"\<forall>i<length xs. Pred_wf i p" 
 {
-  assume a10:"\<exists>i j ns ns'. 
+  assume a10:"\<exists>i j. 
               i<length clist \<and> Suc j<length l \<and> 
-              \<Gamma>\<turnstile>\<^sub>c((snd (clist!i))!j) \<rightarrow>\<^sub>e  ((snd (clist!i))!Suc j) \<and> 
-              \<not>(snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j)) \<in> Rely(xs!i)"
+              \<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!i))!j),  toSeq_xstate i (snd((snd (clist!i))!j))) \<rightarrow>\<^sub>e  
+                   (fst ((snd (clist!i))!(Suc j)), toSeq_xstate  i (snd((snd (clist!i))!(Suc j)))) \<and> 
+              \<not>(snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j)) \<in> Par_Rely(xs!i)"
   then obtain j where 
     a10:"\<exists>i ns ns'. 
        i<length clist \<and> Suc j<length l \<and> 
-       \<Gamma>\<turnstile>\<^sub>c((snd (clist!i))!j) \<rightarrow>\<^sub>e  ((snd (clist!i))!Suc j) \<and>
-       \<not>(snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j)) \<in> Rely(xs!i)" by fastforce
+       \<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!i))!j),  toSeq_xstate i (snd((snd (clist!i))!j))) \<rightarrow>\<^sub>e  
+              (fst ((snd (clist!i))!(Suc j)), toSeq_xstate  i (snd((snd (clist!i))!(Suc j)))) \<and>
+       \<not>(snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j)) \<in> Par_Rely(xs!i)" by fastforce
    let ?P = "\<lambda>j. \<exists>i. i<length clist \<and> Suc j<length l \<and>
-      \<Gamma>\<turnstile>\<^sub>c((snd (clist!i))!j) \<rightarrow>\<^sub>e  ((snd (clist!i))!Suc j) \<and>       
-      (\<not> (snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j)) \<in> Rely(xs!i))"        
+      \<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!i))!j),  toSeq_xstate i (snd((snd (clist!i))!j))) \<rightarrow>\<^sub>e  
+              (fst ((snd (clist!i))!(Suc j)), toSeq_xstate  i (snd((snd (clist!i))!(Suc j)))) \<and>       
+      (\<not> (snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j)) \<in> Par_Rely(xs!i))"        
    obtain m where fist_occ:"(?P m) \<and> (\<forall>i<m. \<not> ?P i)" using exists_first_occ[of ?P j] a10 by blast
      then have "?P m" by fastforce
      then obtain i where
       fst_occ:"i<length clist \<and> Suc m<length l \<and>
-      \<Gamma>\<turnstile>\<^sub>c((snd (clist!i))!m) \<rightarrow>\<^sub>e  ((snd (clist!i))!Suc m) \<and>       
-      (\<not> (snd((snd (clist!i))!m), snd((snd (clist!i))!Suc m)) \<in> Rely(xs!i))"
+               \<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!i))!m),  toSeq_xstate i (snd((snd (clist!i))!m))) \<rightarrow>\<^sub>e  
+                 (fst ((snd (clist!i))!(Suc m)), toSeq_xstate  i (snd((snd (clist!i))!(Suc m)))) \<and>       
+      (\<not> (snd((snd (clist!i))!m), snd((snd (clist!i))!Suc m)) \<in> Par_Rely(xs!i))"
      by fastforce
     have notP:"(\<forall>i<m. \<not> ?P i)" using fist_occ by blast     
     have fst_clist_\<Gamma>:"\<forall>i<length clist. fst(clist!i) = \<Gamma>" 
       using a7 unfolding conjoin_def same_functions_def by fastforce
     have compat:"(\<Gamma>\<turnstile>\<^sub>p(l!m)  \<rightarrow> (l!(Suc m))) \<and> 
             (\<exists>i<length clist. 
-               ((fst (clist!i))\<turnstile>\<^sub>c ((snd (clist!i))!m)  \<rightarrow> ((snd (clist!i))!(Suc m))) \<and> 
+               ((fst (clist!i))\<turnstile>\<^sub>c(fst ((snd (clist!i))!m),  toSeq (toSeq_xstate i (snd((snd (clist!i))!m)))) \<rightarrow>  
+                   (fst ((snd (clist!i))!(Suc m)), toSeq (toSeq_xstate  i (snd((snd (clist!i))!(Suc m))))))  \<and> 
             (\<forall>l<length clist. 
-               l\<noteq>i \<longrightarrow>  (fst (clist!l))\<turnstile>\<^sub>c (snd (clist!l))!m  \<rightarrow>\<^sub>e ((snd (clist!l))!(Suc m)))) \<or> 
+               l\<noteq>i \<longrightarrow>  (fst (clist!l))\<turnstile>\<^sub>c (fst ((snd (clist!l))!m),  toSeq_xstate l (snd((snd (clist!l))!m))) \<rightarrow>\<^sub>e  
+                         (fst ((snd (clist!l))!(Suc m)), toSeq_xstate  l (snd((snd (clist!l))!(Suc m)))))) \<or> 
          (\<Gamma>\<turnstile>\<^sub>p(l!m)  \<rightarrow>\<^sub>e (l!(Suc m)) \<and> 
-          (\<forall>i<length clist.  (fst (clist!i))\<turnstile>\<^sub>c (snd (clist!i))!m  \<rightarrow>\<^sub>e ((snd (clist!i))!(Suc m))))"
+          (\<forall>i<length clist. (fst (clist!i))\<turnstile>\<^sub>c (fst ((snd (clist!i))!m),  toSeq_xstate i (snd((snd (clist!i))!m))) \<rightarrow>\<^sub>e  
+                                               (fst ((snd (clist!i))!(Suc m)), toSeq_xstate  i (snd((snd (clist!i))!(Suc m))))))"
      using a7 fst_occ unfolding conjoin_def compat_label_def by simp
      {
        assume a20: "(\<Gamma>\<turnstile>\<^sub>p(l!m)  \<rightarrow>\<^sub>e (l!(Suc m)) \<and> 
-          (\<forall>i<length clist.  (fst (clist!i))\<turnstile>\<^sub>c (snd (clist!i))!m  \<rightarrow>\<^sub>e ((snd (clist!i))!(Suc m))))"
+          (\<forall>i<length clist.  (fst (clist!i))\<turnstile>\<^sub>c (fst ((snd (clist!i))!m),  toSeq_xstate i (snd((snd (clist!i))!m))) \<rightarrow>\<^sub>e  
+                             (fst ((snd (clist!i))!(Suc m)), toSeq_xstate  i (snd((snd (clist!i))!(Suc m))))))"
        then have "(snd (l!m),snd (l!(Suc m))) \<in> R"       
        using fst_occ a5  unfolding par_assum_def by fastforce
-       then have "(snd(l!m), snd(l!(Suc m))) \<in>  Rely(xs!i)"
+       then have "(snd(l!m), snd(l!(Suc m))) \<in>  Par_Rely(xs!i)"
        using fst_occ a3 a0 by fastforce
-       then have "(snd ((snd (clist!i))!m), snd ((snd (clist!i))!(Suc m)) ) \<in>  Rely(xs!i)" 
+       then have "(snd ((snd (clist!i))!m), snd ((snd (clist!i))!(Suc m)) ) \<in>  Par_Rely(xs!i)" 
        using a7 fst_occ unfolding conjoin_def same_state_def by fastforce        
        then have False using fst_occ by auto
      }note l = this
      {
       assume a20:"(\<Gamma>\<turnstile>\<^sub>p(l!m)  \<rightarrow> (l!(Suc m))) \<and> 
             (\<exists>i<length clist. 
-               ((fst (clist!i))\<turnstile>\<^sub>c ((snd (clist!i))!m)  \<rightarrow> ((snd (clist!i))!(Suc m))) \<and> 
+               ((fst (clist!i))\<turnstile>\<^sub>c(fst ((snd (clist!i))!m),  toSeq (toSeq_xstate i (snd((snd (clist!i))!m)))) \<rightarrow>  
+                   (fst ((snd (clist!i))!(Suc m)), toSeq (toSeq_xstate  i (snd((snd (clist!i))!(Suc m)))))) \<and> 
             (\<forall>l<length clist. 
-               l\<noteq>i \<longrightarrow>  (fst (clist!l))\<turnstile>\<^sub>c (snd (clist!l))!m  \<rightarrow>\<^sub>e ((snd (clist!l))!(Suc m))))"
+               l\<noteq>i \<longrightarrow>  (fst (clist!l))\<turnstile>\<^sub>c (fst ((snd (clist!l))!m),  toSeq_xstate l (snd((snd (clist!l))!m))) \<rightarrow>\<^sub>e  
+                         (fst ((snd (clist!l))!(Suc m)), toSeq_xstate  l (snd((snd (clist!l))!(Suc m))))))"
       then obtain i'  
       where i':"i'<length clist \<and> 
-               ((fst (clist!i'))\<turnstile>\<^sub>c ((snd (clist!i'))!m)  \<rightarrow> ((snd (clist!i'))!(Suc m))) \<and> 
+               ((fst (clist!i'))\<turnstile>\<^sub>c(fst ((snd (clist!i'))!m),  toSeq (toSeq_xstate i' (snd((snd (clist!i'))!m)))) \<rightarrow>  
+                   (fst ((snd (clist!i'))!(Suc m)), toSeq (toSeq_xstate  i' (snd((snd (clist!i'))!(Suc m)))))) \<and> 
                (\<forall>l<length clist. 
-                 l\<noteq>i' \<longrightarrow>  (fst (clist!l))\<turnstile>\<^sub>c (snd (clist!l))!m  \<rightarrow>\<^sub>e ((snd (clist!l))!(Suc m)))"
-      by fastforce
+                 l\<noteq>i' \<longrightarrow>  (fst (clist!l))\<turnstile>\<^sub>c (fst ((snd (clist!l))!m),  toSeq_xstate l (snd((snd (clist!l))!m))) \<rightarrow>\<^sub>e  
+                         (fst ((snd (clist!l))!(Suc m)), toSeq_xstate  l (snd((snd (clist!l))!(Suc m)))))"
+      by fast
       then have eq_\<Gamma>:"\<Gamma> = fst (clist!i')" using a7 unfolding conjoin_def same_functions_def by fastforce
       obtain fp fs sp ss 
       where prod_step: " 
                \<Gamma>\<turnstile>\<^sub>c (fp, fs) \<rightarrow> (sp,ss) \<and> 
-              fp = fst (((snd (clist!i'))!m)) \<and> fs = snd (((snd (clist!i'))!m)) \<and> 
-              sp = fst ((snd (clist!i'))!(Suc m)) \<and> ss = snd((snd (clist!i'))!(Suc m)) \<and>
+              fp = fst (((snd (clist!i'))!m)) \<and> fs = toSeq (toSeq_xstate i' (snd((snd (clist!i'))!m))) \<and> 
+              sp = fst ((snd (clist!i'))!(Suc m)) \<and> ss =toSeq (toSeq_xstate  i' (snd((snd (clist!i'))!(Suc m)))) \<and>
               \<Gamma> = fst (clist!i') "
       using a7 i' unfolding conjoin_def same_functions_def by fastforce            
       then have False
@@ -8751,7 +10522,7 @@ proof -
           using step_pe.ParEnv  by (metis prod.collapse)           
         then have "(snd (l ! m), snd (l ! Suc m)) \<in> R "
           using fst_occ  a5 unfolding par_assum_def by fastforce
-        then have "(snd (l ! m), snd (l ! Suc m)) \<in> Rely (xs ! i)"
+        then have "(snd (l ! m), snd (l ! Suc m)) \<in> Par_Rely (xs ! i)"
           using a0 a3 fst_occ by fastforce
         then show ?thesis using fst_occ a7
           unfolding conjoin_def same_state_def  
@@ -8761,83 +10532,133 @@ proof -
         thus ?thesis 
         proof (cases "fp = sp")
           case True 
-          then have  "fs = ss \<and> (\<exists>ns. fs=Normal ns)" 
-            using prod_step  prod_step
-            using step_change_p_or_eq_s by blast  
-          
-          then have "\<Gamma>\<turnstile>\<^sub>c (fp, fs) \<rightarrow>\<^sub>e (sp, ss)" using True step_e.Env 
-            by fastforce
-          then have "l!m = l!(Suc m) \<and> (\<exists>ns. snd (l!m) = Normal ns )"
-            using step_e_step_c_eq[OF a7] prod_step i' fst_occ prod.collapse by auto
-          then have "\<Gamma>\<turnstile>\<^sub>p(l!m)  \<rightarrow>\<^sub>e (l!(Suc m))" 
-            using step_pe.ParEnv  by (metis prod.collapse)           
-          then have "(snd (l ! m), snd (l ! Suc m)) \<in> R "
-            using fst_occ  a5 unfolding par_assum_def by fastforce
-          then have "(snd (l ! m), snd (l ! Suc m)) \<in> Rely (xs ! i)"
-            using a0 a3 fst_occ by fastforce
-          then show ?thesis using fst_occ a7
-            unfolding conjoin_def same_state_def  
-          by fastforce                   
+          thus ?thesis using prod_step  prod_step
+            using step_change_p_or_eq_s by blast                               
         next
           case False                    
           let ?l1 = "take (Suc (Suc m)) (snd(clist!i'))"
-          have clist_cptn:"(\<Gamma>,snd(clist!i')) \<in> cptn" using a6 i' unfolding cp_def by fastforce
+          have clist_cptni:"(i', \<Gamma>,snd(clist!i')) \<in> cptni" 
+            using a6 i' unfolding cpi_def by fastforce
+          moreover have i'_inlist:"\<forall>sn. snd (snd (clist ! i') ! 0) = Normal sn \<or> 
+                              snd (snd (clist ! i') ! 0) = Abrupt sn \<longrightarrow> i' < length (snd sn)"  
+          proof-
+            have "\<forall>sn. snd (l!0) = Normal sn \<or>  snd (l!0) = Abrupt sn \<longrightarrow> i' < length (snd sn)"
+              using a9'' a5 unfolding par_assum_def  Pred_wf_def split_beta 
+              apply auto
+              using a3 i' by fastforce
+            moreover have "snd(snd (clist !i')!0) = snd (l!0)" using a7 unfolding conjoin_def same_state_def
+              using a10 i' by fastforce 
+            ultimately show ?thesis by auto
+          qed                                    
+          ultimately have clist_cptn:"( \<Gamma>,toSeqCptn i' (snd(clist!i'))) \<in> cptn" using cptni_cptn
+            by auto 
           have sucm_len:"Suc m < length (snd (clist!i'))" 
             using i' fst_occ a7 unfolding conjoin_def same_length_def by fastforce          
           then have summ_lentake:"Suc m < length ?l1" by fastforce
           have len_l: "0<length l" using fst_occ by fastforce
-          also then have "snd (clist!i')\<noteq>[]" 
+          also then have cpt_not_empty:"snd (clist!i')\<noteq>[]" 
             using i' a7 unfolding conjoin_def same_length_def by fastforce
           ultimately have "snd (last (snd (clist ! i'))) = snd (last l)"
             using a7 i' conjoin_last_same_state by fastforce
           then have last_i_notF:"snd (last (snd(clist!i'))) \<notin> Fault ` F" 
             using a9 by auto  
-          have "\<forall>i<length (snd(clist!i')).  snd (snd(clist!i') ! i) \<notin> Fault ` F " 
-            using  last_not_F[OF clist_cptn last_i_notF] by auto 
+          have  i'_lt_len:"\<forall>j<length (snd (clist ! i')). (\<forall>nas. (snd ((snd (clist ! i'))!j))= Normal nas \<or> 
+                       (snd ((snd (clist ! i'))!j)) = Abrupt nas  \<longrightarrow> i'< length (snd nas))"   
+            using i'_inlist a6 unfolding cpi_def
+            using clist_cptni cptni_length_locs_less_i by blast                     
+          then have xstate_list_rel:"(toSeqCptn i' (snd (clist ! i')),  (snd (clist ! i'))) \<in> par_xstate_list_rel i'"
+            using toSeqCptn_in_rel by auto
+          have "\<forall>i<length (snd(clist!i')).  snd (snd(clist!i') ! i) \<notin> Fault ` F "             
+          proof-
+            have "toSeqCptn i' (snd (clist ! i'))\<noteq>[] \<longrightarrow> snd (last (toSeqCptn i' (snd (clist ! i')))) \<notin> Fault ` F"
+              using not_fault_ref last_i_notF 
+                   data_ref_seq_xstatelist_pred[OF xstate_list_rel _ , of "(\<lambda>x. x\<noteq>[] \<longrightarrow> snd (last (x)) \<notin> Fault ` F)" 
+                                                    "(\<lambda>x. x\<noteq>[] \<longrightarrow> snd (last (x)) \<notin> Fault ` F)"]
+              by (simp add: not_fault_ref)                         
+            then have "snd (last (toSeqCptn i' (snd (clist ! i')))) \<notin> Fault ` F"
+              by (simp add: cpt_not_empty toSeqCptn_def)                                        
+            then have 1:"\<forall>i<length ((toSeqCptn i' (snd (clist ! i')))).  snd ((toSeqCptn i' (snd (clist ! i'))) ! i) \<notin> Fault ` F "
+              using clist_cptn last_not_F by blast
+            then show ?thesis 
+              using data_ref_seq_xstatelist_pred_par
+                    [OF  xstate_list_rel, 
+                         of  "\<lambda>x. \<forall>i<length (x). snd (x ! i) \<notin> Fault ` F" 
+                             "\<lambda>x. \<forall>i<length (x). snd (x ! i) \<notin> Fault ` F",OF not_all_fault_ref 1]
+              by auto 
+          qed
           also have suc_m_i':"Suc m < length (snd (clist !i'))"
-            using fst_occ i' a7 unfolding conjoin_def same_length_def by fastforce
+            using fst_occ i' a7 unfolding conjoin_def same_length_def
+            using sucm_len by blast
           ultimately have last_take_not_f:"snd (last (take (Suc (Suc m)) (snd(clist!i')))) \<notin> Fault ` F"
-            by (simp add: take_Suc_conv_app_nth)           
-          have not_env_step:"\<not> \<Gamma>\<turnstile>\<^sub>c snd (clist ! i') ! m \<rightarrow>\<^sub>e snd (clist ! i') ! Suc m"
+            by (simp add: take_Suc_conv_app_nth)                      
+          have not_env_step:"\<not> \<Gamma>\<turnstile>\<^sub>c (fst (snd (clist ! i') ! m), toSeq_xstate i' (snd (snd (clist ! i') ! m))) \<rightarrow>\<^sub>e 
+                                   (fst (snd (clist ! i') ! (Suc m)), toSeq_xstate i' (snd (snd (clist ! i') ! (Suc m))))"
             using False etran_ctran_eq_p_normal_s i' prod_step by blast           
           then have "snd ((snd(clist!i'))!0)\<in> Normal ` p" 
             using len_l a7 i' a5 unfolding conjoin_def same_state_def par_assum_def by fastforce
-          then have "snd ((snd(clist!i'))!0)\<in> Normal ` (Pre (xs ! i'))"
+          then have "snd ((snd(clist!i'))!0)\<in> Normal ` Par_Pre (xs ! i')"
             using a1 i' a3 by fastforce
-          then have "snd ((take (Suc (Suc m)) (snd(clist!i')))!0)\<in> Normal `(Pre (xs ! i'))" 
+          then have clist_0_in_pre:"snd ((take (Suc (Suc m)) (snd(clist!i')))!0)\<in> Normal `(Par_Pre (xs ! i'))" 
             by fastforce       
           moreover have 
           "\<forall>j. Suc j < Suc (Suc m) \<longrightarrow>
-                \<Gamma>\<turnstile>\<^sub>c snd (clist ! i') ! j \<rightarrow>\<^sub>e snd (clist ! i') ! Suc j \<longrightarrow>
-                (snd (snd (clist ! i') ! j), snd (snd (clist ! i') ! Suc j)) \<in> Rely (xs ! i')" 
+                \<Gamma>\<turnstile>\<^sub>c (fst (snd (clist ! i') ! j), toSeq_xstate i' (snd (snd (clist ! i') ! j))) \<rightarrow>\<^sub>e 
+                    (fst (snd (clist ! i') ! (Suc j)), toSeq_xstate i' (snd (snd (clist ! i') ! (Suc j)))) \<longrightarrow>
+                (snd (snd (clist ! i') ! j), snd (snd (clist ! i') ! Suc j)) \<in> Par_Rely (xs ! i')" 
             using not_env_step fst_occ Suc_less_eq fist_occ i' less_SucE less_trans_Suc by auto
           then have "\<forall>j. Suc j < length (take (Suc (Suc m)) (snd(clist!i'))) \<longrightarrow>
-                \<Gamma>\<turnstile>\<^sub>c snd (clist ! i') ! j \<rightarrow>\<^sub>e snd (clist ! i') ! Suc j \<longrightarrow>
-                (snd (snd (clist ! i') ! j), snd (snd (clist ! i') ! Suc j)) \<in> Rely (xs ! i')"
+                \<Gamma>\<turnstile>\<^sub>c (fst (snd (clist ! i') ! j), toSeq_xstate i' (snd (snd (clist ! i') ! j))) \<rightarrow>\<^sub>e 
+                    (fst (snd (clist ! i') ! (Suc j)), toSeq_xstate i' (snd (snd (clist ! i') ! (Suc j)))) \<longrightarrow>
+                (snd (snd (clist ! i') ! j), snd (snd (clist ! i') ! Suc j)) \<in> Par_Rely (xs ! i')"
             by fastforce 
-          ultimately have "(\<Gamma>, (take (Suc (Suc m)) (snd(clist!i')))) \<in> 
-                             assum ((Pre (xs ! i')),Rely (xs ! i'))"
-            unfolding assum_def by fastforce         
-          moreover have "(\<Gamma>,snd(clist!i')) \<in> cptn" using a6 i' unfolding cp_def by fastforce
-          then have "(\<Gamma>,take (Suc (Suc m)) (snd(clist!i'))) \<in> cptn"
-            by (simp add: takecptn_is_cptn)              
-          then have "(\<Gamma>,take (Suc (Suc m)) (snd(clist!i'))) \<in> cp \<Gamma> (Com(xs!i')) s"
-            using i' a3 a6 unfolding cp_def by fastforce          
-          ultimately have t:"(\<Gamma>,take (Suc (Suc m)) (snd(clist!i'))) \<in> 
-                              comm (Guar (xs ! i'), (Post (xs ! i'),Abr (xs ! i'))) F "
-          using a8 a2 a3 i' unfolding com_cvalidity_def com_validity_def by fastforce               
+          ultimately have assum_p1:"(\<Gamma>, (take (Suc (Suc m)) (snd(clist!i')))) \<in> 
+                             assum_p1 i' (Par_Pre (xs ! i'),Par_Rely (xs!i'))"
+            unfolding assum_p1_def by fastforce
+          have clist_comm:"(\<Gamma>,take (Suc (Suc m)) (snd(clist!i'))) \<in> 
+                              comm_p i' (Par_Guar (xs ! i'), 
+                                       (Par_Post (xs ! i'),Par_Abr (xs ! i'))) F "            
+          proof-
+            have "(\<Gamma>, (take (Suc (Suc m)) (snd(clist!i')))) \<in> 
+                             assum_p i' ((Par_Pre (xs ! i')),Par_Rely (xs ! i'))"
+              using assum_p1 p2[of "take (Suc (Suc m)) (snd (clist ! i'))" i' \<Gamma> "Par_Pre (xs ! i')" "Par_Rely (xs ! i')"] 
+                   i'_lt_len cpt_not_empty by auto         
+            moreover have "(i', \<Gamma>,snd(clist!i')) \<in> cptni" using a6 i' unfolding cpi_def by fastforce
+            then have "(i',\<Gamma>,take (Suc (Suc m)) (snd(clist!i'))) \<in> cptni"
+              by (simp add: takecptni_is_cptni)              
+            then have "(\<Gamma>,take (Suc (Suc m)) (snd(clist!i'))) \<in> cpi (length xs) i' \<Gamma> (Par_Com(xs!i')) s"
+              using i' a3 a6 unfolding cpi_def by fastforce   
+            moreover have "\<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>  Par_Com (xs ! i') sat i' [Par_Pre (xs!i'), Par_Rely (xs ! i'), 
+                                 Par_Guar (xs ! i'), Par_Post (xs ! i'),Par_Abr (xs ! i')]"
+              by (simp add: a2 a3 i')
+            moreover have "\<forall>(c,p,R,G,q,a)\<in> \<Theta>.  Pred_wf i' p \<and> Rel_wf i' R \<and>  Rel_wf i' G \<and> 
+                                  Pred_wf i' q \<and>  Pred_wf i' a \<longrightarrow> 
+                \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat i' [p, R, G, q,a]" 
+              using a8  a3 i'
+              by simp
+            moreover have  "\<forall>sn. s = Normal sn \<or> s = Abrupt sn \<longrightarrow> i' < length (snd sn)"
+            proof-
+              have  "s=snd (take (Suc (Suc m)) (snd(clist!i'))!0)" 
+                using calculation unfolding cpi_def by auto
+              moreover  have "\<exists>sn. s = Normal sn \<and> sn \<in> Par_Pre(xs!i')"              
+                using clist_0_in_pre calculation 
+                by blast 
+              ultimately show ?thesis
+                by (simp add: i'_inlist)
+            qed
+            ultimately show ?thesis by (auto intro:  assum_p_cpi_in_com_p)
+          qed
           have "(snd(take (Suc (Suc m)) (snd(clist!i'))!m), 
-                        snd(take (Suc (Suc m)) (snd(clist!i'))!(Suc m))) \<in> Guar (xs ! i')"
-            using eq_\<Gamma>  i' comm_dest1[OF t last_take_not_f summ_lentake] by fastforce
-          
+                        snd(take (Suc (Suc m)) (snd(clist!i'))!(Suc m))) \<in> Par_Guar (xs ! i')"
+            using comm_pdest1[OF clist_comm ] last_take_not_f summ_lentake eq_\<Gamma>  i' clist_comm  
+                  a9' a3 summ_lentake by force
           then have "(snd( (snd(clist!i'))!m), 
-                        snd((snd(clist!i'))!(Suc m))) \<in> Guar (xs ! i')"
+                        snd((snd(clist!i'))!(Suc m))) \<in> Par_Guar (xs ! i')"
           by fastforce
           then have "(snd( (snd(clist!i))!m), 
-                      snd((snd(clist!i))!(Suc m))) \<in> Guar (xs ! i')"
+                      snd((snd(clist!i))!(Suc m))) \<in> Par_Guar (xs ! i')"
            using a7 fst_occ unfolding conjoin_def same_state_def by (metis Suc_lessD i' snd_conv) 
           then have "(snd( (snd(clist!i))!m), 
-                      snd((snd(clist!i))!(Suc m))) \<in> Rely (xs ! i)"
+                      snd((snd(clist!i))!(Suc m))) \<in> Par_Rely (xs ! i)"
           using not_eq a0 i' a3 fst_occ by auto          
           then have "False" using fst_occ by auto
           then show ?thesis by auto
@@ -8848,63 +10669,115 @@ proof -
 } thus ?thesis by auto
 qed
 
+lemma ppp:"\<forall>i<length l. P (l!i) \<Longrightarrow>
+       n>0 \<Longrightarrow>
+       \<forall>i<length (take n l). P ((take n l)!i)"
+  by simp
+
+lemma comm_pdest:
+   "(\<Gamma>, l)\<in> comm_p i' (G,(q,a)) F \<Longrightarrow> 
+              snd (last l) \<notin> Fault ` F \<Longrightarrow> Rel_wf i' G \<Longrightarrow>
+        \<forall>i. Suc i<length l \<longrightarrow>
+       \<Gamma>\<turnstile>\<^sub>c (fst (l ! i), toSeq (toSeq_xstate i' (snd (l ! i)))) \<rightarrow>
+        (fst (l ! Suc i), toSeq (toSeq_xstate i' (snd (l ! Suc i)))) \<longrightarrow> 
+       (snd(l!i), snd(l!(Suc i))) \<in> G"
+  using comm_pdest1 by auto
+
+lemma par_cp_not_empty:"\<not> (\<forall>ns. s = Normal ns \<or> s = Abrupt ns \<longrightarrow> length (snd ns) = length xs) \<Longrightarrow>
+     par_cp  \<Gamma> xs s = {}"
+  unfolding par_cp_def wf_state_def by auto
+
+lemma par_cp_dest:
+   "par_cp  \<Gamma> xs s\<noteq>{} \<Longrightarrow> 
+      (\<forall>ns. s = Normal ns \<or> s = Abrupt ns \<longrightarrow> length (snd ns) = length xs)"
+  unfolding par_cp_def wf_state_def by auto
+
 lemma two: 
-  "\<lbrakk> \<forall>i<length xs. R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Guar (xs ! j)))
-       \<subseteq> (Rely (xs ! i));
-   p \<subseteq> (\<Inter>i<length xs. (Pre (xs ! i)));
+  "\<lbrakk> \<forall>i<length xs. R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Par_Guar (xs ! j)))
+       \<subseteq> (Par_Rely (xs ! i));
+   p \<subseteq> (\<Inter>i<length xs. (Par_Pre (xs ! i)));
    \<forall>i<length xs.
-    \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>  Com (xs ! i) sat [Pre (xs!i), Rely (xs ! i), Guar (xs ! i), Post (xs ! i),Abr (xs ! i)];
+    \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>  Par_Com (xs ! i) sat i [Par_Pre (xs!i), Par_Rely (xs ! i), 
+                                        Par_Guar (xs ! i), Par_Post (xs ! i),Par_Abr (xs ! i)];
    length xs=length clist; (\<Gamma>,l) \<in> par_cp \<Gamma> (ParallelCom xs) s; (\<Gamma>,l)\<in>par_assum (p, R);
-  \<forall>i<length clist. clist!i\<in>cp \<Gamma> (Com(xs!i)) s; (\<Gamma>,l) \<propto> clist;(\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a]);
+  \<forall>i<length clist. clist!i\<in>cpi (length xs) i \<Gamma> (Par_Com (xs!i)) s; (\<Gamma>,l) \<propto> clist;
+  (\<forall>i<length xs.\<forall>(c,p,R,G,q,a)\<in> \<Theta>.  Pred_wf i p \<and> Rel_wf i R \<and>  Rel_wf i G \<and> Pred_wf i q \<and>  Pred_wf i a \<longrightarrow> 
+    \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat i [p, R, G, q,a]); \<forall>i<length xs. Rel_wf i (Par_Guar(xs!i)); 
+   \<forall>i<length xs. Pred_wf i p; 
   snd (last l) \<notin> Fault ` F\<rbrakk>
-  \<Longrightarrow> \<forall>j i ns ns'. i<length clist \<and> Suc j<length l \<longrightarrow> 
-      \<Gamma>\<turnstile>\<^sub>c((snd (clist!i))!j) \<rightarrow>  ((snd (clist!i))!Suc j) \<longrightarrow>       
-        (snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j)) \<in> Guar(xs!i) "
+  \<Longrightarrow> \<forall>j i. i<length clist \<and> Suc j<length l \<longrightarrow> 
+       \<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!i))!j),  toSeq(toSeq_xstate i (snd((snd (clist!i))!j)))) \<rightarrow>  
+         (fst ((snd (clist!i))!(Suc j)), toSeq(toSeq_xstate  i (snd((snd (clist!i))!(Suc j))))) \<longrightarrow>       
+        (snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j)) \<in> Par_Guar(xs!i) "
 proof -
-  assume a0:"\<forall>i<length xs. R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Guar (xs ! j)))
-       \<subseteq> (Rely (xs ! i))" and
-         a1:"p \<subseteq> (\<Inter>i<length xs. (Pre (xs ! i)))" and
-         a2:"\<forall>i<length xs.
-    \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>  Com (xs ! i) sat [Pre (xs!i), Rely (xs ! i), Guar (xs ! i), Post (xs ! i),Abr (xs ! i)]" and
+  assume a0:"\<forall>i<length xs. R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Par_Guar (xs ! j)))
+       \<subseteq> (Par_Rely (xs ! i))" and
+         a1:" p \<subseteq> (\<Inter>i<length xs. (Par_Pre (xs ! i)))" and
+         a2:"\<forall>i<length xs. \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>  Par_Com (xs ! i) sat i [Par_Pre (xs!i), Par_Rely (xs ! i), 
+                                 Par_Guar (xs ! i), Par_Post (xs ! i),Par_Abr (xs ! i)]" and
          a3: "length xs=length clist" and
          a4: "(\<Gamma>,l) \<in> par_cp \<Gamma> (ParallelCom xs) s" and
          a5: "(\<Gamma>,l)\<in>par_assum (p, R)" and
-         a6: "\<forall>i<length clist. clist!i\<in>cp \<Gamma> (Com(xs!i)) s" and
+         a6: " \<forall>i<length clist. clist!i\<in>cpi (length xs) i \<Gamma> (Par_Com(xs!i)) s" and
          a7: "(\<Gamma>,l) \<propto> clist" and
-         a8: "(\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a])" and 
-         a9: "snd (last l) \<notin> Fault ` F"
+         a8: "\<forall>i<length xs.(\<forall>(c,p,R,G,q,a)\<in> \<Theta>.  Pred_wf i p \<and> Rel_wf i R \<and>  Rel_wf i G \<and> 
+                     Pred_wf i q \<and>  Pred_wf i a \<longrightarrow>
+                   \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat i [p, R, G, q,a])" and 
+         a9: "snd (last l) \<notin> Fault ` F" and a9':"\<forall>i<length xs. Rel_wf i (Par_Guar(xs!i))" and 
+         a9'':"\<forall>i<length xs. Pred_wf i p" 
   {
      assume a10:"(\<exists>i j. i<length clist \<and> Suc j<length l \<and>  
-      \<Gamma>\<turnstile>\<^sub>c((snd (clist!i))!j) \<rightarrow>  ((snd (clist!i))!Suc j) \<and> 
-       \<not> (snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j)) \<in> Guar(xs!i)) "
+      \<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!i))!j),  toSeq(toSeq_xstate i (snd((snd (clist!i))!j)))) \<rightarrow>  
+         (fst ((snd (clist!i))!(Suc j)), toSeq(toSeq_xstate  i (snd((snd (clist!i))!(Suc j))))) \<and> 
+       \<not> (snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j)) \<in> Par_Guar(xs!i)) "
      then obtain j where a10: "\<exists>i. i<length clist \<and> Suc j<length l \<and>
-      \<Gamma>\<turnstile>\<^sub>c((snd (clist!i))!j) \<rightarrow>  ((snd (clist!i))!Suc j) \<and>        
-      \<not> (snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j)) \<in> Guar(xs!i)"
+      \<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!i))!j),  toSeq(toSeq_xstate i (snd((snd (clist!i))!j)))) \<rightarrow>  
+         (fst ((snd (clist!i))!(Suc j)), toSeq(toSeq_xstate  i (snd((snd (clist!i))!(Suc j))))) \<and>        
+      \<not> (snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j)) \<in> Par_Guar(xs!i)"
      by fastforce
      let ?P = "\<lambda>j. \<exists>i. i<length clist \<and> Suc j<length l \<and>
-      \<Gamma>\<turnstile>\<^sub>c((snd (clist!i))!j) \<rightarrow>  ((snd (clist!i))!Suc j) \<and>       
-      \<not> (snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j)) \<in> Guar(xs!i)"     
+      \<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!i))!j),  toSeq(toSeq_xstate i (snd((snd (clist!i))!j)))) \<rightarrow>  
+         (fst ((snd (clist!i))!(Suc j)), toSeq(toSeq_xstate  i (snd((snd (clist!i))!(Suc j))))) \<and>       
+      \<not> (snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j)) \<in> Par_Guar(xs!i)"     
      obtain m where fist_occ:"?P m \<and> (\<forall>i<m. \<not> ?P i)" using exists_first_occ[of ?P j] a10 by blast
      then have P:"?P m" by fastforce
      then have notP:"(\<forall>i<m. \<not> ?P i)" using fist_occ by blast
      obtain i ns ns' where fst_occ:"i<length clist \<and> Suc m<length l \<and> 
-      \<Gamma>\<turnstile>\<^sub>c((snd (clist!i))!m) \<rightarrow>  ((snd (clist!i))!Suc m) \<and>      
-      (\<not> (snd((snd (clist!i))!m), snd((snd (clist!i))!Suc m)) \<in>  Guar(xs!i))"
+      \<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!i))!m),  toSeq(toSeq_xstate i (snd((snd (clist!i))!m)))) \<rightarrow>  
+         (fst ((snd (clist!i))!(Suc m)), toSeq(toSeq_xstate  i (snd((snd (clist!i))!(Suc m))))) \<and>      
+      (\<not> (snd((snd (clist!i))!m), snd((snd (clist!i))!Suc m)) \<in>  Par_Guar(xs!i))"
        using P by fastforce
      have fst_clist_i: "fst (clist!i) = \<Gamma>" 
          using a7 fst_occ unfolding conjoin_def same_functions_def 
          by fastforce
-     have "clist!i\<in>cp \<Gamma> (Com(xs!i)) s" using a6 fst_occ by fastforce
-     then have clistcp:"(\<Gamma>, snd (clist!i))\<in>cp \<Gamma> (Com(xs!i)) s" 
-         using  fst_occ a7 unfolding conjoin_def same_functions_def by fastforce
+     have "clist!i\<in>cpi (length xs) i \<Gamma> (Par_Com(xs!i)) s" using a6 fst_occ by fastforce
+     then have clistcp:"(\<Gamma>, snd (clist!i))\<in>cpi (length xs) i \<Gamma> (Par_Com(xs!i)) s" 
+       using  fst_occ a7 unfolding conjoin_def same_functions_def by fastforce   
+     moreover have i'_inlist:"\<forall>sn. snd (snd (clist ! i) ! 0) = Normal sn \<or> 
+                              snd (snd (clist ! i) ! 0) = Abrupt sn \<longrightarrow> i < length (snd sn)"  
+     proof-
+       have "\<forall>sn. snd (l!0) = Normal sn \<or>  snd (l!0) = Abrupt sn \<longrightarrow> i < length (snd sn)"
+         using a3 fst_occ a9'' a5 unfolding par_assum_def  Pred_wf_def split_beta 
+         by fastforce
+       moreover have "snd(snd (clist !i)!0) = snd (l!0)" using a7 unfolding conjoin_def same_state_def
+         using a10 fst_occ by fastforce 
+       ultimately show ?thesis by auto
+     qed   
+     ultimately have clisti_wf:"\<forall>j<length (snd (clist !i)). \<forall>sn. snd (snd (clist ! i) ! j) = Normal sn \<or> 
+                              snd (snd (clist ! i) ! j) = Abrupt sn \<longrightarrow> i < length (snd sn)"
+       unfolding cpi_def using cptni_length_locs_less_i by blast      
      let ?li="take (Suc (Suc m)) (snd (clist!i))"     
-     have "\<Gamma> \<Turnstile>\<^bsub>/F\<^esub>  Com (xs ! i) sat [Pre (xs!i), Rely (xs ! i), Guar (xs ! i), Post (xs ! i),Abr (xs ! i)]"
-       using a8 a2 a3 fst_occ unfolding com_cvalidity_def by fastforce
-     moreover have take_in_ass:"(\<Gamma>, take (Suc (Suc m)) (snd (clist!i))) \<in> assum (Pre(xs!i), Rely(xs!i))"     
+     have "\<Gamma> \<Turnstile>\<^bsub>/F\<^esub>  Par_Com (xs ! i) sat i [Par_Pre (xs!i), Par_Rely (xs ! i), 
+                Par_Guar (xs ! i), Par_Post (xs ! i),Par_Abr (xs ! i)]"
+       using a8 a2 a3 fst_occ unfolding comp_cvalidity_def by fastforce
+     have clist_take_wf: "\<forall>j<length ?li. \<forall>sn. snd (?li ! j) = Normal sn \<or> 
+              snd (?li ! j) = Abrupt sn \<longrightarrow> i < length (snd sn)" 
+       using clisti_wf by auto
+     moreover have take_in_ass:"(\<Gamma>, take (Suc (Suc m)) (snd (clist!i))) \<in> assum_p i (Par_Pre(xs!i), Par_Rely(xs!i))"      
      proof -
        have length_take_length_l:"length (take (Suc (Suc m)) (snd (clist!i))) \<le> length l"
          using a7 fst_occ unfolding conjoin_def same_length_def by auto
-       have "snd((?li!0)) \<in> Normal ` Pre(xs!i)" 
+       have "snd((?li!0)) \<in> Normal ` Par_Pre(xs!i)" 
        proof -
          have "(take (Suc (Suc m)) (snd (clist!i)))!0 = (snd (clist!i))!0" by fastforce
          moreover have "snd (snd(clist!i)!0) = snd (l!0)" 
@@ -8913,40 +10786,65 @@ proof -
            using a5 unfolding par_assum_def by fastforce
          ultimately show ?thesis using a1 a3 fst_occ by fastforce 
        qed note left=this
-       thus ?thesis  
-         using two'[OF a0 a1 a2 a3 a4 a5 a6 a7 a8 a9] fst_occ unfolding assum_def by fastforce
-       qed     
-     moreover have "(\<Gamma>,take (Suc (Suc m)) (snd (clist!i))) \<in> cp \<Gamma> (Com(xs!i)) s"
-       using takecptn_is_cptn clistcp unfolding cp_def by fastforce      
-     ultimately have comm:"(\<Gamma>, take (Suc (Suc m)) (snd (clist!i)))\<in>comm(Guar(xs!i),(Post (xs ! i),Abr (xs ! i))) F"       
-        unfolding com_validity_def by fastforce  
+       then have p1:"(\<Gamma>, take (Suc (Suc m)) (snd (clist!i))) \<in> assum_p1 i (Par_Pre(xs!i), Par_Rely(xs!i))"   
+         using two'[OF a0 a1 a2 a3 a4 a5 a6 a7 a8 a9' a9'' a9] fst_occ 
+         unfolding assum_p1_def split_beta Image_def assum_def image_def by auto                          
+       then have "(\<Gamma>, take (Suc (Suc m)) (snd (clist!i))) \<in> assum_p i (Par_Pre(xs!i), Par_Rely(xs!i))" 
+         using  p2[OF clist_take_wf _ p1]
+         by (metis a7 conjoin_def fst_occ list.size(3) nat.distinct(1) 
+                   not_less0 same_length_def snd_conv take_eq_Nil)                                   
+       then show ?thesis by auto
+     qed     
+     moreover have take_cpi:"(\<Gamma>,take (Suc (Suc m)) (snd (clist!i))) \<in> cpi (length xs) i \<Gamma> (Par_Com(xs!i)) s"
+       using  clistcp unfolding cpi_def by fastforce      
+     ultimately have comm:"(\<Gamma>, take (Suc (Suc m)) (snd (clist!i)))\<in>
+                               comm_p i (Par_Guar(xs!i),(Par_Post (xs ! i),Par_Abr (xs ! i))) F"       
+       using assum_p_cpi_in_com_p[OF take_in_ass take_cpi,of \<Theta> F "Par_Guar(xs!i)" 
+                                        "Par_Post(xs!i)" "Par_Abr(xs!i)"] a2 a8 unfolding cpi_def
+       by (simp add: a3 fst_occ i'_inlist)     
      also have not_fault:"snd (last (take (Suc (Suc m)) (snd (clist!i))))  \<notin> Fault ` F"
      proof -      
-       have cptn:"(\<Gamma>, snd (clist!i)) \<in> cptn" 
-         using fst_clist_i a6 fst_occ unfolding cp_def by fastforce   
+       have cptn:"(i,\<Gamma>, snd (clist!i)) \<in> cptni" 
+         using fst_clist_i a6 fst_occ unfolding cpi_def by fastforce   
        then have "(snd (clist!i))\<noteq>[]" 
-        using cptn.simps list.simps(3) 
+        using cptni.simps list.simps(3)
         by fastforce               
        then have "snd (last (snd (clist!i))) = snd (last l)"
          using conjoin_last_same_state fst_occ a7 by fastforce
-       then have "snd (last (snd (clist!i))) \<notin> Fault ` F" using a9
+       then have last_fault:"snd (last (snd (clist!i))) \<notin> Fault ` F" using a9
          by simp
-       also have sucm:"Suc m < length (snd (clist!i))" 
-         using fst_occ a7 unfolding conjoin_def same_length_def by fastforce
-       ultimately have sucm_not_fault:"snd ((snd (clist!i))!(Suc m)) \<notin> Fault ` F"
-         using last_not_F cptn by blast 
+       have sucm:"Suc m < length (snd (clist!i))" 
+         using fst_occ a7 unfolding conjoin_def same_length_def by fastforce      
+       then have sucm_not_fault:"snd ((snd (clist!i))!(Suc m)) \<notin> Fault ` F"
+       proof-
+         have  xstate_list_rel:"(toSeqCptn i (snd (clist ! i)),  (snd (clist ! i))) \<in> par_xstate_list_rel i"
+           using toSeqCptn_in_rel clisti_wf by blast 
+         then have "snd (last (toSeqCptn i (snd (clist ! i)))) \<notin>Fault ` F"
+           using par_xstate_list_Fault_set_s[OF xstate_list_rel _ last_fault] 
+                par_xstate_list_rel_dest1 sucm by force
+         moreover have  "(\<Gamma>,(toSeqCptn i (snd (clist ! i))))\<in>cptn"
+           using cptn xstate_list_rel cptni_cptn i'_inlist by blast
+         ultimately have  "snd ((toSeqCptn i (snd (clist ! i)))!(Suc m)) \<notin>Fault ` F"
+           using last_not_F
+           by (metis  par_xstate_list_rel_dest1 sucm xstate_list_rel)
+         thus ?thesis using par_xstate_list_Fault_s[OF xstate_list_rel]
+           using image_iff par_xstate_list_Fault_i_p par_xstate_list_rel_dest1 sucm xstate_list_rel
+           by fastforce
+       qed
        have "length (take (Suc (Suc m)) (snd (clist!i))) = Suc (Suc m)" 
          using sucm by fastforce
-       then have "last (take (Suc (Suc m)) (snd (clist!i))) =  (take (Suc (Suc m)) (snd (clist!i)))!(Suc m)"
+       then have "last (take (Suc (Suc m)) (snd (clist!i))) =  (take (Suc (Suc m)) (snd (clist!i)))!(Suc m)" 
          by (metis Suc_diff_1 Suc_inject last_conv_nth list.size(3) old.nat.distinct(2) zero_less_Suc)
        moreover have "(take (Suc (Suc m)) (snd (clist!i)))!(Suc m) = (snd (clist!i))!(Suc m)" 
          by fastforce      
        ultimately show ?thesis using sucm_not_fault by fastforce
      qed
-     then have " (Suc m < length (snd (clist ! i)) ) \<longrightarrow>
-                 (\<Gamma>\<turnstile>\<^sub>c (snd (clist ! i)) ! m \<rightarrow> (snd (clist ! i)) ! Suc m) \<longrightarrow>                      
-                    (snd ((snd (clist ! i)) ! m), snd ((snd (clist ! i)) ! Suc m)) \<in> Guar(xs!i)"
-       using comm_dest [OF comm not_fault] by auto     
+     then have " Suc m < length (snd (clist ! i))  \<longrightarrow>
+                 \<Gamma>\<turnstile>\<^sub>c (fst ((snd (clist!i))!m),  toSeq(toSeq_xstate i (snd((snd (clist!i))!m)))) \<rightarrow>
+                     (fst ((snd (clist!i))!(Suc m)),  toSeq(toSeq_xstate i (snd((snd (clist!i))!(Suc m))))) \<longrightarrow>                      
+                    (snd ((snd (clist ! i)) ! m), snd ((snd (clist ! i)) ! Suc m)) \<in> Par_Guar(xs!i)"
+       using comm_pdest [OF comm not_fault]
+       using a3 a9' fst_occ by auto     
      then have "False" using fst_occ using a7 unfolding conjoin_def same_length_def by fastforce
   } thus ?thesis by fastforce
 qed
@@ -8971,94 +10869,119 @@ qed
 
 
 lemma three:
-  "\<lbrakk>xs\<noteq>[]; \<forall>i<length xs. R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Guar (xs ! j)))
-       \<subseteq> (Rely (xs ! i));
-   p \<subseteq> (\<Inter>i<length xs. (Pre (xs ! i)));
+  "\<lbrakk>xs\<noteq>[]; 
+   \<forall>i<length xs. R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Par_Guar (xs ! j)))
+       \<subseteq> (Par_Rely (xs ! i));
+   p \<subseteq> (\<Inter>i<length xs. (Par_Pre (xs ! i)));
    \<forall>i<length xs.
-     \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>  Com (xs ! i) sat [Pre (xs!i), Rely (xs ! i), Guar (xs ! i), Post (xs ! i),Abr (xs ! i)];
-   length xs=length clist; (\<Gamma>,l) \<in> par_cp \<Gamma> (ParallelCom xs) s; (\<Gamma>,l) \<in> par_assum(p, R);
-    \<forall>i<length clist. clist!i\<in>cp \<Gamma> (Com(xs!i)) s; (\<Gamma>,l) \<propto> clist; (\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a]);
-    snd (last l) \<notin> Fault ` F\<rbrakk>
-  \<Longrightarrow> \<forall>j i. i<length clist \<and> Suc j<length l \<longrightarrow>  \<Gamma>\<turnstile>\<^sub>c((snd (clist!i))!j) \<rightarrow>\<^sub>e  ((snd (clist!i))!Suc j) \<longrightarrow>
-      (snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j)) \<in>            
-             (R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Guar (xs ! j))))"
+    \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>  Par_Com (xs ! i) sat i [Par_Pre (xs!i), Par_Rely (xs ! i), 
+                                        Par_Guar (xs ! i), Par_Post (xs ! i),Par_Abr (xs ! i)];
+   length xs=length clist; (\<Gamma>,l) \<in> par_cp \<Gamma> (ParallelCom xs) s; (\<Gamma>,l)\<in>par_assum (p, R);
+     \<forall>i<length clist. clist!i\<in>cpi (length xs) i \<Gamma> (Par_Com (xs!i)) s; (\<Gamma>,l) \<propto> clist;
+    \<forall>i<length xs.\<forall>(c,p,R,G,q,a)\<in> \<Theta>.  Pred_wf i p \<and> Rel_wf i R \<and>  Rel_wf i G \<and> Pred_wf i q \<and>  Pred_wf i a \<longrightarrow> 
+    \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat i [p, R, G, q,a]; \<forall>i<length xs. Rel_wf i (Par_Guar(xs!i)); 
+   \<forall>i<length xs. Pred_wf i p; 
+  snd (last l) \<notin> Fault ` F\<rbrakk>
+  \<Longrightarrow>  \<forall>i j. i<length clist \<and> Suc j<length l \<longrightarrow> 
+      \<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!i))!j),  toSeq_xstate i (snd((snd (clist!i))!j))) \<rightarrow>\<^sub>e  
+         (fst ((snd (clist!i))!(Suc j)), toSeq_xstate  i (snd((snd (clist!i))!(Suc j)))) \<longrightarrow> 
+      (snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j))  \<in>          
+             (R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Par_Guar (xs ! j))))"
 proof -
  assume a0:"xs\<noteq>[]" and
-        a1:"\<forall>i<length xs. R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Guar (xs ! j)))
-             \<subseteq> (Rely (xs ! i))" and
-        a2: "p \<subseteq> (\<Inter>i<length xs.  (Pre (xs ! i)))" and
-        a3: "\<forall>i<length xs.
-               \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>  Com (xs ! i) sat [Pre (xs!i), Rely (xs ! i), Guar (xs ! i), Post (xs ! i),Abr (xs ! i)]" and
+        a1:"\<forall>i<length xs. R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Par_Guar (xs ! j)))
+              \<subseteq> (Par_Rely (xs ! i))" and
+        a2: "p \<subseteq> (\<Inter>i<length xs. (Par_Pre (xs ! i)))" and
+        a3: "\<forall>i<length xs. \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>  Par_Com (xs ! i) sat i [Par_Pre (xs!i), Par_Rely (xs ! i), 
+                                        Par_Guar (xs ! i), Par_Post (xs ! i),Par_Abr (xs ! i)]" and
         a4: "length xs=length clist" and
         a5: "(\<Gamma>,l) \<in> par_cp \<Gamma> (ParallelCom xs) s" and
         a6: "(\<Gamma>,l) \<in> par_assum(p, R)" and
-        a7: "\<forall>i<length clist. clist!i\<in>cp \<Gamma> (Com(xs!i)) s" and
+        a7: "\<forall>i<length clist. clist!i\<in>cpi (length xs) i \<Gamma> (Par_Com (xs!i)) s" and
         a8: "(\<Gamma>,l) \<propto> clist" and
-        a9: "(\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a])" and
-        10: "snd (last l) \<notin> Fault ` F" 
+        a9: "\<forall>i<length xs.\<forall>(c,p,R,G,q,a)\<in> \<Theta>.  
+                   Pred_wf i p \<and> Rel_wf i R \<and>  Rel_wf i G \<and> Pred_wf i q \<and>  Pred_wf i a \<longrightarrow> 
+                       \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat i [p, R, G, q,a]" and
+        a10: "snd (last l) \<notin> Fault ` F" and 
+        a10':"\<forall>i<length xs. Rel_wf i (Par_Guar(xs!i))" and 
+        a12:"\<forall>i<length xs. Pred_wf i p"
   {
   fix j i ns ns'
   assume a00:"i<length clist \<and> Suc j<length l" and
-         a11: "\<Gamma>\<turnstile>\<^sub>c((snd (clist!i))!j) \<rightarrow>\<^sub>e  ((snd (clist!i))!Suc j)"         
-  then have two:"\<forall>j i ns ns'. i<length clist \<and> Suc j<length l \<longrightarrow> 
-      \<Gamma>\<turnstile>\<^sub>c((snd (clist!i))!j) \<rightarrow>  ((snd (clist!i))!Suc j) \<longrightarrow>      
-        (snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j)) \<in> (Guar(xs!i))"
-     using two[OF a1 a2 a3 a4 a5 a6 a7 a8 a9 10] by auto
+         a11: " \<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!i))!j),  toSeq_xstate i (snd((snd (clist!i))!j))) \<rightarrow>\<^sub>e  
+                   (fst ((snd (clist!i))!(Suc j)), toSeq_xstate  i (snd((snd (clist!i))!(Suc j))))"         
+  then have two:"\<forall>j i. i<length clist \<and> Suc j<length l \<longrightarrow> 
+       \<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!i))!j),  toSeq(toSeq_xstate i (snd((snd (clist!i))!j)))) \<rightarrow>  
+         (fst ((snd (clist!i))!(Suc j)), toSeq(toSeq_xstate  i (snd((snd (clist!i))!(Suc j))))) \<longrightarrow>       
+        (snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j)) \<in> Par_Guar(xs!i) "
+     using two[OF a1 a2 a3 a4 a5 a6 a7 a8 a9 a10' a12 a10]  by auto
   then have j_lenl:"Suc j<length l" using a00 by fastforce
   have i_lj:"i<length (fst (l!j)) \<and> i<length (fst (l!(Suc j)))" 
             using conjoin_same_length a00 a8 by fastforce 
   have fst_clist_\<Gamma>:"\<forall>i<length clist. fst(clist!i) = \<Gamma>" using a8 unfolding conjoin_def same_functions_def by fastforce
-  have "(\<Gamma>\<turnstile>\<^sub>p(l!j)  \<rightarrow> (l!(Suc j))) \<and> 
+  have "\<Gamma>\<turnstile>\<^sub>p(l!j)  \<rightarrow> (l!(Suc j)) \<and> 
             (\<exists>i<length clist. 
-               ((fst (clist!i))\<turnstile>\<^sub>c ((snd (clist!i))!j)  \<rightarrow> ((snd (clist!i))!(Suc j))) \<and> 
-            (\<forall>l<length clist. 
-               l\<noteq>i \<longrightarrow>  (fst (clist!l))\<turnstile>\<^sub>c (snd (clist!l))!j  \<rightarrow>\<^sub>e ((snd (clist!l))!(Suc j)))) \<or> 
+               (fst (clist!i))\<turnstile>\<^sub>c(fst ((snd (clist!i))!j),  toSeq (toSeq_xstate i (snd((snd (clist!i))!j)))) \<rightarrow>  
+                   (fst ((snd (clist!i))!(Suc j)), toSeq (toSeq_xstate  i (snd((snd (clist!i))!(Suc j))))) \<and> 
+            (\<forall>l<length clist.                                           
+               l\<noteq>i \<longrightarrow>  (fst (clist!l))\<turnstile>\<^sub>c(fst ((snd (clist!l))!j),  toSeq_xstate l (snd((snd (clist!l))!j))) \<rightarrow>\<^sub>e  
+                        (fst ((snd (clist!l))!(Suc j)), toSeq_xstate  l (snd((snd (clist!l))!(Suc j))))  )) \<or> 
          (\<Gamma>\<turnstile>\<^sub>p(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)) \<and> 
-          (\<forall>i<length clist.  (fst (clist!i))\<turnstile>\<^sub>c (snd (clist!i))!j  \<rightarrow>\<^sub>e ((snd (clist!i))!(Suc j))))"
-  using a8 a00 unfolding conjoin_def compat_label_def by simp
-  then have compat_label:"(\<Gamma>\<turnstile>\<^sub>p(l!j)  \<rightarrow> (l!(Suc j))) \<and> 
+          (\<forall>i<length clist. (fst (clist!i))\<turnstile>\<^sub>c(fst ((snd (clist!i))!j),  toSeq_xstate i (snd((snd (clist!i))!j))) \<rightarrow>\<^sub>e  
+                            (fst ((snd (clist!i))!(Suc j)), toSeq_xstate  i (snd((snd (clist!i))!(Suc j))))))"      
+  using a8 a00 unfolding conjoin_def compat_label_def split_beta by simp
+  then have compat_label:"\<Gamma>\<turnstile>\<^sub>p(l!j)  \<rightarrow> (l!(Suc j)) \<and> 
             (\<exists>i<length clist. 
-               (\<Gamma>\<turnstile>\<^sub>c ((snd (clist!i))!j)  \<rightarrow> ((snd (clist!i))!(Suc j))) \<and> 
-            (\<forall>l<length clist. 
-               l\<noteq>i \<longrightarrow>  \<Gamma>\<turnstile>\<^sub>c (snd (clist!l))!j  \<rightarrow>\<^sub>e ((snd (clist!l))!(Suc j)))) \<or> 
+               \<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!i))!j),  toSeq (toSeq_xstate i (snd((snd (clist!i))!j)))) \<rightarrow>  
+                   (fst ((snd (clist!i))!(Suc j)), toSeq (toSeq_xstate  i (snd((snd (clist!i))!(Suc j))))) \<and> 
+            (\<forall>l<length clist.                                           
+               l\<noteq>i \<longrightarrow>  \<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!l))!j),  toSeq_xstate l (snd((snd (clist!l))!j))) \<rightarrow>\<^sub>e  
+                        (fst ((snd (clist!l))!(Suc j)), toSeq_xstate  l (snd((snd (clist!l))!(Suc j))))  )) \<or> 
          (\<Gamma>\<turnstile>\<^sub>p(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)) \<and> 
-          (\<forall>i<length clist.  \<Gamma>\<turnstile>\<^sub>c (snd (clist!i))!j  \<rightarrow>\<^sub>e ((snd (clist!i))!(Suc j))))"
+          (\<forall>i<length clist. \<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!i))!j),  toSeq_xstate i (snd((snd (clist!i))!j))) \<rightarrow>\<^sub>e  
+                            (fst ((snd (clist!i))!(Suc j)), toSeq_xstate  i (snd((snd (clist!i))!(Suc j))))))"
   using fst_clist_\<Gamma> by blast
   then have "(snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j)) \<in>            
-               (R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. Guar (xs ! j)))" 
+               (R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. Par_Guar (xs ! j)))" 
   proof        
-    assume a10:"(\<Gamma>\<turnstile>\<^sub>p(l!j)  \<rightarrow> (l!(Suc j))) \<and> 
+    assume a10:"\<Gamma>\<turnstile>\<^sub>p(l!j)  \<rightarrow> (l!(Suc j)) \<and> 
             (\<exists>i<length clist. 
-               (\<Gamma>\<turnstile>\<^sub>c ((snd (clist!i))!j)  \<rightarrow> ((snd (clist!i))!(Suc j))) \<and> 
-            (\<forall>l<length clist. 
-               l\<noteq>i \<longrightarrow>  \<Gamma>\<turnstile>\<^sub>c (snd (clist!l))!j  \<rightarrow>\<^sub>e ((snd (clist!l))!(Suc j))))" 
+               \<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!i))!j),  toSeq (toSeq_xstate i (snd((snd (clist!i))!j)))) \<rightarrow>  
+                   (fst ((snd (clist!i))!(Suc j)), toSeq (toSeq_xstate  i (snd((snd (clist!i))!(Suc j))))) \<and> 
+            (\<forall>l<length clist.                                           
+               l\<noteq>i \<longrightarrow>  \<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!l))!j),  toSeq_xstate l (snd((snd (clist!l))!j))) \<rightarrow>\<^sub>e  
+                        (fst ((snd (clist!l))!(Suc j)), toSeq_xstate  l (snd((snd (clist!l))!(Suc j))))))" 
     then obtain i' where 
-            a20:"i'<length clist \<and> 
-             (\<Gamma>\<turnstile>\<^sub>c ((snd (clist!i'))!j)  \<rightarrow> ((snd (clist!i'))!(Suc j))) \<and> 
-             (\<forall>l<length clist. 
-                l\<noteq>i' \<longrightarrow>  \<Gamma>\<turnstile>\<^sub>c (snd (clist!l))!j  \<rightarrow>\<^sub>e ((snd (clist!l))!(Suc j)))" by blast    
+            a20:"\<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!i'))!j),  toSeq (toSeq_xstate i' (snd((snd (clist!i'))!j)))) \<rightarrow>  
+                   (fst ((snd (clist!i'))!(Suc j)), toSeq (toSeq_xstate  i' (snd((snd (clist!i'))!(Suc j))))) \<and> 
+            (\<forall>l<length clist.                                           
+               l\<noteq>i' \<longrightarrow>  \<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!l))!j),  toSeq_xstate l (snd((snd (clist!l))!j))) \<rightarrow>\<^sub>e  
+                        (fst ((snd (clist!l))!(Suc j)), toSeq_xstate  l (snd((snd (clist!l))!(Suc j)))))" 
+      by blast    
     thus ?thesis 
     proof (cases "i'=i")
       case True note eq_i = this      
       then obtain P S1 S2 where P:"(snd (clist!i'))!j=(P,S1) \<and> ((snd (clist!i'))!(Suc j)) = (P,S2)"   
-        using a11 by (fastforce elim:etranE)       
+        using a11
+        using a20 etran_ctran_False by blast
+      then have allP:"\<forall>l< length clist. fst ((snd (clist!l))!j) = fst ((snd (clist!l))!(Suc j))"
+        using a20  by (simp add: P mod_env_not_component) 
       thus ?thesis 
       proof (cases "S1 = S2")
         case True 
         have snd_lj:"(snd (l!j)) = snd ((snd (clist!i'))!j)"
-            using a8 a20 a00 unfolding conjoin_def same_state_def
-            by fastforce     
-        have all_e:"(\<forall>l<length clist. \<Gamma>\<turnstile>\<^sub>c (snd (clist!l))!j  \<rightarrow>\<^sub>e ((snd (clist!l))!(Suc j)))"
+            using eq_i a8 a20 a00 unfolding conjoin_def same_state_def
+            by auto
+        have all_e:"\<forall>l<length clist. \<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!l))!j),  toSeq_xstate l (snd((snd (clist!l))!j))) \<rightarrow>\<^sub>e  
+                        (fst ((snd (clist!l))!(Suc j)), toSeq_xstate  l (snd((snd (clist!l))!(Suc j))))"
           using a11 a20 eq_i by fastforce
-        then have allP:"\<forall>l< length clist. fst ((snd (clist!l))!j) = fst ((snd (clist!l))!(Suc j))"
-           by (fastforce elim:etranE)
         then have "fst (l!j) = (fst (l!(Suc j)))"
-          using a8 conjoin_same_program_i_j [of "(\<Gamma>,l)"] a00 by fastforce
+          using allP a8 conjoin_same_program_i_j [of "(\<Gamma>,l)"] a00 by fastforce
         also have "snd (l!j) = snd (l!(Suc j))"
         proof -              
           have "(snd (l!Suc j)) = snd ((snd (clist!i'))!(Suc j))"
-            using a8 a20 a00 unfolding conjoin_def same_state_def
-            by fastforce
+            using a8 a20 a00
+            using a11 eq_i etran_ctran_False by blast 
           then show ?thesis using snd_lj P True by auto
         qed 
         ultimately have "l!j = l!(Suc j)" by (simp add: prod_eq_iff) 
@@ -9077,27 +11000,30 @@ proof -
       qed
     next
       case False 
-      have i'_clist:"i' < length clist" using a20 by fastforce
-      then have clist_i'_Guardxs:"(snd((snd (clist!i'))!j), snd((snd (clist!i'))!Suc j)) \<in> Guar(xs!i')"
+      have i'_clist:"i' < length clist" using a20
+        using a10 etran_ctran_False by blast 
+      then have clist_i'_Guardxs:"(snd((snd (clist!i'))!j), snd((snd (clist!i'))!Suc j)) \<in> Par_Guar(xs!i')"
         using two a00 False a8 unfolding conjoin_def same_state_def
         by (metis a20)
       have "snd((snd (clist!i))!j) = snd (l!j) \<and> snd((snd (clist!i))!Suc j) = snd (l!Suc j)" 
         using a00 a20 a8 unfolding conjoin_def same_state_def by fastforce
       also have "snd((snd (clist!i'))!j) = snd (l!j) \<and> snd((snd (clist!i'))!Suc j) = snd (l!Suc j)"
-        using j_lenl a20 a8 unfolding conjoin_def same_state_def by fastforce
+        using i'_clist j_lenl a20 a8 unfolding conjoin_def same_state_def
+        by auto
       ultimately have "snd((snd (clist!i))!j) = snd((snd (clist!i'))!j) \<and> 
                     snd((snd (clist!i))!Suc j) = snd((snd (clist!i'))!Suc j)" 
-      by fastforce
+        by fastforce
       then have clist_i_Guardxs:
         "(snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j)) \<in> 
-            Guar(xs!i')"  
-      using  clist_i'_Guardxs by fastforce      
-      thus ?thesis  
-        using False a20  a4 by fastforce        
+            Par_Guar(xs!i')"  
+        using  clist_i'_Guardxs by fastforce     
+      then show ?thesis  
+        using False a4 i'_clist by fastforce        
     qed
   next
-    assume a10:"(\<Gamma>\<turnstile>\<^sub>p(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)) \<and> 
-          (\<forall>i<length clist.  \<Gamma>\<turnstile>\<^sub>c (snd (clist!i))!j  \<rightarrow>\<^sub>e ((snd (clist!i))!(Suc j))))"      
+    assume a10:"\<Gamma>\<turnstile>\<^sub>p(l!j)  \<rightarrow>\<^sub>e (l!(Suc j)) \<and> 
+          (\<forall>i<length clist. \<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!i))!j),  toSeq_xstate i (snd((snd (clist!i))!j))) \<rightarrow>\<^sub>e  
+                            (fst ((snd (clist!i))!(Suc j)), toSeq_xstate  i (snd((snd (clist!i))!(Suc j)))))"      
     then have "(snd (l ! j), snd (l ! Suc j)) \<in> R"
       using a00 a10 a6 unfolding par_assum_def by fastforce
     then show ?thesis using a8 a00 
@@ -9112,58 +11038,69 @@ definition tran_True where "tran_True \<equiv> True"
 definition after where "after \<equiv> True"
 
 lemma four:
-  "\<lbrakk>xs\<noteq>[];  \<forall>i<length xs.  R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Guar (xs ! j)))
-       \<subseteq>  (Rely (xs ! i));
-   (\<Union>j<length xs.  (Guar (xs ! j))) \<subseteq> (G);
-   p \<subseteq> (\<Inter>i<length xs.  (Pre (xs ! i)));
+  "\<lbrakk>xs\<noteq>[]; \<forall>i<length xs. R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Par_Guar (xs ! j)))
+       \<subseteq> (Par_Rely (xs ! i));
+   (\<Union>j<length xs.  (Par_Guar (xs ! j))) \<subseteq> (G);
+   p \<subseteq> (\<Inter>i<length xs. (Par_Pre (xs ! i)));
    \<forall>i<length xs.
-     \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>  Com (xs ! i) sat [Pre (xs!i),  Rely (xs ! i), Guar (xs ! i), Post (xs ! i),Abr (xs ! i)];
+    \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>  Par_Com (xs ! i) sat i [Par_Pre (xs!i), Par_Rely (xs ! i), 
+                                        Par_Guar (xs ! i), Par_Post (xs ! i),Par_Abr (xs ! i)];
     (\<Gamma>,l) \<in> par_cp \<Gamma> (ParallelCom xs) s; (\<Gamma>,l) \<in> par_assum(p, R); Suc i < length l;
    \<Gamma>\<turnstile>\<^sub>p (l!i) \<rightarrow> (l!(Suc i));
-   (\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a]);
+   \<forall>i<length xs.\<forall>(c,p,R,G,q,a)\<in> \<Theta>.  Pred_wf i p \<and> Rel_wf i R \<and>  Rel_wf i G \<and> Pred_wf i q \<and>  Pred_wf i a \<longrightarrow> 
+    \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat i [p, R, G, q,a]; \<forall>i<length xs. Rel_wf i (Par_Guar(xs!i));  
+    \<forall>i<length xs. Pred_wf i p; 
    snd (last l) \<notin> Fault ` F\<rbrakk>
   \<Longrightarrow> (snd (l ! i), snd (l ! Suc i)) \<in> G"
 proof -
   assume a0:"xs\<noteq>[]" and
-         a1:"\<forall>i<length xs.  R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Guar (xs ! j)))
-             \<subseteq>  (Rely (xs ! i))" and
-         a2:"(\<Union>j<length xs.  (Guar (xs ! j))) \<subseteq> (G)" and
-         a3:"p \<subseteq> (\<Inter>i<length xs.  (Pre (xs ! i)))" and
-         a4:"\<forall>i<length xs.
-           \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>  Com (xs ! i) sat [Pre (xs!i),  Rely (xs ! i), Guar (xs ! i), Post (xs ! i),Abr (xs ! i)]" and
-         a5:"(\<Gamma>,l) \<in> par_cp \<Gamma> (ParallelCom xs) s" and
+         a1:"\<forall>i<length xs. R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Par_Guar (xs ! j))) \<subseteq> 
+               (Par_Rely (xs ! i))" and
+         a2:"(\<Union>j<length xs.  (Par_Guar (xs ! j))) \<subseteq> (G)" and
+         a3:"p \<subseteq> (\<Inter>i<length xs.  (Par_Pre (xs ! i)))" and
+         a4:"\<forall>i<length xs. \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>  Par_Com (xs ! i) sat i [Par_Pre (xs!i), Par_Rely (xs ! i), 
+                                        Par_Guar (xs ! i), Par_Post (xs ! i),Par_Abr (xs ! i)]" and
+         a5:"(\<Gamma>,l) \<in> par_cp  \<Gamma> (ParallelCom xs) s" and
          a6:"(\<Gamma>,l) \<in> par_assum(p, R)" and
          a7: "Suc i < length l" and
          a8:"\<Gamma>\<turnstile>\<^sub>p (l!i) \<rightarrow> (l!(Suc i))" and         
-         a10:"(\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a])" and
-         a11:"snd (last l) \<notin> Fault ` F"
+         a10:"\<forall>i<length xs.\<forall>(c,p,R,G,q,a)\<in> \<Theta>.  
+                Pred_wf i p \<and> Rel_wf i R \<and>  Rel_wf i G \<and> Pred_wf i q \<and>  Pred_wf i a \<longrightarrow> 
+                \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat i [p, R, G, q,a]" and
+         a11:"snd (last l) \<notin> Fault ` F" and a12:"\<forall>i<length xs. Rel_wf i (Par_Guar(xs!i))" 
+           and a13:" \<forall>i<length xs. Pred_wf i p"
+   have i_len:"i<length l" using a7 by auto
    have length_par_xs:"length (ParallelCom xs) = length xs" unfolding ParallelCom_def  by fastforce   
-   then have "(ParallelCom xs)\<noteq>[]" using a0 by fastforce 
+   then have par:"(ParallelCom xs)\<noteq>[]" using a0 by fastforce 
+   
    then have "(\<Gamma>,l) \<in>{(\<Gamma>1,c). \<exists>clist. (length clist)=(length (ParallelCom xs)) \<and> 
-               (\<forall>i<length clist. (clist!i) \<in> cp \<Gamma> ((ParallelCom xs)!i) s) \<and> (\<Gamma>,c) \<propto> clist \<and> \<Gamma>1=\<Gamma>}"
-     using one a5 by fastforce
-   then obtain clist where "(length clist)=(length xs) \<and> 
-               (\<forall>i<length clist. (clist!i) \<in> cp \<Gamma> ((ParallelCom xs)!i) s) \<and> (\<Gamma>,l) \<propto> clist"
+               (\<forall>i<length clist. (clist!i) \<in> cpi (length xs) i \<Gamma> ((ParallelCom xs)!i) s) \<and> (\<Gamma>,c) \<propto> clist \<and> \<Gamma>1=\<Gamma>}"
+     using one[OF par] a5 length_par_xs by auto
+   then obtain clist where cpi:"(length clist)=(length xs) \<and> 
+               (\<forall>i<length clist. (clist!i) \<in> cpi (length xs) i \<Gamma> ((ParallelCom xs)!i) s) \<and> (\<Gamma>,l) \<propto> clist"
      using length_par_xs by auto
    then have conjoin:"(length clist)=(length xs) \<and> 
-               (\<forall>i<length clist. (clist!i) \<in> cp \<Gamma>  (Com (xs ! i)) s) \<and> (\<Gamma>,l) \<propto> clist"
+               (\<forall>i<length clist. (clist!i) \<in> cpi (length xs)  i \<Gamma>  (Par_Com (xs ! i)) s) \<and> (\<Gamma>,l) \<propto> clist"
      using ParallelCom_Com by fastforce
    then have length_xs_clist:"length xs = length clist" by auto 
-   have clist_cp:"\<forall>i<length clist. (clist!i) \<in> cp \<Gamma>  (Com (xs ! i)) s" using conjoin by auto
+   have clist_cp:"\<forall>i<length clist. (clist!i) \<in> cpi (length xs)  i \<Gamma>  (Par_Com (xs ! i)) s" 
+     using conjoin by auto
    have conjoin:"(\<Gamma>,l) \<propto> clist" using conjoin by auto     
    have l_not_empty:"l\<noteq>[]" using a5 par_cptn.simps unfolding par_cp_def by fastforce
    then have l_g0:"0<length l" by fastforce  
    then have last_l:"last l = l!((length l) - 1)" by (simp add: last_conv_nth)    
    have "\<forall>i< length l. fst (l!i) = map (\<lambda>x. fst ((snd x)!i)) clist"
      using conjoin unfolding conjoin_def same_program_def by fastforce
-   obtain Ps si Ps' ssi where li:"l!i = (Ps,si) \<and> l!(Suc i) = (Ps', ssi)" by fastforce
-   then have "\<exists>j r. j<length Ps \<and> Ps' = Ps[j:=r] \<and> (\<Gamma>\<turnstile>\<^sub>c((Ps!j),si) \<rightarrow> (r, ssi))" 
-     using a8 par_ctranE by fastforce
-   then obtain j r where step_c:"j<length Ps \<and> Ps' = Ps[j:=r] \<and> (\<Gamma>\<turnstile>\<^sub>c((Ps!j),si) \<rightarrow> (r, ssi))"
-     by auto   
+   obtain Ps si Ps' ssi where li:"l!i = (Ps,si) \<and> l!(Suc i) = (Ps', ssi)" by fastforce 
+   then obtain j r s' where  
+        step_c:"l ! i = (Ps, si) \<and> l ! Suc i = (Ps[j := r], toPar j s' si) \<and> j < length Ps \<and>
+         \<Gamma>\<turnstile>\<^sub>c (Ps ! j, toSeqPar j si) \<rightarrow> (r, s')"
+     using par_ctranENormal[OF a8] by fastforce            
    have length_Ps_clist:
      "length Ps = length clist \<and> length Ps = length Ps'" 
-     using conjoin a7 conjoin_same_length li step_c by fastforce
+     using conjoin a7 conjoin_same_length li step_c  by fastforce
+   then have j_len:"j<length clist" and j_xs:" j<length xs"
+     using step_c length_xs_clist length_Ps_clist by auto
    have from_step:"(snd (clist!j))!i = ((Ps!j),si) \<and> (snd (clist!j))!(Suc i) = (Ps'!j,ssi)"  
    proof -     
      have f2: "Ps = fst (snd (\<Gamma>, l) ! i)" and f2':"Ps' = fst (snd (\<Gamma>, l) ! (Suc i))"
@@ -9171,29 +11108,52 @@ proof -
      have f3:"si = snd (snd (\<Gamma>, l) ! i) \<and> ssi = snd (snd (\<Gamma>, l) ! (Suc i))"
        by (simp add: li)
      then have "(snd (clist!j))!i = ((Ps!j),si)"
-       using f2 conjoin a7 step_c unfolding conjoin_def same_program_def same_state_def by force     
+       using f2 conjoin  step_c unfolding conjoin_def same_program_def same_state_def
+       using  conjoin_same_program_i[OF conjoin _ j_len] i_len
+       by (metis j_len prod.collapse snd_conv)            
      moreover have "(snd (clist!j))!(Suc i) = (Ps'!j,ssi)"
        using f2' f3 conjoin a7 step_c length_Ps_clist 
-      unfolding conjoin_def same_program_def same_state_def 
-       by auto
+      unfolding conjoin_def same_program_def same_state_def
+      using  conjoin_same_program_i[OF conjoin _ j_len] i_len
+      by (metis eq_snd_iff fst_conv)     
      ultimately show ?thesis by auto
-   qed      
-   then have step_clist:"\<Gamma>\<turnstile>\<^sub>c(snd (clist!j))!i \<rightarrow> (snd (clist!j))!(Suc i)" 
-     using from_step  step_c by fastforce
-   have j_xs:"j<length xs" using step_c length_Ps_clist length_xs_clist by auto
-   have "j<length clist" using j_xs length_xs_clist by auto    
-   also have 
-     "\<forall>i j ns ns'. j < length clist \<and> Suc i < length l \<longrightarrow>
-            \<Gamma>\<turnstile>\<^sub>c snd (clist ! j) ! i \<rightarrow> snd (clist ! j) ! Suc i \<longrightarrow>             
-              (snd (snd (clist ! j) ! i), snd (snd (clist ! j) ! Suc i)) \<in> Guar (xs ! j)"
-    using two[OF a1 a3 a4 length_xs_clist a5 a6 clist_cp conjoin a10 a11] by auto
-   ultimately have "(snd (snd (clist ! j) ! i), snd (snd (clist ! j) ! Suc i)) \<in> Guar (xs ! j)"
+   qed                      
+   then have step_clist:" \<Gamma>\<turnstile>\<^sub>c (fst (snd (clist ! j) ! i), toSeq(toSeq_xstate j (snd((snd (clist!j))!i)))) \<rightarrow> 
+                           (fst (snd (clist ! j) ! (Suc i)), toSeq(toSeq_xstate j (snd((snd (clist!j))!(Suc i)))))"
+   proof-
+     have len_clist_0:"\<forall>na. snd ((snd (clist!j))!0) = Normal na \<or> snd ((snd (clist!j))!0) = Abrupt na \<longrightarrow>
+                   length (snd na) = length xs "
+       by (smt \<open>length clist = length xs \<and> (\<forall>i<length clist. clist ! i \<in> cpi (length xs) i \<Gamma> (ParallelCom xs ! i) s) \<and> (\<Gamma>, l) \<propto> clist\<close> conjoin_def 
+          conjoin_same_length j_len l_g0 l_not_empty same_length_state_program_def same_state_def snd_conv)
+     then have len_clist_j:"\<forall>na. snd ((snd (clist!j))!i) = Normal na \<or> snd ((snd (clist!j))!i) = Abrupt na \<longrightarrow>
+                   length xs = length (snd na)"
+     proof-
+       have cptni:"(j, \<Gamma>, snd (clist ! j)) \<in> cptni" using cpi j_len
+         unfolding cpi_def by auto
+       show ?thesis using  i_len  cptni_i_normal_abrupt_eq_len1[OF cptni _ _ _ _ len_clist_0]
+         by (smt One_nat_def a7 conjoin_def cpi j_len less_Suc0 less_or_eq_imp_le 
+         linorder_neqE_nat not_less_zero same_length_def snd_conv)
+     qed   
+     have len_si:"\<forall>ns. si = Normal ns \<or> si = Abrupt ns \<longrightarrow> length Ps = length (snd ns)"
+       using from_step  length_Ps_clist length_xs_clist len_clist_j by auto 
+     then show ?thesis using step_p_elim_toseqpar[OF a8[simplified from_step li]  ]
+       apply auto
+       by (metis toSeqPar_eq_toSeq from_step fst_conv length_Ps_clist  li mod_env_not_component nth_list_update_eq nth_list_update_neq snd_conv step_c)     
+   qed
+   have 
+     "\<forall>j i. i<length clist \<and> Suc j<length l \<longrightarrow> 
+       \<Gamma>\<turnstile>\<^sub>c(fst ((snd (clist!i))!j),  toSeq(toSeq_xstate i (snd((snd (clist!i))!j)))) \<rightarrow>  
+         (fst ((snd (clist!i))!(Suc j)), toSeq(toSeq_xstate  i (snd((snd (clist!i))!(Suc j))))) \<longrightarrow>       
+        (snd((snd (clist!i))!j), snd((snd (clist!i))!Suc j)) \<in> Par_Guar(xs!i) "
+    using two[OF a1 a3 a4 length_xs_clist a5 a6 clist_cp conjoin a10 a12 a13 a11] by auto
+   then have "(snd (snd (clist ! j) ! i), snd (snd (clist ! j) ! Suc i)) \<in> Par_Guar (xs ! j)"
      using a7 step_c length_Ps_clist step_clist by metis     
-   then have "(snd (l!i), snd (l!(Suc i)))\<in> Guar (xs ! j)"
+   then have "(snd (l!i), snd (l!(Suc i)))\<in> Par_Guar (xs ! j)"
       using from_step a2 length_xs_clist step_c li by fastforce
    then show ?thesis using a2 j_xs
-     unfolding sep_conj_def tran_True_def after_def Satis_def by fastforce
+     unfolding  tran_True_def after_def Satis_def by fastforce
 qed
+
 
 lemma same_program_last:"l\<noteq>[] \<Longrightarrow> (\<Gamma>,l) \<propto> clist  \<Longrightarrow> i<length clist \<Longrightarrow>fst (last (snd (clist!i))) = fst (last l) ! i" 
 proof -
@@ -9221,64 +11181,80 @@ qed
 
 
 lemma five:
-  "\<lbrakk>xs\<noteq>[];  \<forall>i<length xs.  R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Guar (xs ! j)))
-       \<subseteq> (Rely (xs ! i));
-   p \<subseteq> (\<Inter>i<length xs. (Pre (xs ! i)));
-   (\<Inter>i<length xs. (Post (xs ! i))) \<subseteq> q;
-   (\<Union>i<length xs. (Abr (xs ! i))) \<subseteq> a ;
+  "\<lbrakk>xs\<noteq>[];  \<forall>i<length xs.  R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Par_Guar (xs ! j)))
+       \<subseteq> (Par_Rely (xs ! i));
+   p \<subseteq> (\<Inter>i<length xs. (Par_Pre (xs ! i)));
+   (\<Inter>i<length xs. (Par_Post (xs ! i))) \<subseteq> q;
+   (\<Union>i<length xs. (Par_Abr (xs ! i))) \<subseteq> a ;
    \<forall>i < length xs.
-    \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>  Com (xs ! i) sat [Pre (xs!i), Rely (xs ! i), Guar (xs ! i), Post (xs ! i),Abr (xs ! i)];
+    \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>  Par_Com (xs ! i) sat i [Par_Pre (xs!i), Par_Rely (xs ! i), Par_Guar (xs ! i), Par_Post (xs ! i),Par_Abr (xs ! i)];
     (\<Gamma>,l) \<in> par_cp \<Gamma> (ParallelCom xs) s; (\<Gamma>,l) \<in> par_assum(p, R);
-   All_End (last l); snd (last l) \<notin> Fault ` F;(\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a]) \<rbrakk> \<Longrightarrow> 
+   All_End (last l); snd (last l) \<notin> Fault ` F;
+   \<forall>i<length xs.\<forall>(c,p,R,G,q,a)\<in> \<Theta>.  Pred_wf i p \<and> Rel_wf i R \<and>  Rel_wf i G \<and> Pred_wf i q \<and>  Pred_wf i a \<longrightarrow> 
+    \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat i [p, R, G, q,a]; \<forall>i<length xs. Rel_wf i (Par_Guar(xs!i));  
+    \<forall>i<length xs. Pred_wf i p;
+    \<forall>i<length xs. Pred_wf i (Par_Post (xs ! i));
+    \<forall>i<length xs.  Pred_wf i (Par_Abr (xs ! i))\<rbrakk> \<Longrightarrow> 
                    (\<exists>j<length (fst (last l)). fst (last l)!j=Throw \<and> 
                         snd (last l) \<in> Normal ` (a)) \<or>
                    (\<forall>j<length (fst (last l)). fst (last l)!j=Skip \<and>
                         snd (last l) \<in> Normal ` q)"
 proof-
   assume a0:"xs\<noteq>[]" and 
-         a1:"\<forall>i<length xs.  R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Guar (xs ! j)))
-                                                                     \<subseteq>  (Rely (xs ! i))" and
-         a2:"p \<subseteq> (\<Inter>i<length xs. (Pre (xs ! i)))" and
-         a3:"(\<Inter>i<length xs. (Post (xs ! i))) \<subseteq> q" and
-         a4:"(\<Union>i<length xs. (Abr (xs ! i))) \<subseteq> a" and
-         a5:"\<forall>i < length xs.
-               \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>  Com (xs ! i) sat [Pre (xs!i), 
-                                             Rely (xs ! i), Guar (xs ! i), 
-                                             Post (xs ! i),Abr (xs ! i)]" and
-         a6:"(\<Gamma>,l) \<in> par_cp \<Gamma> (ParallelCom xs) s" and
+         a1:"\<forall>i<length xs.  R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Par_Guar (xs ! j)))
+                            \<subseteq> (Par_Rely (xs ! i))" and
+         a2:"p \<subseteq> (\<Inter>i<length xs. (Par_Pre (xs ! i)))" and
+         a3:"(\<Inter>i<length xs. (Par_Post (xs ! i))) \<subseteq> q" and
+         a4:" (\<Union>i<length xs. (Par_Abr (xs ! i))) \<subseteq> a " and
+         a5:" \<forall>i < length xs.  \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>  Par_Com (xs ! i) sat i 
+                                       [Par_Pre (xs!i), Par_Rely (xs ! i), Par_Guar (xs ! i), 
+                                        Par_Post (xs ! i),Par_Abr (xs ! i)]" and
+         a6:"(\<Gamma>,l) \<in> par_cp  \<Gamma> (ParallelCom xs) s" and
          a7:"(\<Gamma>,l) \<in> par_assum(p, R)"and
          a8:"All_End (last l)" and
          a9:"snd (last l) \<notin> Fault ` F" and
-         a10:"(\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a])"
+         a10:"\<forall>i<length xs.\<forall>(c,p,R,G,q,a)\<in> \<Theta>. 
+                 Pred_wf i p \<and> Rel_wf i R \<and>  Rel_wf i G \<and> Pred_wf i q \<and>  Pred_wf i a \<longrightarrow> 
+                   \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat i [p, R, G, q,a]" and
+        a11:"\<forall>i<length xs. Rel_wf i (Par_Guar(xs!i))" and 
+        a12:" \<forall>i<length xs. Pred_wf i p" and 
+        a13:"\<forall>i<length xs.  Pred_wf i (Par_Post (xs ! i))" and
+        a14:"\<forall>i<length xs.  Pred_wf i (Par_Abr (xs ! i))"
    have length_par_xs:"length (ParallelCom xs) = length xs" unfolding ParallelCom_def  by fastforce   
-   then have "(ParallelCom xs)\<noteq>[]" using a0 by fastforce
-   then have "(\<Gamma>,l) \<in>{(\<Gamma>1,c). \<exists>clist. (length clist)=(length (ParallelCom xs)) \<and> 
-               (\<forall>i<length clist. (clist!i) \<in> cp \<Gamma> ((ParallelCom xs)!i) s) \<and> (\<Gamma>,c) \<propto> clist \<and> \<Gamma>1=\<Gamma>}"
-     using one a6 by fastforce
+   moreover have "(ParallelCom xs)\<noteq>[]" using a0 calculation by fastforce
+   ultimately have "(\<Gamma>,l) \<in>{(\<Gamma>1,c). \<exists>clist. (length clist)=(length (ParallelCom xs)) \<and> 
+             (\<forall>i<length clist. (clist!i) \<in> cpi (length (ParallelCom xs)) i \<Gamma> ((ParallelCom xs)!i) s) \<and> 
+             (\<Gamma>,c) \<propto> clist \<and> \<Gamma>1=\<Gamma>}"
+     using one a6  by fastforce 
    then obtain clist where "(length clist)=(length xs) \<and> 
-               (\<forall>i<length clist. (clist!i) \<in> cp \<Gamma> ((ParallelCom xs)!i) s) \<and> (\<Gamma>,l) \<propto> clist"
-     using length_par_xs by auto
+               (\<forall>i<length clist. (clist!i) \<in> cpi (length (ParallelCom xs)) i 
+                                                  \<Gamma> ((ParallelCom xs)!i) s) \<and> (\<Gamma>,l) \<propto> clist"
+     using length_par_xs ParallelCom_Com by auto
    then have conjoin:"(length clist)=(length xs) \<and> 
-               (\<forall>i<length clist. (clist!i) \<in> cp \<Gamma>  (Com (xs ! i)) s) \<and> (\<Gamma>,l) \<propto> clist"
+               (\<forall>i<length clist. (clist!i) \<in> cpi  (length (ParallelCom xs)) i  \<Gamma> 
+                                                   (Par_Com (xs ! i)) s) \<and> 
+                                 (\<Gamma>,l) \<propto> clist"
      using ParallelCom_Com by fastforce
-   then have length_xs_clist:"length xs = length clist" by auto
-   (*have length_l_clist: "length l = length clist" 
-     using conjoin unfolding conjoin_def same_length_def *)
-   have clist_cp:"\<forall>i<length clist. (clist!i) \<in> cp \<Gamma>  (Com (xs ! i)) s" using conjoin by auto
+   then have length_xs_clist:"length xs = length clist" by auto   
+   have clist_cp:"\<forall>i<length clist. (clist!i) \<in> cpi (length xs) i \<Gamma> (Par_Com (xs ! i)) s" 
+     using conjoin
+     by (simp add: length_par_xs)
+   have clist_cp_unfold:"\<forall>i<length clist. (\<Gamma>, snd (clist!i)) \<in> cpi (length xs) i \<Gamma> (Par_Com (xs ! i)) s"
+     using conjoin length_par_xs unfolding conjoin_def same_functions_def by auto     
    have conjoin:"(\<Gamma>,l) \<propto> clist" using conjoin by auto
    have l_not_empty:"l\<noteq>[]" using a6 par_cptn.simps unfolding par_cp_def by fastforce
    then have l_g0:"0<length l" by fastforce  
    then have last_l:"last l = l!((length l) - 1)" by (simp add: last_conv_nth) 
-   have clist_assum:"\<forall>i<length clist. (clist!i) \<in> assum (Pre (xs!i),Rely (xs!i))"     
+   have "\<forall>i<length clist. (clist!i) \<in> assum_p i (Par_Pre (xs!i),Par_Rely (xs!i))"     
    proof -
    { fix i
      assume i_length:"i<length clist"
      obtain \<Gamma>1 li where clist:"clist!i=(\<Gamma>1,li)" by fastforce    
      then have \<Gamma>eq:"\<Gamma>1=\<Gamma>" 
        using conjoin i_length unfolding conjoin_def same_functions_def by fastforce
-     have "(\<Gamma>1,li) \<in> assum (Pre (xs!i),Rely (xs!i))"
+     have "(\<Gamma>1,li) \<in> assum_p i (Par_Pre (xs!i),Par_Rely (xs!i))"
      proof-
-       have l:"snd (li!0) \<in> Normal ` ( (Pre (xs!i)))"
+       have l:"snd (li!0) \<in> Normal ` ( (Par_Pre (xs!i)))"
        proof -  
          have snd_l:"snd (\<Gamma>,l) = l" by fastforce       
          have "snd (l!0) \<in> Normal ` (p)" 
@@ -9290,20 +11266,36 @@ proof-
             by auto 
        qed              
        have r:"(\<forall>j. Suc j < length li \<longrightarrow> 
-                    \<Gamma>\<turnstile>\<^sub>c(li!j)  \<rightarrow>\<^sub>e (li!(Suc j)) \<longrightarrow>                 
-                    (snd(li!j), snd(li!(Suc j))) \<in> Rely (xs!i))"        
-         using three[OF a0 a1 a2 a5 length_xs_clist a6 a7 clist_cp conjoin a10 a9]  
-               i_length conjoin a1 length_xs_clist clist                     
-         unfolding assum_def conjoin_def same_length_def by fastforce                                   
-       show ?thesis using l r \<Gamma>eq unfolding assum_def by fastforce
+                    \<Gamma>\<turnstile>\<^sub>c(fst (li!j), toSeq_xstate i (snd (li!j)))  \<rightarrow>\<^sub>e 
+                       (fst (li!(Suc j)), toSeq_xstate i (snd (li!(Suc j)))) \<longrightarrow>                 
+                    (snd(li!j), snd(li!(Suc j))) \<in> Par_Rely (xs!i))"        
+         using three[OF a0 a1 a2 a5 length_xs_clist a6 a7 clist_cp conjoin a10 a11 a12 a9]  
+                i_length conjoin a1 length_xs_clist clist                     
+         unfolding assum_def conjoin_def same_length_def  by fastforce 
+       then have  a_p1:"(\<Gamma>1,li) \<in>assum_p1 i (Par_Pre (xs!i),Par_Rely (xs!i))"
+         using l r \<Gamma>eq unfolding assum_p1_def by fastforce
+       moreover have all_wf:"\<forall>j < length (snd (clist ! i)).
+                        \<forall>na. snd (snd (clist ! i) ! j) = Normal na \<or> 
+                             snd (snd (clist ! i) ! j) = Abrupt na \<longrightarrow> i < length (snd na)"
+         using  wf_local_vars[OF conjoin i_length _ a6 ] by auto
+       moreover have clist_i_ne:"snd (clist ! i)\<noteq>[]"
+         using conjoin conjoin_def i_length l_not_empty same_length_def by fastforce
+       ultimately show ?thesis using p2
+         by (simp add: clist)
      qed 
-     then have "clist!i \<in> assum (Pre (xs!i),Rely (xs!i))" using clist by auto            
+     then have "clist!i \<in>  assum_p i (Par_Pre (xs ! i), Par_Rely (xs ! i))" using clist by auto            
    } thus ?thesis by auto
-   qed
-   then have clist_com:"\<forall>i<length clist. (clist!i) \<in> comm  (Guar (xs!i),(Post(xs!i),Abr (xs!i))) F"
-     using a5 unfolding com_cvalidity_def 
-     using a10 unfolding com_validity_def using clist_cp length_xs_clist
-     by force              
+ qed
+  then have clist_assum:"\<forall>i<length clist. (\<Gamma>, snd (clist!i)) \<in> assum_p i (Par_Pre (xs!i),Par_Rely (xs!i))"
+    using conjoin unfolding conjoin_def same_functions_def by auto
+  have "\<forall>i<length clist. \<forall>sn. s = Normal sn \<or> s = Abrupt sn \<longrightarrow>  
+                     i< length (snd sn)"
+    using wf_local_vars[OF conjoin _ _ a6 ] a1 clist_cp length_xs_clist unfolding cpi_def  wf_state_def
+    by fastforce    
+  then have clist_com:"\<forall>i<length clist.(\<Gamma>, snd (clist!i)) \<in> comm_p i (Par_Guar (xs!i),(Par_Post(xs!i),Par_Abr (xs!i))) F"
+    apply auto 
+    apply (rule assum_p_cpi_in_com_p[where ?s = s and ?m = "(length xs)" and ?\<Theta> = \<Theta>])
+    using length_xs_clist a5 a10 clist_cp_unfold clist_assum by auto                    
    have last_clist_eq_l:"\<forall>i<length clist. last (snd (clist!i)) = (snd (clist!i))!((length l) - 1)"
      using conjoin  last_conv_nth l_not_empty 
      unfolding conjoin_def same_length_def
@@ -9318,7 +11310,7 @@ proof-
      proof -
        {fix j
         assume aj:"j<length (fst (last l))"         
-        have "\<forall>i<length clist. snd (last (snd (clist!i))) \<in> Normal ` Post(xs!i)"
+        have "\<forall>i<length clist. snd (last (snd (clist!i))) \<in> Normal ` Par_Post(xs!i)"
         proof-
           {fix i 
            assume a20:"i<length clist"
@@ -9331,17 +11323,29 @@ proof-
              by (simp add: l_not_empty last_l )                       
            also have "fst (last l) ! i=fst (last (snd (clist!i)))"
              using same_program_last[OF l_not_empty conjoin a20]  by auto
-           finally have "fst (last (snd (clist!i))) = Skip" .
-           then have "snd (last (snd (clist!i))) \<in> Normal ` Post(xs!i)" 
-             using clist_com last_clist_not_F a20
-             unfolding comm_def final_def by fastforce
+           finally have skip:"fst (last (snd (clist!i))) = Skip" .
+           moreover have  comm_pi:"(\<Gamma>, snd (clist!i)) \<in> comm_p i (Par_Guar (xs!i),(Par_Post(xs!i),Par_Abr (xs!i))) F"
+             using a20 clist_com by auto
+           moreover have "snd (clist ! i) \<noteq> []"
+             by (metis (no_types) a20 conjoin conjoin_def l_g0 list.size(3) 
+                       not_less0 same_length_def snd_conv)
+           moreover have " final_glob_p (last (snd (clist ! i)))"
+             using skip unfolding final_glob_p_def by auto  
+           moreover have " \<forall>e\<in>Par_Post(xs!i). i < length (snd e)" 
+             using a13 unfolding Pred_wf_def
+             by (simp add: a20 length_xs_clist)
+           moreover have " \<forall>e\<in>Par_Abr(xs!i). i < length (snd e)" 
+             using a14 unfolding Pred_wf_def
+             by (simp add: a20 length_xs_clist) 
+           ultimately have "snd (last (snd (clist!i))) \<in> Normal ` Par_Post(xs!i)" 
+             using comm_pdest2[OF _ _ _ last_clist_not_F ] by auto 
           }  thus ?thesis by auto 
         qed             
-        then have "\<forall>i<length xs. snd (last l) \<in> Normal ` Post(xs!i)" 
+        then have "\<forall>i<length xs. snd (last l) \<in> Normal ` Par_Post(xs!i)" 
           using last_clist_l length_xs_clist by fastforce
-        then have "\<forall>i<length xs. \<exists>x\<in>( Post(xs!i)). snd (last l) = Normal x"
+        then have "\<forall>i<length xs. \<exists>x\<in>( Par_Post(xs!i)). snd (last l) = Normal x"
           by fastforce
-        moreover have "\<forall>t. (\<forall>i<length xs. t\<in> Post (xs ! i))\<longrightarrow> t\<in> q" using a3
+        moreover have "\<forall>t. (\<forall>i<length xs. t\<in> Par_Post (xs ! i))\<longrightarrow> t\<in> q" using a3
           by fastforce        
         ultimately have "(\<exists>x\<in> q. snd (last l) = Normal x)" using a0
            by (metis (mono_tags, lifting) length_greater_0_conv xstate.inject(1)) 
@@ -9356,7 +11360,7 @@ proof-
      then obtain i where a20:"i< length (fst (last l)) \<and>  fst (last l)!i \<noteq> Skip" 
        by fastforce
      then have last_i_throw:"fst (last l)!i = Throw \<and> (\<exists>n. snd (last l) = Normal n)" 
-       using a8 unfolding All_End_def final_def by fastforce     
+       using a8 unfolding All_End_def final1_def by fastforce     
      have "length (fst (last l)) =  length clist" 
        using conjoin_same_length[OF conjoin] l_not_empty last_l
        by simp
@@ -9366,13 +11370,26 @@ proof-
      have last_clist_not_F:"snd (last (snd (clist!i)))\<notin> Fault ` F"
        using a9 last_clist_l i_length by fastforce
      then have "fst (last (snd (clist!i))) = fst (last l) ! i" 
-       using i_length same_program_last [OF l_not_empty conjoin] by fastforce
-     then have "fst (last (snd (clist!i))) = Throw"
+       using i_length same_program_last [OF l_not_empty conjoin] by fastforce     
+     then have Throw:"fst (last (snd (clist!i))) = Throw"
        using last_i_throw by fastforce
-     then have "snd (last (snd (clist!i))) \<in> Normal `  Abr(xs!i)" 
-       using clist_com last_clist_not_F i_length last_i_throw snd_last
-       unfolding comm_def final_def by fastforce
-     then have "snd (last l)\<in> Normal ` Abr(xs!i)" using last_clist_l i_length
+     moreover have  comm_pi:"(\<Gamma>, snd (clist!i)) \<in> comm_p i (Par_Guar (xs!i),(Par_Post(xs!i),Par_Abr (xs!i))) F"
+       using i_length clist_com by auto
+     moreover have "snd (clist ! i) \<noteq> []"
+             by (metis (no_types) i_length conjoin conjoin_def l_g0 list.size(3) 
+                       not_less0 same_length_def snd_conv)
+     moreover have " final_glob_p (last (snd (clist ! i)))"
+       using last_i_throw snd_last Throw unfolding final_glob_p_def
+       by auto 
+     moreover have " \<forall>e\<in>Par_Post(xs!i). i < length (snd e)" 
+       using a13 unfolding Pred_wf_def
+       by (simp add: i_length length_xs_clist)
+     moreover have " \<forall>e\<in>Par_Abr(xs!i). i < length (snd e)" 
+       using a14 unfolding Pred_wf_def
+       by (simp add: i_length length_xs_clist) 
+     ultimately have "snd (last (snd (clist!i))) \<in> Normal ` Par_Abr(xs!i)" 
+        using comm_pdest2[OF _ _ _ last_clist_not_F ] by auto 
+     then have "snd (last l)\<in> Normal ` Par_Abr(xs!i)" using last_clist_l i_length
        by fastforce
      then have "snd (last l)\<in> Normal ` (a)" using a4 a0 i_length length_xs_clist by fastforce
      then have "\<exists>j<length (fst (last l)).
@@ -9384,7 +11401,7 @@ qed
 
 
 lemma ParallelEmpty [rule_format]:
-  "\<forall>i s. (\<Gamma>,l) \<in> par_cp \<Gamma> (ParallelCom []) s \<longrightarrow>
+  "\<forall>i s. (\<Gamma>,l) \<in> par_cp  \<Gamma> (ParallelCom []) s \<longrightarrow>
   Suc i < length l \<longrightarrow> \<not> (\<Gamma> \<turnstile>\<^sub>p (l!i) \<rightarrow> (l!Suc i))"
 apply(induct_tac l)
  apply simp
@@ -9397,10 +11414,11 @@ apply(simp add:par_cp_def ParallelCom_def)
 apply clarify
 apply(erule par_cptn.cases,simp)
  apply simp
+  apply (metis (no_types, hide_lams) getList.simps(1) snd_conv step_pe_elim_cases wf_state_def xstate.simps(5)) 
 by (metis list.inject list.size(3) not_less0 step_p_pair_elim_cases)
 
 lemma ParallelEmpty2:
-  assumes a0:"(\<Gamma>,l) \<in> par_cp \<Gamma> (ParallelCom []) s" and
+  assumes a0:"(\<Gamma>,l) \<in> par_cp  \<Gamma> (ParallelCom []) s" and
          a1: "i < length l" 
   shows "fst (l!i) = []"
 proof -
@@ -9423,42 +11441,79 @@ proof -
     qed    
   next
     case (ParCptnComp \<Gamma> P s1 Q t xs)   
-    have "(\<Gamma>, (P,s1)#(Q, t) # xs) \<in> par_cp \<Gamma> (ParallelCom []) s1" 
+    have "(\<Gamma>, (P,s1)#(Q, t) # xs) \<in> par_cp  \<Gamma> (ParallelCom []) s1" 
         using ParCptnComp(4) ParCptnComp(1) step_p_elim_cases by fastforce
     then have "\<not> \<Gamma>\<turnstile>\<^sub>p (P, s1) \<rightarrow> (Q, t)" using ParallelEmpty ParCptnComp by fastforce
     thus ?case using ParCptnComp by auto
   qed
 qed  
 
+
+
+lemma Rel_wf_st:assumes a0:"\<forall>i<length xs. Rel_wf_st (length xs) (Par_Guar (xs ! i))"
+  shows" \<forall>i<length xs. Rel_wf i (Par_Guar (xs ! i))"  
+proof-
+  {fix i x y
+    assume a00:"i<length xs" and
+          a01:"(x,y)\<in>Par_Guar (xs!i)"
+    then have len:"(\<forall>ns. x = Normal ns \<or> x = Abrupt ns \<longrightarrow> length xs = length (snd ns)) \<and>
+               (\<forall>ns. y = Normal ns \<or> y = Abrupt ns \<longrightarrow> length xs = length (snd ns))"
+      using a0 unfolding Rel_wf_st_def by fastforce
+    then have "(\<forall>ns. x = Normal ns \<or> x = Abrupt ns \<longrightarrow> i < length (snd ns)) \<and>
+          (\<forall>ns. y = Normal ns \<or> y = Abrupt ns \<longrightarrow> i < length (snd ns))" using a00 len by auto
+  }  thus ?thesis unfolding Rel_wf_def by auto
+qed
+
 lemma parallel_sound: 
   "\<forall>i<length xs.
-       R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Guar (xs ! j)))
-       \<subseteq> (Rely (xs ! i)) \<Longrightarrow>
-    (\<Union>j<length xs. (Guar (xs ! j))) \<subseteq> G \<Longrightarrow>
-    p \<subseteq> (\<Inter>i<length xs. (Pre (xs ! i))) \<Longrightarrow>
-    (\<Inter>i<length xs. (Post (xs ! i))) \<subseteq> q \<Longrightarrow>
-    (\<Union>i<length xs. (Abr (xs ! i))) \<subseteq> a \<Longrightarrow>    
+       R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Par_Guar (xs ! j)))
+       \<subseteq> (Par_Rely (xs ! i)) \<Longrightarrow>
+    (\<Union>j<length xs. (Par_Guar (xs ! j))) \<subseteq> G \<Longrightarrow>
+    p \<subseteq> (\<Inter>i<length xs. (Par_Pre (xs ! i))) \<Longrightarrow>
+    (\<Inter>i<length xs. (Par_Post (xs ! i))) \<subseteq> q \<Longrightarrow>
+    (\<Union>i<length xs. (Par_Abr (xs ! i))) \<subseteq> a \<Longrightarrow> 
+    \<forall>x\<in>p. length xs = length (snd x) \<Longrightarrow>
+     \<forall>i<length xs. \<forall>x\<in> (Par_Post (xs!i)). length (snd x) = length xs \<Longrightarrow>
+     \<forall>i<length xs. \<forall>x\<in> (Par_Abr (xs!i)). length (snd x) = length xs \<Longrightarrow>
+ \<forall>i<length xs. Rel_wf_st (length xs) (Par_Guar (xs ! i)) \<Longrightarrow>
     \<forall>i<length xs.
-       \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> Com (xs !i) sat [Pre (xs !i), Rely (xs ! i), Guar (xs ! i), Post (xs ! i),Abr (xs ! i)] \<Longrightarrow>
+       \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> Par_Com (xs !i) sat i [Par_Pre (xs !i), Par_Rely (xs ! i), Par_Guar (xs ! i), Par_Post (xs ! i),Par_Abr (xs ! i)] \<Longrightarrow>
   \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> ParallelCom xs SAT [p, R, G, q,a]
   "
 proof -
   assume 
   a0:"\<forall>i<length xs.
-      R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Guar (xs ! j)))
-       \<subseteq>  (Rely (xs ! i))" and
-   a1:"(\<Union>j<length xs.  (Guar (xs ! j))) \<subseteq> G" and
-   a2:"p \<subseteq> (\<Inter>i<length xs.  (Pre (xs ! i)))" and
-   a3:"(\<Inter>i<length xs.  (Post (xs ! i))) \<subseteq> q" and
-   a4:"(\<Union>i<length xs.  (Abr (xs ! i))) \<subseteq> a" and
-   a5:"\<forall>i<length xs.
-            \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> Com (xs !i) sat [Pre (xs !i), Rely (xs ! i), Guar (xs ! i), Post (xs ! i),Abr (xs ! i)]"
+       R \<union> (\<Union>j\<in>{j. j < length xs \<and> j \<noteq> i}. (Par_Guar (xs ! j)))
+       \<subseteq> (Par_Rely (xs ! i))" and
+   a1:"(\<Union>j<length xs. (Par_Guar (xs ! j))) \<subseteq> G" and
+   a2:"p \<subseteq> (\<Inter>i<length xs. (Par_Pre (xs ! i)))" and
+   a3:"(\<Inter>i<length xs. (Par_Post (xs ! i))) \<subseteq> q" and
+   a4:" (\<Union>i<length xs. Par_Abr (xs ! i)) \<subseteq> a" and
+   a5:"\<forall>i<length xs. \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub>
+      Par_Com
+       (xs ! i) sat i [Par_Pre (xs ! i),Par_Rely (xs ! i), Par_Guar (xs ! i), Par_Post (xs ! i),Par_Abr (xs ! i)]" and
+   a6:"\<forall>x\<in>p. length xs = length (snd x)" and
+     a7:"\<forall>i<length xs. \<forall>x\<in>Par_Post (xs ! i). length (snd x) = length xs" and
+     a8:" \<forall>i<length xs. \<forall>x\<in>Par_Abr (xs ! i). length (snd x) = length xs" and 
+     a9:" \<forall>i<length xs. Rel_wf_st (length xs) (Par_Guar (xs ! i))" 
   { 
-     assume a00:"(\<forall>(c,p,R,G,q,a)\<in> \<Theta>. \<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat [p, R, G, q,a])"
-     { fix s l
-       assume a10: "(\<Gamma>,l) \<in> par_cp \<Gamma> (ParallelCom xs) s \<and> (\<Gamma>,l) \<in> par_assum(p, R)"       
-       then have c_par_cp:"(\<Gamma>,l) \<in> par_cp \<Gamma> (ParallelCom xs) s" by auto
+    assume a00:"\<forall>i<length (ParallelCom xs). 
+                    \<forall>(c,p,R,G,q,a)\<in> \<Theta>. Pred_wf i p \<and> Rel_wf i R \<and>  Rel_wf i G \<and> 
+                                       Pred_wf i q \<and>  Pred_wf i a \<longrightarrow>
+                     (\<Gamma> \<Turnstile>\<^bsub>/F\<^esub> (Call c) sat i [p, R, G, q,a])"    
+    have p_wf:"\<forall>i<length xs. Pred_wf i p" using a6 unfolding Pred_wf_def by auto
+    have q_wf:"\<forall>i<length xs. Pred_wf i (Par_Post (xs!i))" using a7 unfolding Pred_wf_def 
+      by auto
+    have a_wf:"\<forall>i<length xs. Pred_wf i (Par_Abr (xs!i))" using a8 unfolding Pred_wf_def 
+      by auto
+    have a9:" \<forall>i<length xs. Rel_wf i (Par_Guar (xs ! i))"
+      using a9 Rel_wf_st by auto
+     { fix s l 
+       assume a10: "(\<Gamma>,l) \<in> par_cp  \<Gamma> (ParallelCom xs) s \<and> (\<Gamma>,l) \<in> par_assum(p, R)"       
+       then have c_par_cp:"(\<Gamma>,l) \<in> par_cp  \<Gamma> (ParallelCom xs) s" by auto
        have c_par_assum: "(\<Gamma>,l) \<in> par_assum(p, R)" using a10 by auto
+       have lengthxscom:"(length (ParallelCom xs)) = length xs"
+         unfolding ParallelCom_def by auto
        { fix i ns ns'
          assume a20:"snd (last l) \<notin> Fault ` F"
          {
@@ -9474,7 +11529,7 @@ proof -
             } thus ?thesis by auto
             qed            
             then have "(snd(l!i), snd(l!(Suc i))) \<in>  G"
-            using four[OF xs_not_empty a0 a1 a2 a5 c_par_cp c_par_assum a30 a31 a00 a20] by blast
+            using four[OF xs_not_empty a0 a1 a2 a5 c_par_cp c_par_assum a30 a31 a00[simplified lengthxscom] a9 p_wf a20] by blast
             
          } then have "Suc i<length l \<longrightarrow> 
                      \<Gamma>\<turnstile>\<^sub>p(l!i)  \<rightarrow> (l!(Suc i)) \<longrightarrow>                      
@@ -9495,7 +11550,7 @@ proof -
                         snd (last l) \<in> Normal ` (a)) \<or>
                       (\<forall>j<length (fst (last l)). fst (last l)!j=Skip \<and>
                         snd (last l) \<in> Normal ` q)"
-           using five[OF xs_not_empty a0 a2 a3 a4 a5 c_par_cp c_par_assum a30 a20 a00] by blast
+           using five[OF xs_not_empty a0 a2 a3 a4 a5 c_par_cp c_par_assum a30 a20 a00[simplified lengthxscom] a9 p_wf q_wf a_wf] by blast
          } then have "All_End (last l) \<longrightarrow> 
                       (\<exists>j<length (fst (last l)). fst (last l)!j=Throw \<and> 
                         snd (last l) \<in> Normal ` (a)) \<or>
@@ -9510,15 +11565,26 @@ proof -
   } thus ?thesis using par_com_cvalidity_def by fastforce
 qed
 
-
 theorem  
  par_rgsound:"\<Gamma>,\<Theta> \<turnstile>\<^bsub>/F\<^esub> Ps SAT [p, R, G, q,a] \<Longrightarrow>
   \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> (ParallelCom Ps) SAT [p, R, G, q,a]"
 proof (induction rule:par_rghoare.induct)
-  case (Parallel xs R G p q a \<Gamma> \<Theta> F)
-    thus ?case using localRG_sound com_cnvalid_to_cvalid parallel_sound[of xs R G p q a \<Gamma> \<Theta> F] 
+  case (Parallel  xs R G  p q a \<Gamma> \<Theta> F)
+  then have "\<forall>i<length xs. \<Gamma>,(seq_proc_spec i \<Theta>) \<Turnstile>\<^bsub>/F\<^esub> Par_Com (xs ! i) sat [Seq_pred i (Par_Pre (xs ! i)), 
+                                                        Seq_rel i (Par_Rely (xs ! i)), 
+                                                        Seq_rel i (Par_Guar (xs ! i)), 
+                                                        Seq_pred i (Par_Post (xs ! i)),
+                                                        Seq_pred i (Par_Abr (xs ! i))]"
+    using localRG_sound com_cnvalid_to_cvalid by fast
+  moreover have  "\<forall>i<length xs. \<forall>x\<in> (Par_Pre(xs!i)). i < length (snd x)" using Parallel(4) by auto
+  ultimately have "\<forall>i<length xs.
+       \<Gamma>,\<Theta> \<Turnstile>\<^bsub>/F\<^esub> Par_Com (xs !i) sat i [Par_Pre (xs !i), Par_Rely (xs ! i), Par_Guar (xs ! i), Par_Post (xs ! i),Par_Abr (xs ! i)]"    
+    using cvalidity_eq_cvalidityp by fastforce
+  moreover have  "\<forall>x\<in>p. length xs = length (snd x)" using Parallel(4,7,1) by fastforce    
+  ultimately show ?case using Parallel parallel_sound[of xs R G p q a \<Gamma> \<Theta> F] 
       by fast
-qed
+  qed
+
 lemma Conseq':"\<forall>s. s\<in>p \<longrightarrow>
               (\<exists>p' q' a' R' G'. 
                 (\<forall>Z. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> P sat [(p' Z), (R' Z), (G' Z), (q' Z),(a' Z)]) \<and>
