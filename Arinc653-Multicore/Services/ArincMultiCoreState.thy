@@ -213,6 +213,7 @@ record locals = evnt :: Evnt
                 i_log :: hmlog
                 i_hmlog_size :: nat
                 i_proc::Proc_Type
+                releaseMutexFlag_raise::bool
  
 record vars_locals = locals_' :: "locals list"
                      timer_' :: timer
