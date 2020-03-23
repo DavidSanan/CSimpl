@@ -1,6 +1,0 @@
-session sep_algebra = "HOL" +
-  theories
-    Separation_Algebra_Base
-    Sep_Domains
-    Sep_Prod_Instance
-    Sep_Set_Instance
