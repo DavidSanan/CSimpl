@@ -79,6 +79,9 @@ datatype statement_node =
        | Spec of ((string * string) * statement list * string)
        | AsmStmt of {volatilep : bool, asmblock : asmblock}
        | LocalInit of expr
+(* David Sanan 
+  added Await *)
+       | Await of expr * statement
 and statement = Stmt of statement_node Region.Wrap.t
 and block_item =
     BI_Stmt of statement
@@ -234,6 +237,9 @@ fun stmt_type s =
     | Spec _ => "Spec"
     | AsmStmt _ => "AsmStmt"
     | LocalInit _ => "LocalInit"
+(* David Sanan 
+  added Await *)
+    | Await _ => "Await"
     | _ => "[whoa!  Unknown stmt type]"
 
 fun map_concat f ss = map f ss |> List.concat
@@ -244,6 +250,9 @@ fun sub_stmts s =
     | While (_, _, s) => [s]
     | Trap (_, s) => [s]
     | IfStmt (_, l, r) => [l, r]
+(* David Sanan 
+   added Await *)
+    | Await (_, s) => [s]
     | Switch (_, sws) => map_concat (map_concat bi_stmts o snd) sws
     | Spec (_, ss, _) => ss
     | _ => []

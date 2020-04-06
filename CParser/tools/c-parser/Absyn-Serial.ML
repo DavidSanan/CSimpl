@@ -120,7 +120,7 @@ fun decl_serial (VarDecl (ty, s, cls, init, atts))
   | decl_serial (EnumDecl (so, xs)) = Nm ("EnumDecl",
         [opt_serial Q (node so), list_serial (pair_serial "EnumElt" (Q o node)
             (opt_serial expr_serial)) xs])
-
+ 
 fun stmt_serial s = let
     fun os2s (SOME s) = "Some (" ^ s ^ ")"
       | os2s NONE = "None"
@@ -155,6 +155,9 @@ in
     | Spec ((a, b), stmts, c) => [Q a, Q b, Q c] @  map stmt_serial stmts
     | AsmStmt dets => [Q (b2s (#volatilep dets)), asm_serial2 (#asmblock dets)]
     | LocalInit e => [expr_serial e]
+(* David Sanan 
+  added Await *)
+    | Await (e,stmt) => [expr_serial e, stmt_serial stmt]
     | _ => [Q "[whoa!  Unknown stmt type]"]
     )
 end

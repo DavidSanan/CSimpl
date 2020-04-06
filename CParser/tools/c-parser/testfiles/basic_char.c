@@ -20,7 +20,7 @@ int f (void){
   else {
     x = x +1;
   };
-  while (x>0) { x++;}
+  await (x>0) { x++;}
   for (x=0; x<10; x++){ 
     x = x + 1;
   }

@@ -38,7 +38,12 @@ val _ = writeln (@{make_string} (type_of (Syntax.read_term @{context} "prod")))
 external_file "basic_char.c"
 install_C_file "basic_char.c"
 
-
+ML\<open>
+ val T = strip_type (Type("fun",[Type("A",[]),Type("B",[])]))
+ val T = strip_type (Type("fun",[Type("A",[]),Type("B",[])]))
+ val T1 = fst T ---> snd T
+ val T2 = strip_type T1
+\<close>
 
 context basic_char
 begin

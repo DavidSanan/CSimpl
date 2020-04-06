@@ -592,6 +592,8 @@ and CaseEndStmt st =
     | Return _ => true
     | ReturnFnCall _ => true
     | IfStmt(g, t, e) => CaseEndStmt t andalso CaseEndStmt e
+(* David Sanan added Await CaseEndStmt *)
+    | Await(g, e) => CaseEndStmt e
     | Block bilist => CaseEndBI (last_blockitem bilist)
     | _ => false
 
@@ -690,8 +692,8 @@ end
 %name StrictC
 %arg (source) : SourceFile.t
 %nodefault
-
-%keyword YWHILE YDO YIF STRUCT YRETURN YELSE INT CHAR LONG SHORT UNSIGNED TYPEDEF YSEMI LCURLY RCURLY
+(* David Sanan added YAWAIT *)
+%keyword YWHILE YDO YIF STRUCT YRETURN YELSE YAWAIT INT CHAR LONG SHORT UNSIGNED TYPEDEF YSEMI LCURLY RCURLY
 %change -> YSEMI
 
 %nonterm  begin of ext_decl list
@@ -821,7 +823,8 @@ end
     | PLUSEQ | MINUSEQ | BANDEQ | BOREQ | MULEQ
     | DIVEQ | MODEQ | BXOREQ | LSHIFTEQ | RSHIFTEQ
     | YENUM
-    | YIF | YELSE | YWHILE | YDO | YRETURN | YBREAK | YCONTINUE | YFOR
+(* David Sanan added YAWAIT *)
+    | YIF | YELSE | YWHILE | YDO | YRETURN | YBREAK | YCONTINUE | YFOR | YAWAIT
     | SWITCH | CASE | DEFAULT
     | YSIZEOF
     | LOGICALOR | LOGICALAND | BITWISEOR | BITWISEXOR
@@ -1490,6 +1493,11 @@ statement
                                    \function calls");
                    empty)
        end)
+(* David Sanan added YAWAIT to obtain an Await *)
+| YAWAIT LPAREN rexpression RPAREN statement 
+     (swrap(Await (rexpression, statement),
+             YAWAITleft,
+             sright statement))
 | YWHILE LPAREN rexpression RPAREN invariant_option statement
       (let val body = swrap(Trap(ContinueT, statement), sleft statement,
                             sright statement)

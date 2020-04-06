@@ -19,6 +19,8 @@ sig
   (* David Sanan mk_com_ty is a list of four elements now, 
      since we add the event type*)
   val mk_com_ty : typ list -> typ (* list of three elements *)
+  (* David Sanan mk_scom_ty is the constructor for the Simpl type *)
+  val mk_scom_ty : typ list -> typ
   (* David Sanan we add the type for the global state as a product *)
   val mk_statety: typ list -> typ
   (* David Sanan we add a destructor of the state *)
@@ -62,6 +64,9 @@ sig
   val mk_switch : term * term -> term
   val mk_throw_t : typ list -> term
   val mk_while_t : typ list -> term
+(* David Sanan 
+   added signature for await *)
+  val mk_await_t : typ list -> term
 
 
 end
@@ -91,6 +96,10 @@ fun update_local stty upd v  =
    end
 
 fun mk_com_ty args = Type("LanguageCon.com", args)
+                                            
+fun mk_scom_ty (args:typ list) =    
+    Type("Language.com", args) 
+
 
 fun mk_skip_t tyargs = Const("LanguageCon.com.Skip", mk_com_ty tyargs)
 
@@ -173,7 +182,7 @@ fun mk_while_t tyargs = let
 in
   Const(@{const_name "LanguageCon.whileAnno"},
         stateset_ty --> stateset_ty --> state_squared_set_ty  --> com --> com)
-end
+end                                            
 
 
 fun mk_seq_t tyargs = let
@@ -188,6 +197,19 @@ fun mk_cond_t tyargs = let
 in
   Const(@{const_name "LanguageCon.com.Cond"},
         mk_set_type statety --> (comty --> (comty --> comty)))
+end
+
+(*David Sanan adding function to create await *)
+
+fun mk_await_t tyargs = let
+  val statety = hd tyargs
+  val comty = mk_com_ty tyargs
+  val ty_sargs = (take ((length tyargs)-1) tyargs)
+  val scomty = mk_scom_ty ty_sargs
+  val earg = Option_eventty
+in
+  Const(@{const_name "LanguageCon.com.Await"},
+        mk_set_type statety --> (scomty --> (earg --> comty)))
 end
 
 fun mk_seq(s1, s2) = let
@@ -211,8 +233,8 @@ fun mk_throw_t tyargs =
     Const(@{const_name "LanguageCon.com.Throw"}, mk_com_ty tyargs)
 fun mk_catch_t tyargs = let
   val comty = mk_com_ty tyargs
-in
-  Const(@{const_name "LanguageCon.com.Catch"}, comty --> (comty --> comty))
+in                               
+  Const(@{const_name "LanguageCon.Catch"}, comty --> (comty --> comty))
 end
 
 fun mk_switch (guard, cases) = let

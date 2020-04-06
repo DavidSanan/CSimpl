@@ -40,6 +40,7 @@ fun might_raise trap s =
     case snode s of
       While (_, _, b) => might_raise trap b
     | IfStmt(_, s1, s2) => might_raise trap s1 orelse might_raise trap s2
+    | Await (_,b) => might_raise trap b
     | Switch(_, cases) =>
         List.exists (List.exists (bi_might_raise trap) o #2) cases
     | Block bis => List.exists (bi_might_raise trap) bis
@@ -238,6 +239,188 @@ in
   mk_asm_ok_to_ignore msT vol spec
 end
 
+
+fun change_ty_f t_name t_name' ty_r' (Type(f,ty_args)) = 
+    let            
+      val ty_args' = map (change_ty_f t_name t_name' ty_r') ty_args
+      (* val _ = writeln ("f: "^(@{make_string} (f)))
+      val _ = writeln ("args: "^(@{make_string} (ty_args)))
+      val _ = writeln ("args': "^(@{make_string} ty_args')) *)
+    in 
+      (if f = t_name then Type (t_name', filter (fn t => t<>ty_r') ty_args)
+       else Type (f, ty_args'))
+     end
+| change_ty_f _ _ _ ty  = ty 
+
+fun remove_ty_f ty_r (Type("fun",ty_args)) = 
+    let        
+      val (t_list,t) = strip_type (Type("fun",ty_args))
+      val arg_list = t_list@[t]
+      val arg_list' = (map (remove_ty_f ty_r) arg_list)
+      val t_list' = filter (fn ty => (ty <> ty_r) andalso (ty <> Type("fun",[]))) arg_list'      
+      (* val _ = writeln ("args: "^(@{make_string} (ty_args)))
+      val _ = writeln ("args': "^(@{make_string} t_list')) *)
+    in 
+      if t_list' = [] then Type ("fun", []) 
+      else if length t_list' = 1 then (nth t_list' 0)
+      else (take ((length t_list') - 1) t_list') ---> (nth  t_list' ((length t_list')-1))          
+     end
+| remove_ty_f _ ty  = ty 
+
+
+
+
+fun change_ty (Type(f,ty_args)) = 
+    let      
+      val filter_ty_args = filter (fn ty => ((ty <> Event_ty) andalso (ty <> Option_eventty))) ty_args
+      val ty_args' = map change_ty filter_ty_args
+      (* val _ = writeln ("f: "^(@{make_string} (f)))
+      val _ = writeln ("args: "^(@{make_string} (ty_args)))
+      val _ = writeln ("args': "^(@{make_string} ty_args')) *)
+    in 
+      (case f of 
+        "LanguageCon.com" => Type ("Language.com", ty_args')
+       |  n => Type (n, ty_args'))
+     end
+| change_ty ty = ty 
+
+
+
+
+
+(* fun Csimpl2simpl' t =
+  let val (t',ops) = strip_comb t
+      val opsn = nth ops
+      val (f,typf) = dest_Const t' 
+      val (fl, last_typ) = strip_type typf
+      val fln = nth fl
+      val tyargs = fst (split_last (snd (dest_Type last_typ)))      
+      val scom_ty = mk_scom_ty tyargs 
+  in t
+end *)
+
+
+
+fun CSimpl2Simpl t_name t_name' ty_r ty_r' (Const (f,ty)) = 
+ let (* val _ = writeln ("name t_name:" ^ t_name)
+     val _ = writeln ("name t_name':" ^ t_name')
+     val _ = writeln ("name ty_r:" ^ (@{make_string} ty_r))
+     val _ = writeln ("name ty_r':" ^ (@{make_string} ty_r))
+     val _ = writeln ("name f:" ^ f)
+     val _ = writeln ("name ty:" ^ (@{make_string} ty)) *)
+    fun last_type ty = 
+      let val (_, last_typ) = strip_type ty
+      in if (last_typ = ty) then ty else last_type last_typ
+      end               
+  in     
+    case (last_type ty) of 
+       (Type (ty_name,ty_l)) =>         
+         let 
+             val tkns = String.tokens Char.isPunct f              
+         in          
+         if (ty_name = t_name) then                                      
+           if (can (unsuffix "Con") (nth tkns 0)) then 
+             let val f' = fold (fn n => (fn c => (c^"."^n))) (drop 1 tkns) (unsuffix "Con" (nth tkns 0)) 
+                 val ty' = remove_ty_f ty_r (change_ty_f t_name t_name' ty_r' ty)
+             in 
+               Const (f',ty') 
+             end 
+           else error ("No translation fuction for "^f)
+         else Const(f,ty) end
+      | _ => (Const (f,ty))
+  end
+|CSimpl2Simpl t_name t_name' ty_r ty_r' (Free (v,ty)) = 
+  let val ty' = remove_ty_f ty_r (change_ty_f t_name t_name' ty_r' ty) in
+    Free (v,ty')
+  end 
+|CSimpl2Simpl t_name t_name' ty_r ty_r' (Term.Var (v,ty)) = 
+  let val ty' = remove_ty_f ty_r (change_ty_f t_name t_name' ty_r' ty) in
+    Term.Var (v,ty')
+  end  
+|CSimpl2Simpl _ _  _ _ (Bound i) = Bound i
+|CSimpl2Simpl t_name t_name' ty_r ty_r' (Abs (v,ty,t)) = Abs (v,change_ty ty, CSimpl2Simpl t_name t_name'  ty_r ty_r' t) 
+|CSimpl2Simpl t_name t_name' ty_r ty_r' (t1 $ t2) =  
+ let val t1' =  CSimpl2Simpl t_name t_name' ty_r ty_r' t1;
+     val  t2' = CSimpl2Simpl t_name t_name' ty_r ty_r' t2
+     fun filter t ti te = 
+        case t of Const(_,ty') => if (ty' = ty_r) then ti else te
+                  | _ => te  in 
+ filter t1' t2' (filter t2' t1' (t1'$t2'))
+ (* case t1' of (Const(_,ty_r1))=>       
+    if (ty_r1 = ty_r) then t2'
+    else (case t2' of (Const (_,ty_r2)) => if ty_r2 = ty_r then t1' else t1'$t2'
+                     | _ => t1' $ t2')
+ | _ => (case t2 of Const (_,ty_r2) => if (ty_r2 = ty_r) then t1' else t1' $ t2'
+         | _ => t1' $ t2')*)
+end
+(* fun CSimpl2Simpl (Const (f,ty)) = 
+ let 
+    fun last_type ty = 
+      let val (_, last_typ) = strip_type ty
+      in if (last_typ = ty) then ty else last_type last_typ
+      end           
+  in 
+    case (last_type ty) of 
+       (Type ("LanguageCon.com",_)) => 
+         let val tkns = String.tokens Char.isPunct f 
+             val f' = fold (fn n => (fn c => (c^"."^n))) (drop 1 tkns) (unsuffix "Con" (nth tkns 0)) in
+         if (can (unsuffix "Con") (nth tkns 0)) then 
+            Const (f',change_ty ty) 
+         else Const (f,change_ty ty) end
+      | _ => (Const (f,ty))
+  end
+|CSimpl2Simpl (Free (v,ty)) = Free (v,change_ty ty)
+|CSimpl2Simpl (Term.Var (v,ty)) = Term.Var (v,change_ty ty)
+|CSimpl2Simpl (Bound i) = Bound i
+|CSimpl2Simpl (Abs (v,ty,t)) = Abs (v,change_ty ty, CSimpl2Simpl t) 
+|CSimpl2Simpl (t1 $ t2) = CSimpl2Simpl t1 $ CSimpl2Simpl t2
+*)
+
+
+(* fun CSimpl2Simpl t =
+  let val (t',ops) = strip_comb t
+      val opsn = nth ops
+      val (f,typf) = dest_Const t' 
+      val (fl, last_typ) = strip_type typf
+      val fln = nth fl
+      val tyargs = fst (split_last (snd (dest_Type last_typ)))      
+      val scom_ty = mk_scom_ty tyargs
+  in                                      
+   case f of  
+      "LanguageCon.com.Skip" => Const(@{const_name "Language.com.Skip"}, scom_ty)
+     |"LanguageCon.com.Basic" => 
+         Const(@{const_name "Language.com.Basic"},  
+                  fln 0 --> scom_ty) $ hd ops
+     |"LanguageCon.com.Spec" =>          
+        Const(@{const_name "Language.com.Spec"},  
+                   fln 0 --> scom_ty) $ hd ops
+     |"LanguageCon.com.Seq" => 
+        Const(@{const_name "Language.com.Seq"}, scom_ty --> (scom_ty --> scom_ty)) $
+        CSimpl2Simpl (opsn 0) $ CSimpl2Simpl (opsn 1)
+     | "LanguageCon.com.Cond" => 
+                Const(@{const_name "Language.com.Cond"},  
+                         (fln 0) --> ( scom_ty --> (scom_ty --> scom_ty))) $
+                (opsn 0) $ CSimpl2Simpl (opsn 1) $ CSimpl2Simpl (opsn 2)
+     | "LanguageCon.com.While" => 
+                Const(@{const_name "Language.com.While"},  
+                         (fln 0) --> ( scom_ty --> (scom_ty --> scom_ty))) $
+                (opsn 0) $ CSimpl2Simpl (opsn 1) $ CSimpl2Simpl (opsn 2)    
+     | "LanguageCon.com.Call" => 
+                Const(@{const_name "Language.com.Call"},  
+                         (fln 0) -->  scom_ty) $
+                (opsn 0)
+     |"LanguageCon.com.DynCom" => 
+        Const(@{const_name "Language.com.DynCom"}, (fln 0) --> scom_ty) $ (opsn 0) 
+     | "LanguageCon.com.Guard" => 
+                Const(@{const_name "Language.com.Guard"},  
+                         (fln 0) --> ((fln 1) --> (scom_ty --> scom_ty))) $
+                (opsn 0) $ (opsn 1) $ CSimpl2Simpl (opsn 2)
+     | "LanguageCon.com.Throw" => Const(@{const_name "Language.com.Throw"}, scom_ty)
+     | "LanguageCon.com.Catch" => 
+        Const(@{const_name "Language.com.Catch"}, scom_ty --> (scom_ty --> scom_ty)) $
+        CSimpl2Simpl (opsn 0) $ CSimpl2Simpl (opsn 1)     
+  end *)
+
 fun stmt_term (ctxt : Proof.context)
               (cse : ProgramAnalysis.csenv)
               (fname : string)     
@@ -250,6 +433,7 @@ fun stmt_term (ctxt : Proof.context)
               (styargs : Term.typ list)
               (ms : bool)
               (stmt : Absyn.statement) : stmt_result = let
+  (* val _ = writeln ("args"^(@{make_string} styargs)) *)
   val stmt_term =
       stmt_term ctxt cse fname termbuilders varinfo fninfo
                 statetype globty localty styargs ms
@@ -465,12 +649,12 @@ in
         end
     end
   | IfStmt(guard,thenbr,elsebr) => let
-      val _ = writeln "If"
+      val _ = writeln "If"      
       val guard_ei = mk_isabool (expr_term guard)
       val guard_val = rval_of guard_ei
       val then_r as (_, then_parses) = stmt_term thenbr
       val else_r as (_, else_parses) = stmt_term elsebr
-      fun doit tlist = let
+      fun doit tlist = let  
         val [then_tm, else_tm] = split_apply [then_r, else_r] tlist
       in
         guard_it (guards_of guard_ei)
@@ -482,6 +666,26 @@ in
       end
     in
       (doit, then_parses @ else_parses)
+    end
+  | (* David Sanan code for Await *)
+    Await(guard, body) => let
+      val _ = writeln "Await"           
+      val guard_ei = mk_isabool (expr_term guard)      
+      val guard_val = rval_of guard_ei      
+      val (body_f, body_parses) = stmt_term body      
+      fun doit tlist = 
+        let (* val _ = writeln ("tlist: "^(@{make_string} tlist)) *)
+            (* val _ = writeln ("body_await_before: "^(@{make_string} ((body_f tlist)))) 
+            val _ = writeln ("body_await_after: "^(@{make_string} (CSimpl2Simpl "LanguageCon.com" "Language.com" Option_eventty Event_ty (body_f tlist) ))) *)
+           (* val _ = writeln ("body_await_after: "^(@{make_string} (CSimpl2Simpl (body_f tlist)))) *)  in
+        guard_it (guards_of guard_ei)
+                 (mk_await_t styargs $
+                            (mk_collect_t statetype $
+                                          mk_abs(svar, guard_val svar)) $
+                            CSimpl2Simpl "LanguageCon.com" "Language.com" Option_eventty Event_ty (body_f tlist) $ None_event_exp)   
+        end         
+    in
+      (doit, body_parses)
     end
   | Return (SOME e) => let
       val _ = writeln "Return"

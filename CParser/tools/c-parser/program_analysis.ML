@@ -1759,6 +1759,13 @@ in
     in
       (prechaos grs [w (IfStmt(g,lift_stmts s1',lift_stmts s2'))], e)
     end
+  | (* David Sanan we add Await *)
+    Await (g, s) => let     
+      val (e, grs) = pex e g
+      val (s',e) = pst e s      
+    in
+      (prechaos grs [w (Await(g,lift_stmts s'))], e)
+    end 
   | Block b =>
       apfst (single o w o Block) (apsnd pop_scope (pbil (new_scope e) b))
   | Chaos lv_expr =>

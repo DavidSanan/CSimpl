@@ -28,7 +28,7 @@ USA
 
 section \<open> Derived Hoare Rules for Partial Correctness \<close>
 
-theory RelyGuaranteePartial imports "Local_CSimpl.LocalRG_HoareDef" begin
+theory RelyGuaranteePartial imports CSimpl.XVcgCon begin
 
 
 lemma conseq_no_aux:
@@ -36,25 +36,25 @@ lemma conseq_no_aux:
     \<forall>s. s \<in> p \<longrightarrow> (s\<in>p' \<and> (q' \<subseteq> q) \<and> (a' \<subseteq> a) \<and> (G' \<subseteq> G) \<and> (R\<subseteq>R') )\<rbrakk>
   \<Longrightarrow>
   \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [p,R,G,q,a]"
-  by (rule conseq) auto
+  by (rule LocalRG_HoareDef.conseq) auto
 
 lemma conseq_exploit_pre:
              "\<lbrakk>\<forall>s \<in> p. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [{s} \<inter> p,R,G,q,a]\<rbrakk>
               \<Longrightarrow>
               \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [p,R,G,q,a]"
-  apply (rule Conseq)
+  apply (rule lrghoare.Conseq)
   apply clarify
   by (meson IntI order_refl singletonI)
  
 
-lemma conseq:"\<lbrakk>\<forall>Z. \<Gamma>,\<Theta>'\<turnstile>\<^bsub>/F\<^esub> C sat [(p' Z), (R' Z), (G' Z), (q' Z),(a' Z)]; \<Theta>' \<subseteq> \<Theta> ;
-              \<forall>s. s \<in> p \<longrightarrow> (\<exists> Z. s\<in>p' Z \<and> (q' Z \<subseteq> q) \<and> (a' Z \<subseteq> a) \<and> (G' Z \<subseteq> G) \<and> (R \<subseteq> R' Z))\<rbrakk>
+lemma conseq:"\<lbrakk>\<forall>Z Zr. \<Gamma>,\<Theta>'\<turnstile>\<^bsub>/F\<^esub> C sat [(p' Z), (R' Zr), (G' Zr), (q' Z),(a' Z)]; \<Theta>' \<subseteq> \<Theta> ;
+              \<forall>s. s \<in> p \<longrightarrow> (\<exists>Z Zr. s\<in>p' Z \<and> (q' Z \<subseteq> q) \<and> (a' Z \<subseteq> a) \<and> (G' Zr \<subseteq> G) \<and> (R \<subseteq> R' Zr))\<rbrakk>
               \<Longrightarrow>
                \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [p, R, G, q,a]"
-  by (rule Conseq) (meson order_refl)
+  by (rule lrghoare.Conseq) (meson order_refl)
 
-lemma Lem: "\<lbrakk>\<forall>Z. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [(p' Z), (R' Z), (G' Z), (q' Z),(a' Z)];
-             p \<subseteq> {s. \<exists> Z. s\<in>p' Z \<and> (q' Z \<subseteq> q) \<and> (a' Z \<subseteq> a) \<and> (G' Z \<subseteq> G) \<and> (R \<subseteq> R' Z)}\<rbrakk>
+lemma Lem: "\<lbrakk>\<forall>Z Zr. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [(p' Z), (R' Zr), (G' Zr), (q' Z),(a' Z)];
+             p \<subseteq> {s. \<exists>Z Zr. s\<in>p' Z \<and> (q' Z \<subseteq> q) \<and> (a' Z \<subseteq> a) \<and> (G' Zr \<subseteq> G) \<and> (R \<subseteq> R' Zr)}\<rbrakk>
              \<Longrightarrow>
              \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> (lem x C) sat [p, R, G, q,a]"
   apply (unfold lem_def) 
@@ -63,44 +63,47 @@ lemma Lem: "\<lbrakk>\<forall>Z. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub>
   done
 
 lemma LemAnno:
-assumes conseq:  "p \<subseteq> {s. \<exists>Z. s\<in>p' Z \<and> 
+assumes conseq:  "p \<subseteq> {s. \<exists>Z Zr. s\<in>p' Z \<and> 
                      (\<forall>t. t \<in> q' Z \<longrightarrow> t \<in> q) \<and> (\<forall>t. t \<in> a' Z \<longrightarrow> t \<in> a) \<and>
-                     (\<forall>t. t \<in> G' Z \<longrightarrow> t \<in> G) \<and> (\<forall>t. t \<in> R \<longrightarrow> t \<in> R' Z)}"
-assumes lem: "\<forall>Z. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [(p' Z), (R' Z), (G' Z), (q' Z),(a' Z)]"
+                     (\<forall>t. t \<in> G' Zr \<longrightarrow> t \<in> G) \<and> (\<forall>t. t \<in> R \<longrightarrow> t \<in> R' Zr)}"
+assumes lem: "\<forall>Z Zr. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [(p' Z), (R' Zr), (G' Zr), (q' Z),(a' Z)]"
 shows "\<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> (lem x C) sat [p, R, G, q,a]"
   apply (rule Lem [OF lem])
   using conseq
   by blast
 
 lemma LemAnnoNoAbrupt:
-assumes conseq:  "p \<subseteq> {s. \<exists>Z. s\<in>p' Z \<and> 
+assumes conseq:  "p \<subseteq> {s. \<exists>Z Zr. s\<in>p' Z \<and> 
                      (\<forall>t. t \<in> q' Z \<longrightarrow> t \<in> q) \<and> 
-                     (\<forall>t. t \<in> G' Z \<longrightarrow> t \<in> G) \<and> (\<forall>t. t \<in> R \<longrightarrow> t \<in> R' Z)}"
-assumes lem: "\<forall>Z. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [(p' Z), (R' Z), (G' Z), (q' Z),{}]"
+                     (\<forall>t. t \<in> G' Zr \<longrightarrow> t \<in> G) \<and> (\<forall>t. t \<in> R \<longrightarrow> t \<in> R' Zr)}"
+assumes lem: "\<forall>Z Zr. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [(p' Z), (R' Zr), (G' Zr), (q' Z),{}]"
 shows "\<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> (lem x C) sat [p, R, G, q,{}]"
   apply (rule Lem [OF lem])
   using conseq
   by blast
 
-lemma TrivPost: "\<forall>Z. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [(p' Z), (R' Z), (G' Z), (q' Z),(a' Z)]
+lemma TrivPost: "\<forall>Z Zr. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [(p' Z), (R' Zr), (G' Zr), (q' Z),(a' Z)]
                  \<Longrightarrow>
-                 \<forall>Z. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [(p' Z), (R' Z), (G' Z), UNIV,UNIV]"
+                 \<forall>Z Zr. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [(p' Z), (R' Zr), (G' Zr), UNIV,UNIV]"
+  apply (rule allI)
 apply (rule allI)
 apply (erule conseq)
 apply auto
   done
 
-lemma TrivPostNoAbr: "\<forall>Z. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [(p' Z), (R' Z), (G' Z), (q' Z),{}]
+lemma TrivPostNoAbr: "\<forall>Z Zr. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [(p' Z), (R' Zr), (G' Zr), (q' Z),{}]
                  \<Longrightarrow>
-                 \<forall>Z. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [(p' Z), (R' Z), (G' Z), UNIV,{}]"
+                 \<forall>Z Zr. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [(p' Z), (R' Zr), (G' Zr), UNIV,{}]"
+  apply (rule allI)
 apply (rule allI)
 apply (erule conseq)
 apply auto
   done
 
-lemma TrivGua: "\<forall>Z. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [(p' Z), (R' Z), (G' Z), (q' Z),(a' Z)]
+lemma TrivGua: "\<forall>Z Zr. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [(p' Z), (R' Zr), (G' Zr), (q' Z),(a' Z)]
                  \<Longrightarrow>
-                 \<forall>Z. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [(p' Z), (R' Z), UNIV, (q' Z),(a' Z)]"
+                 \<forall>Z Zr. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [(p' Z), (R' Zr), UNIV, (q' Z),(a' Z)]"
+  apply (rule allI)
 apply (rule allI)
 apply (erule conseq)
 apply auto
@@ -110,13 +113,14 @@ lemma conseq_under_new_pre:"\<lbrakk>\<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^e
         \<forall>s \<in> p. s \<in> p' \<and> q' \<subseteq> q \<and> a' \<subseteq> a \<and> R \<subseteq> R' \<and> G' \<subseteq> G\<rbrakk>
 \<Longrightarrow> \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [p,R,G, q,a]"
 apply (rule conseq)
+    apply (rule allI)
 apply (rule allI)
 apply assumption
 apply auto
 done
 
-lemma conseq_Kleymann:"\<lbrakk>\<forall>Z. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [(p' Z), (R' Z), (G' Z), (q' Z),(a' Z)];
-              \<forall>s \<in> p. (\<exists>Z. s\<in>p' Z \<and> (q' Z \<subseteq> q) \<and> (a' Z \<subseteq> a) \<and> (G' Z \<subseteq> G) \<and> (R \<subseteq> R' Z))\<rbrakk>
+lemma conseq_Kleymann:"\<lbrakk>\<forall>Z Zr. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [(p' Z), (R' Zr), (G' Zr), (q' Z),(a' Z)];
+              \<forall>s \<in> p. (\<exists>Z Zr. s\<in>p' Z \<and> (q' Z \<subseteq> q) \<and> (a' Z \<subseteq> a) \<and> (G' Zr \<subseteq> G) \<and> (R \<subseteq> R' Zr))\<rbrakk>
               \<Longrightarrow>
              \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> C sat [p,R,G, q,a]"
   apply (rule conseq) by auto
@@ -149,13 +153,13 @@ proof-
 qed
 
 lemma SpecAnno: 
- assumes consequence: "p \<subseteq> {s. (\<exists> Z. s\<in>p' Z \<and> (q' Z \<subseteq> q) \<and> (a' Z \<subseteq> a) \<and> (G' Z \<subseteq> G) \<and> (R \<subseteq> R' Z))}"
- assumes spec: "\<forall>Z. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> (C Z) sat [p' Z,R' Z,G' Z, q' Z,a' Z]"
+ assumes consequence: "p \<subseteq> {s. (\<exists>Z Zr. s\<in>p' Z \<and> (q' Z \<subseteq> q) \<and> (a' Z \<subseteq> a) \<and> (G' Zr \<subseteq> G) \<and> (R \<subseteq> R' Zr))}"
+ assumes spec: "\<forall>Z Zr. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> (C Z) sat [p' Z,R' Zr,G' Zr, q' Z,a' Z]"
  assumes bdy_constant:  "\<forall>Z. C Z = C undefined"
  shows   "\<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> (specAnno C p' R' G' q' a') sat [p,R,G, q,a]"
 proof -
   from spec bdy_constant
-  have "\<forall>Z.  \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> (C undefined) sat [p' Z,R' Z,G' Z, q' Z,a' Z]"
+  have "\<forall>Z Zr.  \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> (C undefined) sat [p' Z,R' Zr,G' Zr, q' Z,a' Z]"
     by metis
   with consequence show ?thesis
     apply (simp add: specAnno_def)
@@ -165,10 +169,10 @@ proof -
 qed
 
 lemma SpecAnno': 
- "\<lbrakk>p \<subseteq> {s.  \<exists> Z. s\<in>p' Z \<and> 
+ "\<lbrakk>p \<subseteq> {s.  \<exists> Z Zr. s\<in>p' Z \<and> 
             (\<forall>t. t \<in> q' Z \<longrightarrow>  t \<in> q) \<and> (\<forall>t. t \<in> a' Z \<longrightarrow> t \<in>  a) \<and>  
-            (\<forall>t. t \<in> G' Z \<longrightarrow> t \<in>  G) \<and>  (\<forall>t. t \<in>  R \<longrightarrow> t \<in> R' Z) };
-   \<forall>Z. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> (C Z) sat [p' Z,R' Z,G' Z, q' Z,a' Z];
+            (\<forall>t. t \<in> G' Zr \<longrightarrow> t \<in>  G) \<and>  (\<forall>t. t \<in>  R \<longrightarrow> t \<in> R' Zr) };
+   \<forall>Z Zr. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> (C Z) sat [p' Z,R' Zr,G' Zr, q' Z,a' Z];
    \<forall>Z. C Z = C undefined
   \<rbrakk> \<Longrightarrow>          
     \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> (specAnno C p' R' G' q' a') sat [p,R,G, q,a]"
@@ -178,10 +182,10 @@ apply assumption
 done
 
 lemma SpecAnnoNoAbrupt: 
- "\<lbrakk>p \<subseteq> {s.  \<exists> Z. s\<in>p' Z \<and> 
+ "\<lbrakk>p \<subseteq> {s.  \<exists> Z Zr. s\<in>p' Z \<and> 
             (\<forall>t. t \<in> q' Z \<longrightarrow>  t \<in> q) \<and>   
-            (\<forall>t. t \<in> G' Z \<longrightarrow> t \<in>  G) \<and>  (\<forall>t. t \<in>  R \<longrightarrow> t \<in> R' Z) };
-   \<forall>Z. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> (C Z) sat [p' Z,R' Z,G' Z, q' Z,{}];
+            (\<forall>t. t \<in> G' Zr \<longrightarrow> t \<in>  G) \<and>  (\<forall>t. t \<in>  R \<longrightarrow> t \<in> R' Zr) };
+   \<forall>Z Zr. \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> (C Z) sat [p' Z,R' Zr ,G' Zr, q' Z,{}];
    \<forall>Z. C Z = C undefined
   \<rbrakk> \<Longrightarrow>          
     \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> (specAnno C p' R' G' q'  (\<lambda>s. {})) sat [p,R,G, q,a]"
@@ -192,7 +196,7 @@ done
 
 lemma Skip: "(\<forall>s. (Normal s, Normal s) \<in> G) \<Longrightarrow> 
              Sta q R \<Longrightarrow> p \<subseteq> q \<Longrightarrow> \<Gamma>,\<Theta>\<turnstile>\<^bsub>/F\<^esub> Skip sat [p,R,G, q,a]"
-  by (rule lrghoare.Skip [THEN conseqPre],simp)
+  by (rule LocalRG_HoareDef.Skip [THEN LocalRG_HoareDef.conseqPre],simp)
 
 lemma Basic: "Sta p R \<Longrightarrow> Sta q R \<Longrightarrow> 
               (\<forall>s t. s\<in>p \<and> ((fst t)=f (fst s)) \<and> (snd s =  snd t) \<longrightarrow> (Normal s,Normal t) \<in> G) \<Longrightarrow>

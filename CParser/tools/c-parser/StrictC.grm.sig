@@ -58,6 +58,7 @@ val YSIZEOF:  'a * 'a -> (svalue,'a) token
 val DEFAULT:  'a * 'a -> (svalue,'a) token
 val CASE:  'a * 'a -> (svalue,'a) token
 val SWITCH:  'a * 'a -> (svalue,'a) token
+val YAWAIT:  'a * 'a -> (svalue,'a) token
 val YFOR:  'a * 'a -> (svalue,'a) token
 val YCONTINUE:  'a * 'a -> (svalue,'a) token
 val YBREAK:  'a * 'a -> (svalue,'a) token
