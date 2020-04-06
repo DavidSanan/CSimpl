@@ -1,5 +1,0 @@
-session "parallel" = "HOL" +
-  theories
-    DetMonadLemmas
-    DetMonad
-    ParallelMonad
