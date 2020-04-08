@@ -641,9 +641,12 @@ in
         in
           (doit, body_parses)
         end
-      | SOME s => let
+      | SOME s => let 
           val parse_needed = (node s, mk_set_type statetype)
-          fun doit tlist = mkloop (body_f (tl tlist)) (hd tlist)
+          
+          fun doit tlist = let 
+              val _ = writeln ("loop: "^(@{make_string} (mkloop (body_f (tl tlist)) (hd tlist)))) in 
+              mkloop (body_f (tl tlist)) (hd tlist) end
         in
           (doit, parse_needed :: body_parses)
         end
@@ -705,7 +708,7 @@ in
     in
       noparse (guard_it (guards_of e')
                         (mk_creturn sg styargs statetype retvar value))
-    end
+    end                       
 
   | Return NONE =>
       noparse (mk_creturn_void sg styargs statetype)
@@ -728,7 +731,8 @@ in
     in 
       noparse (list_mk_seq [retvar_assign, return_t])
     end
-  | Break => noparse (mk_cbreak sg styargs statetype)
+  | Break =>  let
+          val _ = writeln "break" in noparse (mk_cbreak sg styargs statetype) end
   | Continue => let
           val _ = writeln "Continue"
       val exn_assign = exn_assign Continue_exn
@@ -757,7 +761,7 @@ in
                     NONE => error ("Unknown function: "^callname)
                   | SOME r => (#inparams r,
                                case #outparams r of [] => NONE
-                                                  | p :: _ => SOME p)                              
+                                                  | p :: _ => SOME p)     
             in              
               (mk_call_t styargs,
                mk_VCGfn_name sg callname,
@@ -857,7 +861,7 @@ in
         case lvalopt of
           NONE => let
             val skip_equivalent =
-                mk_basic_t styargs $ mk_abs(svar, svar)            
+                mk_basic_t styargs $ mk_abs(svar, svar) $  None_event_exp          
           in
             mk_abs(svar, mk_abs(tvar, skip_equivalent))
           end
@@ -1126,10 +1130,11 @@ fun fndefn_term (state : CalculateState.mungedb) cse fninfo rcdinfo ms globty lo
                              varinfo fninfo
                              statetype globty localty styargs ms          
   val (body_f, body_parses) = trans_list stmt_trans styargs body 
-  val body_parse_terms = let
-    val ctxt = thy2ctxt thy
+ 
+  val body_parse_terms = let    
+    val ctxt = thy2ctxt thy    
     val rawterms = map (apfst (Syntax.parse_term ctxt)) body_parses
-    val typetable = lookup_addr_vars state
+    val typetable = lookup_addr_vars state     
     fun foldthis (vnm,ty) acc = (Free(vnm, dummyT), Free(vnm, ty)) :: acc
     val theta = Symtab.fold foldthis typetable []
     fun mapthis (rawterm,ty) = let
@@ -1142,6 +1147,7 @@ fun fndefn_term (state : CalculateState.mungedb) cse fninfo rcdinfo ms globty lo
   in
     map (fn (_ $ x $ _) => x) checked_terms
   end  
+  
   val body_stmts = body_f body_parse_terms  
   (* a function is translated to a TRY body CATCH SKIP END form;
      the catch is for any return statements in the body.  Other abrupt

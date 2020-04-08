@@ -9,29 +9,41 @@
  */
 
 int a;
-int f (void){  
+int f1 (int i)
+{  
+  while (i)
+      /** INV: "\<lbrace>\<acute>i___int>0\<rbrace>" */
+    {
+     i++;
+    }
+  return i;
+}
+
+/* int * f (int *i){  
   int x;
   int *j;
-  x = 0;
+  x = *i;
   *j = 0;
   if (x) { 
-    x=x+1;
+    x=*j+1;
+    *j = 1;
   }
   else {
     x = x +1;
   };
-  await (x>0) { x++;}
+  await (x>0) { x++; a = a+x; x = x + 1;}
   for (x=0; x<10; x++){ 
     x = x + 1;
   }
-  return x; 
-}
- /* int f (int i)
+  return j; 
+} 
+ int f1 (int i)
 {
   return i + 1;
 }
 
 int g(char c)
-{
-  return f(c + 3);
+{ int x;
+  f1(5);
+  return 0;
 } */

@@ -89,14 +89,6 @@ ML_file "stmt_translation.ML"
 ML_file "isar_install.ML"
 ML_file   "shorten_names.ML"
 
-ML\<open>      
-    
-  val t1 = String.tokens Char.isPunct "LanguageCon.com"
-  val t = String.isSuffix "Con" (nth t1 0) 
-  val t = unsuffix "Con" (nth t1 0)
-  val t = String.substring ("LanguageCon",0,(size (nth t1 0)) - (size "Con"))
-  
-\<close>
 
 method_setup shorten_names = \<open>Shorten_Names.shorten_names\<close>
     "shorten munged C parser names in bound variables"

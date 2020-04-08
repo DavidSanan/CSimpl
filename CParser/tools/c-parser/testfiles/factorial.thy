@@ -99,7 +99,7 @@ lemma sep_fac_list_points:
   done
 
 external_file "factorial.c"
-install_C_file memsafe "factorial.c"
+install_C_file  "factorial.c"
 
 thm factorial_global_addresses.factorial_body_def
 

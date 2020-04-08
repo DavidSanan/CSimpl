@@ -36,23 +36,33 @@ val _ = writeln (@{make_string} (type_of (Syntax.read_term @{context} "prod")))
 *)
                       
 external_file "basic_char.c"
-install_C_file "basic_char.c"
+install_C_file  "basic_char.c"
 
 ML\<open>
  val T = strip_type (Type("fun",[Type("A",[]),Type("B",[])]))
  val T = strip_type (Type("fun",[Type("A",[]),Type("B",[])]))
  val T1 = fst T ---> snd T
  val T2 = strip_type T1
+ val l = Syntax.read_term @{context} "(x::nat)";
+ fun print_t t = 
+ let val _ = writeln ("name " ^ (@{make_string} @{typ "nat"})) in
+   t
+  end
+ val l = print_t l
 \<close>
+
 
 context basic_char
 begin
+abbreviation "i \<equiv> i_'"
 term "the (\<Gamma> 1)"
-  thm f_body_def
-   
-lemma "the (\<Gamma> f_'proc) = (f_body)"
-  by (simp add: basic_char_global_addresses.f_impl)
+  thm f1_body_def
+
+  
+lemma "the (\<Gamma> f1_'proc) = (f1_body)"
+  by (simp add: basic_char_global_addresses.f1_impl)
 
 end
 
 end
+

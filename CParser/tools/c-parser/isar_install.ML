@@ -366,6 +366,7 @@ in
       val (thy, vdecls, globs) =
           mk_thy_decls
             state {owners=owners,gstate_ty=gstate_ty,mstate_ty=mstate_ty} thy
+
       val loc_b = Binding.name (suffix HPInter.globalsN localename)
       val (globloc, ctxt) =
           Expression.add_locale loc_b loc_b ([], []) globs thy

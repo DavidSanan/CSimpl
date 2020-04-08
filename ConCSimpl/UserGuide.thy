@@ -47,8 +47,14 @@ record globals_list =
   alloc_'::"ref list"
   free_'::nat
 
-record locals_1 = p_' :: "ref" pp_' :: "nat"
+record locals_1 = ppppp_' :: "ref" pp_' :: "nat" p_' :: "ref"
 
+abbreviation "ppp_' \<equiv>ppppp_'"
+abbreviation "ppp_'_update \<equiv>ppppp_'_update"
+
+term "\<acute>ppp :== \<acute>ppp"
+
+term "\<acute>p :== NEW sz [\<acute>cont:==0,\<acute>next:== Null]"
 
 term "\<acute>p :== NEW sz [\<acute>cont:==0,\<acute>next:== Null]"
 term "\<acute>p :==\<^sub>s NEW sz [\<acute>cont:==0,\<acute>next:== Null]"

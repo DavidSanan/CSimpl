@@ -26,6 +26,7 @@ int g(int d)
   return 3;
 }
 
+
 int h(int e)
 {
   while (e < 10)
@@ -58,4 +59,4 @@ int dotest(int x)
     x--;
   } while (x >= 10);
   return x;
-}
+} 

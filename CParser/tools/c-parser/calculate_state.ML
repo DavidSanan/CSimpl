@@ -575,13 +575,14 @@ end
 fun simple s = {isa_name = MString.mk s, src_name = s, alias = false}
 
 fun pretty_recdef thy nm vars =
+
     Pretty.big_list
         ("Defining record: " ^ nm ^ " =")
         (map (fn (nm,ity,_,_) =>
                  Pretty.str (MString.dest (#isa_name nm) ^ " :: " ^
                              Syntax.string_of_typ (thy2ctxt thy) ity))
              vars)
-    |> Pretty.string_of |> tracing;
+    |> Pretty.string_of |> tracing
 
 fun categorise_globals (alladdressed, popglobs) l = let
   fun recurse (acc as (ut, ns, ad)) l =
@@ -640,7 +641,10 @@ fun mk_thy_decls state {owners,mstate_ty=pmstate_ty,gstate_ty} thy = let
     in
       (thy'', locale_params owners)
     end
-    val lvars = (simple global_exn_var_name,
+    (* David Sanan I add a local variable for the process id *)
+    val lvars = (simple "id",
+                 @{typ "32sword"}, NONE,
+                 Local "cparser'internal") :: (simple global_exn_var_name,
                  c_exntype_ty, NONE,
                  Local "cparser'internal") :: lvars
 
@@ -659,7 +663,7 @@ fun mk_thy_decls state {owners,mstate_ty=pmstate_ty,gstate_ty} thy = let
        access/update functions *by string* instead of by checking the context,
        so as long as appropriately named definitions are in scope it'll "just
        work". *)
-    fun mk_locals_aliases thy =
+       fun mk_locals_aliases thy =
         let
           (* Returns a list of `(name, target)` pairs. We want to use the
              `definition` command to alias `target` with `name`. For example, if
@@ -688,6 +692,7 @@ fun mk_thy_decls state {owners,mstate_ty=pmstate_ty,gstate_ty} thy = let
                     else pairs @ map_aliases (src_name :: seen) rest
                   end
           val aliases = map_aliases [] lvars
+          
           fun define_alias (alias, target) thy =
               let
                 val target =
@@ -696,8 +701,8 @@ fun mk_thy_decls state {owners,mstate_ty=pmstate_ty,gstate_ty} thy = let
                         (Proof_Context.init_global thy)
                 val alias =
                     Binding.qualify false NameGeneration.local_rcd_name
-                      (Binding.make (alias, @{here}))
-              in
+                      (Binding.make (alias, @{here}))                
+              in                 
                 Sign.add_abbrev "" (alias, target) thy |> snd
               end
         in
@@ -736,6 +741,7 @@ fun mk_thy_decls state {owners,mstate_ty=pmstate_ty,gstate_ty} thy = let
     val (thy, _) = mk_locals_rcd thy
     val thy = mk_locals_aliases thy
     val (thy, globs) = mk_globals_rcd thy
+
   in                       
     (thy, lvars @ gvars, globs)
   end                      

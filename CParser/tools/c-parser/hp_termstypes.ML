@@ -116,6 +116,8 @@ in
   Const(@{const_name "LanguageCon.com.Basic"},
         (statety --> statety) --> Option_eventty --> mk_com_ty tyargs)
 end
+
+(*David Sanan I add the event argument *)
 fun mk_call_t tyargs = let
   (* val _ = writeln (@{make_string} tyargs) *)
   val sarg = hd tyargs
@@ -252,7 +254,7 @@ fun mk_global_exn_var_update (thy : theory) (statety : Term.typ) : Term.term = l
 in
     Const (Sign.intern_const thy exnvar_name, exnvar_ty)
 end
-
+(* David Sanan we add a wrap to update the state from the local variable updte*)
 fun mk_var_update_state  (statety : Term.typ) upd_local ex_ty : Term.term = let
    val fvar = Free("f", (ex_ty --> ex_ty))
    val svar = Free("s", statety)
@@ -261,6 +263,8 @@ in
   mk_abs(fvar, mk_abs(svar, update_local statety upd_local' (Bound 0))) 
 end
 
+(*David Sanan we need to construct the update for the global state from the 
+local variable modification *)
 fun mk_creturn (thy : theory)
                (tyargs : Term.typ list)
                (statety : Term.typ)
@@ -276,44 +280,68 @@ in
           ) $ exnvar' $ updf' $ v
 end
 
+(*David Sanan we need to construct the update for the global state from the 
+local variable modification *)
 fun mk_creturn_void (thy : theory)
                     (tyargs : Term.typ list)
                     (statety : Term.typ) = let
     val exnvar      = mk_global_exn_var_update thy statety
+     val exnvar' = (mk_var_update_state statety exnvar c_exntype_ty)
 in
     Const (@{const_name "CLanguage.creturn_void"},
-           type_of exnvar --> mk_com_ty tyargs) $ exnvar
+           type_of exnvar' --> mk_com_ty tyargs) $ exnvar'
 end
 
+
+(*David Sanan we need to construct the update for the global state from the 
+local variable modification *)
 fun mk_cbreak_const (thy : theory)
               (tyargs : Term.typ list)
               (statety : Term.typ) = let
     val exnvar  = mk_global_exn_var_update thy statety
+    val exnvar' = (mk_var_update_state statety exnvar c_exntype_ty)
+(*    val _ = writeln ("break statety:"^(@{make_string} statety)) *)
 in
-    Const (@{const_name "CLanguage.cbreak"}, (type_of exnvar) --> mk_com_ty tyargs)
+    Const (@{const_name "CLanguage.cbreak"}, (type_of exnvar') --> mk_com_ty tyargs)
 end
 
+
+(*David Sanan we need to construct the update for the global state from the 
+local variable modification *)
 fun mk_cbreak (thy : theory)
               (tyargs : Term.typ list)
               (statety : Term.typ) = let
     val exnvar  = mk_global_exn_var_update thy statety
+    val exnvar' = (mk_var_update_state statety exnvar c_exntype_ty)
 in
-    mk_cbreak_const thy tyargs statety $ exnvar
+    mk_cbreak_const thy tyargs statety $ exnvar'
 end
 
-fun mk_global_exn_var (thy : theory) (statety : Term.typ) : Term.term = let
-    val exnvar_ty = statety --> c_exntype_ty
+
+
+
+fun mk_global_exn_var (thy : theory) (localty : Term.typ) : Term.term = let
+    val exnvar_ty = localty --> c_exntype_ty
     val exnvar_name = NameGeneration.global_exn_var
 in
     Const (Sign.intern_const thy exnvar_name, exnvar_ty)
 end
-
+(* David Sanan we add a wrap to update the state from the local variable updte*)
+fun mk_glbal_exn_var_access (thy : theory) (statety : Term.typ) = 
+let val localty = dest_statety2 statety
+    val exnvar  = mk_global_exn_var thy localty 
+    val access_loc = Const(@{const_name "snd"} , (statety--> localty))
+    val svar = Free("s", statety)     
+in 
+  mk_abs(svar, exnvar $ (access_loc $ svar))
+end
+                               
 fun mk_ccatchbrk (thy : theory)
                  (tyargs : Term.typ list)
                  (statety : Term.typ) = let
-    val exnvar  = mk_global_exn_var thy statety
-in
-    Const (@{const_name "CLanguage.ccatchbrk"}, (type_of exnvar) --> mk_com_ty tyargs) $ exnvar
+    val exnvar_access  = mk_glbal_exn_var_access thy statety    
+in                                     
+    Const (@{const_name "CLanguage.ccatchbrk"}, (type_of exnvar_access) --> mk_com_ty tyargs) $ exnvar_access
 end
 
 val div_0_error      = @{const "Div_0"}
