@@ -1766,6 +1766,19 @@ in
     in
       (prechaos grs [w (Await(g,lift_stmts s'))], e)
     end 
+  | (* David Sanan we add Lock *)
+    Lock lv_expr => let     
+      val (e, grs1) = pex e lv_expr
+      val (e,grs2) = pexlv e lv_expr 
+      val grs = Binaryset.union(grs1,grs2)
+      val modified = get_modified e lv_expr
+      val e =            
+          case modified of
+              NONE => e
+            | SOME m => add_modification fname m e     
+    in
+      (prechaos grs [stmt], e)
+    end 
   | Block b =>
       apfst (single o w o Block) (apsnd pop_scope (pbil (new_scope e) b))
   | Chaos lv_expr =>

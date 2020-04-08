@@ -516,7 +516,7 @@ in
                 (if ms then lguards_of e1_info else [])
     in
      (* David Sanan we add the event *)
-      noparse ((mk_basic_t styargs $
+      noparse (guard_it gds (mk_basic_t styargs $
                                mk_abs(svar, e1_lval (rval_of e2' svar) svar) $ None_event_exp))
      (* noparse (guard_it gds
                         (mk_basic_t styargs $
@@ -595,7 +595,7 @@ in
       val stype = mk_prod_ty (bool,ghostty --> ghostty)
       val fst = Const(@{const_name "fst"}, stype --> bool)
       val snd = Const(@{const_name "snd"}, stype --> ghostty --> ghostty)
-      fun upd t = mk_abs(svar,
+      fun upd t = mk_abs(svar,                          
                          var_updator sg globty localty false ghostvar (snd $ (t $ svar)) svar)
       fun guard t =
           mk_collect_t statetype $ mk_abs(svar, fst $ (t $ svar))
@@ -603,7 +603,7 @@ in
       ((fn [t] =>
            (mk_guard (guard t)
                      @{const "GhostStateError"}
-                     (mk_basic_t styargs $ upd t))),
+                     (mk_basic_t styargs $ upd t $ None_event_exp))),
        [(NameGeneration.apt_string s, statetype --> stype)])
     end
   | EmptyStmt => noparse emptystmt
@@ -689,6 +689,30 @@ in
         end         
     in
       (doit, body_parses)
+    end
+  | (* David Sanan code for Await *)
+    Lock(l_exp) => let
+      val _ = writeln "Lock"   
+      val expr_info = expr_term l_exp
+       val e1_cty = ctype_of expr_info
+      val (e1_lval,e1_rval) = (valOf (lval_of expr_info), rval_of expr_info)
+          handle Option => error "No lvalue for lhs of assignment"            
+      val condition =
+        mk_collect_t statetype $
+                     mk_abs(svar, mk_eqt(e1_rval svar, mk_zero @{typ "sword32"})) 
+      val guard_ei = mk_isabool expr_info   
+      val sstyargs = take (length styargs - 1) styargs  
+      val id_var_data =  ("id_'", c_id_ty,
+                       true, (* unused parameter *)
+                       CalculateState.Local "cparser'internal")
+
+      val id_accessor = var_accessor sg globty localty id_var_data      
+      val addition = mk_abs(svar, mk_plus ((id_accessor svar),mk_one @{typ "sword32"}))
+      in
+        noparse( guard_it (guards_of guard_ei) 
+                        (mk_await_t styargs $ condition $ 
+                           (mk_sbasic_t sstyargs $ mk_abs(svar, e1_lval (addition$svar) svar)) $ 
+                           None_event_exp ) )
     end
   | Return (SOME e) => let
       val _ = writeln "Return"

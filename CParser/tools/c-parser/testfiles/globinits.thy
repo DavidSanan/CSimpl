@@ -28,6 +28,10 @@ thm u_def
 
 lemma a2_0: "index a2 0 = B"
 apply (simp add: a2_def fcp_beta fupdate_def)
+  done
+
+lemma a2_1: "index a2 1 = A"
+apply (simp add: a2_def fcp_beta fupdate_def)
 done
 
 term sptr

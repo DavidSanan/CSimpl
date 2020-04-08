@@ -11,6 +11,6 @@
 int f(int x)
 {
   /** GHOSTUPD:
-        "(True, (%n. n + 1))" */
+        "(True, (%n. x + 1))" */
   return x + 3;
 }

@@ -16,6 +16,8 @@ sig
   val StrictC_errortype_ty : typ  (* errors are from failed guards *)
   val c_exntype_ty : typ   (* exns are flow-control interrupts:
                                 return, break and continue *)
+  (* David Sanan we add the type for the id *)
+  val c_id_ty : typ
   (* David Sanan mk_com_ty is a list of four elements now, 
      since we add the event type*)
   val mk_com_ty : typ list -> typ (* list of three elements *)
@@ -47,6 +49,7 @@ sig
   val list_mk_seq : term list -> term
   val mk_VCGfn_name : theory -> string -> term
   val mk_basic_t : typ list -> term
+  val mk_sbasic_t : typ list -> term
   val mk_call_t : typ list -> term
   val mk_callreturn : typ -> typ -> term
   val mk_catch_t : typ list -> term
@@ -79,6 +82,7 @@ val Event_ty = @{typ "CProof.event_type"}
 val Option_eventty = @{typ "CProof.event_type Option.option"}
 val StrictC_errortype_ty = @{typ "CProof.strictc_errortype"}
 val c_exntype_ty = @{typ "CProof.c_exntype"}
+val c_id_ty = @{typ sword32}
 
 fun dest_statety1 stty = hd (snd (dest_Type stty))
 fun dest_statety2 stty = hd (tl (snd (dest_Type stty)))
@@ -115,6 +119,13 @@ fun mk_basic_t tyargs = let
 in
   Const(@{const_name "LanguageCon.com.Basic"},
         (statety --> statety) --> Option_eventty --> mk_com_ty tyargs)
+end
+
+fun mk_sbasic_t tyargs = let
+  val statety = hd tyargs
+in
+  Const(@{const_name "Language.com.Basic"},
+        (statety --> statety) -->  mk_scom_ty tyargs)
 end
 
 (*David Sanan I add the event argument *)
@@ -359,31 +370,6 @@ val unspecified_syntax_error1 = @{const "UnspecifiedSyntax"}
 fun unspecified_syntax_error2 s = @{const "unspecified_syntax_error"}
     $ mk_string s
 
-(*Compute the type of the term, checking that combinations are well-typed
-  Ts = [T0,T1,...] holds types of bound variables 0, 1, ...*)
-fun type_of1 (Ts, Const (_,T)) = T
-  | type_of1 (Ts, Free  (_,T)) = T
-  | type_of1 (Ts, Bound i) = (nth Ts i
-        handle General.Subscript => raise TYPE("type_of: bound variable", [], [Bound i]))
-  | type_of1 (Ts, Var (_,T)) = T
-  | type_of1 (Ts, Abs (_,T,body)) = T --> type_of1(T::Ts, body)
-  | type_of1 (Ts, f$u) =
-      let val U = type_of1(Ts,u)
-          and T = type_of1(Ts,f)          
-          (* val _ = writeln ("f: "^(@{make_string} f))
-          val _ = writeln ("T : "^(@{make_string} T))
-          val _ = writeln ("u: "^(@{make_string} u))          
-          val _ = writeln ("U : "^(@{make_string} U))         *) 
-      in case T of
-            Type("fun",[T1,T2]) =>
-              if T1=U then T2  else raise TYPE
-                    ("type_of: type mismatch in application", [T1,U], [f$u])
-          | _ => raise TYPE
-                    ("type_of: function type is expected in application",
-                     [T,U], [f$u])
-      end;
-
-fun type_of t : typ = type_of1 ([],t);
 
 
 fun mk_guard_t tyargs =
