@@ -644,9 +644,8 @@ in
       | SOME s => let 
           val parse_needed = (node s, mk_set_type statetype)
           
-          fun doit tlist = let 
-              val _ = writeln ("loop: "^(@{make_string} (mkloop (body_f (tl tlist)) (hd tlist)))) in 
-              mkloop (body_f (tl tlist)) (hd tlist) end
+          fun doit tlist = 
+              mkloop (body_f (tl tlist)) (hd tlist) 
         in
           (doit, parse_needed :: body_parses)
         end

@@ -481,8 +481,7 @@ fun mk_comp_t (a_ty,b_ty,c_ty) = Const("Fun.comp", (b_ty --> c_ty) -->
 
 fun mk_eqt(t1, t2) = let
   val ty1 = type_of t1
-  val ty2 = type_of t2
-  val _ = writeln ("types: "^(@{make_string} ty1)^" "^(@{make_string} ty2))
+  val ty2 = type_of t2  
   val _ = @{assert} (ty1 = ty2)
 in
   Const(@{const_name "HOL.eq"}, ty1 --> (ty1 --> bool)) $ t1 $ t2
