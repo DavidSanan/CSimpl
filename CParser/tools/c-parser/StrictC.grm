@@ -592,9 +592,10 @@ and CaseEndStmt st =
     | Return _ => true
     | ReturnFnCall _ => true
     | IfStmt(g, t, e) => CaseEndStmt t andalso CaseEndStmt e
-(* David Sanan added Await CaseEndStmt *)
+(* David Sanan added Await and Lock CaseEndStmt *)
     | Await(g, e) => CaseEndStmt e
     | Block bilist => CaseEndBI (last_blockitem bilist)
+    | Lock _ => true
     | _ => false
 
 fun front [] = []
@@ -692,8 +693,8 @@ end
 %name StrictC
 %arg (source) : SourceFile.t
 %nodefault
-(* David Sanan added YAWAIT *)
-%keyword YWHILE YDO YIF STRUCT YRETURN YELSE YAWAIT INT CHAR LONG SHORT UNSIGNED TYPEDEF YSEMI LCURLY RCURLY
+(* David Sanan added YAWAIT and YLOCK *)
+%keyword YWHILE YDO YIF STRUCT YRETURN YELSE YAWAIT YLOCK INT CHAR LONG SHORT UNSIGNED TYPEDEF YSEMI LCURLY RCURLY
 %change -> YSEMI
 
 %nonterm  begin of ext_decl list
@@ -823,8 +824,8 @@ end
     | PLUSEQ | MINUSEQ | BANDEQ | BOREQ | MULEQ
     | DIVEQ | MODEQ | BXOREQ | LSHIFTEQ | RSHIFTEQ
     | YENUM
-(* David Sanan added YAWAIT *)
-    | YIF | YELSE | YWHILE | YDO | YRETURN | YBREAK | YCONTINUE | YFOR | YAWAIT
+(* David Sanan added YAWAIT  and YLOCK *)
+    | YIF | YELSE | YWHILE | YDO | YRETURN | YBREAK | YCONTINUE | YFOR | YAWAIT | YLOCK
     | SWITCH | CASE | DEFAULT
     | YSIZEOF
     | LOGICALOR | LOGICALAND | BITWISEOR | BITWISEXOR
@@ -1498,6 +1499,10 @@ statement
      (swrap(Await (rexpression, statement),
              YAWAITleft,
              sright statement))
+(* David Sanan added Lock to obtain a spin lock *)
+| YLOCK lexpression YSEMI 
+ (swrap(Lock(lexpression),
+             YLOCKleft, YSEMIright))
 | YWHILE LPAREN rexpression RPAREN invariant_option statement
       (let val body = swrap(Trap(ContinueT, statement), sleft statement,
                             sright statement)

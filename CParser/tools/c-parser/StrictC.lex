@@ -359,8 +359,8 @@ attr_start = "__attribute__"{ws}*"((";
      (tok(Tokens.NORETURN,source,yypos,yypos+size yytext-1));
 <INITIAL,TDEF,TS,TSS,TSI>"static"    =>
      (tok(Tokens.STATIC,source,yypos,yypos+size yytext-1));
-
-
+<INITIAL,TDEF,TS,TSS,TSI>"lock"     =>
+     (tok(Tokens.YLOCK,source,yypos,yypos+size yytext-1));
 <INITIAL,TDEF,TS,TSS,TSI>"await"     =>
      (tok(Tokens.YAWAIT,source,yypos,yypos+size yytext-1));
 <INITIAL,TDEF,TS,TSS,TSI>"if"     =>
