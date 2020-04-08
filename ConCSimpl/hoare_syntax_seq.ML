@@ -229,9 +229,9 @@ in
 fun lookup_comp ctxt ps name = 
 if is_record_sel ctxt name
   then
-    if is_local ctxt name
-    then (fn s => Syntax.free name $ ((Syntax.const @{const_syntax snd}) $ s))
-    else  (fn s => Syntax.free name $ ((Syntax.const @{const_syntax fst}) $ s))
+    if is_global ctxt name
+    then (fn s => Syntax.free name $ ((Syntax.const @{const_syntax fst}) $ s))
+    else  (fn s => Syntax.free name $ ((Syntax.const @{const_syntax snd}) $ s))
   else
     let
       val sel = Syntax.const (if is_global_comp ctxt name then "globals" else "locals");

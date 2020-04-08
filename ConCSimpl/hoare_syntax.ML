@@ -241,17 +241,20 @@ fun replace_comp c s t =
 
 
 local
-  fun is_record_sel ctxt =
-    let val consts = Proof_Context.consts_of ctxt;
-    in can (Consts.the_const consts) o intern_const_syntax consts end;
+   fun is_record_sel ctxt nm =
+    let
+      val consts = Proof_Context.consts_of ctxt;
+      val exists_const = can (Consts.the_const consts) o intern_const_syntax consts;
+      val exists_abbrev = can (Consts.the_abbreviation consts) o intern_const_syntax consts;
+    in (exists_const nm) orelse (exists_abbrev nm) end;
 in
 
 fun lookup_comp ctxt ps name = 
 if is_record_sel ctxt name
   then
-    if is_local ctxt name
-    then (fn s => Syntax.free name $ ((Syntax.const @{const_syntax snd}) $ s))
-    else  (fn s => Syntax.free name $ ((Syntax.const @{const_syntax fst}) $ s))
+    if is_global ctxt name
+    then (fn s => Syntax.free name $ ((Syntax.const @{const_syntax fst}) $ s))
+    else  (fn s => Syntax.free name $ ((Syntax.const @{const_syntax snd}) $ s))
   else
     let
       val sel = Syntax.const (if is_global_comp ctxt name then "globals" else "locals");
