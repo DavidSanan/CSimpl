@@ -592,10 +592,11 @@ and CaseEndStmt st =
     | Return _ => true
     | ReturnFnCall _ => true
     | IfStmt(g, t, e) => CaseEndStmt t andalso CaseEndStmt e
-(* David Sanan added Await and Lock CaseEndStmt *)
+(* David Sanan added Await CaseEndStmt, and Lock and Id with true *)
     | Await(g, e) => CaseEndStmt e
     | Block bilist => CaseEndBI (last_blockitem bilist)
     | Lock _ => true
+    | Id _ => true
     | _ => false
 
 fun front [] = []
@@ -693,8 +694,8 @@ end
 %name StrictC
 %arg (source) : SourceFile.t
 %nodefault
-(* David Sanan added YAWAIT and YLOCK *)
-%keyword YWHILE YDO YIF STRUCT YRETURN YELSE YAWAIT YLOCK INT CHAR LONG SHORT UNSIGNED TYPEDEF YSEMI LCURLY RCURLY
+(* David Sanan added YAWAIT, YLOCK, and YID *)
+%keyword YWHILE YDO YIF STRUCT YRETURN YELSE YAWAIT YLOCK INT CHAR LONG SHORT UNSIGNED TYPEDEF YSEMI LCURLY RCURLY YID
 %change -> YSEMI
 
 %nonterm  begin of ext_decl list
@@ -824,8 +825,8 @@ end
     | PLUSEQ | MINUSEQ | BANDEQ | BOREQ | MULEQ
     | DIVEQ | MODEQ | BXOREQ | LSHIFTEQ | RSHIFTEQ
     | YENUM
-(* David Sanan added YAWAIT  and YLOCK *)
-    | YIF | YELSE | YWHILE | YDO | YRETURN | YBREAK | YCONTINUE | YFOR | YAWAIT | YLOCK
+(* David Sanan added YAWAIT, YLOCK, and YID *)
+    | YIF | YELSE | YWHILE | YDO | YRETURN | YBREAK | YCONTINUE | YFOR | YAWAIT | YLOCK | YID
     | SWITCH | CASE | DEFAULT
     | YSIZEOF
     | LOGICALOR | LOGICALAND | BITWISEOR | BITWISEXOR
@@ -1503,6 +1504,10 @@ statement
 | YLOCK lexpression YSEMI 
  (swrap(Lock(lexpression),
              YLOCKleft, YSEMIright))
+(* David Sanan added Id to obtain the component id *)
+| YID lexpression YSEMI
+ (swrap(Id(lexpression),
+             YIDleft, YSEMIright))
 | YWHILE LPAREN rexpression RPAREN invariant_option statement
       (let val body = swrap(Trap(ContinueT, statement), sleft statement,
                             sright statement)

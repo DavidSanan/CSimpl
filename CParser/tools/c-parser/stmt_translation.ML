@@ -689,11 +689,11 @@ in
     in
       (doit, body_parses)
     end
-  | (* David Sanan code for Await *)
+  | (* David Sanan code for Lock *)
     Lock(l_exp) => let
       val _ = writeln "Lock"   
       val expr_info = expr_term l_exp
-       val e1_cty = ctype_of expr_info
+      val e1_cty = ctype_of expr_info
       val (e1_lval,e1_rval) = (valOf (lval_of expr_info), rval_of expr_info)
           handle Option => error "No lvalue for lhs of assignment"            
       val condition =
@@ -712,6 +712,23 @@ in
                         (mk_await_t styargs $ condition $ 
                            (mk_sbasic_t sstyargs $ mk_abs(svar, e1_lval (addition$svar) svar)) $ 
                            None_event_exp ) )
+    end
+ | (* David Sanan code for id *)
+    Id(l_exp) => let
+      val _ = writeln "Id"   
+      val expr_info = expr_term l_exp
+       val e1_cty = ctype_of expr_info
+      val (e1_lval,e1_rval) = (valOf (lval_of expr_info), rval_of expr_info)
+          handle Option => error "No lvalue for lhs of assignment"                   
+      val guard_ei = mk_isabool expr_info           
+      val id_var_data =  ("id_'", c_id_ty,
+                       true, (* unused parameter *)
+                       CalculateState.Local "cparser'internal")
+      val id_accessor = var_accessor sg globty localty id_var_data      
+      val addition = mk_abs(svar, (id_accessor svar))
+      in
+        noparse( guard_it (guards_of guard_ei)  
+                         (mk_basic_t styargs $ mk_abs(svar, e1_lval (addition$svar) svar) $ None_event_exp))
     end
   | Return (SOME e) => let
       val _ = writeln "Return"

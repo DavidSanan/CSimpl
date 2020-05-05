@@ -1779,6 +1779,17 @@ in
     in
       (prechaos grs [stmt], e)
     end 
+  | (* David Sanan we add Id *)
+    Id lv_expr => let 
+      val (e, grs) = pex e lv_expr      
+      val modified = get_modified e lv_expr
+      val e =            
+          case modified of
+              NONE => e
+            | SOME m => add_modification fname m e     
+    in
+      (prechaos grs [stmt], e)
+    end 
   | Block b =>
       apfst (single o w o Block) (apsnd pop_scope (pbil (new_scope e) b))
   | Chaos lv_expr =>

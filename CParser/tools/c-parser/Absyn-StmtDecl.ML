@@ -84,6 +84,8 @@ datatype statement_node =
        | Await of expr * statement
 (* David Sanan added lock *)
        | Lock of expr
+(* David Sanan added id *)
+       | Id of expr
 and statement = Stmt of statement_node Region.Wrap.t
 and block_item =
     BI_Stmt of statement
@@ -243,6 +245,7 @@ fun stmt_type s =
   added Await *)
     | Await _ => "Await"
     | Lock _ => "Lock"
+    | Id _ => "Id" 
     | _ => "[whoa!  Unknown stmt type]"
 
 fun map_concat f ss = map f ss |> List.concat

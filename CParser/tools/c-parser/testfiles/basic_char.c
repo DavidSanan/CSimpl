@@ -10,12 +10,8 @@
 
 int a;
 int f1 (int i)
-{  
-  while (i)
-      /** INV: "\<lbrace>\<acute>i___int>0\<rbrace>" */
-    {
-     i++;
-    }
+{ id i; 
+  lock (i);
   return i;
 }
 
