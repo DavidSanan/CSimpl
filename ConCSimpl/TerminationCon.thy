@@ -28,7 +28,7 @@ USA
 
 section {* Terminating Programs *}
 
-theory TerminationCon imports SemanticCon "EmbSimpl.Termination" begin
+theory TerminationCon imports SemanticCon "EmbSimpl/Termination" begin
 
 subsection {* Inductive Characterisation: @{text "\<Gamma>\<turnstile>c\<down>s"}*}
 

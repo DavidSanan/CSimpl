@@ -44,7 +44,7 @@ datatype Evnt = Write_Message_S | Read_Message_S |
                 Scheduler |
                 Get_System_Time | Get_Partition_Time |
                 ReportT_App_Message | Get_Error_Status | Raise_App_Error | Create_Error_Handler |
-                Error_Handler
+                Error_Handler | Hm_Config_Table
 
 type_synonym partition_id = nat
 type_synonym partition_period = nat
@@ -53,9 +53,26 @@ type_synonym partition_name = "string"
 type_synonym partition_start = nat
 type_synonym pattition_mem = nat
 
+type_synonym process_id = nat
+
+type_synonym Error_ID = nat
+datatype ERROR_CODE_TYPE = DEADLINE_MISSED | APPLICATION_ERROR | NUMERIC_ERROR | ILLEGAL_REQUEST |
+                            STACK_OVERFLOW | MEMORY_VIOLATION | HARDWARE_FAULT | POWER_FAIL
+datatype PARTITION_ERROR = PAR_ERR
+datatype MODULE_ERROR = MOD_ERR
+
+record ERROR_STATUS_TYPE = 
+  ERROR_CODE :: ERROR_CODE_TYPE
+  LENGTH :: nat
+  FAILED_PROCESS_ID :: process_id
+  FAILED_ADDRESS :: nat
+
 datatype partition_type = USER_PARTITION | SYSTEM_PARTITION
 datatype partition_mode_type = IDLE | WARM_START | COLD_START | NORMAL
 datatype partition_restart_type = NORMAL_START | PARTITION_RESTART | HM_MODULE_RESTART | HM_PARTITION_RESTART
+datatype rtn_type = NO_ACTION | NO_ERROR | NOT_AVAILABLE | INVALID_PARAM | INVALID_CONFIG |
+                    INVALID_MODE | TIMED_OUT
+
 
 type_synonym timer = nat
 type_synonym mutex = nat
@@ -83,11 +100,14 @@ datatype Port = Port_Que  port_name port_direction
 datatype Channel = Channel_Sampling channel_id port_name "port_name set" msg_size timer
                   | Channel_Queuing channel_id max_buffer_size port_name port_name msg_size
 
-type_synonym hmevent = nat
-datatype hmaction = IGNORE | SYS_COLD_RESET | SYS_WARM_RESET |
-                    MAINTENANCE | HALT | SUSPEND |
-                    PAR_COLD_RESET | PAR_WARM_RESET |
-                    PROPAGATE | DEFAULT
+type_synonym hm_log_id = nat
+datatype Recov_Action = IGNORE | SHUTDOWN | RESET
+(*datatype Recov_Action_Par = IGNORE | STOP | RESTART
+datatype Recov_Action_Prc = IGNORE | STOP_PAR | RESTART_PAR*)
+
+datatype HM_Actions = MODULE_LVL MODULE_ERROR Recov_Action | 
+                      PARTITION_LVL PARTITION_ERROR Recov_Action| 
+                      PROCESS_LVL ERROR_CODE_TYPE Recov_Action
 
 (*--------------------------------------------------------------------------------------------------*)
 subsection {* System Configuration *}
@@ -119,21 +139,21 @@ subsubsection {* Scheduler Configuration *}
 type_synonym static_sche = "(((partition_id \<times> timer \<times> vid) list) \<times> timer) list"
 
 subsubsection {* Health Monitor Configuration *}
-datatype Health_Monitor_Conf = HMConf hmevent partition_type hmaction
+datatype Health_Monitor_Conf = HMConf Error_ID HM_Actions
 
 subsubsection {* Health Log Configuration *}
-record hmlog = hm_pid :: partition_id
-               timestamp :: timer
-               hme :: hmevent
-
+record hmlog = error_status :: ERROR_STATUS_TYPE
+              timestamp :: timer
+type_synonym module_id = nat
 subsubsection {* System Configuration *}
 record Sys_Config = partconf :: "Partition_Conf set"
                     commconf :: Communication_Config                       
                     schedule_order :: static_sche
                     procs :: nat
                     vcpuconf :: "Vcpu_Conf set"
-                    hmconf :: "Health_Monitor_Conf set"
+                    hm_config_table :: "Health_Monitor_Conf set"
                     noele :: max_element
+                    module_conf :: "partition_id \<rightharpoonup> module_id"
 
 (*--------------------------------------------------------------------------------------------------*)            
 subsection {* System State *}
@@ -184,11 +204,19 @@ record communication = chans :: "channel_id \<rightharpoonup> channel"
                        ports_mut :: mutex
 
 subsubsection {* System health monitor logs State *}
-record syshmlogs =  logs :: "hmlog multiset"
-                    logs_mutex :: mutex
+record syshmlogs =  logs :: "partition_id \<Rightarrow> hmlog multiset"
+                    msg_sz :: nat
+                    logs_max_length :: nat
+                    logs_mutex :: "partition_id \<Rightarrow> mutex"
+(*exist_error_handler :: "partition_id \<Rightarrow> (bool\<times>handler_sz)"*)
+type_synonym handler_sz = nat                    
+record HM_Error = exist_error_handler :: "partition_id \<Rightarrow> bool"
+                  mod_sta :: "module_id \<Rightarrow> Recov_Action"
+                  mod_mutex :: nat
+                  handler_max_sz :: nat
+                  hm_table_mutex :: nat
+                  handler_mutex :: "partition_id \<Rightarrow> mutex"
 
-record HM_Error = exist_error_handler :: bool
-                  handler_mutex :: mutex
 
 subsubsection {* local state *}
 record locals = evnt :: Evnt
@@ -213,8 +241,9 @@ record locals = evnt :: Evnt
                 i_log :: hmlog
                 i_hmlog_size :: nat
                 i_proc::Proc_Type
-                releaseMutexFlag_raise::bool
- 
+                RETURN_CODE :: rtn_type
+                os_log :: Error_ID
+
 record vars_locals = locals_' :: "locals list"
                      timer_' :: timer
 
@@ -224,7 +253,8 @@ record vars_commu = vars_locals +
 record vars_part = vars_locals +
                    partitions_' :: partitions
 
-record vars_hm = vars_part + hmlogs_':: syshmlogs hm_error_' :: HM_Error
+record vars_hm = vars_part + hmlogs_':: syshmlogs 
+                  hm_error_' :: HM_Error  
 
 record vars_vcpu = vars_locals +
                    vcpus_' :: "vcpus"
@@ -284,7 +314,7 @@ where
 
 (*--------------------------------------------------------------------------------------------------*)
 subsection {* Hm Functions *}
-
+(*
 primrec hm_event
 where
 "hm_event (HMConf he _ _) = he"
@@ -296,7 +326,7 @@ where
 primrec hm_action
 where
 "hm_action (HMConf _ _ ha) = ha"
-
+*)
 (*--------------------------------------------------------------------------------------------------*)
 subsection {* Communication Functions *}
   
@@ -559,24 +589,24 @@ where
 
 (*--------------------------------------------------------------------------------------------------*)
 subsection {* Hm Access *}
-
-definition hm_conf_action_set :: "Sys_Config \<Rightarrow> hmevent \<Rightarrow> partition_type \<Rightarrow> Health_Monitor_Conf set"
+(*
+definition hm_conf_action_set :: "Sys_Config \<Rightarrow> hm_log_id \<Rightarrow> partition_type \<Rightarrow> Health_Monitor_Conf set"
   where "hm_conf_action_set cfg h_e p_t \<equiv> {h. h_e = hm_event h \<and> p_t = hm_par h \<and> h \<in> hmconf cfg}"
 
-definition hm_conf_action :: "Sys_Config \<Rightarrow> hmevent \<Rightarrow> partition_type \<Rightarrow> Health_Monitor_Conf option"
+definition hm_conf_action :: "Sys_Config \<Rightarrow> hm_log_id \<Rightarrow> partition_type \<Rightarrow> Health_Monitor_Conf option"
   where "hm_conf_action cfg h_e p_t \<equiv> let hset = hm_conf_action_set cfg h_e p_t in
         if hset = {} then None
         else Some (the_elem hset)"
+*)
+definition syslog_get_mutex :: "syshmlogs \<Rightarrow> partition_id \<Rightarrow> mutex"
+  where "syslog_get_mutex syslog pid \<equiv> logs_mutex syslog pid"
 
-definition syslog_get_mutex :: "syshmlogs \<Rightarrow> mutex"
-  where "syslog_get_mutex syslog \<equiv> logs_mutex syslog"
-
-definition syslog_set_mutex :: "syshmlogs \<Rightarrow> mutex \<Rightarrow> syshmlogs"
-  where "syslog_set_mutex syslog m \<equiv> syslog\<lparr>logs_mutex := m\<rparr>"
-
-definition hm_exists :: "Sys_Config \<Rightarrow> hmevent \<Rightarrow> bool"
+definition syslog_set_mutex :: "syshmlogs \<Rightarrow> partition_id \<Rightarrow> mutex \<Rightarrow> syshmlogs"
+  where "syslog_set_mutex syslog m pid \<equiv> syslog\<lparr>logs_mutex := (logs_mutex syslog)(pid := m)\<rparr>"
+(*
+definition hm_exists :: "Sys_Config \<Rightarrow> hm_log_id \<Rightarrow> bool"
   where "hm_exists cfg h_id \<equiv> \<exists>h\<in> hmconf cfg. hm_event h = h_id"
-
+*)
 (*--------------------------------------------------------------------------------------------------*)
 subsection {* Channel Functions *}
  
@@ -787,9 +817,12 @@ where
               schedule_order = [([],0)],
               procs = 1,
               vcpuconf = {},
-              hmconf = {},
-              noele = 1\<rparr>" 
-
+              hm_config_table = {},
+              noele = 1,
+              module_conf = Map.empty\<rparr>" 
+(*
+  hm_diff: "\<nexists>h1 h2. h1 \<in> hmconf conf \<and> h2 \<in> hmconf conf \<and> h1 \<noteq> h2 \<and>
+                    hm_event h1 = hm_event h2 \<and> hm_par h1 = hm_par h2 \<and> hm_action h1 = hm_action h2"*)
 consts conf :: "Sys_Config"
 specification (conf) 
   n_n: "procs conf > 0"
@@ -843,8 +876,6 @@ specification (conf)
                  \<exists>v \<in> (vcpuconf conf). snd(snd(fst((schedule_order conf)!i)!n)) = vcpu_id v"
   vcpu_id_diff: "\<forall>v1 v2. v1 \<noteq> v2 \<and> v1 \<in> vcpuconf conf \<and> v2 \<in> vcpuconf conf \<longrightarrow>
                    (vcpu_id v1 \<noteq> vcpu_id v2 \<and> vcpu_partid v1 \<noteq> vcpu_partid v2)"
-  hm_diff: "\<nexists>h1 h2. h1 \<in> hmconf conf \<and> h2 \<in> hmconf conf \<and> h1 \<noteq> h2 \<and>
-                    hm_event h1 = hm_event h2 \<and> hm_par h1 = hm_par h2 \<and> hm_action h1 = hm_action h2"
   noele_: "noele conf >0"
   apply (rule exI[of _ conf_wit])
   by (simp add: conf_wit_def)

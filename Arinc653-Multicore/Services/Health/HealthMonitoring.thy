@@ -206,7 +206,7 @@ definition Guarantee_part where
       evnt (locals_' x1 !i) \<noteq> Create_Error_Handler \<and>
       evnt (locals_' x1 !i) \<noteq> Error_Handler \<longrightarrow> x1=y1) 
     }"
-
+(*
 lemma "
   (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
    (syslog_get_mutex (hmlogs_' x1) = i+1 \<and> syslog_get_mutex (hmlogs_' y1) = 0)) \<and>
@@ -234,7 +234,7 @@ ret_n((locals_' x1)!j) = ret_n((locals_' y1)!j) " by fastforce
 
 
 lemma "(exist_error_handler (hm_error_' x1) \<noteq> exist_error_handler (hm_error_' y1)\<longrightarrow>
-      \<not> exist_error_handler (hm_error_' x1) \<and> exist_error_handler (hm_error_' y1))  \<Longrightarrow>
+      \<not> exist_error_handler (hm_error_' x1) pid \<and> exist_error_handler (hm_error_' y1) pid)  \<Longrightarrow>
   ((exist_error_handler (hm_error_' x1) ) \<longrightarrow>
     exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1))" by fastforce
 
@@ -310,70 +310,206 @@ i\<noteq>j \<and> x1\<noteq>y1 \<Longrightarrow>
       syslog_get_mutex (hmlogs_' x1) = syslog_get_mutex (hmlogs_' y1)
 
 "by fastforce
+*)
 
+definition get_logs_mutex :: "syshmlogs \<Rightarrow> partition_id \<Rightarrow> mutex" where
+  "get_logs_mutex lgs pid = (logs_mutex lgs) pid"
 
-definition creat_error_handler :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>nat),Faults,Events) com" where
-  "creat_error_handler i \<equiv>
-   (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (handler_mutex \<acute>hm_error = 0)
-              (\<acute>hm_error :==\<^sub>s \<acute>hm_error\<lparr> handler_mutex:= i+1\<rparr>));;
-   (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V True    
-    (IF\<^sub>s \<not> (exist_error_handler \<acute>hm_error) THEN 
-          \<acute>hm_error :==\<^sub>s \<acute>hm_error\<lparr>exist_error_handler :=True\<rparr>
-     FI;;\<^sub>s
-    \<acute>hm_error :==\<^sub>s \<acute>hm_error\<lparr> handler_mutex:= 0\<rparr>))"
+definition set_logs_mutex :: "nat \<Rightarrow> syshmlogs \<Rightarrow> partition_id  \<Rightarrow> syshmlogs" where
+  "set_logs_mutex i lgs pid = lgs\<lparr>logs_mutex := (logs_mutex lgs) (pid := i+1)\<rparr>"
 
-(*definition get_a_hmlog :: "hmlog multiset \<Rightarrow> hmlog" where
-  "get_a_hmlog hms = (SOME hm. hm \<in># hms)"*)
+definition get_handler_mutex :: "nat \<Rightarrow> HM_Error \<Rightarrow> partition_id \<Rightarrow> mutex" where
+  "get_handler_mutex i hm pid = (handler_mutex hm) pid"
 
-definition raise_app_error :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>nat),Faults,Events) com" where 
-  "raise_app_error i \<equiv> 
-  (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (handler_mutex \<acute>hm_error = 0)
-          (\<acute>hm_error :==\<^sub>s \<acute>hm_error\<lparr> handler_mutex:= i+1\<rparr>));;
-     
-  IF i_proc (\<acute>locals!i) = ERROR_PROCESSES \<and> 
-     exist_error_handler \<acute>hm_error THEN
+definition set_handler_mutex :: "nat \<Rightarrow> HM_Error \<Rightarrow> partition_id  \<Rightarrow> HM_Error" where
+  "set_handler_mutex i hm pid = hm\<lparr>handler_mutex := (handler_mutex hm) (pid := i+1)\<rparr>"
+
+definition set_True_handler :: "(partition_id \<Rightarrow> bool) \<Rightarrow> partition_id \<Rightarrow> 
+                                (partition_id \<Rightarrow> bool)" where
+  "set_True_handler pbh pid = pbh ( pid := True )"
+
+definition CREATE_ERROR_HANDLER :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>nat),Faults,Events) com" where
+  "CREATE_ERROR_HANDLER i \<equiv> 
+   (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (get_handler_mutex i \<acute>hm_error (current i (schedule(\<acute>locals!i))) = 0)
+            (\<acute>hm_error :==\<^sub>s set_handler_mutex i \<acute>hm_error (current i (schedule(\<acute>locals!i)))));;
     
-     Call (Error_Handler, i)   
- 
-  FI"
+    (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (part_get_mutex \<acute>partitions (current i (schedule(\<acute>locals!i))) = 0)
+              (\<acute>partitions :==\<^sub>s part_set_mutex \<acute>partitions  (i_partition (\<acute>locals!i)) (i+1))) ;;
+
+   (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V True    
+    (IF\<^sub>s  (exist_error_handler \<acute>hm_error) (current i (schedule(\<acute>locals!i))) THEN
+         \<acute>locals :==\<^sub>s \<acute>locals[i:=(\<acute>locals!i)\<lparr>RETURN_CODE := NO_ACTION\<rparr>]
+      ELSE IF\<^sub>s part_get_mode \<acute>partitions (current i (schedule(\<acute>locals!i))) = NORMAL THEN 
+         \<acute>locals :==\<^sub>s \<acute>locals[i:=(\<acute>locals!i)\<lparr>RETURN_CODE := INVALID_MODE\<rparr>]
+      ELSE  \<acute>hm_error :==\<^sub>s \<acute>hm_error\<lparr>exist_error_handler :=
+             set_True_handler (exist_error_handler \<acute>hm_error) (current i (schedule(\<acute>locals!i)))\<rparr>;;\<^sub>s
+            \<acute>locals :==\<^sub>s \<acute>locals[i:=(\<acute>locals!i)\<lparr>RETURN_CODE := NO_ERROR\<rparr>]
+      FI
+    FI;;\<^sub>s
+
+    \<acute>partitions :==\<^sub>s part_set_mutex \<acute>partitions (current i (schedule(\<acute>locals!i))) 0;;\<^sub>s
+    \<acute>hm_error :==\<^sub>s set_handler_mutex i \<acute>hm_error 0))"
+
+definition insert_log :: "syshmlogs \<Rightarrow> partition_id \<Rightarrow> hmlog \<Rightarrow> syshmlogs" where
+  "insert_log slgs pid lg = slgs\<lparr>logs := (logs slgs) (pid := (logs slgs) pid + {#lg#})\<rparr>"
+
+definition delete_log :: "syshmlogs \<Rightarrow> partition_id \<Rightarrow> hmlog \<Rightarrow> syshmlogs" where
+  "delete_log slgs pid lg = slgs\<lparr>logs := (logs slgs) (pid := (logs slgs) pid - {#lg#})\<rparr>"
+
+definition delete_then_insert :: "syshmlogs \<Rightarrow> partition_id \<Rightarrow> hmlog \<Rightarrow> syshmlogs" where
+  "delete_then_insert slgs pid lg = slgs\<lparr>logs := (logs slgs) (pid := (logs slgs) pid 
+                                                                  -{#(SOME onelg. onelg\<in>#(logs slgs) pid)#} 
+                                                                  + {#lg#})\<rparr>"
+  
+definition REPORT_APP_MSG :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>nat),Faults,Events) com" where
+  "REPORT_APP_MSG i \<equiv>
+    (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (get_logs_mutex \<acute>hmlogs (current i (schedule(\<acute>locals!i))) = 0)
+            (\<acute>hmlogs :==\<^sub>s set_logs_mutex i \<acute>hmlogs (current i (schedule(\<acute>locals!i)))));;
+
+    (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V True    
+      (IF\<^sub>s size (logs \<acute>hmlogs (current i (schedule(\<acute>locals!i))) ) < logs_max_length \<acute>hmlogs THEN
+        \<acute>hmlogs :==\<^sub>s insert_log \<acute>hmlogs (current i (schedule(\<acute>locals!i))) (i_log (\<acute>locals ! i));;\<^sub>s
+        \<acute>locals ! i :==\<^sub>s (\<acute>locals ! i) \<lparr>a_hmlog_aux := a_hmlog_aux (\<acute>locals ! i) + {#i_log (\<acute>locals ! i)#}, 
+                                                      RETURN_CODE := NO_ERROR\<rparr>
+      ELSE 
+        \<acute>hmlogs :==\<^sub>s delete_then_insert \<acute>hmlogs (current i (schedule(\<acute>locals!i))) (i_log (\<acute>locals ! i));;\<^sub>s
+        \<acute>locals ! i :==\<^sub>s (\<acute>locals ! i) \<lparr>a_hmlog_aux := a_hmlog_aux (\<acute>locals ! i) + {#i_log (\<acute>locals ! i)#}, 
+                                                      RETURN_CODE := NO_ERROR\<rparr> 
+      FI;;\<^sub>s
+
+      \<acute>hmlogs :==\<^sub>s set_logs_mutex i \<acute>hmlogs 0))
+  "
+
+definition RAISE_APP_ERROR :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>nat),Faults,Events) com" where 
+  "RAISE_APP_ERROR i \<equiv>
+
+   (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (get_handler_mutex i \<acute>hm_error (current i (schedule(\<acute>locals!i))) = 0)
+            (\<acute>hm_error :==\<^sub>s set_handler_mutex i \<acute>hm_error (current i (schedule(\<acute>locals!i)))));;
+     
+  IF \<not>i_proc (\<acute>locals!i) = ERROR_PROCESSES  THEN
+    
+    \<acute>locals :== \<acute>locals[i:=(\<acute>locals!i)\<lparr>RETURN_CODE := INVALID_PARAM\<rparr>]
+    
+  ELSE IF \<not>exist_error_handler \<acute>hm_error (current i (schedule(\<acute>locals!i))) THEN
+
+          Call (Hm_Config_Table, i)
+
+  ELSE  Call (Error_Handler, i)
+
+  FI FI;;
+
+  \<acute>hm_error :== \<acute>hm_error\<lparr>hm_table_mutex := 0\<rparr>
+"
 
 definition error_handler :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>nat),Faults,Events) com" where
   "error_handler i \<equiv>
-  (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (syslog_get_mutex \<acute>hmlogs = 0)
-    (\<acute>hmlogs :==\<^sub>s syslog_set_mutex \<acute>hmlogs (i+1)));;     
-
-  Call (Get_Error_Status, i);;
-
-  AWAIT\<^sub>\<down>\<^sub>E\<^sub>V True 
-    (IF\<^sub>s part_get_mode \<acute>partitions (current i (schedule(\<acute>locals!i))) = COLD_START THEN
-        \<acute>locals :==\<^sub>s \<acute>locals[i:=(\<acute>locals!i)\<lparr>in_r_mode := HM_MODULE_RESTART,
-                                            in_p_mode := (SOME md. md \<noteq> WARM_START)\<rparr>]
-    FI;;\<^sub>s
-    IF\<^sub>s part_get_mode \<acute>partitions (current i (schedule(\<acute>locals!i))) = NORMAL THEN
-        \<acute>locals :==\<^sub>s \<acute>locals[i:=(\<acute>locals!i)\<lparr>in_r_mode := HM_MODULE_RESTART,
-                                            in_p_mode := (SOME md. md \<noteq> NORMAL)\<rparr>]
-    FI;;\<^sub>s
-
-    \<acute>hm_error :==\<^sub>s \<acute>hm_error\<lparr> handler_mutex:= 0\<rparr>) 
+    (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (get_logs_mutex \<acute>hmlogs (current i (schedule(\<acute>locals!i))) = 0)
+             (\<acute>hmlogs :==\<^sub>s set_logs_mutex i \<acute>hmlogs (current i (schedule(\<acute>locals!i)))));; 
+    
+    (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (part_get_mutex \<acute>partitions (current i (schedule(\<acute>locals!i))) = 0)
+       (\<acute>partitions :==\<^sub>s part_set_mutex \<acute>partitions  (i_partition (\<acute>locals!i)) (i+1))) ;;
   
+    Call (Get_Error_Status, i);;
+  
+    AWAIT\<^sub>\<down>\<^sub>E\<^sub>V True 
+      (IF\<^sub>s part_get_mode \<acute>partitions (current i (schedule(\<acute>locals!i))) = COLD_START THEN
+          \<acute>locals :==\<^sub>s \<acute>locals[i:=(\<acute>locals!i)\<lparr>in_r_mode := HM_MODULE_RESTART,
+                                              in_p_mode := (SOME md. md \<noteq> WARM_START)\<rparr>]
+      FI;;\<^sub>s
+      IF\<^sub>s part_get_mode \<acute>partitions (current i (schedule(\<acute>locals!i))) = NORMAL THEN
+          \<acute>locals :==\<^sub>s \<acute>locals[i:=(\<acute>locals!i)\<lparr>in_r_mode := HM_MODULE_RESTART,
+                                              in_p_mode := (SOME md. md \<noteq> NORMAL)\<rparr>]
+      FI;;\<^sub>s
+      \<acute>partitions :==\<^sub>s part_set_mutex \<acute>partitions (current i (schedule(\<acute>locals!i))) 0;;\<^sub>s
+      \<acute>hmlogs :==\<^sub>s set_logs_mutex i \<acute>hmlogs 0)
   "
 
-definition get_error_status :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>nat),Faults,Events) com" where
-  "get_error_status i \<equiv>
-  (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V True
-    (IF\<^sub>s size (logs \<acute>hmlogs) = 0 THEN              
-      \<acute>locals :==\<^sub>s \<acute>locals[i:=(\<acute>locals!i)\<lparr>ret_n := 0\<rparr>]
+definition get_log :: "syshmlogs \<Rightarrow> partition_id \<Rightarrow> hmlog" where
+  "get_log slgs pid = (SOME lg. lg \<in># (logs slgs) pid)"
+
+definition GET_ERROR_STATUS :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>nat),Faults,Events) com" where
+  "GET_ERROR_STATUS i \<equiv>
+  AWAIT\<^sub>\<down>\<^sub>E\<^sub>V True
+    (IF\<^sub>s size ((logs \<acute>hmlogs) (current i (schedule(\<acute>locals!i)))) = 0 THEN              
+      \<acute>locals :==\<^sub>s \<acute>locals[i:=(\<acute>locals!i)\<lparr>RETURN_CODE := NO_ACTION\<rparr>]
       ELSE
-        \<acute>locals :==\<^sub>s \<acute>locals[i:=(\<acute>locals!i)\<lparr>ret_hmlog := (SOME m. m \<in># (logs \<acute>hmlogs))\<rparr>];;\<^sub>s
-        \<acute>hmlogs :==\<^sub>s \<acute>hmlogs\<lparr>logs := logs \<acute>hmlogs - {#ret_hmlog (\<acute>locals!i)#}\<rparr>;;\<^sub>s
+        \<acute>locals :==\<^sub>s \<acute>locals[i:=(\<acute>locals!i)\<lparr>ret_hmlog := get_log \<acute>hmlogs (current i (schedule(\<acute>locals!i)))\<rparr>];;\<^sub>s
+        \<acute>hmlogs :==\<^sub>s insert_log \<acute>hmlogs (current i (schedule(\<acute>locals!i))) (ret_hmlog (\<acute>locals ! i));;\<^sub>s
         \<acute>locals :==\<^sub>s \<acute>locals[i:=(\<acute>locals!i)\<lparr>r_hmlog_aux := r_hmlog_aux (\<acute>locals!i) +
                                                            {#ret_hmlog (\<acute>locals!i)#},
-                                            ret_n := 1\<rparr>]
-     FI;;\<^sub>s
-
-    \<acute>hmlogs :==\<^sub>s syslog_set_mutex \<acute>hmlogs 0)
-  )
+                                            RETURN_CODE := NO_ERROR\<rparr>]
+     FI)
 "
+
+primrec id_of_hm :: "Health_Monitor_Conf \<Rightarrow> Error_ID" where
+  "id_of_hm (HMConf erid _) = erid"
+
+primrec action_of_hm :: "Health_Monitor_Conf \<Rightarrow> HM_Actions" where
+  "action_of_hm (HMConf _ hma) = hma"
+
+
+definition process_lvl_hmaction :: "HM_Actions \<Rightarrow>bool" where
+  "process_lvl_hmaction hm = (case hm of (PROCESS_LVL _ _) \<Rightarrow> True |
+                                          _ \<Rightarrow> False)"
+
+definition partition_lvl_hmaction :: "HM_Actions \<Rightarrow>bool" where
+  "partition_lvl_hmaction hm = (case hm of (PARTITION_LVL _ _) \<Rightarrow> True |
+                                            _ \<Rightarrow> False)"  
+
+definition module_lvl_hmaction :: "HM_Actions \<Rightarrow>bool" where
+  "module_lvl_hmaction hm = (case hm of (MODULE_LVL _ _) \<Rightarrow> True |
+                                          _ \<Rightarrow> False)"
+
+definition exist_error_id :: "Error_ID \<Rightarrow> bool" where
+  "exist_error_id erid = (\<exists>hm. hm \<in> (hm_config_table conf) \<and> id_of_hm hm = erid)"
+
+definition get_hm_by_id :: "Error_ID \<Rightarrow> Health_Monitor_Conf" where
+  "get_hm_by_id erid = (THE hm. hm \<in> (hm_config_table conf) \<and> id_of_hm hm = erid)"
+
+primrec get_hmaction :: "Health_Monitor_Conf \<Rightarrow> HM_Actions" where
+  "get_hmaction (HMConf _ hma) = hma"
+
+primrec ignore_action where
+  "ignore_action (MODULE_LVL _ act) = act" | 
+  "ignore_action (PARTITION_LVL _ act) = act" |
+  "ignore_action (PROCESS_LVL _ act) = act" 
+
+definition set_module_action :: "HM_Error \<Rightarrow> module_id \<Rightarrow> Recov_Action \<Rightarrow> HM_Error" where 
+  "set_module_action hm mid ra = hm \<lparr>mod_sta := (mod_sta hm)(mid := ra)\<rparr>"
+
+definition get_modid_by_partic :: "partition_id \<Rightarrow> module_id" where
+  "get_modid_by_partic pid = the((module_conf conf) pid)"
+
+definition HM_CONFIG_TABLE ::"nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>nat),Faults,Events) com" where
+  "HM_CONFIG_TABLE i \<equiv>
+  (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (hm_table_mutex \<acute>hm_error = 0)
+          (\<acute>hm_error :==\<^sub>s \<acute>hm_error\<lparr>hm_table_mutex := i+1\<rparr>));;
+    
+  (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (part_get_mutex \<acute>partitions (current i (schedule(\<acute>locals!i))) = 0)
+          (\<acute>partitions :==\<^sub>s part_set_mutex \<acute>partitions  (i_partition (\<acute>locals!i)) (i+1))) ;;
+
+  (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V True    
+    (IF\<^sub>s \<not> exist_error_id (os_log(\<acute>locals!i)) THEN
+        \<acute>locals ! i :==\<^sub>s (\<acute>locals ! i) \<lparr>RETURN_CODE := NOT_AVAILABLE\<rparr> 
+    ELSE IF\<^sub>s process_lvl_hmaction (action_of_hm(get_hm_by_id (os_log(\<acute>locals!i)))) THEN
+      \<acute>locals ! i :==\<^sub>s (\<acute>locals ! i) \<lparr>RETURN_CODE := NO_ACTION\<rparr>
+    ELSE IF\<^sub>s partition_lvl_hmaction (action_of_hm(get_hm_by_id (os_log(\<acute>locals!i)))) THEN
+      \<acute>locals :==\<^sub>s \<acute>locals[i:=(\<acute>locals!i)\<lparr>in_r_mode := HM_MODULE_RESTART,
+                                         in_p_mode := 
+                    case part_get_mode \<acute>partitions (current i (schedule(\<acute>locals!i))) of 
+                          COLD_START \<Rightarrow> (SOME md. md \<noteq> WARM_START) |
+                              NORMAL \<Rightarrow> (SOME md. md \<noteq> NORMAL),
+                                          RETURN_CODE := NO_ERROR\<rparr>]
+    ELSE IF\<^sub>s module_lvl_hmaction (action_of_hm(get_hm_by_id (os_log(\<acute>locals!i)))) THEN
+      \<acute>hm_error :==\<^sub>s set_module_action \<acute>hm_error (the((module_conf conf) (current i (schedule(\<acute>locals!i))))) 
+              (ignore_action (get_hmaction (get_hm_by_id (os_log(\<acute>locals!i)))));;\<^sub>s
+      \<acute>locals ! i :==\<^sub>s (\<acute>locals ! i) \<lparr>RETURN_CODE := NO_ERROR\<rparr> 
+    FI FI FI FI;;\<^sub>s
+
+    \<acute>hm_error :==\<^sub>s \<acute>hm_error\<lparr>hm_table_mutex := 0\<rparr>;;\<^sub>s
+    \<acute>partitions :==\<^sub>s part_set_mutex \<acute>partitions (current i (schedule(\<acute>locals!i))) 0))
+"
+
 term "{#x \<in># M. True#}"
 value "{#e. e \<in># P #}"
 definition logs_get_log :: " (int\<Rightarrow>nat)set" where
@@ -382,31 +518,13 @@ definition logs_get_log :: " (int\<Rightarrow>nat)set" where
 definition logs_get_log1 :: "int multiset" where
   "logs_get_log1 \<equiv> (SOME M. set_mset M = {(1::int)})"
 
-definition report_app_message :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>nat),Faults,Events) com" where
-  "report_app_message i \<equiv>
-  IF hm_exists conf (hme (i_log (\<acute>locals ! i))) THEN
-    (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (syslog_get_mutex \<acute>hmlogs = 0)
-            (\<acute>hmlogs :==\<^sub>s syslog_set_mutex \<acute>hmlogs (i+1)));;
-
-    (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V True    
-      (IF\<^sub>s size (logs \<acute>hmlogs) < noele conf THEN 
-        \<acute>hmlogs :==\<^sub>s \<acute>hmlogs\<lparr>logs := logs \<acute>hmlogs + {#i_log (\<acute>locals ! i)#}\<rparr>;;\<^sub>s
-        \<acute>locals ! i :==\<^sub>s (\<acute>locals ! i) \<lparr>a_hmlog_aux := a_hmlog_aux (\<acute>locals ! i) + {#i_log (\<acute>locals ! i)#}, 
-                                                      ret_n := 1\<rparr>
-      ELSE 
-       \<acute>locals ! i :==\<^sub>s (\<acute>locals ! i)\<lparr>ret_n := 0\<rparr>
-      FI;;\<^sub>s
-
-      \<acute>hmlogs :==\<^sub>s syslog_set_mutex \<acute>hmlogs 0))
-  FI"
-
-
 primrec events::"Evnt \<Rightarrow> nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>nat),Faults,Events) com" where 
-    "events ReportT_App_Message m = (report_app_message m)"
-  | "events Get_Error_Status m = (get_error_status m)"
-  | "events Raise_App_Error m = (raise_app_error m)"
-  | "events Create_Error_Handler m = (creat_error_handler m)"
+    "events ReportT_App_Message m = (REPORT_APP_MSG m)"
+  | "events Get_Error_Status m = (GET_ERROR_STATUS m)"
+  | "events Raise_App_Error m = (RAISE_APP_ERROR m)"
+  | "events Create_Error_Handler m = (CREATE_ERROR_HANDLER m)"
   | "events Error_Handler m = (error_handler m)" 
+  | "events Hm_Config_Table m = (HM_CONFIG_TABLE m)"
   
 subsection {* mapping from parameterized event to list *}
 
@@ -421,8 +539,10 @@ definition execute_service :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times
   ELSE IF evnt ((\<acute>locals)!i) = Create_Error_Handler  THEN    
      Call (Create_Error_Handler,i)   
   ELSE IF evnt ((\<acute>locals)!i) = Error_Handler  THEN    
-     Call (Error_Handler,i)   
-  FI FI FI FI FI"  
+     Call (Error_Handler,i)  
+  ELSE IF evnt ((\<acute>locals)!i) = Hm_Config_Table  THEN  
+     Call (Hm_Config_Table,i)  
+  FI FI FI FI FI FI"  
   
 definition \<Gamma> :: "(Evnt\<times>nat) \<Rightarrow> ((vars_hm,(Evnt\<times>nat),Faults,Events) com) option" where
   "\<Gamma> \<equiv> (\<lambda> (e,m). if (m<procs conf) then Some (events e m) else None)"
