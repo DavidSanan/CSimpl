@@ -353,7 +353,7 @@ definition set_True_handler :: "(partition_id \<Rightarrow> bool) \<Rightarrow> 
 definition CREATE_ERROR_HANDLER :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>nat),Faults,Events) com" where
   "CREATE_ERROR_HANDLER i \<equiv> 
    (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (get_handler_mutex i \<acute>hm_error (current i (schedule(\<acute>locals!i))) = 0)
-            (\<acute>hm_error :==\<^sub>s set_handler_mutex i \<acute>hm_error (current i (schedule(\<acute>locals!i)))));;    
+            (\<acute>hm_error :==\<^sub>s set_handler_mutex (i+1) \<acute>hm_error (current i (schedule(\<acute>locals!i)))));;    
    (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V True    
     (IF\<^sub>s  (exist_error_handler \<acute>hm_error) (current i (schedule(\<acute>locals!i))) THEN
          \<acute>locals :==\<^sub>s \<acute>locals[i:=(\<acute>locals!i)\<lparr>RETURN_CODE := NO_ACTION\<rparr>]
@@ -370,7 +370,7 @@ definition CREATE_ERROR_HANDLER :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<
       \<acute>partitions :==\<^sub>s part_set_mutex \<acute>partitions (current i (schedule(\<acute>locals!i))) 0));;
     
     (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (get_handler_mutex i \<acute>hm_error (current i (schedule(\<acute>locals!i))) = 0)
-            (\<acute>hm_error :==\<^sub>s set_handler_mutex i \<acute>hm_error (current i (schedule(\<acute>locals!i)))));;
+            (\<acute>hm_error :==\<^sub>s set_handler_mutex (i+1) \<acute>hm_error (current i (schedule(\<acute>locals!i)))));;
     (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V True    
     ( IF\<^sub>s \<not>(exist_error_handler \<acute>hm_error) (current i (schedule(\<acute>locals!i))) \<and>
           \<not> part_get_mode \<acute>partitions (current i (schedule(\<acute>locals!i))) = NORMAL THEN 
@@ -394,7 +394,7 @@ definition delete_then_insert :: "syshmlogs \<Rightarrow> partition_id \<Rightar
 definition REPORT_APP_MSG :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>nat),Faults,Events) com" where
   "REPORT_APP_MSG i \<equiv>
     (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (get_logs_mutex \<acute>hmlogs (current i (schedule(\<acute>locals!i))) = 0)
-            (\<acute>hmlogs :==\<^sub>s set_logs_mutex i \<acute>hmlogs (current i (schedule(\<acute>locals!i)))));;
+            (\<acute>hmlogs :==\<^sub>s set_logs_mutex (i+1) \<acute>hmlogs (current i (schedule(\<acute>locals!i)))));;
 
     (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V True    
       (IF\<^sub>s size (logs \<acute>hmlogs (current i (schedule(\<acute>locals!i))) ) < logs_max_length \<acute>hmlogs THEN
@@ -414,7 +414,7 @@ definition RAISE_APP_ERROR :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times
   "RAISE_APP_ERROR i \<equiv>
 
    (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (get_handler_mutex i \<acute>hm_error (current i (schedule(\<acute>locals!i))) = 0)
-            (\<acute>hm_error :==\<^sub>s set_handler_mutex i \<acute>hm_error (current i (schedule(\<acute>locals!i)))));;
+            (\<acute>hm_error :==\<^sub>s set_handler_mutex (i+1) \<acute>hm_error (current i (schedule(\<acute>locals!i)))));;
      
   IF \<not>i_proc (\<acute>locals!i) = ERROR_PROCESSES  THEN
     
@@ -433,11 +433,10 @@ definition RAISE_APP_ERROR :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times
 
 definition error_handler :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>nat),Faults,Events) com" where
   "error_handler i \<equiv>
-    (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (get_logs_mutex \<acute>hmlogs (current i (schedule(\<acute>locals!i))) = 0)
-             (\<acute>hmlogs :==\<^sub>s set_logs_mutex i \<acute>hmlogs (current i (schedule(\<acute>locals!i)))));; 
-    
-    (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (part_get_mutex \<acute>partitions (current i (schedule(\<acute>locals!i))) = 0)
-       (\<acute>partitions :==\<^sub>s part_set_mutex \<acute>partitions  (i_partition (\<acute>locals!i)) (i+1))) ;;
+    (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (get_logs_mutex \<acute>hmlogs (current i (schedule(\<acute>locals!i))) = 0 \<and>
+              part_get_mutex \<acute>partitions (current i (schedule(\<acute>locals!i))) = 0)
+             (\<acute>hmlogs :==\<^sub>s set_logs_mutex (i+1) \<acute>hmlogs (current i (schedule(\<acute>locals!i)));;\<^sub>s
+              \<acute>partitions :==\<^sub>s part_set_mutex \<acute>partitions  (i_partition (\<acute>locals!i)) (i+1)));;     
   
     Call (Get_Error_Status, i);;
   
@@ -509,18 +508,17 @@ definition set_module_action :: "HM_Error \<Rightarrow> Recov_Action \<Rightarro
 
 definition HM_CONFIG_TABLE ::"nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>nat),Faults,Events) com" where
   "HM_CONFIG_TABLE i \<equiv>
-  (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (hm_table_mutex \<acute>hm_error = 0)
-          (\<acute>hm_error :==\<^sub>s \<acute>hm_error\<lparr>hm_table_mutex := i+1\<rparr>));;
+  (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (hm_table_mutex \<acute>hm_error = 0 \<and>
+             part_get_mutex \<acute>partitions (current i (schedule(\<acute>locals!i))) = 0)
+          (\<acute>hm_error :==\<^sub>s \<acute>hm_error\<lparr>hm_table_mutex := i+1\<rparr>;;\<^sub>s
+            \<acute>partitions :==\<^sub>s part_set_mutex \<acute>partitions  (i_partition (\<acute>locals!i)) (i+1)));;
     
-  (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (part_get_mutex \<acute>partitions (current i (schedule(\<acute>locals!i))) = 0)
-          (\<acute>partitions :==\<^sub>s part_set_mutex \<acute>partitions  (i_partition (\<acute>locals!i)) (i+1))) ;;
-
   (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V True    
     (IF\<^sub>s \<not> exist_error_id (os_log(\<acute>locals!i)) THEN
         \<acute>locals ! i :==\<^sub>s (\<acute>locals ! i) \<lparr>RETURN_CODE := NOT_AVAILABLE\<rparr> 
     ELSE IF\<^sub>s process_lvl_hmaction (action_of_hm(get_hm_by_id (os_log(\<acute>locals!i)))) THEN
       \<acute>locals ! i :==\<^sub>s (\<acute>locals ! i) \<lparr>RETURN_CODE := NO_ACTION\<rparr>
-    ELSE IF\<^sub>s partition_lvl_hmaction (action_of_hm(get_hm_by_id (os_log(\<acute>locals!i)))) THEN
+    ELSE IF\<^sub>s partition_lvl_hmaction (action_of_hm(get_hm_by_id (os_log(\<acute>locals!i)))) THEN  
       \<acute>locals :==\<^sub>s \<acute>locals[i:=(\<acute>locals!i)\<lparr>in_r_mode := HM_MODULE_RESTART,
                                          in_p_mode := 
                     case part_get_mode \<acute>partitions (current i (schedule(\<acute>locals!i))) of 
