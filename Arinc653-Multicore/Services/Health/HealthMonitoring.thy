@@ -504,11 +504,8 @@ primrec ignore_action where
   "ignore_action (PARTITION_LVL _ act) = act" |
   "ignore_action (PROCESS_LVL _ act) = act" 
 
-definition set_module_action :: "HM_Error \<Rightarrow> module_id \<Rightarrow> Recov_Action \<Rightarrow> HM_Error" where 
-  "set_module_action hm mid ra = hm \<lparr>mod_sta := (mod_sta hm)(mid := ra)\<rparr>"
-
-definition get_modid_by_partic :: "partition_id \<Rightarrow> module_id" where
-  "get_modid_by_partic pid = the((module_conf conf) pid)"
+definition set_module_action :: "HM_Error \<Rightarrow> Recov_Action \<Rightarrow> HM_Error" where 
+  "set_module_action hm ra = hm \<lparr>mod_RestSta := ra\<rparr>"
 
 definition HM_CONFIG_TABLE ::"nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>nat),Faults,Events) com" where
   "HM_CONFIG_TABLE i \<equiv>
@@ -531,7 +528,7 @@ definition HM_CONFIG_TABLE ::"nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>
                               NORMAL \<Rightarrow> (SOME md. md \<noteq> NORMAL),
                                           RETURN_CODE := NO_ERROR\<rparr>]
     ELSE IF\<^sub>s module_lvl_hmaction (action_of_hm(get_hm_by_id (os_log(\<acute>locals!i)))) THEN
-      \<acute>hm_error :==\<^sub>s set_module_action \<acute>hm_error (the((module_conf conf) (current i (schedule(\<acute>locals!i))))) 
+      \<acute>hm_error :==\<^sub>s set_module_action \<acute>hm_error 
               (ignore_action (get_hmaction (get_hm_by_id (os_log(\<acute>locals!i)))));;\<^sub>s
       \<acute>locals ! i :==\<^sub>s (\<acute>locals ! i) \<lparr>RETURN_CODE := NO_ERROR\<rparr> 
     FI FI FI FI;;\<^sub>s

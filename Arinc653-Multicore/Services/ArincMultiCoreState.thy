@@ -210,7 +210,7 @@ record syshmlogs =  logs :: "partition_id \<Rightarrow> hmlog multiset"
 (*exist_error_handler :: "partition_id \<Rightarrow> (bool\<times>handler_sz)"*)
 type_synonym handler_sz = nat                    
 record HM_Error = exist_error_handler :: "partition_id \<Rightarrow> bool"
-                  mod_sta :: "module_id \<Rightarrow> Recov_Action"
+                  mod_RestSta :: Recov_Action
                   mod_mutex :: nat
                   handler_max_sz :: nat
                   hm_table_mutex :: nat
@@ -817,8 +817,7 @@ where
               procs = 1,
               vcpuconf = {},
               hm_config_table = {},
-              noele = 1,
-              module_conf = Map.empty\<rparr>" 
+              noele = 1\<rparr>" 
 (*
   hm_diff: "\<nexists>h1 h2. h1 \<in> hmconf conf \<and> h2 \<in> hmconf conf \<and> h1 \<noteq> h2 \<and>
                     hm_event h1 = hm_event h2 \<and> hm_par h1 = hm_par h2 \<and> hm_action h1 = hm_action h2"*)
