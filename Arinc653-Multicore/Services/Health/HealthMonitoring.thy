@@ -328,13 +328,12 @@ definition set_True_handler :: "(partition_id \<Rightarrow> bool) \<Rightarrow> 
                                 (partition_id \<Rightarrow> bool)" where
   "set_True_handler pbh pid = pbh ( pid := True )"
 
-(*definition CREATE_ERROR_HANDLER :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>nat),Faults,Events) com" where
+definition CREATE_ERROR_HANDLER :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>nat),Faults,Events) com" where
   "CREATE_ERROR_HANDLER i \<equiv> 
-   (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (get_handler_mutex i \<acute>hm_error (current i (schedule(\<acute>locals!i))) = 0)
-            (\<acute>hm_error :==\<^sub>s set_handler_mutex i \<acute>hm_error (current i (schedule(\<acute>locals!i)))));;
-    
-    (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (part_get_mutex \<acute>partitions (current i (schedule(\<acute>locals!i))) = 0)
-              (\<acute>partitions :==\<^sub>s part_set_mutex \<acute>partitions  (i_partition (\<acute>locals!i)) (i+1))) ;;
+   (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (get_handler_mutex i \<acute>hm_error (current i (schedule(\<acute>locals!i))) = 0 \<and>
+              part_get_mutex \<acute>partitions (current i (schedule(\<acute>locals!i))) = 0)
+            (\<acute>hm_error :==\<^sub>s set_handler_mutex (i+1) \<acute>hm_error (current i (schedule(\<acute>locals!i)));;\<^sub>s
+              \<acute>partitions :==\<^sub>s part_set_mutex \<acute>partitions  (i_partition (\<acute>locals!i)) (i+1)));;
 
    (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V True    
     (IF\<^sub>s  (exist_error_handler \<acute>hm_error) (current i (schedule(\<acute>locals!i))) THEN
@@ -348,36 +347,6 @@ definition set_True_handler :: "(partition_id \<Rightarrow> bool) \<Rightarrow> 
     FI;;\<^sub>s
 
     \<acute>partitions :==\<^sub>s part_set_mutex \<acute>partitions (current i (schedule(\<acute>locals!i))) 0;;\<^sub>s
-    \<acute>hm_error :==\<^sub>s set_handler_mutex i \<acute>hm_error 0))"*)
-
-definition CREATE_ERROR_HANDLER :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>nat),Faults,Events) com" where
-  "CREATE_ERROR_HANDLER i \<equiv> 
-   (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (get_handler_mutex i \<acute>hm_error (current i (schedule(\<acute>locals!i))) = 0)
-            (\<acute>hm_error :==\<^sub>s set_handler_mutex (i+1) \<acute>hm_error (current i (schedule(\<acute>locals!i)))));;    
-   (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V True    
-    (IF\<^sub>s  (exist_error_handler \<acute>hm_error) (current i (schedule(\<acute>locals!i))) THEN
-         \<acute>locals :==\<^sub>s \<acute>locals[i:=(\<acute>locals!i)\<lparr>RETURN_CODE := NO_ACTION\<rparr>]
-    FI;;\<^sub>s
-    \<acute>hm_error :==\<^sub>s set_handler_mutex i \<acute>hm_error 0));;
-
-    (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (part_get_mutex \<acute>partitions (current i (schedule(\<acute>locals!i))) = 0)
-              (\<acute>partitions :==\<^sub>s part_set_mutex \<acute>partitions  (i_partition (\<acute>locals!i)) (i+1))) ;;
-    (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V True    
-      ( IF\<^sub>s \<not>(exist_error_handler \<acute>hm_error) (current i (schedule(\<acute>locals!i))) \<and>
-            part_get_mode \<acute>partitions (current i (schedule(\<acute>locals!i))) = NORMAL THEN 
-           \<acute>locals :==\<^sub>s \<acute>locals[i:=(\<acute>locals!i)\<lparr>RETURN_CODE := INVALID_MODE\<rparr>]
-      FI;;\<^sub>s
-      \<acute>partitions :==\<^sub>s part_set_mutex \<acute>partitions (current i (schedule(\<acute>locals!i))) 0));;
-    
-    (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V (get_handler_mutex i \<acute>hm_error (current i (schedule(\<acute>locals!i))) = 0)
-            (\<acute>hm_error :==\<^sub>s set_handler_mutex (i+1) \<acute>hm_error (current i (schedule(\<acute>locals!i)))));;
-    (AWAIT\<^sub>\<down>\<^sub>E\<^sub>V True    
-    ( IF\<^sub>s \<not>(exist_error_handler \<acute>hm_error) (current i (schedule(\<acute>locals!i))) \<and>
-          \<not> part_get_mode \<acute>partitions (current i (schedule(\<acute>locals!i))) = NORMAL THEN 
-            \<acute>hm_error :==\<^sub>s \<acute>hm_error\<lparr>exist_error_handler :=
-             set_True_handler (exist_error_handler \<acute>hm_error) (current i (schedule(\<acute>locals!i)))\<rparr>;;\<^sub>s
-            \<acute>locals :==\<^sub>s \<acute>locals[i:=(\<acute>locals!i)\<lparr>RETURN_CODE := NO_ERROR\<rparr>]
-    FI;;\<^sub>s
     \<acute>hm_error :==\<^sub>s set_handler_mutex i \<acute>hm_error 0))"
 
 definition insert_log :: "syshmlogs \<Rightarrow> partition_id \<Rightarrow> hmlog \<Rightarrow> syshmlogs" where
