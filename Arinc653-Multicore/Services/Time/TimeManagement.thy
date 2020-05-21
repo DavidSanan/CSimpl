@@ -85,7 +85,8 @@ definition get_systime:: "nat \<Rightarrow> (vars_vcpu,(Evnt\<times>nat),Faults,
 definition get_exetime:: "nat \<Rightarrow> (vars_vcpu,(Evnt\<times>nat),Faults,Events) com" where
   "get_exetime i \<equiv>
          let cur_vcpu = (\<lambda>l. snd(snd((fst((schedule_order conf)!i))!(schedule l)))) in
-        \<acute>locals :== \<acute>locals[i:= (\<acute>locals!i)\<lparr>ret_t:= (vcpu_get_acc \<acute>vcpus (cur_vcpu (\<acute>locals!i))) + (\<acute>timer - (vcpu_get_sched \<acute>vcpus (cur_vcpu (\<acute>locals!i)))),
+        \<acute>locals :== \<acute>locals[i:= (\<acute>locals!i)\<lparr>ret_t:= (vcpu_get_acc \<acute>vcpus (cur_vcpu (\<acute>locals!i))) + 
+                                                    (\<acute>timer - (vcpu_get_sched \<acute>vcpus (cur_vcpu (\<acute>locals!i)))),
                                             ret_n:= 1\<rparr>]"
 
 primrec events:: "Evnt \<Rightarrow> nat \<Rightarrow> (vars_vcpu,(Evnt\<times>nat),Faults,Events) com" where
