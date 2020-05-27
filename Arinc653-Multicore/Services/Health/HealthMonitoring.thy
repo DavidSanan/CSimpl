@@ -21,22 +21,20 @@ definition Guarantee_part_create where
   ret_hmlog ((locals_' x1)!i) = ret_hmlog ((locals_' y1)!i) \<and>  
   timer_' x1 = timer_' y1 \<and>
   (\<forall>j. j\<noteq>i \<longrightarrow> ((locals_' x1)!j) = ((locals_' y1)!j)) \<and>
+  hm_table_mutex (hm_error_' x1) = hm_table_mutex (hm_error_' y1) \<and>
+
+  logs (hmlogs_' x1) = logs (hmlogs_' y1) \<and>
+  get_logs_mutex (hmlogs_' x1) = get_logs_mutex (hmlogs_' y1)\<and>
 
   (exist_error_handler (hm_error_' x1) \<noteq> exist_error_handler (hm_error_' y1)\<longrightarrow>
-   \<not> exist_error_handler (hm_error_' x1) \<and> exist_error_handler (hm_error_' y1)) \<and>   
+   \<not> exist_error_handler (hm_error_' x1) \<and> exist_error_handler (hm_error_' y1)) \<and>
+   
   (exist_error_handler (hm_error_' x1) \<noteq> exist_error_handler (hm_error_' y1)\<longrightarrow>
    (get_handler_mutex (hm_error_' x1) = i+1 \<and> get_handler_mutex (hm_error_' y1) = 0)) \<and>
 
   (get_handler_mutex (hm_error_' x1) \<noteq> get_handler_mutex (hm_error_' y1) \<longrightarrow>
     (get_handler_mutex (hm_error_' x1) = 0 \<or> get_handler_mutex (hm_error_' y1) = 0) \<and>
-    (get_handler_mutex (hm_error_' x1) = i+1 \<or> get_handler_mutex (hm_error_' y1) = i+1))\<and>
-
-  (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) \<noteq>
-    part_get_mutex (partitions_' x1) (current i (schedule((locals_' y1)!i))) \<longrightarrow>
-   (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = 0 \<or>
-    part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) = 0) \<and>
-   (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = i+1 \<or>
-    part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) = i+1))
+    (get_handler_mutex (hm_error_' x1) = i+1 \<or> get_handler_mutex (hm_error_' y1) = i+1))
 "
 
 definition Guarantee_part_report where
@@ -53,6 +51,7 @@ definition Guarantee_part_report where
   timer_' x1 = timer_' y1 \<and>
   (\<forall>j. j\<noteq>i \<longrightarrow> ((locals_' x1)!j) = ((locals_' y1)!j)) \<and>
   exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1) \<and>
+  hm_table_mutex (hm_error_' x1) = hm_table_mutex (hm_error_' y1) \<and>
 
   (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
    (get_logs_mutex (hmlogs_' x1) = i+1 \<and> get_logs_mutex (hmlogs_' y1) = 0)) \<and>
@@ -71,41 +70,36 @@ definition Guarantee_part_raise where
   (\<forall>j. j\<noteq>i \<longrightarrow> ((locals_' x1)!j) = ((locals_' y1)!j)) \<and>
   exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1) \<and>
 
-  ((logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<or> 
-    ret_hmlog((locals_' x1)!i) \<noteq>  ret_hmlog((locals_' y1)!i) \<or>
-    in_r_mode ((locals_' x1)!i) \<noteq> in_r_mode ((locals_' y1)!i) \<or>
-    in_p_mode ((locals_' x1)!i) \<noteq> in_p_mode ((locals_' y1)!i)) \<longrightarrow> 
-      (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = 
-      part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) \<and>
-      get_handler_mutex (hm_error_' x1) = get_handler_mutex (hm_error_' x1) \<and>
-      get_logs_mutex (hmlogs_' x1) =  get_logs_mutex (hmlogs_' y1))) \<and>
-
-   ( (in_mr_mode ((locals_' x1)!i) \<noteq> in_mr_mode ((locals_' y1)!i) \<or>
-      in_mp_mode ((locals_' x1)!i) \<noteq> in_mp_mode ((locals_' y1)!i)) \<longrightarrow> 
-      (hm_table_mutex (hm_error_' x1) = i+1 \<and> hm_table_mutex (hm_error_' y1) = 0)  \<and>
-      (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = 
-        part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) \<and>
-      get_handler_mutex (hm_error_' x1) = get_handler_mutex (hm_error_' x1) \<and>
-      get_logs_mutex (hmlogs_' x1) =  get_logs_mutex (hmlogs_' y1))) \<and>
-
-  (hm_table_mutex (hm_error_' x1) \<noteq> hm_table_mutex (hm_error_' y1) \<longrightarrow>
+  (exist_error_handler (hm_error_' x1) \<longrightarrow>
+    logs (hmlogs_' x1) = logs (hmlogs_' y1) \<and>
+    get_logs_mutex (hmlogs_' x1) = get_logs_mutex (hmlogs_' y1)\<and>
+    (hm_table_mutex (hm_error_' x1) \<noteq> hm_table_mutex (hm_error_' y1) \<longrightarrow>
     (hm_table_mutex (hm_error_' x1) = 0 \<or> hm_table_mutex (hm_error_' y1) = 0)\<and>
     (hm_table_mutex (hm_error_' x1) = i+1 \<or> hm_table_mutex (hm_error_' y1) = i+1)) \<and> 
+ 
+   ( (in_mr_mode ((locals_' x1)!i) \<noteq> in_mr_mode ((locals_' y1)!i) \<or>
+      in_mp_mode ((locals_' x1)!i) \<noteq> in_mp_mode ((locals_' y1)!i)) \<longrightarrow> 
+      (hm_table_mutex (hm_error_' x1) = i+1 \<and> hm_table_mutex (hm_error_' y1) = 0))) \<and>
+
+  (\<not>exist_error_handler (hm_error_' x1) \<longrightarrow>
+  hm_table_mutex (hm_error_' x1) = hm_table_mutex (hm_error_' y1) \<and>
+  (get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
+    (get_logs_mutex (hmlogs_' x1) = i+1 \<or> get_logs_mutex (hmlogs_' y1) =i+1)\<and>
+    (get_logs_mutex (hmlogs_' x1) = 0 \<or> get_logs_mutex (hmlogs_' y1) =0)) \<and>
+  (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>  
+      get_logs_mutex (hmlogs_' x1) = i+1 \<and> get_logs_mutex (hmlogs_' y1) =0) \<and>
 
   (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) \<noteq>
     part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) \<longrightarrow>
-    (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = 0 \<or> 
-      part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) = 0) \<and>
-    (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = i+1 \<or> 
-      part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) = i+1)  ) \<and>
+   (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = 0\<or>
+      part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) = 0)\<and>
+    (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = i+1\<or>
+      part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) = i+1)) \<and>
 
-  (get_handler_mutex (hm_error_' x1) \<noteq> get_handler_mutex (hm_error_' x1) \<longrightarrow>
-    (get_handler_mutex (hm_error_' x1) = 0 \<or> get_handler_mutex (hm_error_' x1) = 0) \<and>
-    (get_handler_mutex (hm_error_' x1) = i+1 \<or> get_handler_mutex (hm_error_' x1) = i+1)  )  \<and>
-
-  (get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
-    (get_logs_mutex (hmlogs_' x1) = 0 \<or> get_logs_mutex (hmlogs_' y1) = 0) \<and>
-    (get_logs_mutex (hmlogs_' x1) = i+1 \<or> get_logs_mutex (hmlogs_' y1) = i+1)  ) "
+  ((in_r_mode ((locals_' x1)!i) \<noteq> in_r_mode ((locals_' y1)!i) \<or>
+    in_p_mode ((locals_' x1)!i) \<noteq> in_p_mode ((locals_' y1)!i)) \<longrightarrow> 
+      (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = i+1 \<and>
+      part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) = 0)))"
 
 definition Guarantee_part_handler where
   "Guarantee_part_handler i x1 y1 \<equiv>
@@ -118,21 +112,26 @@ definition Guarantee_part_handler where
   ret_hmlog ((locals_' x1)!i) = ret_hmlog ((locals_' y1)!i) \<and>  
   timer_' x1 = timer_' y1 \<and>
   (\<forall>j. j\<noteq>i \<longrightarrow> ((locals_' x1)!j) = ((locals_' y1)!j)) \<and>
-  exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1) \<and>
+  exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1)  \<and>
+  hm_table_mutex (hm_error_' x1) = hm_table_mutex (hm_error_' y1) \<and>
 
-  part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = 
-      part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) \<and>
-      get_handler_mutex (hm_error_' x1) = get_handler_mutex (hm_error_' x1) \<and>
-      get_logs_mutex (hmlogs_' x1) =  get_logs_mutex (hmlogs_' y1) \<and>
+  (get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
+    (get_logs_mutex (hmlogs_' x1) = i+1 \<or> get_logs_mutex (hmlogs_' y1) =i+1)\<and>
+    (get_logs_mutex (hmlogs_' x1) = 0 \<or> get_logs_mutex (hmlogs_' y1) =0)) \<and>
+  (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>  
+      get_logs_mutex (hmlogs_' x1) = i+1 \<and> get_logs_mutex (hmlogs_' y1) =0) \<and>
 
-  ((logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<or> 
-    ret_hmlog((locals_' x1)!i) \<noteq>  ret_hmlog((locals_' y1)!i) \<or>
-    in_r_mode ((locals_' x1)!i) \<noteq> in_r_mode ((locals_' y1)!i) \<or>
+  (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) \<noteq>
+    part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) \<longrightarrow>
+   (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = 0\<or>
+      part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) = 0)\<and>
+    (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = i+1\<or>
+      part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) = i+1)) \<and>
+
+  ((in_r_mode ((locals_' x1)!i) \<noteq> in_r_mode ((locals_' y1)!i) \<or>
     in_p_mode ((locals_' x1)!i) \<noteq> in_p_mode ((locals_' y1)!i)) \<longrightarrow> 
-      (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = 
-      part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) \<and>
-      get_handler_mutex (hm_error_' x1) = get_handler_mutex (hm_error_' x1) \<and>
-      get_logs_mutex (hmlogs_' x1) =  get_logs_mutex (hmlogs_' y1)))"
+      (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = i+1 \<and>
+      part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) = 0))"
 
 definition Guarantee_part_get where
   "Guarantee_part_get i x1 y1 \<equiv>
@@ -148,18 +147,13 @@ definition Guarantee_part_get where
   timer_' x1 = timer_' y1 \<and>
   (\<forall>j. j\<noteq>i \<longrightarrow> ((locals_' x1)!j) = ((locals_' y1)!j)) \<and>
   exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1) \<and>
+  hm_table_mutex (hm_error_' x1) = hm_table_mutex (hm_error_' y1) \<and>
 
-  part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = 
-    part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) \<and>
-    get_handler_mutex (hm_error_' x1) = get_handler_mutex (hm_error_' x1) \<and>
-    get_logs_mutex (hmlogs_' x1) =  get_logs_mutex (hmlogs_' y1) \<and>
-
-  ((logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<or> 
-    ret_hmlog((locals_' x1)!i) \<noteq>  ret_hmlog((locals_' y1)!i)) \<longrightarrow> 
-      (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = 
-      part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) \<and>
-      get_handler_mutex (hm_error_' x1) = get_handler_mutex (hm_error_' x1) \<and>
-      get_logs_mutex (hmlogs_' x1) =  get_logs_mutex (hmlogs_' y1)))"
+  (get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
+    (get_logs_mutex (hmlogs_' x1) = i+1 \<or> get_logs_mutex (hmlogs_' y1) =i+1)\<and>
+    (get_logs_mutex (hmlogs_' x1) = 0 \<or> get_logs_mutex (hmlogs_' y1) =0)) \<and>
+  (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>  
+      get_logs_mutex (hmlogs_' x1) = i+1 \<and> get_logs_mutex (hmlogs_' y1) =0)"
 
 definition Guarantee_part_table where
   "Guarantee_part_table i x1 y1 \<equiv>
@@ -174,11 +168,10 @@ definition Guarantee_part_table where
   logs (hmlogs_' x1) = logs (hmlogs_' y1) \<and>
   (\<forall>j. j\<noteq>i \<longrightarrow> ((locals_' x1)!j) = ((locals_' y1)!j)) \<and>
   exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1)\<and>
+  hm_table_mutex (hm_error_' x1) = hm_table_mutex (hm_error_' y1) \<and>
 
-  part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = 
-    part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) \<and>
-    get_handler_mutex (hm_error_' x1) = get_handler_mutex (hm_error_' x1) \<and>
-    get_logs_mutex (hmlogs_' x1) =  get_logs_mutex (hmlogs_' y1) \<and>
+  logs (hmlogs_' x1) = logs (hmlogs_' y1) \<and>
+  get_logs_mutex (hmlogs_' x1) = get_logs_mutex (hmlogs_' y1)\<and>
 
   (hm_table_mutex (hm_error_' x1) \<noteq> hm_table_mutex (hm_error_' y1) \<longrightarrow>
     (hm_table_mutex (hm_error_' x1) = 0 \<or> hm_table_mutex (hm_error_' y1) = 0)\<and>
@@ -186,11 +179,7 @@ definition Guarantee_part_table where
  
    ( (in_mr_mode ((locals_' x1)!i) \<noteq> in_mr_mode ((locals_' y1)!i) \<or>
       in_mp_mode ((locals_' x1)!i) \<noteq> in_mp_mode ((locals_' y1)!i)) \<longrightarrow> 
-      (hm_table_mutex (hm_error_' x1) = i+1 \<and> hm_table_mutex (hm_error_' y1) = 0)  \<and>
-      (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = 
-        part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) \<and>
-      get_handler_mutex (hm_error_' x1) = get_handler_mutex (hm_error_' x1) \<and>
-      get_logs_mutex (hmlogs_' x1) =  get_logs_mutex (hmlogs_' y1)))"
+      (hm_table_mutex (hm_error_' x1) = i+1 \<and> hm_table_mutex (hm_error_' y1) = 0))"
 (*
   ((\<forall>j. evnt ((locals_' x1)!j) = ReportT_App_Message \<or> 
         evnt ((locals_' x1)!j) = Create_Error_Handler) \<longrightarrow>
@@ -200,6 +189,7 @@ definition Guarantee_part_table where
   ((\<forall>j. evnt ((locals_' x1)!j) \<noteq> ReportT_App_Message) \<longrightarrow>
     logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
     (logs (hmlogs_' x1) \<supset># logs (hmlogs_' y1)))*)
+
 definition Rely_part_HM where
   "Rely_part_HM i x1 y1 \<equiv>
   length (locals_' x1) = length (locals_' y1) \<and>
@@ -207,7 +197,7 @@ definition Rely_part_HM where
   in_p_mode ((locals_' x1)!i) = in_p_mode ((locals_' y1)!i) \<and>
   in_mr_mode ((locals_' x1)!i) = in_mr_mode ((locals_' y1)!i) \<and>
   in_mp_mode ((locals_' x1)!i) = in_mp_mode ((locals_' y1)!i) \<and>
-  ret_hmlog ((locals_' x1)!i) = ret_hmlog ((locals_' y1)!i) \<and>
+   timer_' x1 = timer_' y1 \<and>
 
   (\<forall>j. evnt ((locals_' x1)!j) = evnt ((locals_' y1)!j) \<and>
       i_log((locals_' x1)!j) = i_log((locals_' y1)!j) \<and>
@@ -216,21 +206,18 @@ definition Rely_part_HM where
   ((exist_error_handler (hm_error_' x1)) \<longrightarrow>
     exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1)) \<and>
 
-  (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) \<noteq>
-    part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) \<longrightarrow>
-    part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) \<noteq> i+1 \<and>
-    part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) \<noteq> i+1) \<and>
-
-  (handler_mutex (hm_error_' x1) \<noteq> handler_mutex (hm_error_' y1) \<longrightarrow>
-    handler_mutex (hm_error_' x1) \<noteq> i+1 \<and> handler_mutex (hm_error_' y1) \<noteq> i+1) \<and>
-
   (get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
     get_logs_mutex (hmlogs_' x1) \<noteq> i+1 \<and> get_logs_mutex (hmlogs_' y1) \<noteq> i+1) \<and>
-
   (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
-    (get_logs_mutex (hmlogs_' x1) \<noteq> i+1 \<and> get_logs_mutex (hmlogs_' y1) \<noteq> i+1)) \<and> 
+    (get_logs_mutex (hmlogs_' x1) \<noteq> i+1 \<and> get_logs_mutex (hmlogs_' y1) \<noteq> i+1)) \<and>
 
-  timer_' x1 = timer_' y1 "
+  (hm_table_mutex (hm_error_' x1) \<noteq> hm_table_mutex (hm_error_' y1) \<longrightarrow>
+    hm_table_mutex (hm_error_' x1) \<noteq> i+1 \<and> hm_table_mutex (hm_error_' y1) \<noteq> i+1) \<and>
+  ((in_mr_mode ((locals_' x1)!i) \<noteq> in_mr_mode ((locals_' y1)!i) \<or>
+    in_mp_mode ((locals_' x1)!i) \<noteq> in_mp_mode ((locals_' y1)!i)) \<longrightarrow> 
+    (hm_table_mutex (hm_error_' x1) \<noteq> i+1 \<and> hm_table_mutex (hm_error_' y1) \<noteq> i+1))
+
+  "
 
 definition Rely_part where
   "Rely_part i \<equiv>
@@ -415,7 +402,6 @@ definition REPORT_APP_MSG :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>
 definition RAISE_APP_ERROR :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>nat),Faults,Events) com" where 
   "RAISE_APP_ERROR i \<equiv>
     IF \<not>i_proc (\<acute>locals!i) = ERROR_PROCESSES  THEN
-      
       \<acute>locals :== \<acute>locals[i:=(\<acute>locals!i)\<lparr>RETURN_CODE := INVALID_PARAM\<rparr>]
     ELSE   
     
@@ -459,7 +445,7 @@ definition GET_ERROR_STATUS :: "nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<time
     AWAIT\<^sub>\<down>\<^sub>E\<^sub>V True
       (IF\<^sub>s size (logs \<acute>hmlogs)  = 0 THEN              
         \<acute>locals :==\<^sub>s \<acute>locals[i:=(\<acute>locals!i)\<lparr>RETURN_CODE := NO_ACTION\<rparr>]
-        ELSE
+       ELSE
           \<acute>locals :==\<^sub>s \<acute>locals[i:=(\<acute>locals!i)\<lparr>ret_hmlog := get_log \<acute>hmlogs\<rparr>];;\<^sub>s
           \<acute>hmlogs :==\<^sub>s \<acute>hmlogs\<lparr>logs := logs \<acute>hmlogs - {#get_log \<acute>hmlogs#}\<rparr>;;\<^sub>s
           \<acute>locals :==\<^sub>s \<acute>locals[i:=(\<acute>locals!i)\<lparr>r_hmlog_aux := r_hmlog_aux (\<acute>locals!i) +
@@ -493,9 +479,9 @@ definition HM_CONFIG_TABLE ::"nat \<Rightarrow> ('a vars_hm_scheme,(Evnt\<times>
                   SHUTDOWN \<Rightarrow> \<acute>locals[i:=(\<acute>locals!i)\<lparr>in_mp_mode := IDLE,RETURN_CODE := NO_ERROR\<rparr>] |
                      RESET \<Rightarrow> \<acute>locals[i:=(\<acute>locals!i)\<lparr>in_mr_mode := PARTITION_RESTART,
                                                     in_mp_mode :=  (case (part_get_mode \<acute>partitions (current i (schedule(\<acute>locals!i)))) of
-                                                        NORMAL \<Rightarrow> WARM_START |
-                                                        WARM_START \<Rightarrow> COLD_START |
-                                                        COLD_START \<Rightarrow> COLD_START),
+                                                          NORMAL \<Rightarrow> WARM_START |
+                                                      WARM_START \<Rightarrow> COLD_START |
+                                                      COLD_START \<Rightarrow> COLD_START),
                                                     RETURN_CODE := NO_ERROR\<rparr>])
     FI FI FI;;\<^sub>s
     
@@ -565,7 +551,7 @@ lemma t1:"i < Sys_Config.procs conf \<Longrightarrow>
     x1=y1)}"
 apply (auto simp add:Rely_part_def mset_subsetD Rely_part_HM_def Sta_def)
 by (meson Suc_less_SucD less_SucI less_trans_Suc mset_subset_size)+
-
+(*
 lemma Sta_Posti_Rely:"i < procs conf \<Longrightarrow>
     Sta \<lbrace>(\<forall>i. evnt (\<acute>locals ! i) = ReportT_App_Message \<or> evnt (\<acute>locals ! i) = Create_Error_Handler) \<longrightarrow>
          evnt (\<acute>locals ! i) = ReportT_App_Message \<longrightarrow> size (logs \<acute>hmlogs) < noele conf \<longrightarrow> i_log (\<acute>locals ! i) \<in># logs \<acute>hmlogs\<rbrace>
@@ -611,7 +597,7 @@ by (meson Suc_less_SucD less_SucI less_trans_Suc mset_subset_size)+
 
   thus ?thesis using Rely_part_def Rely_part_HM_def t0 a10
   unfolding Rely_part_def Rely_part_HM_def by smt
-qed
+qed*)
 
 
 lemma HM_state_confImRely: "i < procs conf \<Longrightarrow> 
@@ -734,7 +720,7 @@ done
 (* evnt ((locals_' y1)!i) = Create_Error_Handler \<Longrightarrow>*)
 
 lemma GuarSubsRely_create:"i < procs conf \<and> j < procs conf \<and> i\<noteq>j \<and> x1 \<noteq> y1 \<Longrightarrow> 
-  Guarantee_part_create i x1 y1 \<Longrightarrow>
+  Guarantee_part_create i x1 y1 \<Longrightarrow>       
   Rely_part_HM j x1 y1"
 proof-
   assume a00: "i < procs conf \<and> j < procs conf \<and> i\<noteq>j \<and> x1 \<noteq> y1" and
@@ -751,305 +737,60 @@ proof-
   in_mp_mode ((locals_' x1)!i) = in_mp_mode ((locals_' y1)!i) \<and>
   ret_hmlog ((locals_' x1)!i) = ret_hmlog ((locals_' y1)!i) \<and>  
   timer_' x1 = timer_' y1 \<and>
-  logs (hmlogs_' x1) = logs (hmlogs_' y1) \<and>
   (\<forall>j. j\<noteq>i \<longrightarrow> ((locals_' x1)!j) = ((locals_' y1)!j)) \<and>
+  hm_table_mutex (hm_error_' x1) = hm_table_mutex (hm_error_' y1) \<and>
 
-  (get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
-    get_logs_mutex (hmlogs_' x1) \<noteq> i+1 \<and> get_logs_mutex (hmlogs_' y1) \<noteq> i+1) \<and>
+  logs (hmlogs_' x1) = logs (hmlogs_' y1) \<and>
+  get_logs_mutex (hmlogs_' x1) = get_logs_mutex (hmlogs_' y1)\<and>
+
   (exist_error_handler (hm_error_' x1) \<noteq> exist_error_handler (hm_error_' y1)\<longrightarrow>
-   (get_handler_mutex (hm_error_' x1) = i+1 \<and> get_handler_mutex (hm_error_' y1) = 0 \<and>
-    part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = i+1 \<and>
-    part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) = 0)) \<and>
+   \<not> exist_error_handler (hm_error_' x1) \<and> exist_error_handler (hm_error_' y1)) \<and>
+   
+  (exist_error_handler (hm_error_' x1) \<noteq> exist_error_handler (hm_error_' y1)\<longrightarrow>
+   (get_handler_mutex (hm_error_' x1) = i+1 \<and> get_handler_mutex (hm_error_' y1) = 0)) \<and>
 
   (get_handler_mutex (hm_error_' x1) \<noteq> get_handler_mutex (hm_error_' y1) \<longrightarrow>
     (get_handler_mutex (hm_error_' x1) = 0 \<or> get_handler_mutex (hm_error_' y1) = 0) \<and>
-    (get_handler_mutex (hm_error_' x1) = i+1 \<or> get_handler_mutex (hm_error_' y1) = i+1))\<and>
-
-  (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) \<noteq>
-    part_get_mutex (partitions_' x1) (current i (schedule((locals_' y1)!i))) \<longrightarrow>
-   (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = 0 \<or>
-    part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) = 0) \<and>
-   (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = i+1 \<or>
-    part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) = i+1)) \<and>
-
-  (exist_error_handler (hm_error_' x1) \<noteq> exist_error_handler (hm_error_' y1)\<longrightarrow>
-   \<not> exist_error_handler (hm_error_' x1) \<and> exist_error_handler (hm_error_' y1))"
+    (get_handler_mutex (hm_error_' x1) = i+1 \<or> get_handler_mutex (hm_error_' y1) = i+1))"
     using Guarantee_part_create_def using a01 by auto
 
   hence a101:"
-  (get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
-    get_logs_mutex (hmlogs_' x1) \<noteq> i+1 \<and> get_logs_mutex (hmlogs_' y1) \<noteq> i+1) \<and>
-  logs (hmlogs_' x1) = logs (hmlogs_' y1)" by auto
+    (get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
+      get_logs_mutex (hmlogs_' x1) \<noteq> j+1 \<and> get_logs_mutex (hmlogs_' y1) \<noteq> j+1) \<and>
+    (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
+      (get_logs_mutex (hmlogs_' x1) \<noteq> j+1 \<and> get_logs_mutex (hmlogs_' y1) \<noteq> j+1))"
+    by auto
 
-  have a102: "get_handler_mutex (hm_error_' x1) \<noteq> get_handler_mutex (hm_error_' y1) \<longrightarrow>
-    (get_handler_mutex (hm_error_' x1) = 0 \<or> get_handler_mutex (hm_error_' y1) = 0) \<and>
-    (get_handler_mutex (hm_error_' x1) = i+1 \<or> get_handler_mutex (hm_error_' y1) = i+1)" 
-    using a10 by simp
-
-  have "length (locals_' x1) = length (locals_' y1) \<and>
+  moreover have "length (locals_' x1) = length (locals_' y1) \<and>
+  in_r_mode ((locals_' x1)!j) = in_r_mode ((locals_' y1)!j) \<and>
+  in_p_mode ((locals_' x1)!j) = in_p_mode ((locals_' y1)!j) \<and>
+  in_mr_mode ((locals_' x1)!j) = in_mr_mode ((locals_' y1)!j) \<and>
+  in_mp_mode ((locals_' x1)!j) = in_mp_mode ((locals_' y1)!j) \<and>
 
   (\<forall>j. evnt ((locals_' x1)!j) = evnt ((locals_' y1)!j) \<and>
       i_log((locals_' x1)!j) = i_log((locals_' y1)!j) \<and>
       i_proc((locals_' x1)!j) = i_proc((locals_' y1)!j) ) \<and>
   timer_' x1 = timer_' y1" using a10 a00 by metis
 
-  moreover have "(get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
-    get_logs_mutex (hmlogs_' x1) \<noteq> j+1 \<and> get_logs_mutex (hmlogs_' y1) \<noteq> j+1)\<and>
-  (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
-    (get_logs_mutex (hmlogs_' x1) \<noteq> j+1 \<and> get_logs_mutex (hmlogs_' y1) \<noteq> j+1))"
-    using a00 a101 by auto
-
   moreover have "((exist_error_handler (hm_error_' x1)) \<longrightarrow>
     exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1))"
   using a10 by auto
-
-  moreover have "handler_mutex (hm_error_' x1) \<noteq> handler_mutex (hm_error_' y1) \<longrightarrow>
-    handler_mutex (hm_error_' x1) \<noteq> j+1 \<and> handler_mutex (hm_error_' y1) \<noteq> j+1"
-    using a102 a00 by auto
-
-  moreover have "
-  in_r_mode ((locals_' x1)!j) = in_r_mode ((locals_' y1)!j) \<and>
-  in_p_mode ((locals_' x1)!j) = in_p_mode ((locals_' y1)!j) \<and>
-  ret_n ((locals_' x1)!j) = ret_n ((locals_' y1)!j) \<and>
-  ret_hmlog ((locals_' x1)!j) = ret_hmlog ((locals_' y1)!j)"
-    using a10 a00 by metis
-
-  moreover have "
-  ((\<forall>j<length (locals_' x1). evnt ((locals_' x1)!j) = ReportT_App_Message \<or> 
-                              evnt ((locals_' x1)!j) = Create_Error_Handler) \<longrightarrow>
-    logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
-    (logs (hmlogs_' x1) \<subset># logs (hmlogs_' y1)))\<and>
-
-  ((\<forall>j. evnt ((locals_' x1)!j) \<noteq> ReportT_App_Message) \<longrightarrow>
-    logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
-    (logs (hmlogs_' x1) \<supset># logs (hmlogs_' y1)))" using a10 by blast
-
+  moreover have "(hm_table_mutex (hm_error_' x1) \<noteq> hm_table_mutex (hm_error_' y1) \<longrightarrow>
+    hm_table_mutex (hm_error_' x1) \<noteq> j+1 \<and> hm_table_mutex (hm_error_' y1) \<noteq> j+1) \<and>
+  ((in_mr_mode ((locals_' x1)!j) \<noteq> in_mr_mode ((locals_' y1)!j) \<or>
+    in_mp_mode ((locals_' x1)!j) \<noteq> in_mp_mode ((locals_' y1)!j)) \<longrightarrow> 
+    (hm_table_mutex (hm_error_' x1) \<noteq> j+1 \<and> hm_table_mutex (hm_error_' y1) \<noteq> j+1))"
+    using a10 by metis
+    
   ultimately show ?thesis unfolding Rely_part_HM_def by auto
 qed
-
-lemma GuarSubsRely_raise:"i < procs conf \<and> j < procs conf \<and> i\<noteq>j \<and> x1 \<noteq> y1 \<Longrightarrow> 
-  Guarantee_part_raise i x1 y1 \<Longrightarrow> evnt ((locals_' y1)!i) = Raise_App_Error \<Longrightarrow>
-  Rely_part_HM j x1 y1"
-proof-
-  assume a00: "i < procs conf \<and> j < procs conf \<and> i\<noteq>j \<and> x1 \<noteq> y1" and
-    a01: "Guarantee_part_raise i x1 y1" and
-    a02: "evnt ((locals_' y1)!i) = Raise_App_Error"
-  have a021:"\<not>(\<forall>j. evnt ((locals_' x1)!j) = ReportT_App_Message \<or> 
-                   evnt ((locals_' x1)!j) = Create_Error_Handler)"
-    proof -
-      have f1: "\<forall>x0 x1a x2. (get_logs_mutex (hmlogs_' (x1a::'a vars_hm_scheme)) \<noteq> get_logs_mutex (hmlogs_' (x0::'a vars_hm_scheme)) \<longrightarrow> (get_logs_mutex (hmlogs_' x1a) = 0 \<or> get_logs_mutex (hmlogs_' x0) = 0) \<and> (get_logs_mutex (hmlogs_' x1a) = x2 + 1 \<or> get_logs_mutex (hmlogs_' x0) = x2 + 1)) = (get_logs_mutex (hmlogs_' x1a) = get_logs_mutex (hmlogs_' x0) \<or> (get_logs_mutex (hmlogs_' x1a) = 0 \<or> get_logs_mutex (hmlogs_' x0) = 0) \<and> (get_logs_mutex (hmlogs_' x1a) = x2 + 1 \<or> get_logs_mutex (hmlogs_' x0) = x2 + 1))"
-      by fastforce
-      have f2: "\<forall>x0 x1a x2. (logs (hmlogs_' (x1a::'a vars_hm_scheme)) \<noteq> logs (hmlogs_' (x0::'a vars_hm_scheme)) \<longrightarrow> (get_logs_mutex (hmlogs_' x1a) = x2 + 1 \<and> get_logs_mutex (hmlogs_' x0) = 0) \<and> logs (hmlogs_' x0) \<subset># logs (hmlogs_' x1a)) = (logs (hmlogs_' x1a) = logs (hmlogs_' x0) \<or> (get_logs_mutex (hmlogs_' x1a) = x2 + 1 \<and> get_logs_mutex (hmlogs_' x0) = 0) \<and> logs (hmlogs_' x0) \<subset># logs (hmlogs_' x1a))"
-      by meson
-      have f3: "\<forall>x0 x1a x2. (handler_mutex (hm_error_' (x1a::'a vars_hm_scheme)) \<noteq> handler_mutex (hm_error_' (x0::'a vars_hm_scheme)) \<longrightarrow> (handler_mutex (hm_error_' x1a) = 0 \<or> handler_mutex (hm_error_' x0) = 0) \<and> (handler_mutex (hm_error_' x1a) = x2 + 1 \<or> handler_mutex (hm_error_' x0) = x2 + 1)) = (handler_mutex (hm_error_' x1a) = handler_mutex (hm_error_' x0) \<or> (handler_mutex (hm_error_' x1a) = 0 \<or> handler_mutex (hm_error_' x0) = 0) \<and> (handler_mutex (hm_error_' x1a) = x2 + 1 \<or> handler_mutex (hm_error_' x0) = x2 + 1))"
-      by meson
-      have f4: "\<forall>x0 x1a x2. (in_r_mode (locals_' (x1a::'a vars_hm_scheme) ! x2) \<noteq> in_r_mode (locals_' (x0::'a vars_hm_scheme) ! x2) \<or> in_p_mode (locals_' x1a ! x2) \<noteq> in_p_mode (locals_' x0 ! x2) \<longrightarrow> handler_mutex (hm_error_' x1a) = x2 + 1 \<and> handler_mutex (hm_error_' x0) = 0) = (in_r_mode (locals_' x1a ! x2) = in_r_mode (locals_' x0 ! x2) \<and> in_p_mode (locals_' x1a ! x2) = in_p_mode (locals_' x0 ! x2) \<or> handler_mutex (hm_error_' x1a) = x2 + 1 \<and> handler_mutex (hm_error_' x0) = 0)"
-      by auto
-      have f5: "\<forall>x0 x1a x2. (get_logs_mutex (hmlogs_' (x1a::'a vars_hm_scheme)) \<noteq> x2 + 1 \<or> get_logs_mutex (hmlogs_' (x0::'a vars_hm_scheme)) \<noteq> 0 \<longrightarrow> ret_hmlog (locals_' x1a ! x2) = ret_hmlog (locals_' x0 ! x2)) = (get_logs_mutex (hmlogs_' x1a) = x2 + 1 \<and> get_logs_mutex (hmlogs_' x0) = 0 \<or> ret_hmlog (locals_' x1a ! x2) = ret_hmlog (locals_' x0 ! x2))"
-      by fastforce
-      have "\<forall>x0 x1a x2 x3. (x0 \<noteq> x3 \<longrightarrow> locals_' (x2::'a vars_hm_scheme) ! x0 = locals_' (x1a::'a vars_hm_scheme) ! x0) = (x0 = x3 \<or> locals_' x2 ! x0 = locals_' x1a ! x0)"
-      by fastforce
-      then have "\<forall>n v va. Guarantee_part_raise n (v::'a vars_hm_scheme) (va::'a vars_hm_scheme) = (length (locals_' v) = length (locals_' va) \<and> evnt (locals_' v ! n) = evnt (locals_' va ! n) \<and> i_log (locals_' v ! n) = i_log (locals_' va ! n) \<and> i_proc (locals_' v ! n) = i_proc (locals_' va ! n) \<and> exist_error_handler (hm_error_' v) = exist_error_handler (hm_error_' va) \<and> (\<forall>na. na = n \<or> locals_' v ! na = locals_' va ! na) \<and> timer_' v = timer_' va \<and> (get_logs_mutex (hmlogs_' v) = n + 1 \<and> get_logs_mutex (hmlogs_' va) = 0 \<or> ret_hmlog (locals_' v ! n) = ret_hmlog (locals_' va ! n)) \<and> (in_r_mode (locals_' v ! n) = in_r_mode (locals_' va ! n) \<and> in_p_mode (locals_' v ! n) = in_p_mode (locals_' va ! n) \<or> handler_mutex (hm_error_' v) = n + 1 \<and> handler_mutex (hm_error_' va) = 0) \<and> (handler_mutex (hm_error_' v) = handler_mutex (hm_error_' va) \<or> (handler_mutex (hm_error_' v) = 0 \<or> handler_mutex (hm_error_' va) = 0) \<and> (handler_mutex (hm_error_' v) = n + 1 \<or> handler_mutex (hm_error_' va) = n + 1)) \<and> (logs (hmlogs_' v) = logs (hmlogs_' va) \<or> get_logs_mutex (hmlogs_' v) = n + 1 \<and> get_logs_mutex (hmlogs_' va) = 0 \<and> logs (hmlogs_' va) \<subset># logs (hmlogs_' v)) \<and> (get_logs_mutex (hmlogs_' v) = get_logs_mutex (hmlogs_' va) \<or> (get_logs_mutex (hmlogs_' v) = 0 \<or> get_logs_mutex (hmlogs_' va) = 0) \<and> (get_logs_mutex (hmlogs_' v) = n + 1 \<or> get_logs_mutex (hmlogs_' va) = n + 1)))"
-      using f5 f4 f3 f2 f1 by (simp add: Guarantee_part_raise_def)
-      then have "evnt (locals_' x1 ! i) = Raise_App_Error"
-      using a01 a02 by presburger
-      then show ?thesis
-      by (metis (no_types) Evnt.distinct(223) Evnt.distinct(235))
-    qed
-  have a10: "
-  length (locals_' x1) = length (locals_' y1) \<and>
-  evnt ((locals_' x1)!i) = evnt ((locals_' y1)!i) \<and>
-  i_log((locals_' x1)!i) = i_log((locals_' y1)!i) \<and>
-  i_proc((locals_' x1)!i) = i_proc((locals_' y1)!i) \<and>
-  exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1) \<and>
-  (\<forall>j. j\<noteq>i \<longrightarrow> ((locals_' x1)!j) = ((locals_' y1)!j)) \<and> 
-  timer_' x1 = timer_' y1 \<and>
-
-  (\<not>(get_logs_mutex (hmlogs_' x1) = i+1 \<and> get_logs_mutex (hmlogs_' y1) = 0) \<longrightarrow> 
-    ret_hmlog((locals_' x1)!i) = ret_hmlog((locals_' y1)!i)) \<and>
-
-  (in_r_mode ((locals_' x1)!i) \<noteq> in_r_mode ((locals_' y1)!i) \<or>
-   in_p_mode ((locals_' x1)!i) \<noteq> in_p_mode ((locals_' y1)!i)  \<longrightarrow>
-   (handler_mutex (hm_error_' x1) = i+1 \<and> handler_mutex (hm_error_' y1) = 0)) \<and>
-  (handler_mutex (hm_error_' x1) \<noteq> handler_mutex (hm_error_' y1) \<longrightarrow>
-    (handler_mutex (hm_error_' x1) = 0 \<or> handler_mutex (hm_error_' y1) = 0) \<and>
-    (handler_mutex (hm_error_' x1) = i+1 \<or> handler_mutex (hm_error_' y1) = i+1))\<and>
-
-  (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
-   (get_logs_mutex (hmlogs_' x1) = i+1 \<and> get_logs_mutex (hmlogs_' y1) = 0)\<and>
-   (logs (hmlogs_' x1) \<supset># logs (hmlogs_' y1))) \<and>
-  (get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
-    (get_logs_mutex (hmlogs_' x1) = 0 \<or> get_logs_mutex (hmlogs_' y1) = 0) \<and>
-    (get_logs_mutex (hmlogs_' x1) = i+1 \<or> get_logs_mutex (hmlogs_' y1) = i+1)  )"
-    using Guarantee_part_raise_def using a01 by auto
-
-  hence a101:"(logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
-   (get_logs_mutex (hmlogs_' x1) = i+1 \<and> get_logs_mutex (hmlogs_' y1) = 0)) \<and>
-  (get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
-    (get_logs_mutex (hmlogs_' x1) = 0 \<or> get_logs_mutex (hmlogs_' y1) = 0) \<and>
-    (get_logs_mutex (hmlogs_' x1) = i+1 \<or> get_logs_mutex (hmlogs_' y1) = i+1)  )"
-     by simp
-
-  have a102: "(handler_mutex (hm_error_' x1) \<noteq> handler_mutex (hm_error_' y1) \<longrightarrow>
-    (handler_mutex (hm_error_' x1) = 0 \<or> handler_mutex (hm_error_' y1) = 0) \<and>
-    (handler_mutex (hm_error_' x1) = i+1 \<or> handler_mutex (hm_error_' y1) = i+1))" 
-    using a10 by simp
-
-  have "
-  length (locals_' x1) = length (locals_' y1) \<and>
-
-  (\<forall>j. evnt ((locals_' x1)!j) = evnt ((locals_' y1)!j) \<and>
-      i_log((locals_' x1)!j) = i_log((locals_' y1)!j) \<and>
-      i_proc((locals_' x1)!j) = i_proc((locals_' y1)!j) ) \<and>
-  timer_' x1 = timer_' y1" using a10 a00 by metis
-
-  moreover have "(get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
-    get_logs_mutex (hmlogs_' x1) \<noteq> j+1 \<and> get_logs_mutex (hmlogs_' y1) \<noteq> j+1)\<and>
-  (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
-    (get_logs_mutex (hmlogs_' x1) \<noteq> j+1 \<and> get_logs_mutex (hmlogs_' y1) \<noteq> j+1))"
-    using a00 a101 by auto
-
-  moreover have "((exist_error_handler (hm_error_' x1)) \<longrightarrow>
-    exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1))"
-  using a10 by auto
-
-  moreover have "handler_mutex (hm_error_' x1) \<noteq> handler_mutex (hm_error_' y1) \<longrightarrow>
-    handler_mutex (hm_error_' x1) \<noteq> j+1 \<and> handler_mutex (hm_error_' y1) \<noteq> j+1"
-    using a102 a00 by auto
-
-  moreover have "
-  in_r_mode ((locals_' x1)!j) = in_r_mode ((locals_' y1)!j) \<and>
-  in_p_mode ((locals_' x1)!j) = in_p_mode ((locals_' y1)!j) \<and>
-  ret_hmlog ((locals_' x1)!j) = ret_hmlog ((locals_' y1)!j)"
-    using a10 a00 by auto
-
-  moreover have "
-  ((\<forall>j. evnt ((locals_' x1)!j) = ReportT_App_Message \<or> 
-                              evnt ((locals_' x1)!j) = Create_Error_Handler) \<longrightarrow>
-    logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
-    (logs (hmlogs_' x1) \<subset># logs (hmlogs_' y1)))\<and>
-
-  ((\<forall>j. evnt ((locals_' x1)!j) \<noteq> ReportT_App_Message) \<longrightarrow>
-    logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
-    (logs (hmlogs_' x1) \<supset># logs (hmlogs_' y1)))" using a021 a10 by auto
-
-  ultimately show ?thesis unfolding Rely_part_HM_def by auto
-qed
-
-
-lemma GuarSubsRely_handler:"i < procs conf \<and> j < procs conf \<and> i\<noteq>j \<and> x1 \<noteq> y1 \<Longrightarrow> 
-  Guarantee_part_handler i x1 y1 \<Longrightarrow> evnt (locals_' x1 !i) = Error_Handler \<Longrightarrow>
-  Rely_part_HM j x1 y1"
-proof-
-  assume a00: "i < procs conf \<and> j < procs conf \<and> i\<noteq>j \<and> x1 \<noteq> y1" and
-    a01: "Guarantee_part_handler i x1 y1" and
-    a02: "evnt (locals_' x1 !i) = Error_Handler"
-  have a021:"\<not>(\<forall>j. evnt ((locals_' x1)!j) = ReportT_App_Message \<or> 
-                                evnt ((locals_' x1)!j) = Create_Error_Handler)"
-    proof -
-      have f1: "\<forall>x0 x1a x2. (get_logs_mutex (hmlogs_' (x1a::'a vars_hm_scheme)) \<noteq> get_logs_mutex (hmlogs_' (x0::'a vars_hm_scheme)) \<longrightarrow> (get_logs_mutex (hmlogs_' x1a) = 0 \<or> get_logs_mutex (hmlogs_' x0) = 0) \<and> (get_logs_mutex (hmlogs_' x1a) = x2 + 1 \<or> get_logs_mutex (hmlogs_' x0) = x2 + 1)) = (get_logs_mutex (hmlogs_' x1a) = get_logs_mutex (hmlogs_' x0) \<or> (get_logs_mutex (hmlogs_' x1a) = 0 \<or> get_logs_mutex (hmlogs_' x0) = 0) \<and> (get_logs_mutex (hmlogs_' x1a) = x2 + 1 \<or> get_logs_mutex (hmlogs_' x0) = x2 + 1))"
-      by fastforce
-      have f2: "\<forall>x0 x1a x2. (logs (hmlogs_' (x1a::'a vars_hm_scheme)) \<noteq> logs (hmlogs_' (x0::'a vars_hm_scheme)) \<longrightarrow> (get_logs_mutex (hmlogs_' x1a) = x2 + 1 \<and> get_logs_mutex (hmlogs_' x0) = 0) \<and> logs (hmlogs_' x0) \<subset># logs (hmlogs_' x1a)) = (logs (hmlogs_' x1a) = logs (hmlogs_' x0) \<or> (get_logs_mutex (hmlogs_' x1a) = x2 + 1 \<and> get_logs_mutex (hmlogs_' x0) = 0) \<and> logs (hmlogs_' x0) \<subset># logs (hmlogs_' x1a))"
-      by meson
-      have f3: "\<forall>x0 x1a x2. (handler_mutex (hm_error_' (x1a::'a vars_hm_scheme)) \<noteq> handler_mutex (hm_error_' (x0::'a vars_hm_scheme)) \<longrightarrow> (handler_mutex (hm_error_' x1a) = 0 \<or> handler_mutex (hm_error_' x0) = 0) \<and> (handler_mutex (hm_error_' x1a) = x2 + 1 \<or> handler_mutex (hm_error_' x0) = x2 + 1)) = (handler_mutex (hm_error_' x1a) = handler_mutex (hm_error_' x0) \<or> (handler_mutex (hm_error_' x1a) = 0 \<or> handler_mutex (hm_error_' x0) = 0) \<and> (handler_mutex (hm_error_' x1a) = x2 + 1 \<or> handler_mutex (hm_error_' x0) = x2 + 1))"
-      by meson
-      have f4: "\<forall>x0 x1a x2. (in_r_mode (locals_' (x1a::'a vars_hm_scheme) ! x2) \<noteq> in_r_mode (locals_' (x0::'a vars_hm_scheme) ! x2) \<or> in_p_mode (locals_' x1a ! x2) \<noteq> in_p_mode (locals_' x0 ! x2) \<longrightarrow> handler_mutex (hm_error_' x1a) = x2 + 1 \<and> handler_mutex (hm_error_' x0) = 0) = (in_r_mode (locals_' x1a ! x2) = in_r_mode (locals_' x0 ! x2) \<and> in_p_mode (locals_' x1a ! x2) = in_p_mode (locals_' x0 ! x2) \<or> handler_mutex (hm_error_' x1a) = x2 + 1 \<and> handler_mutex (hm_error_' x0) = 0)"
-      by auto
-      have f5: "\<forall>x0 x1a x2. (get_logs_mutex (hmlogs_' (x1a::'a vars_hm_scheme)) \<noteq> x2 + 1 \<or> get_logs_mutex (hmlogs_' (x0::'a vars_hm_scheme)) \<noteq> 0 \<longrightarrow> ret_hmlog (locals_' x1a ! x2) = ret_hmlog (locals_' x0 ! x2)) = (get_logs_mutex (hmlogs_' x1a) = x2 + 1 \<and> get_logs_mutex (hmlogs_' x0) = 0 \<or> ret_hmlog (locals_' x1a ! x2) = ret_hmlog (locals_' x0 ! x2))"
-      by fastforce
-      have "\<forall>x0 x1a x2 x3. (x0 \<noteq> x3 \<longrightarrow> locals_' (x2::'a vars_hm_scheme) ! x0 = locals_' (x1a::'a vars_hm_scheme) ! x0) = (x0 = x3 \<or> locals_' x2 ! x0 = locals_' x1a ! x0)"
-      by fastforce
-      then have "\<forall>n v va. Guarantee_part_raise n (v::'a vars_hm_scheme) (va::'a vars_hm_scheme) = (length (locals_' v) = length (locals_' va) \<and> evnt (locals_' v ! n) = evnt (locals_' va ! n) \<and> i_log (locals_' v ! n) = i_log (locals_' va ! n) \<and> i_proc (locals_' v ! n) = i_proc (locals_' va ! n) \<and> exist_error_handler (hm_error_' v) = exist_error_handler (hm_error_' va) \<and> (\<forall>na. na = n \<or> locals_' v ! na = locals_' va ! na) \<and> timer_' v = timer_' va \<and> (get_logs_mutex (hmlogs_' v) = n + 1 \<and> get_logs_mutex (hmlogs_' va) = 0 \<or> ret_hmlog (locals_' v ! n) = ret_hmlog (locals_' va ! n)) \<and> (in_r_mode (locals_' v ! n) = in_r_mode (locals_' va ! n) \<and> in_p_mode (locals_' v ! n) = in_p_mode (locals_' va ! n) \<or> handler_mutex (hm_error_' v) = n + 1 \<and> handler_mutex (hm_error_' va) = 0) \<and> (handler_mutex (hm_error_' v) = handler_mutex (hm_error_' va) \<or> (handler_mutex (hm_error_' v) = 0 \<or> handler_mutex (hm_error_' va) = 0) \<and> (handler_mutex (hm_error_' v) = n + 1 \<or> handler_mutex (hm_error_' va) = n + 1)) \<and> (logs (hmlogs_' v) = logs (hmlogs_' va) \<or> get_logs_mutex (hmlogs_' v) = n + 1 \<and> get_logs_mutex (hmlogs_' va) = 0 \<and> logs (hmlogs_' va) \<subset># logs (hmlogs_' v)) \<and> (get_logs_mutex (hmlogs_' v) = get_logs_mutex (hmlogs_' va) \<or> (get_logs_mutex (hmlogs_' v) = 0 \<or> get_logs_mutex (hmlogs_' va) = 0) \<and> (get_logs_mutex (hmlogs_' v) = n + 1 \<or> get_logs_mutex (hmlogs_' va) = n + 1)))"
-      using f5 f4 f3 f2 f1 by (simp add: Guarantee_part_raise_def)
-      then have "evnt (locals_' x1 ! i) = Error_Handler"
-      using a01 a02 by presburger
-      then show ?thesis
-      by (metis Evnt.distinct(227) Evnt.distinct(239))
-    qed
-
-  have a10: "
-  length (locals_' x1) = length (locals_' y1) \<and>
-  evnt ((locals_' x1)!i) = evnt ((locals_' y1)!i) \<and>
-  i_log((locals_' x1)!i) = i_log((locals_' y1)!i) \<and>
-  i_proc((locals_' x1)!i) = i_proc((locals_' y1)!i) \<and>
-  exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1) \<and>
-  (\<forall>j. j\<noteq>i \<longrightarrow> ((locals_' x1)!j) = ((locals_' y1)!j)) \<and> 
-  timer_' x1 = timer_' y1 \<and>
-
-  (in_r_mode ((locals_' x1)!i) \<noteq> in_r_mode ((locals_' y1)!i) \<or>
-   in_p_mode ((locals_' x1)!i) \<noteq> in_p_mode ((locals_' y1)!i)  \<longrightarrow>
-   (handler_mutex (hm_error_' x1) = i+1 \<and> handler_mutex (hm_error_' y1) = 0)) \<and>
-  (handler_mutex (hm_error_' x1) \<noteq> handler_mutex (hm_error_' y1) \<longrightarrow>
-    (handler_mutex (hm_error_' x1) = 0 \<or> handler_mutex (hm_error_' y1) = 0) \<and>
-    (handler_mutex (hm_error_' x1) = i+1 \<or> handler_mutex (hm_error_' y1) = i+1))\<and>
-
-  (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
-   (get_logs_mutex (hmlogs_' x1) = i+1 \<and> get_logs_mutex (hmlogs_' y1) = 0)\<and>
-   (logs (hmlogs_' x1) \<supset># logs (hmlogs_' y1))) \<and>
-  (get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
-    (get_logs_mutex (hmlogs_' x1) = 0 \<or> get_logs_mutex (hmlogs_' y1) = 0) \<and>
-    (get_logs_mutex (hmlogs_' x1) = i+1 \<or> get_logs_mutex (hmlogs_' y1) = i+1)  ) "
-    using a01 unfolding Guarantee_part_handler_def by simp
-  hence "(logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
-   (get_logs_mutex (hmlogs_' x1) = i+1 \<and> get_logs_mutex (hmlogs_' y1) = 0)) \<and>
-  (get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
-    (get_logs_mutex (hmlogs_' x1) = 0 \<or> get_logs_mutex (hmlogs_' y1) = 0) \<and>
-    (get_logs_mutex (hmlogs_' x1) = i+1 \<or> get_logs_mutex (hmlogs_' y1) = i+1)  )" by simp
-  hence a11: "(get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
-    get_logs_mutex (hmlogs_' x1) \<noteq> j+1 \<and> get_logs_mutex (hmlogs_' y1) \<noteq> j+1)\<and>
-  (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
-    (get_logs_mutex (hmlogs_' x1) \<noteq> j+1 \<and> get_logs_mutex (hmlogs_' y1) \<noteq> j+1))"
-    using a00 by auto
-
-  moreover have "
-  ((exist_error_handler (hm_error_' x1)) \<longrightarrow>
-    exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1)) \<and>
-
-  (
-    handler_mutex (hm_error_' x1) \<noteq> handler_mutex (hm_error_' y1) \<longrightarrow>
-    handler_mutex (hm_error_' x1) \<noteq> j+1 \<and> handler_mutex (hm_error_' y1) \<noteq> j+1)"
-    using a10 a00 a02 by (metis add_right_cancel zero_eq_add_iff_both_eq_0 zero_neq_one) 
-
-  moreover have "
-  length (locals_' x1) = length (locals_' y1)  \<and>
-  in_r_mode ((locals_' x1)!j) = in_r_mode ((locals_' y1)!j) \<and>
-  in_p_mode ((locals_' x1)!j) = in_p_mode ((locals_' y1)!j) \<and>
-
-  (\<forall>j. evnt ((locals_' x1)!j) = evnt ((locals_' y1)!j) \<and>
-      i_log((locals_' x1)!j) = i_log((locals_' y1)!j) \<and>
-  i_proc((locals_' x1)!j) = i_proc((locals_' y1)!j)  ) \<and>
-
-  timer_' x1 = timer_' y1"
-    using a10 a00 by metis
-  
-  moreover have "ret_hmlog ((locals_' x1)!j) = ret_hmlog ((locals_' y1)!j) "
-    using a10 a00 by auto
-
-  moreover have "
-  ((\<forall>j. evnt ((locals_' x1)!j) = ReportT_App_Message \<or> 
-                              evnt ((locals_' x1)!j) = Create_Error_Handler) \<longrightarrow>
-    logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
-    (logs (hmlogs_' x1) \<subset># logs (hmlogs_' y1)))\<and>
-
-  ((\<forall>j. evnt ((locals_' x1)!j) \<noteq> ReportT_App_Message) \<longrightarrow>
-    logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
-    (logs (hmlogs_' x1) \<supset># logs (hmlogs_' y1)))" using a021 a10 by auto
-
-  ultimately show ?thesis unfolding  Rely_part_HM_def a10 by auto
-qed
-
-lemma "(A\<longrightarrow>B) \<or> (\<not>A\<longrightarrow>C) = (\<not>A\<or>B)\<or>(A\<or>C)"by blast
-lemma "(\<not>A\<or>B)\<or>(A\<or>C) = C\<or>(B\<or>A\<or>C)" by blast
-lemma "C\<or>(B\<or>A\<or>C) = B \<or> A \<or> C" by blast
-
 
 lemma GuarSubsRely_report:"i < procs conf \<and> j < procs conf \<and> i\<noteq>j \<and> x1 \<noteq> y1 \<Longrightarrow> 
-  Guarantee_part_report i x1 y1 \<Longrightarrow> evnt (locals_' x1 !i) = ReportT_App_Message \<Longrightarrow>
+  Guarantee_part_report i x1 y1 \<Longrightarrow>
   Rely_part_HM j x1 y1"
 proof-
   assume a00: "i < procs conf \<and> j < procs conf \<and> i\<noteq>j \<and> x1 \<noteq> y1" and
-    a01: "Guarantee_part_report i x1 y1" and
-    a02: "evnt (locals_' x1 !i) = ReportT_App_Message"
+    a01: "Guarantee_part_report i x1 y1"
 
   have a10: "
   length (locals_' x1) = length (locals_' y1) \<and>
@@ -1058,15 +799,16 @@ proof-
   i_proc((locals_' x1)!i) = i_proc((locals_' y1)!i) \<and>
   in_r_mode ((locals_' x1)!i) = in_r_mode ((locals_' y1)!i) \<and>
   in_p_mode ((locals_' x1)!i) = in_p_mode ((locals_' y1)!i) \<and>
-  ret_hmlog ((locals_' x1)!i) = ret_hmlog ((locals_' y1)!i) \<and>
-  handler_mutex (hm_error_' x1) = handler_mutex (hm_error_' y1) \<and>
-  exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1) \<and>
-  (\<forall>j. j\<noteq>i \<longrightarrow> ((locals_' x1)!j) = ((locals_' y1)!j)) \<and> 
+  in_mr_mode ((locals_' x1)!i) = in_mr_mode ((locals_' y1)!i) \<and>
+  in_mp_mode ((locals_' x1)!i) = in_mp_mode ((locals_' y1)!i) \<and>
+  ret_hmlog ((locals_' x1)!i) = ret_hmlog ((locals_' y1)!i) \<and>  
   timer_' x1 = timer_' y1 \<and>
+  (\<forall>j. j\<noteq>i \<longrightarrow> ((locals_' x1)!j) = ((locals_' y1)!j)) \<and>
+  exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1) \<and>
+  hm_table_mutex (hm_error_' x1) = hm_table_mutex (hm_error_' y1) \<and>
 
   (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
-   (get_logs_mutex (hmlogs_' x1) = i+1 \<and> get_logs_mutex (hmlogs_' y1) = 0) \<and>
-    logs (hmlogs_' x1) \<subset># logs (hmlogs_' y1)) \<and>
+   (get_logs_mutex (hmlogs_' x1) = i+1 \<and> get_logs_mutex (hmlogs_' y1) = 0)) \<and>
   (get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
     (get_logs_mutex (hmlogs_' x1) = 0 \<or> get_logs_mutex (hmlogs_' y1) = 0) \<and>
     (get_logs_mutex (hmlogs_' x1) = i+1 \<or> get_logs_mutex (hmlogs_' y1) = i+1)  )"
@@ -1084,70 +826,38 @@ proof-
 
   moreover have "
   ((exist_error_handler (hm_error_' x1)) \<longrightarrow>
-    exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1)) \<and>
-
-  (handler_mutex (hm_error_' x1) \<noteq> handler_mutex (hm_error_' y1) \<longrightarrow>
-    handler_mutex (hm_error_' x1) \<noteq> j+1 \<and> handler_mutex (hm_error_' y1) \<noteq> j+1)"
+    exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1))"
     using a10 a00 by (metis add_right_cancel zero_eq_add_iff_both_eq_0 zero_neq_one)
 
   moreover have "
   length (locals_' x1) = length (locals_' y1)  \<and>
   in_r_mode ((locals_' x1)!j) = in_r_mode ((locals_' y1)!j) \<and>
   in_p_mode ((locals_' x1)!j) = in_p_mode ((locals_' y1)!j) \<and>
+  in_mr_mode ((locals_' x1)!j) = in_mr_mode ((locals_' y1)!j) \<and>
+  in_mp_mode ((locals_' x1)!j) = in_mp_mode ((locals_' y1)!j) \<and>
 
   (\<forall>j. evnt ((locals_' x1)!j) = evnt ((locals_' y1)!j) \<and>
       i_log((locals_' x1)!j) = i_log((locals_' y1)!j) \<and>
-  i_proc((locals_' x1)!j) = i_proc((locals_' y1)!j)  ) \<and>
+      i_proc((locals_' x1)!j) = i_proc((locals_' y1)!j)  ) \<and>
 
   timer_' x1 = timer_' y1"
     using a10 a00 by metis
-  
-  moreover have "ret_hmlog ((locals_' x1)!j) = ret_hmlog ((locals_' y1)!j) "
-    using a10 a00 by auto
-
-  moreover have "
-  ((\<forall>j. evnt ((locals_' x1)!j) = ReportT_App_Message \<or> 
-                              evnt ((locals_' x1)!j) = Create_Error_Handler) \<longrightarrow>
-    logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
-    (logs (hmlogs_' x1) \<subset># logs (hmlogs_' y1)))\<and>
-
-  ((\<forall>j. evnt ((locals_' x1)!j) \<noteq> ReportT_App_Message) \<longrightarrow>
-    logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
-    (logs (hmlogs_' x1) \<supset># logs (hmlogs_' y1)))" using a10 a02 by auto
-
+  moreover have "(hm_table_mutex (hm_error_' x1) \<noteq> hm_table_mutex (hm_error_' y1) \<longrightarrow>
+    hm_table_mutex (hm_error_' x1) \<noteq> j+1 \<and> hm_table_mutex (hm_error_' y1) \<noteq> j+1) \<and>
+  ((in_mr_mode ((locals_' x1)!j) \<noteq> in_mr_mode ((locals_' y1)!j) \<or>
+    in_mp_mode ((locals_' x1)!j) \<noteq> in_mp_mode ((locals_' y1)!j)) \<longrightarrow> 
+    (hm_table_mutex (hm_error_' x1) \<noteq> j+1 \<and> hm_table_mutex (hm_error_' y1) \<noteq> j+1))"
+    using a10 by metis
+ 
   ultimately show ?thesis unfolding  Rely_part_HM_def a10 by auto
 qed
 
 lemma GuarSubsRely_get:"i < procs conf \<and> j < procs conf \<and> i\<noteq>j \<and> x1 \<noteq> y1 \<Longrightarrow> 
-  Guarantee_part_get i x1 y1 \<Longrightarrow> evnt (locals_' x1 !i) = Get_Error_Status \<Longrightarrow>
+  Guarantee_part_get i x1 y1 \<Longrightarrow>
   Rely_part_HM j x1 y1"
 proof-
   assume a00: "i < procs conf \<and> j < procs conf \<and> i\<noteq>j \<and> x1 \<noteq> y1" and
-    a01: "Guarantee_part_get i x1 y1" and
-    a02: "evnt (locals_' x1 !i) = Get_Error_Status"
-  have a021:"\<not>(\<forall>j. evnt ((locals_' x1)!j) = ReportT_App_Message \<or> 
-                                evnt ((locals_' x1)!j) = Create_Error_Handler)"
-    proof -
-      have f1: "\<forall>x0 x1a x2. (get_logs_mutex (hmlogs_' (x1a::'a vars_hm_scheme)) \<noteq> get_logs_mutex (hmlogs_' (x0::'a vars_hm_scheme)) \<longrightarrow> (get_logs_mutex (hmlogs_' x1a) = 0 \<or> get_logs_mutex (hmlogs_' x0) = 0) \<and> (get_logs_mutex (hmlogs_' x1a) = x2 + 1 \<or> get_logs_mutex (hmlogs_' x0) = x2 + 1)) = (get_logs_mutex (hmlogs_' x1a) = get_logs_mutex (hmlogs_' x0) \<or> (get_logs_mutex (hmlogs_' x1a) = 0 \<or> get_logs_mutex (hmlogs_' x0) = 0) \<and> (get_logs_mutex (hmlogs_' x1a) = x2 + 1 \<or> get_logs_mutex (hmlogs_' x0) = x2 + 1))"
-      by fastforce
-      have f2: "\<forall>x0 x1a x2. (logs (hmlogs_' (x1a::'a vars_hm_scheme)) \<noteq> logs (hmlogs_' (x0::'a vars_hm_scheme)) \<longrightarrow> (get_logs_mutex (hmlogs_' x1a) = x2 + 1 \<and> get_logs_mutex (hmlogs_' x0) = 0) \<and> logs (hmlogs_' x0) \<subset># logs (hmlogs_' x1a)) = (logs (hmlogs_' x1a) = logs (hmlogs_' x0) \<or> (get_logs_mutex (hmlogs_' x1a) = x2 + 1 \<and> get_logs_mutex (hmlogs_' x0) = 0) \<and> logs (hmlogs_' x0) \<subset># logs (hmlogs_' x1a))"
-      by meson
-      have f3: "\<forall>x0 x1a x2. (handler_mutex (hm_error_' (x1a::'a vars_hm_scheme)) \<noteq> handler_mutex (hm_error_' (x0::'a vars_hm_scheme)) \<longrightarrow> (handler_mutex (hm_error_' x1a) = 0 \<or> handler_mutex (hm_error_' x0) = 0) \<and> (handler_mutex (hm_error_' x1a) = x2 + 1 \<or> handler_mutex (hm_error_' x0) = x2 + 1)) = (handler_mutex (hm_error_' x1a) = handler_mutex (hm_error_' x0) \<or> (handler_mutex (hm_error_' x1a) = 0 \<or> handler_mutex (hm_error_' x0) = 0) \<and> (handler_mutex (hm_error_' x1a) = x2 + 1 \<or> handler_mutex (hm_error_' x0) = x2 + 1))"
-      by meson
-      have f4: "\<forall>x0 x1a x2. (in_r_mode (locals_' (x1a::'a vars_hm_scheme) ! x2) \<noteq> in_r_mode (locals_' (x0::'a vars_hm_scheme) ! x2) \<or> in_p_mode (locals_' x1a ! x2) \<noteq> in_p_mode (locals_' x0 ! x2) \<longrightarrow> handler_mutex (hm_error_' x1a) = x2 + 1 \<and> handler_mutex (hm_error_' x0) = 0) = (in_r_mode (locals_' x1a ! x2) = in_r_mode (locals_' x0 ! x2) \<and> in_p_mode (locals_' x1a ! x2) = in_p_mode (locals_' x0 ! x2) \<or> handler_mutex (hm_error_' x1a) = x2 + 1 \<and> handler_mutex (hm_error_' x0) = 0)"
-      by auto
-      have f5: "\<forall>x0 x1a x2. (get_logs_mutex (hmlogs_' (x1a::'a vars_hm_scheme)) \<noteq> x2 + 1 \<or> get_logs_mutex (hmlogs_' (x0::'a vars_hm_scheme)) \<noteq> 0 \<longrightarrow> ret_hmlog (locals_' x1a ! x2) = ret_hmlog (locals_' x0 ! x2)) = (get_logs_mutex (hmlogs_' x1a) = x2 + 1 \<and> get_logs_mutex (hmlogs_' x0) = 0 \<or> ret_hmlog (locals_' x1a ! x2) = ret_hmlog (locals_' x0 ! x2))"
-      by fastforce
-      have "\<forall>x0 x1a x2 x3. (x0 \<noteq> x3 \<longrightarrow> locals_' (x2::'a vars_hm_scheme) ! x0 = locals_' (x1a::'a vars_hm_scheme) ! x0) = (x0 = x3 \<or> locals_' x2 ! x0 = locals_' x1a ! x0)"
-      by fastforce
-      then have "\<forall>n v va. Guarantee_part_raise n (v::'a vars_hm_scheme) (va::'a vars_hm_scheme) = (length (locals_' v) = length (locals_' va) \<and> evnt (locals_' v ! n) = evnt (locals_' va ! n) \<and> i_log (locals_' v ! n) = i_log (locals_' va ! n) \<and> i_proc (locals_' v ! n) = i_proc (locals_' va ! n) \<and> exist_error_handler (hm_error_' v) = exist_error_handler (hm_error_' va) \<and> (\<forall>na. na = n \<or> locals_' v ! na = locals_' va ! na) \<and> timer_' v = timer_' va \<and> (get_logs_mutex (hmlogs_' v) = n + 1 \<and> get_logs_mutex (hmlogs_' va) = 0 \<or> ret_hmlog (locals_' v ! n) = ret_hmlog (locals_' va ! n)) \<and> (in_r_mode (locals_' v ! n) = in_r_mode (locals_' va ! n) \<and> in_p_mode (locals_' v ! n) = in_p_mode (locals_' va ! n) \<or> handler_mutex (hm_error_' v) = n + 1 \<and> handler_mutex (hm_error_' va) = 0) \<and> (handler_mutex (hm_error_' v) = handler_mutex (hm_error_' va) \<or> (handler_mutex (hm_error_' v) = 0 \<or> handler_mutex (hm_error_' va) = 0) \<and> (handler_mutex (hm_error_' v) = n + 1 \<or> handler_mutex (hm_error_' va) = n + 1)) \<and> (logs (hmlogs_' v) = logs (hmlogs_' va) \<or> get_logs_mutex (hmlogs_' v) = n + 1 \<and> get_logs_mutex (hmlogs_' va) = 0 \<and> logs (hmlogs_' va) \<subset># logs (hmlogs_' v)) \<and> (get_logs_mutex (hmlogs_' v) = get_logs_mutex (hmlogs_' va) \<or> (get_logs_mutex (hmlogs_' v) = 0 \<or> get_logs_mutex (hmlogs_' va) = 0) \<and> (get_logs_mutex (hmlogs_' v) = n + 1 \<or> get_logs_mutex (hmlogs_' va) = n + 1)))"
-      using f5 f4 f3 f2 f1 by (simp add: Guarantee_part_raise_def)
-      then have "evnt (locals_' x1 ! i) = Get_Error_Status"
-      using a01 a02 by presburger
-      then show ?thesis
-      by (metis Evnt.distinct(221) Evnt.distinct(231))
-    qed
-
+    a01: "Guarantee_part_get i x1 y1" 
   have a10: "
   length (locals_' x1) = length (locals_' y1) \<and>
   evnt ((locals_' x1)!i) = evnt ((locals_' y1)!i) \<and>
@@ -1155,20 +865,19 @@ proof-
   i_proc((locals_' x1)!i) = i_proc((locals_' y1)!i) \<and>
   in_r_mode ((locals_' x1)!i) = in_r_mode ((locals_' y1)!i) \<and>
   in_p_mode ((locals_' x1)!i) = in_p_mode ((locals_' y1)!i) \<and>
-  exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1) \<and>
-  (\<forall>j. j\<noteq>i \<longrightarrow> ((locals_' x1)!j) = ((locals_' y1)!j)) \<and> 
+  in_mr_mode ((locals_' x1)!i) = in_mr_mode ((locals_' y1)!i) \<and>
+  in_mp_mode ((locals_' x1)!i) = in_mp_mode ((locals_' y1)!i) \<and>
+  ret_hmlog ((locals_' x1)!i) = ret_hmlog ((locals_' y1)!i) \<and>  
   timer_' x1 = timer_' y1 \<and>
+  (\<forall>j. j\<noteq>i \<longrightarrow> ((locals_' x1)!j) = ((locals_' y1)!j)) \<and>
+  exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1) \<and>
+  hm_table_mutex (hm_error_' x1) = hm_table_mutex (hm_error_' y1) \<and>
 
-  (\<not>(get_logs_mutex (hmlogs_' x1) = i+1 \<and> get_logs_mutex (hmlogs_' y1) = 0) \<longrightarrow> 
-    ret_hmlog((locals_' x1)!i) = ret_hmlog((locals_' y1)!i)) \<and>
-
-  (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
-   (get_logs_mutex (hmlogs_' x1) = i+1 \<and> get_logs_mutex (hmlogs_' y1) = 0)\<and>
-   (logs (hmlogs_' x1) \<supset># logs (hmlogs_' y1))) \<and>
   (get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
-    (get_logs_mutex (hmlogs_' x1) = 0 \<or> get_logs_mutex (hmlogs_' y1) = 0) \<and>
-    (get_logs_mutex (hmlogs_' x1) = i+1 \<or> get_logs_mutex (hmlogs_' y1) = i+1)) \<and>
-  handler_mutex (hm_error_' x1) = handler_mutex (hm_error_' y1)"
+    (get_logs_mutex (hmlogs_' x1) = i+1 \<or> get_logs_mutex (hmlogs_' y1) =i+1)\<and>
+    (get_logs_mutex (hmlogs_' x1) = 0 \<or> get_logs_mutex (hmlogs_' y1) =0)) \<and>
+  (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>  
+      get_logs_mutex (hmlogs_' x1) = i+1 \<and> get_logs_mutex (hmlogs_' y1) =0)"
     using a01 unfolding Guarantee_part_get_def by simp
   hence "(get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
     get_logs_mutex (hmlogs_' x1) \<noteq> j+1 \<and> get_logs_mutex (hmlogs_' y1) \<noteq> j+1)\<and>
@@ -1177,16 +886,15 @@ proof-
     using a00 by (metis add_right_cancel zero_eq_add_iff_both_eq_0 zero_neq_one)
   moreover have "
   ((exist_error_handler (hm_error_' x1)) \<longrightarrow>
-    exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1)) \<and>
-
-  (handler_mutex (hm_error_' x1) \<noteq> handler_mutex (hm_error_' y1) \<longrightarrow>
-    handler_mutex (hm_error_' x1) \<noteq> j+1 \<and> handler_mutex (hm_error_' y1) \<noteq> j+1)"
+    exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1))"
     using a10 by auto
 
   moreover have "
   length (locals_' x1) = length (locals_' y1)  \<and>
   in_r_mode ((locals_' x1)!j) = in_r_mode ((locals_' y1)!j) \<and>
   in_p_mode ((locals_' x1)!j) = in_p_mode ((locals_' y1)!j) \<and>
+  in_mr_mode ((locals_' x1)!j) = in_mr_mode ((locals_' y1)!j) \<and>
+  in_mp_mode ((locals_' x1)!j) = in_mp_mode ((locals_' y1)!j) \<and>
 
   (\<forall>j. evnt ((locals_' x1)!j) = evnt ((locals_' y1)!j) \<and>
       i_log((locals_' x1)!j) = i_log((locals_' y1)!j) \<and>
@@ -1194,63 +902,263 @@ proof-
 
   timer_' x1 = timer_' y1"
     using a10 a00 by metis
+  moreover have "(hm_table_mutex (hm_error_' x1) \<noteq> hm_table_mutex (hm_error_' y1) \<longrightarrow>
+    hm_table_mutex (hm_error_' x1) \<noteq> j+1 \<and> hm_table_mutex (hm_error_' y1) \<noteq> j+1) \<and>
+  ((in_mr_mode ((locals_' x1)!j) \<noteq> in_mr_mode ((locals_' y1)!j) \<or>
+    in_mp_mode ((locals_' x1)!j) \<noteq> in_mp_mode ((locals_' y1)!j)) \<longrightarrow> 
+    (hm_table_mutex (hm_error_' x1) \<noteq> j+1 \<and> hm_table_mutex (hm_error_' y1) \<noteq> j+1))"
+    using a10 by metis
   
-  moreover have "ret_hmlog ((locals_' x1)!j) = ret_hmlog ((locals_' y1)!j) "
-    using a10 a00 by auto
+  ultimately show ?thesis unfolding  Rely_part_HM_def a10 by auto
+qed
+
+lemma GuarSubsRely_handler:"i < procs conf \<and> j < procs conf \<and> i\<noteq>j \<and> x1 \<noteq> y1 \<Longrightarrow> 
+  Guarantee_part_handler i x1 y1  \<Longrightarrow>
+  Rely_part_HM j x1 y1"
+proof-
+  assume a00: "i < procs conf \<and> j < procs conf \<and> i\<noteq>j \<and> x1 \<noteq> y1" and
+    a01: "Guarantee_part_handler i x1 y1" 
+
+  have a10: "
+  length (locals_' x1) = length (locals_' y1) \<and>
+  evnt ((locals_' x1)!i) = evnt ((locals_' y1)!i) \<and>
+  i_log((locals_' x1)!i) = i_log((locals_' y1)!i) \<and>
+  i_proc((locals_' x1)!i) = i_proc((locals_' y1)!i) \<and>
+  in_mr_mode ((locals_' x1)!i) = in_mr_mode ((locals_' y1)!i) \<and>
+  in_mp_mode ((locals_' x1)!i) = in_mp_mode ((locals_' y1)!i) \<and>
+  ret_hmlog ((locals_' x1)!i) = ret_hmlog ((locals_' y1)!i) \<and>  
+  timer_' x1 = timer_' y1 \<and>
+  (\<forall>j. j\<noteq>i \<longrightarrow> ((locals_' x1)!j) = ((locals_' y1)!j)) \<and>
+  exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1)  \<and>
+  hm_table_mutex (hm_error_' x1) = hm_table_mutex (hm_error_' y1) \<and>
+
+  (get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
+    (get_logs_mutex (hmlogs_' x1) = i+1 \<or> get_logs_mutex (hmlogs_' y1) =i+1)\<and>
+    (get_logs_mutex (hmlogs_' x1) = 0 \<or> get_logs_mutex (hmlogs_' y1) =0)) \<and>
+  (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>  
+      get_logs_mutex (hmlogs_' x1) = i+1 \<and> get_logs_mutex (hmlogs_' y1) =0) \<and>
+
+  (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) \<noteq>
+    part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) \<longrightarrow>
+   (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = 0\<or>
+      part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) = 0)\<and>
+    (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = i+1\<or>
+      part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) = i+1)) \<and>
+
+  ((in_r_mode ((locals_' x1)!i) \<noteq> in_r_mode ((locals_' y1)!i) \<or>
+    in_p_mode ((locals_' x1)!i) \<noteq> in_p_mode ((locals_' y1)!i)) \<longrightarrow> 
+      (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = i+1 \<and>
+      part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) = 0))"
+    using a01 unfolding Guarantee_part_handler_def by simp
+  hence "(logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
+   (get_logs_mutex (hmlogs_' x1) = i+1 \<and> get_logs_mutex (hmlogs_' y1) = 0)) \<and>
+  (get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
+    (get_logs_mutex (hmlogs_' x1) = 0 \<or> get_logs_mutex (hmlogs_' y1) = 0) \<and>
+    (get_logs_mutex (hmlogs_' x1) = i+1 \<or> get_logs_mutex (hmlogs_' y1) = i+1)  )" by simp
+  hence a11: "(get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
+    get_logs_mutex (hmlogs_' x1) \<noteq> j+1 \<and> get_logs_mutex (hmlogs_' y1) \<noteq> j+1)\<and>
+  (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
+    (get_logs_mutex (hmlogs_' x1) \<noteq> j+1 \<and> get_logs_mutex (hmlogs_' y1) \<noteq> j+1))"
+    using a00 by auto
 
   moreover have "
-  ((\<forall>j. evnt ((locals_' x1)!j) = ReportT_App_Message \<or> 
-                              evnt ((locals_' x1)!j) = Create_Error_Handler) \<longrightarrow>
-    logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
-    (logs (hmlogs_' x1) \<subset># logs (hmlogs_' y1)))\<and>
+  ((exist_error_handler (hm_error_' x1)) \<longrightarrow>
+    exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1)) "
+    using a10 a00 by (metis add_right_cancel zero_eq_add_iff_both_eq_0 zero_neq_one) 
 
-  ((\<forall>j. evnt ((locals_' x1)!j) \<noteq> ReportT_App_Message) \<longrightarrow>
-    logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
-    (logs (hmlogs_' x1) \<supset># logs (hmlogs_' y1)))" using a021 a10 by auto
+  moreover have "
+  length (locals_' x1) = length (locals_' y1)  \<and>
+  in_r_mode ((locals_' x1)!j) = in_r_mode ((locals_' y1)!j) \<and>
+  in_p_mode ((locals_' x1)!j) = in_p_mode ((locals_' y1)!j) \<and>
+  in_mr_mode ((locals_' x1)!j) = in_mr_mode ((locals_' y1)!j) \<and>
+  in_mp_mode ((locals_' x1)!j) = in_mp_mode ((locals_' y1)!j) \<and>
+
+  (\<forall>j. evnt ((locals_' x1)!j) = evnt ((locals_' y1)!j) \<and>
+      i_log((locals_' x1)!j) = i_log((locals_' y1)!j) \<and>
+  i_proc((locals_' x1)!j) = i_proc((locals_' y1)!j)  ) \<and>
+
+  timer_' x1 = timer_' y1"
+    using a10 a00 by metis
+  moreover have "(hm_table_mutex (hm_error_' x1) \<noteq> hm_table_mutex (hm_error_' y1) \<longrightarrow>
+    hm_table_mutex (hm_error_' x1) \<noteq> j+1 \<and> hm_table_mutex (hm_error_' y1) \<noteq> j+1) \<and>
+  ((in_mr_mode ((locals_' x1)!j) \<noteq> in_mr_mode ((locals_' y1)!j) \<or>
+    in_mp_mode ((locals_' x1)!j) \<noteq> in_mp_mode ((locals_' y1)!j)) \<longrightarrow> 
+    (hm_table_mutex (hm_error_' x1) \<noteq> j+1 \<and> hm_table_mutex (hm_error_' y1) \<noteq> j+1))"
+    using a10 by metis
 
   ultimately show ?thesis unfolding  Rely_part_HM_def a10 by auto
 qed
 
+lemma GuarSubsRely_table:"i < procs conf \<and> j < procs conf \<and> i\<noteq>j \<and> x1 \<noteq> y1 \<Longrightarrow> 
+  Guarantee_part_table i x1 y1 \<Longrightarrow> 
+  Rely_part_HM j x1 y1"
+proof-
+  assume a00: "i < procs conf \<and> j < procs conf \<and> i\<noteq>j \<and> x1 \<noteq> y1" and
+    a01: "Guarantee_part_table i x1 y1" 
+  have a10: "
+  length (locals_' x1) = length (locals_' y1) \<and>
+  evnt ((locals_' x1)!i) = evnt ((locals_' y1)!i) \<and>
+  i_log((locals_' x1)!i) = i_log((locals_' y1)!i) \<and>
+  i_proc((locals_' x1)!i) = i_proc((locals_' y1)!i) \<and>
+  in_r_mode ((locals_' x1)!i) = in_r_mode ((locals_' y1)!i) \<and>
+  in_p_mode ((locals_' x1)!i) = in_p_mode ((locals_' y1)!i) \<and>
+  ret_hmlog ((locals_' x1)!i) = ret_hmlog ((locals_' y1)!i) \<and>  
+  timer_' x1 = timer_' y1 \<and>
+  logs (hmlogs_' x1) = logs (hmlogs_' y1) \<and>
+  (\<forall>j. j\<noteq>i \<longrightarrow> ((locals_' x1)!j) = ((locals_' y1)!j)) \<and>
+  exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1)\<and>
 
+  logs (hmlogs_' x1) = logs (hmlogs_' y1) \<and>
+  get_logs_mutex (hmlogs_' x1) = get_logs_mutex (hmlogs_' y1)\<and>
+
+  (hm_table_mutex (hm_error_' x1) \<noteq> hm_table_mutex (hm_error_' y1) \<longrightarrow>
+    (hm_table_mutex (hm_error_' x1) = 0 \<or> hm_table_mutex (hm_error_' y1) = 0)\<and>
+    (hm_table_mutex (hm_error_' x1) = i+1 \<or> hm_table_mutex (hm_error_' y1) = i+1)) \<and> 
+ 
+   ( (in_mr_mode ((locals_' x1)!i) \<noteq> in_mr_mode ((locals_' y1)!i) \<or>
+      in_mp_mode ((locals_' x1)!i) \<noteq> in_mp_mode ((locals_' y1)!i)) \<longrightarrow> 
+      (hm_table_mutex (hm_error_' x1) = i+1 \<and> hm_table_mutex (hm_error_' y1) = 0))"
+    using Guarantee_part_table_def using a01 by auto
+  hence "(logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
+   (get_logs_mutex (hmlogs_' x1) = i+1 \<and> get_logs_mutex (hmlogs_' y1) = 0)) \<and>
+  (get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
+    (get_logs_mutex (hmlogs_' x1) = 0 \<or> get_logs_mutex (hmlogs_' y1) = 0) \<and>
+    (get_logs_mutex (hmlogs_' x1) = i+1 \<or> get_logs_mutex (hmlogs_' y1) = i+1)  )" by simp
+  hence a11: "(get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
+    get_logs_mutex (hmlogs_' x1) \<noteq> j+1 \<and> get_logs_mutex (hmlogs_' y1) \<noteq> j+1)\<and>
+  (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
+    (get_logs_mutex (hmlogs_' x1) \<noteq> j+1 \<and> get_logs_mutex (hmlogs_' y1) \<noteq> j+1))"
+    using a00 by auto
+
+  moreover have "
+  ((exist_error_handler (hm_error_' x1)) \<longrightarrow>
+    exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1)) "
+    using a10 a00 by (metis add_right_cancel zero_eq_add_iff_both_eq_0 zero_neq_one) 
+
+  moreover have "
+  length (locals_' x1) = length (locals_' y1)  \<and>
+  in_r_mode ((locals_' x1)!j) = in_r_mode ((locals_' y1)!j) \<and>
+  in_p_mode ((locals_' x1)!j) = in_p_mode ((locals_' y1)!j) \<and>
+  in_mr_mode ((locals_' x1)!j) = in_mr_mode ((locals_' y1)!j) \<and>
+  in_mp_mode ((locals_' x1)!j) = in_mp_mode ((locals_' y1)!j) \<and>
+
+  (\<forall>j. evnt ((locals_' x1)!j) = evnt ((locals_' y1)!j) \<and>
+      i_log((locals_' x1)!j) = i_log((locals_' y1)!j) \<and>
+  i_proc((locals_' x1)!j) = i_proc((locals_' y1)!j)  ) \<and>
+
+  timer_' x1 = timer_' y1"
+    using a10 a00 by metis
+  moreover have "(hm_table_mutex (hm_error_' x1) \<noteq> hm_table_mutex (hm_error_' y1) \<longrightarrow>
+    hm_table_mutex (hm_error_' x1) \<noteq> j+1 \<and> hm_table_mutex (hm_error_' y1) \<noteq> j+1) \<and>
+  ((in_mr_mode ((locals_' x1)!j) \<noteq> in_mr_mode ((locals_' y1)!j) \<or>
+    in_mp_mode ((locals_' x1)!j) \<noteq> in_mp_mode ((locals_' y1)!j)) \<longrightarrow> 
+    (hm_table_mutex (hm_error_' x1) \<noteq> j+1 \<and> hm_table_mutex (hm_error_' y1) \<noteq> j+1))"
+    using a10
+    using Guarantee_part_table_def a01 calculation(3) by auto
+
+  ultimately show ?thesis unfolding  Rely_part_HM_def a10 by auto
+qed
+
+lemma GuarSubsRely_raise:"i < procs conf \<and> j < procs conf \<and> i\<noteq>j \<and> x1 \<noteq> y1 \<Longrightarrow> 
+  Guarantee_part_raise i x1 y1 \<Longrightarrow> 
+  Rely_part_HM j x1 y1"
+proof-
+  assume a00: "i < procs conf \<and> j < procs conf \<and> i\<noteq>j \<and> x1 \<noteq> y1" and
+    a01: "Guarantee_part_raise i x1 y1" 
+  have a10: "
+  length (locals_' x1) = length (locals_' y1) \<and>
+  evnt ((locals_' x1)!i) = evnt ((locals_' y1)!i) \<and>
+  i_log((locals_' x1)!i) = i_log((locals_' y1)!i) \<and>
+  i_proc((locals_' x1)!i) = i_proc((locals_' y1)!i) \<and>
+  ret_hmlog ((locals_' x1)!i) = ret_hmlog ((locals_' y1)!i) \<and>  
+  timer_' x1 = timer_' y1 \<and>
+  (\<forall>j. j\<noteq>i \<longrightarrow> ((locals_' x1)!j) = ((locals_' y1)!j)) \<and>
+  exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1) \<and>
+
+  (exist_error_handler (hm_error_' x1) \<longrightarrow>
+    logs (hmlogs_' x1) = logs (hmlogs_' y1) \<and>
+    get_logs_mutex (hmlogs_' x1) = get_logs_mutex (hmlogs_' y1)\<and>
+    (hm_table_mutex (hm_error_' x1) \<noteq> hm_table_mutex (hm_error_' y1) \<longrightarrow>
+    (hm_table_mutex (hm_error_' x1) = 0 \<or> hm_table_mutex (hm_error_' y1) = 0)\<and>
+    (hm_table_mutex (hm_error_' x1) = i+1 \<or> hm_table_mutex (hm_error_' y1) = i+1)) \<and> 
+ 
+   ( (in_mr_mode ((locals_' x1)!i) \<noteq> in_mr_mode ((locals_' y1)!i) \<or>
+      in_mp_mode ((locals_' x1)!i) \<noteq> in_mp_mode ((locals_' y1)!i)) \<longrightarrow> 
+      (hm_table_mutex (hm_error_' x1) = i+1 \<and> hm_table_mutex (hm_error_' y1) = 0))) \<and>
+
+  (\<not>exist_error_handler (hm_error_' x1) \<longrightarrow>
+  hm_table_mutex (hm_error_' x1) = hm_table_mutex (hm_error_' y1) \<and>
+  (get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
+    (get_logs_mutex (hmlogs_' x1) = i+1 \<or> get_logs_mutex (hmlogs_' y1) =i+1)\<and>
+    (get_logs_mutex (hmlogs_' x1) = 0 \<or> get_logs_mutex (hmlogs_' y1) =0)) \<and>
+  (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>  
+      get_logs_mutex (hmlogs_' x1) = i+1 \<and> get_logs_mutex (hmlogs_' y1) =0) \<and>
+
+  (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) \<noteq>
+    part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) \<longrightarrow>
+   (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = 0\<or>
+      part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) = 0)\<and>
+    (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = i+1\<or>
+      part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) = i+1)) \<and>
+
+  ((in_r_mode ((locals_' x1)!i) \<noteq> in_r_mode ((locals_' y1)!i) \<or>
+    in_p_mode ((locals_' x1)!i) \<noteq> in_p_mode ((locals_' y1)!i)) \<longrightarrow> 
+      (part_get_mutex (partitions_' x1) (current i (schedule((locals_' x1)!i))) = i+1 \<and>
+      part_get_mutex (partitions_' y1) (current i (schedule((locals_' y1)!i))) = 0)))"
+    using Guarantee_part_raise_def using a01 by auto
+
+  hence a101:"(logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
+   (get_logs_mutex (hmlogs_' x1) = i+1 \<and> get_logs_mutex (hmlogs_' y1) = 0)) \<and>
+  (get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
+    (get_logs_mutex (hmlogs_' x1) = 0 \<or> get_logs_mutex (hmlogs_' y1) = 0) \<and>
+    (get_logs_mutex (hmlogs_' x1) = i+1 \<or> get_logs_mutex (hmlogs_' y1) = i+1)  )"
+     by metis
+
+  have "
+  length (locals_' x1) = length (locals_' y1) \<and>
+  length (locals_' x1) = length (locals_' y1)  \<and>
+  in_r_mode ((locals_' x1)!j) = in_r_mode ((locals_' y1)!j) \<and>
+  in_p_mode ((locals_' x1)!j) = in_p_mode ((locals_' y1)!j) \<and>
+  in_mr_mode ((locals_' x1)!j) = in_mr_mode ((locals_' y1)!j) \<and>
+  in_mp_mode ((locals_' x1)!j) = in_mp_mode ((locals_' y1)!j) \<and>
+
+  (\<forall>j. evnt ((locals_' x1)!j) = evnt ((locals_' y1)!j) \<and>
+      i_log((locals_' x1)!j) = i_log((locals_' y1)!j) \<and>
+      i_proc((locals_' x1)!j) = i_proc((locals_' y1)!j) ) \<and>
+  timer_' x1 = timer_' y1" using a10 a00 by metis
+
+  moreover have "(get_logs_mutex (hmlogs_' x1) \<noteq> get_logs_mutex (hmlogs_' y1) \<longrightarrow>
+    get_logs_mutex (hmlogs_' x1) \<noteq> j+1 \<and> get_logs_mutex (hmlogs_' y1) \<noteq> j+1)\<and>
+  (logs (hmlogs_' x1) \<noteq> logs (hmlogs_' y1) \<longrightarrow>
+    (get_logs_mutex (hmlogs_' x1) \<noteq> j+1 \<and> get_logs_mutex (hmlogs_' y1) \<noteq> j+1))"
+    using a00 a101 by auto
+
+  moreover have "((exist_error_handler (hm_error_' x1)) \<longrightarrow>
+    exist_error_handler (hm_error_' x1) = exist_error_handler (hm_error_' y1))"
+  using a10 by auto
+  moreover have "(hm_table_mutex (hm_error_' x1) \<noteq> hm_table_mutex (hm_error_' y1) \<longrightarrow>
+    hm_table_mutex (hm_error_' x1) \<noteq> j+1 \<and> hm_table_mutex (hm_error_' y1) \<noteq> j+1) \<and>
+  ((in_mr_mode ((locals_' x1)!j) \<noteq> in_mr_mode ((locals_' y1)!j) \<or>
+    in_mp_mode ((locals_' x1)!j) \<noteq> in_mp_mode ((locals_' y1)!j)) \<longrightarrow> 
+    (hm_table_mutex (hm_error_' x1) \<noteq> j+1 \<and> hm_table_mutex (hm_error_' y1) \<noteq> j+1))"
+    using a10
+    using Guarantee_part_table_def a01 calculation(3)
+    by (smt a00 add_right_cancel zero_eq_add_iff_both_eq_0 zero_neq_one)
+
+  ultimately show ?thesis unfolding Rely_part_HM_def by auto
+qed
+
+lemma "(A\<longrightarrow>B) \<or> (\<not>A\<longrightarrow>C) = (\<not>A\<or>B)\<or>(A\<or>C)"by blast
+lemma "(\<not>A\<or>B)\<or>(A\<or>C) = C\<or>(B\<or>A\<or>C)" by blast
+lemma "C\<or>(B\<or>A\<or>C) = B \<or> A \<or> C" by blast
 
 lemma GuarSubsRely:"i < procs conf \<and> j < procs conf \<and> i\<noteq>j \<Longrightarrow> 
   Guarantee_part i \<subseteq> Rely_part j"
 unfolding Guarantee_part_def Rely_part_def 
 apply clarify apply auto 
 apply (auto simp add:GuarSubsRely_create  GuarSubsRely_raise GuarSubsRely_handler GuarSubsRely_report
-GuarSubsRely_get)  
-apply (smt GuarSubsRely_create Guarantee_part_create_def)
-apply (smt GuarSubsRely_create Guarantee_part_create_def)
-apply (simp add: GuarSubsRely_raise Guarantee_part_raise_def)
-apply (simp add: GuarSubsRely_raise Guarantee_part_raise_def)
-apply (simp add: GuarSubsRely_raise Guarantee_part_raise_def)
-apply (smt GuarSubsRely_create Guarantee_part_create_def)
-apply (simp add: GuarSubsRely_raise Guarantee_part_raise_def)
-apply (smt GuarSubsRely_create Guarantee_part_create_def)
-apply (smt GuarSubsRely_create Guarantee_part_create_def)
-apply (smt GuarSubsRely_create Guarantee_part_create_def)
-apply (simp add: GuarSubsRely_raise Guarantee_part_raise_def)
-apply (simp add: GuarSubsRely_raise Guarantee_part_raise_def)
-apply (simp add: GuarSubsRely_raise Guarantee_part_raise_def)
-apply (smt GuarSubsRely_create Guarantee_part_create_def)
-apply (simp add: GuarSubsRely_raise Guarantee_part_create_def)
-apply (smt GuarSubsRely_create Guarantee_part_create_def)
-apply (smt GuarSubsRely_create Guarantee_part_create_def)
-apply (smt GuarSubsRely_create Guarantee_part_create_def)
-apply (simp add: GuarSubsRely_raise Guarantee_part_raise_def)
-apply (simp add: GuarSubsRely_raise Guarantee_part_raise_def)
-apply (simp add: GuarSubsRely_raise Guarantee_part_raise_def)
-apply (simp add: GuarSubsRely_create Guarantee_part_raise_def)
-apply (simp add: GuarSubsRely_raise Guarantee_part_raise_def)
-apply (simp add: GuarSubsRely_create Guarantee_part_raise_def)
-apply (smt GuarSubsRely_create Guarantee_part_create_def)
-apply (smt GuarSubsRely_create Guarantee_part_create_def)
-apply (simp add: GuarSubsRely_raise Guarantee_part_raise_def)
-apply (simp add: GuarSubsRely_raise Guarantee_part_raise_def)
-apply (simp add: GuarSubsRely_raise Guarantee_part_raise_def)
-apply (smt GuarSubsRely_create Guarantee_part_create_def)
-apply(simp add: GuarSubsRely_raise Guarantee_part_raise_def)
-by (smt GuarSubsRely_create Guarantee_part_create_def)
+                      GuarSubsRely_get GuarSubsRely_table)  
+done
 
 lemma GuarImplyRely:
   "i < procs conf \<and> j < procs conf \<and> i\<noteq>j \<Longrightarrow> 
@@ -1270,24 +1178,25 @@ unfolding HM_state_conf_def Rely_part_def hm_exists_def  Rely_part_HM_def
   part_exists_def Sta_def
 by auto  
 
+(*
 lemma \<Gamma>_not_a2_hme_equl_Meta:"
        i < length ls \<Longrightarrow>
        j < length ls \<Longrightarrow>
-       h \<in> hmconf conf \<Longrightarrow> 
+       h \<in> hm_config_table conf \<Longrightarrow> 
        procs conf = length ls \<Longrightarrow>
-       \<forall>j<length ls. \<forall>h\<in>hmconf conf. hm_event h \<noteq> hme (i_log (ls ! j)) \<Longrightarrow>
-        hm_event h = hme (i_log (ls[i := (ls ! i)\<lparr>ret_n := 0\<rparr>] ! j)) \<Longrightarrow> False"
+       \<forall>j<length ls. \<forall>h\<in>hm_config_table conf.  h \<noteq> get_hm_by_id (i_log (ls ! j)) \<Longrightarrow>
+         h = get_hm_by_id (i_log (ls[i := (ls ! i)\<lparr>ret_n := 0\<rparr>] ! j)) \<Longrightarrow> False"
 proof-
-  assume "i < length ls" and "j < length ls" and "h \<in> hmconf conf" and "procs conf = length ls" and
-    a06: "\<forall>j<length ls. \<forall>h\<in>hmconf conf. hm_event h \<noteq> hme (i_log (ls ! j))" and
-    a09: "hm_event h = hme (i_log (ls[i := (ls ! i)\<lparr>ret_n := 0\<rparr>] ! j))"
-  have "hm_event h \<noteq> hme (i_log (ls ! j))" 
-    using a06 `procs conf = length ls` `h \<in> hmconf conf` `j < length ls` by auto
+  assume "i < length ls" and "j < length ls" and "h \<in> hm_config_table conf" and "procs conf = length ls" and
+    a06: "\<forall>j<length ls. \<forall>h\<in>hm_config_table conf.  h \<noteq> get_hm_by_id (i_log (ls ! j))" and
+    a09: " h = get_hm_by_id (i_log (ls[i := (ls ! i)\<lparr>ret_n := 0\<rparr>] ! j))"
+  have " h \<noteq> get_hm_by_id (i_log (ls ! j))" 
+    using a06 `procs conf = length ls` `h \<in> hm_config_table conf` `j < length ls` by auto
   have " i_log (ls[i := (ls ! i)\<lparr>ret_n := 0\<rparr>] ! j) =
          i_log (ls ! j)" 
     apply(cases "i=j") apply auto  using \<open>i < length ls\<close> by auto
   thus False
-  using \<open>hm_event h \<noteq> hme (i_log (ls ! j))\<close> a09 by auto
+  using \<open> h \<noteq> get_hm_by_id (i_log (ls ! j))\<close> a09 by auto
 qed
 
 lemma \<Gamma>_not_a2_hme_equl:"
@@ -1371,6 +1280,7 @@ apply(auto simp add:  HM_state_conf_def syslog_get_mutex_def syslog_set_mutex_de
 using hm_event_def hm_exists_def apply auto
 using \<Gamma>_not_a2_hme_equl apply blast
 done
+*)
 (*********************************************)
 (*********************************************)
 (*********************************************)
