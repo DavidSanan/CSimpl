@@ -142,8 +142,6 @@ subsubsection {* Health Monitor Configuration *}
 datatype Health_Monitor_Conf = HMConf Error_ID HM_Actions
 
 subsubsection {* Health Log Configuration *}
-record hmlog = error_status :: ERROR_STATUS_TYPE
-              timestamp :: timer
 type_synonym module_id = nat
 subsubsection {* System Configuration *}
 record Sys_Config = partconf :: "Partition_Conf set"
@@ -203,18 +201,19 @@ record communication = chans :: "channel_id \<rightharpoonup> channel"
                        ports_mut :: mutex
 
 subsubsection {* System health monitor logs State *}
-record syshmlogs =  logs :: "partition_id \<Rightarrow> hmlog multiset"
+record syshmlogs =  logs :: "Error_ID multiset"
                     msg_sz :: nat
                     logs_max_length :: nat
-                    logs_mutex :: "partition_id \<Rightarrow> mutex"
+                    logs_mutex :: mutex
 (*exist_error_handler :: "partition_id \<Rightarrow> (bool\<times>handler_sz)"*)
 type_synonym handler_sz = nat                    
-record HM_Error = exist_error_handler :: "partition_id \<Rightarrow> bool"
+record HM_Error = exist_error_handler :: bool
+                  mod_Sta :: partition_mode_type
                   mod_RestSta :: Recov_Action
                   mod_mutex :: nat
                   handler_max_sz :: nat
                   hm_table_mutex :: nat
-                  handler_mutex :: "partition_id \<Rightarrow> mutex"
+                  handler_mutex :: mutex
 
 
 subsubsection {* local state *}
@@ -227,21 +226,22 @@ record locals = evnt :: Evnt
                 ret_n :: nat
                 ret_p_s :: Partition_Status
                 ret_msg :: "Message option"
-                ret_hmlog :: hmlog
-                a_hmlog_aux :: "hmlog multiset"
-                r_hmlog_aux :: "hmlog multiset"
+                ret_hmlog :: Error_ID
+                a_hmlog_aux :: "Error_ID multiset"
+                r_hmlog_aux :: "Error_ID multiset"
                 a_que_aux :: "channel_id \<Rightarrow> Message multiset"
                 r_que_aux :: "channel_id \<Rightarrow> Message multiset"
                 core_timer :: timer
                 schedule :: ptw_id
                 in_p_mode :: partition_mode_type
-                in_r_mode :: partition_restart_type
+                in_r_mode :: partition_restart_type    
+                in_mp_mode :: partition_mode_type
+                in_mr_mode :: partition_restart_type
                 i_partition :: partition_id
-                i_log :: hmlog
+                i_log :: Error_ID
                 i_hmlog_size :: nat
                 i_proc::Proc_Type
                 RETURN_CODE :: rtn_type
-                os_log :: Error_ID
 
 record vars_locals = locals_' :: "locals list"
                      timer_' :: timer
@@ -597,11 +597,11 @@ definition hm_conf_action :: "Sys_Config \<Rightarrow> hm_log_id \<Rightarrow> p
         if hset = {} then None
         else Some (the_elem hset)"
 *)
-definition syslog_get_mutex :: "syshmlogs \<Rightarrow> partition_id \<Rightarrow> mutex"
-  where "syslog_get_mutex syslog pid \<equiv> logs_mutex syslog pid"
+(*definition syslog_get_mutex :: "syshmlogs \<Rightarrow> mutex"
+  where "syslog_get_mutex syslog \<equiv> logs_mutex syslog "
 
-definition syslog_set_mutex :: "syshmlogs \<Rightarrow> partition_id \<Rightarrow> mutex \<Rightarrow> syshmlogs"
-  where "syslog_set_mutex syslog m pid \<equiv> syslog\<lparr>logs_mutex := (logs_mutex syslog)(pid := m)\<rparr>"
+definition syslog_set_mutex :: "syshmlogs \<Rightarrow> mutex \<Rightarrow> syshmlogs"
+  where "syslog_set_mutex syslog m \<equiv> syslog\<lparr>logs_mutex := (logs_mutex syslog)\<rparr>"*)
 (*
 definition hm_exists :: "Sys_Config \<Rightarrow> hm_log_id \<Rightarrow> bool"
   where "hm_exists cfg h_id \<equiv> \<exists>h\<in> hmconf cfg. hm_event h = h_id"
@@ -805,7 +805,63 @@ where
 "fresh_port_id com \<equiv> SOME p_id. \<nexists>p. port_exists com p \<and> 
                                  (\<exists>pid. portid (the ((ports com) p)) = Some pid) \<and> 
                                  portid (the ((ports com) p)) = Some p_id"     
+(**************)
 
+
+definition get_logs_mutex :: "syshmlogs \<Rightarrow> mutex" where
+  "get_logs_mutex lgs = (logs_mutex lgs)"
+
+definition set_logs_mutex :: " syshmlogs \<Rightarrow> nat \<Rightarrow> syshmlogs" where
+  "set_logs_mutex lgs i = lgs\<lparr>logs_mutex := i\<rparr>"
+
+definition get_handler_mutex :: "HM_Error  \<Rightarrow> mutex" where
+  "get_handler_mutex  hm = (handler_mutex hm)"
+
+definition set_handler_mutex :: "HM_Error \<Rightarrow> nat \<Rightarrow> HM_Error" where
+  "set_handler_mutex hm i = hm\<lparr>handler_mutex := i\<rparr>"   
+
+definition insert_log :: "syshmlogs \<Rightarrow> Error_ID \<Rightarrow> syshmlogs" where
+  "insert_log slgs lg = slgs\<lparr>logs := (logs slgs  + {#lg#})\<rparr>"
+
+definition delete_log :: "syshmlogs \<Rightarrow> Error_ID \<Rightarrow> syshmlogs" where
+  "delete_log slgs lg = slgs\<lparr>logs := logs slgs - {#lg#}\<rparr>"
+
+definition delete_then_insert :: "syshmlogs \<Rightarrow>  Error_ID \<Rightarrow> syshmlogs" where
+  "delete_then_insert slgs lg = slgs\<lparr>logs := (logs slgs) 
+                                                -{#(SOME onelg. onelg\<in>#(logs slgs))#} 
+                                                + {#lg#}\<rparr>"
+
+definition get_log :: "syshmlogs \<Rightarrow> Error_ID" where
+  "get_log slgs = (SOME lg. lg \<in># logs slgs)"
+
+primrec id_of_hm :: "Health_Monitor_Conf \<Rightarrow> Error_ID" where
+  "id_of_hm (HMConf erid _) = erid"
+
+primrec action_of_hm :: "Health_Monitor_Conf \<Rightarrow> HM_Actions" where
+  "action_of_hm (HMConf _ hma) = hma"
+
+
+definition process_lvl_hmaction :: "HM_Actions \<Rightarrow>bool" where
+  "process_lvl_hmaction hm = (case hm of (PROCESS_LVL _ _) \<Rightarrow> True |
+                                          _ \<Rightarrow> False)"
+
+definition partition_lvl_hmaction :: "HM_Actions \<Rightarrow>bool" where
+  "partition_lvl_hmaction hm = (case hm of (PARTITION_LVL _ _) \<Rightarrow> True |
+                                            _ \<Rightarrow> False)"  
+
+definition module_lvl_hmaction :: "HM_Actions \<Rightarrow>bool" where
+  "module_lvl_hmaction hm = (case hm of (MODULE_LVL _ _) \<Rightarrow> True |
+                                          _ \<Rightarrow> False)"
+
+primrec restart_action where
+  "restart_action (MODULE_LVL _ act) = act" | 
+  "restart_action (PARTITION_LVL _ act) = act" |
+  "restart_action (PROCESS_LVL _ act) = act" 
+
+definition set_module_action :: "HM_Error \<Rightarrow> Recov_Action \<Rightarrow> HM_Error" where 
+  "set_module_action hm ra = hm \<lparr>mod_RestSta := ra\<rparr>"
+
+(**************)
 (*--------------------------------------------------------------------------------------------------*)                                                                          
 subsection {* Lemmas about removing messages *}
 
@@ -875,6 +931,8 @@ specification (conf)
   vcpu_id_diff: "\<forall>v1 v2. v1 \<noteq> v2 \<and> v1 \<in> vcpuconf conf \<and> v2 \<in> vcpuconf conf \<longrightarrow>
                    (vcpu_id v1 \<noteq> vcpu_id v2 \<and> vcpu_partid v1 \<noteq> vcpu_partid v2)"
   noele_: "noele conf >0"
+  diff_hmc: "\<forall>hmc1\<in>hm_config_table conf. \<forall>hmc2\<in>hm_config_table conf. hmc1 \<noteq> hmc2 \<longrightarrow>
+                                        id_of_hm hmc1 \<noteq> id_of_hm hmc2"
   apply (rule exI[of _ conf_wit])
   by (simp add: conf_wit_def)
         
@@ -884,6 +942,12 @@ definition current :: "nat \<Rightarrow> ptw_id \<Rightarrow> partition_id"
 where
 "current i ptw \<equiv> fst ((fst ((schedule_order conf)!i)) ! ptw)"
             
+definition exist_error_id :: "Error_ID \<Rightarrow> bool" where
+  "exist_error_id erid = (\<exists>hm. hm \<in> (hm_config_table conf) \<and> id_of_hm hm = erid)"
+
+definition get_hm_by_id :: "Error_ID \<Rightarrow> Health_Monitor_Conf" where
+  "get_hm_by_id erid = (THE hm. hm \<in> (hm_config_table conf) \<and> id_of_hm hm = erid)"
+
 definition state_conf :: "'a vars_commu_scheme \<Rightarrow> bool"
 where
 "state_conf s \<equiv>
