@@ -239,9 +239,9 @@ record locals = evnt :: Evnt
                 in_mr_mode :: partition_restart_type
                 i_partition :: partition_id
                 i_log :: Error_ID
-                i_hmlog_size :: nat
                 i_proc::Proc_Type
                 RETURN_CODE :: rtn_type
+                cur_par :: partition_id
 
 record vars_locals = locals_' :: "locals list"
                      timer_' :: timer

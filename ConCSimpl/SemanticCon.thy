@@ -27,7 +27,7 @@ USA
 *)
 
 section {* Big-Step Semantics for Simpl *}
-theory SemanticCon imports LanguageCon "EmbSimpl/Semantic" begin
+theory SemanticCon imports LanguageCon "EmbSimpl.Semantic" begin
 
 notation
 restrict_map  ("_|\<^bsub>_\<^esub>" [90, 91] 90)

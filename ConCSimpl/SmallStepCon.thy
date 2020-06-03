@@ -27,7 +27,7 @@ USA
 
 section {* Small-Step Semantics and Infinite Computations*} 
 
-theory SmallStepCon imports "EmbSimpl/SmallStep" "SemanticCon"  
+theory SmallStepCon imports "EmbSimpl.SmallStep" "SemanticCon"  
                             "TerminationCon"
                             (* "Sep_Algebra.Sep_Heap_Instance" 
                             "Actions.ActionsSemantics" *)
