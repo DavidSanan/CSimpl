@@ -179,7 +179,11 @@ proof(cases "length (li:: (partition_id \<times> timer \<times> vid) list) > 1")
       using b1 b0 obtain_n by blast
     ultimately have "n = length li - 1" using obtain_n by linarith 
     then have ?thesis using obtain_n True a0 a1 s1
-    by (smt Suc_diff_1 Suc_leI less_SucE less_imp_le_nat less_trans_Suc not_less_eq_eq)
+    apply (auto simp add: Suc_diff_1 Suc_leI less_SucE less_imp_le_nat less_trans_Suc not_less_eq_eq)
+    using obtain_n apply blast[1]
+    apply (smt Suc_lessD Suc_pred le_eq_less_or_eq less_SucE less_asym' less_trans_Suc)[1]
+    apply (smt Suc_pred a0 less_SucE less_trans_Suc not_less_eq_eq order.order_iff_strict)[1]
+    by (smt le_eq_less_or_eq le_less_trans not_le not_less_eq_eq)
   }
   moreover
   {assume c0: "ti < fst (snd (li ! (length li - 1)))"
