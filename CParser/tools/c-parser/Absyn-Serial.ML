@@ -156,8 +156,10 @@ in
     | AsmStmt dets => [Q (b2s (#volatilep dets)), asm_serial2 (#asmblock dets)]
     | LocalInit e => [expr_serial e]
 (* David Sanan 
-  added Await *)
+  added Await Id Lock *)
     | Await (e,stmt) => [expr_serial e, stmt_serial stmt]
+    | Id e => [expr_serial e]
+    | Lock e => [expr_serial e]
     | _ => [Q "[whoa!  Unknown stmt type]"]
     )
 end

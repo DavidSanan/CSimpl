@@ -35,7 +35,7 @@ val _ = writeln (@{make_string} (type_of (Syntax.read_term @{context} "prod")))
 
 *)
                       
-external_file "basic_char.c"
+external_file "basic_char.c" 
 install_C_file  "basic_char.c"
 
 ML\<open>

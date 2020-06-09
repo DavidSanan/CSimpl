@@ -363,6 +363,8 @@ attr_start = "__attribute__"{ws}*"((";
      (tok(Tokens.YLOCK,source,yypos,yypos+size yytext-1));
 <INITIAL,TDEF,TS,TSS,TSI>"await"     =>
      (tok(Tokens.YAWAIT,source,yypos,yypos+size yytext-1));
+<INITIAL,TDEF,TS,TSS,TSI>"id"     =>
+     (tok(Tokens.YID,source,yypos,yypos+size yytext-1));
 <INITIAL,TDEF,TS,TSS,TSI>"if"     =>
      (tok(Tokens.YIF,source,yypos,yypos+size yytext-1));
 <INITIAL,TDEF,TS,TSS,TSI>"else"   =>

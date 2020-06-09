@@ -133,9 +133,10 @@ in
   | Return eopt => w(Return (Option.map ret eopt))
   | ReturnFnCall (s,args) => w(ReturnFnCall(s,map ret args))
   | IfStmt(g,s1,s2) => w(IfStmt(ret g, rst s1, rst s2))
-(* David Sanan added Await and lock *)
+(* David Sanan added Await, lock, and id *)
   | Await (g,e) => w(Await(ret g, rst e))
   | Lock e => w (Lock (ret e))
+  | Id e => w (Id (ret e))
   | Switch(g,bilist) => let
       val g' = ret g
       fun foldthis ((eoptlist, bilist), (env,acc)) = let
@@ -437,7 +438,7 @@ in
     in
       gsts @ [w(IfStmt(g',mk_single tst', mk_single est'))]
     end
-  | (* David Sanan added Await and lock*)
+  | (* David Sanan added Await, lock, and id*)
     Await (g, est) => let
       val (g',gsts) = expr_remove_embfncalls g
       val est' = stmt_remove_embfncalls est      
@@ -448,6 +449,11 @@ in
       val (e',sts) = expr_remove_embfncalls e      
     in
       sts  @ [w(Lock e')]
+    end
+  | Id e => let 
+      val (e',sts) = expr_remove_embfncalls e      
+    in
+      sts  @ [w(Id e')]
     end
   | Switch(g,cases) => let
       val (g',gsts) = expr_remove_embfncalls g

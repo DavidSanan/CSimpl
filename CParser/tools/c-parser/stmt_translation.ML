@@ -498,7 +498,7 @@ in
   case snode stmt of
     Block bilist => stmtl (bilist2stmts bilist)
   | Assign(e1, e2) => let     
-      val _ = writeln "Assign" 
+      (* val _ = writeln "Assign" *)
       val e1_info = expr_term e1
       val e1_cty = ctype_of e1_info
       val (e1_lval,e1_rval) = (valOf (lval_of e1_info), rval_of e1_info)
@@ -529,7 +529,7 @@ in
     we need to wrap up the access to acc_ty and upd_ty from the state 
   *)
   | LocalInit v_e => let
-      val _ = writeln "LocalInit"
+      (* val _ = writeln "LocalInit" *)
       open TermsTypes
       val vname =
           case enode v_e of
@@ -565,7 +565,7 @@ in
       (* noparse (com_t $ acc_t $ vupd_t) *)
     end
   | Auxupd r => let
-      val _ = writeln "Auxup"
+      (* val _ = writeln "Auxup" *)
       open MemoryModelExtras
       val hrs = (NameGeneration.global_heap_var,
                  extended_heap_ty,
@@ -583,7 +583,7 @@ in
        [(NameGeneration.apt_string r, mk_aux_type statetype)])
     end
   | Ghostupd s => let
-      val _ = writeln "Ghostupd"
+      (* val _ = writeln "Ghostupd" *)
       open MemoryModelExtras
       val ghostty = case CalculateState.get_ghostty sg progname of
                       NONE => raise Fail ("No ghosttype data for "^progname)
@@ -618,7 +618,7 @@ in
       ((fn tlist => (wrap (stmtf tlist))), stmt_parses)
     end
   | While(guard,inv,body) => let
-      val _ = writeln "While"
+      (* val _ = writeln "While" *)
       val guard' = mk_isabool (expr_term guard)
       val guard_val = rval_of guard'
       val guard_guards = guards_of guard'
@@ -651,7 +651,7 @@ in
         end
     end
   | IfStmt(guard,thenbr,elsebr) => let
-      val _ = writeln "If"      
+     (* val _ = writeln "If"      *)
       val guard_ei = mk_isabool (expr_term guard)
       val guard_val = rval_of guard_ei
       val then_r as (_, then_parses) = stmt_term thenbr
@@ -671,7 +671,7 @@ in
     end
   | (* David Sanan code for Await *)
     Await(guard, body) => let
-      val _ = writeln "Await"           
+      (* val _ = writeln "Await"           *)
       val guard_ei = mk_isabool (expr_term guard)      
       val guard_val = rval_of guard_ei      
       val (body_f, body_parses) = stmt_term body      
@@ -689,11 +689,11 @@ in
     in
       (doit, body_parses)
     end
-  | (* David Sanan code for Await *)
+  | (* David Sanan code for Lock *)
     Lock(l_exp) => let
-      val _ = writeln "Lock"   
+      (* val _ = writeln "Lock"   *)
       val expr_info = expr_term l_exp
-       val e1_cty = ctype_of expr_info
+      val e1_cty = ctype_of expr_info
       val (e1_lval,e1_rval) = (valOf (lval_of expr_info), rval_of expr_info)
           handle Option => error "No lvalue for lhs of assignment"            
       val condition =
@@ -713,8 +713,25 @@ in
                            (mk_sbasic_t sstyargs $ mk_abs(svar, e1_lval (addition$svar) svar)) $ 
                            None_event_exp ) )
     end
+ | (* David Sanan code for id *)
+    Id(l_exp) => let
+      val _ = writeln "Id"   
+      val expr_info = expr_term l_exp
+       val e1_cty = ctype_of expr_info
+      val (e1_lval,e1_rval) = (valOf (lval_of expr_info), rval_of expr_info)
+          handle Option => error "No lvalue for lhs of assignment"                   
+      val guard_ei = mk_isabool expr_info           
+      val id_var_data =  ("id_'", c_id_ty,
+                       true, (* unused parameter *)
+                       CalculateState.Local "cparser'internal")
+      val id_accessor = var_accessor sg globty localty id_var_data      
+      val addition = mk_abs(svar, (id_accessor svar))
+      in
+        noparse( guard_it (guards_of guard_ei)  
+                         (mk_basic_t styargs $ mk_abs(svar, e1_lval (addition$svar) svar) $ None_event_exp))
+    end
   | Return (SOME e) => let
-      val _ = writeln "Return"
+      (* val _ = writeln "Return" *)
       val (retvar_name, retvar_ty, retvar_cty) = (hd (#outparams this_fn_info))
           handle Empty =>
                  error ("No return parameter for function "^fname)
@@ -736,7 +753,7 @@ in
   | Return NONE =>
       noparse (mk_creturn_void sg styargs statetype)
   | ReturnFnCall (s, args) => let
-      val _ = writeln "ReturnFnCall"
+      (* val _ = writeln "ReturnFnCall" *)
       val (retvar_name, _, cretty) =
           hd (#outparams this_fn_info)
           handle Empty => error ("No return parameter for function "^fname)
@@ -763,14 +780,14 @@ in
       noparse (list_mk_seq [exn_assign, mk_throw_t styargs])
     end
   | EmbFnCall(lval,callname,args) => let
-    val _ = writeln "EmbFnCall"
+    (* val _ = writeln "EmbFnCall" *)
     in
       stmt_term (swrap (AssignFnCall(SOME lval, callname, args),
                         sleft stmt,
                         sright stmt))
     end
   | AssignFnCall(lvalopt, call_e, args) => let      
-          val _ = writeln "AssignFnCall"
+       (*   val _ = writeln "AssignFnCall" *)
       open ProgramAnalysis
       val (HP_call_t, fndes_t, informals, outname_info_opt, callname, callgds) =
           case fndes_callinfo cse call_e of
@@ -938,7 +955,7 @@ in
                   (HP_call_t $ init $ None_event_exp $ fndes_t $ return $ None_event_exp $ result))
     end
   | Spec((prevar, pre), body, post) => let
-      val _ = writeln "Spec"
+      (* val _ = writeln "Spec" *)
       val body_r as (_, body_parses) = stmtl body
       fun doit tlist = let
         val [pre_tm, post_tm, body_tm] =
@@ -953,7 +970,7 @@ in
              body_parses)
     end
   | Switch (testexp, cases) => let
-      val _ = writeln "Switch"
+     (* val _ = writeln "Switch" *)
       (* "The integer promotions are performed on the controlling expression." *)
       val e = intprom_ei sg (expr_term testexp)
       val testexp_t = ctype_of e
@@ -994,7 +1011,7 @@ in
     end
   | Chaos expr =>
     let
-      val _ = writeln "Chaos"
+      (* val _ = writeln "Chaos" *)
       val ei = expr_term expr
       val lv = valOf (lval_of ei)
                handle Option => error ("Value (" ^ expr_string expr ^
@@ -1008,7 +1025,7 @@ in
   | AsmStmt st =>
     (let
       (* FIXME: is this correct for all arches? *)
-      val _ = writeln "AsmStmt"
+     (* val _ = writeln "AsmStmt" *)
       val reg_cty = Unsigned ImplementationNumbers.ptr_t;
       val (nm, vol, ret, args) = ProgramAnalysis.split_asm_stmt (AsmStmt st)
       val _ = if ASM_Ignore_Hooks.ignore_thy (nm, vol, ret, args) sg

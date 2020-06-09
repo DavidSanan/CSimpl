@@ -36,7 +36,6 @@ sig
   val global_ext_type : string
   val global_exn_var_name : string
   val global_exn_var : string
-  val id_type : string
   val id_var_name : string
   val id_var : string
   val global_heap : string
