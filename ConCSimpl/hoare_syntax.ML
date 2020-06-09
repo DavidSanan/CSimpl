@@ -994,8 +994,8 @@ fun guarded_Assign_tr ctxt (ts as [v, e]) =
         val guard = HoareCon.generate_guard ctxt;
         (* By the artificial "=" between left and right-hand side we get a bigger term and thus
            more information for type-inference *)
-        val l = writeln ("guards: "^(@{make_string}(guard (Syntax.const @{const_syntax HOL.eq} $
-            antiquoteCur_tr ctxt v $ antiquoteCur_tr ctxt e))))
+        (* val l = writeln ("guards: "^(@{make_string}(guard (Syntax.const @{const_syntax HOL.eq} $
+            antiquoteCur_tr ctxt v $ antiquoteCur_tr ctxt e)))) *)
       in
         case guard (Syntax.const @{const_syntax HOL.eq} $
             antiquoteCur_tr ctxt v $ antiquoteCur_tr ctxt e) of
@@ -1105,8 +1105,8 @@ fun guarded_Cond_tr ctxt (ts as [b, c, d]) =
         case guard b' of
           NONE => cond
         | SOME g => 
-            (let val l = writeln (@{make_string} (Syntax.const @{const_syntax guards} $ mk_singleton_guard @{const_syntax False} g $ cond)) in
-            Syntax.const @{const_syntax guards} $ mk_singleton_guard @{const_syntax False} g $ cond end)
+            (* (let val l = writeln (@{make_string} (Syntax.const @{const_syntax guards} $ mk_singleton_guard @{const_syntax False} g $ cond)) in *)
+            Syntax.const @{const_syntax guards} $ mk_singleton_guard @{const_syntax False} g $ cond
       end
   | guarded_Cond_tr _ ts = raise Match;
 

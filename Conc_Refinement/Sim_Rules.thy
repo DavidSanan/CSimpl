@@ -67,17 +67,50 @@ proof-
   then show ?thesis using a4 by auto
 qed
 
+lemma not_na:"\<forall>na. \<sigma> \<noteq> Normal na \<Longrightarrow> \<forall>na. toSeq \<sigma> \<noteq> Normal na"
+  by (cases \<sigma>, auto)
+
+
+
+lemma assumes a0:"((\<sigma>::(('a \<times> 'b) \<times> 'b list, 'd) xstate), \<Sigma>) \<in> \<alpha>\<^sub>x" and a1:"\<forall>a b ba. \<sigma> \<noteq> Normal ((a, b), ba)" and "R\<^sub>c \<subseteq> 1\<alpha>\<^sub>x "
+     shows "c\<^sub>c = LanguageCon.com.Skip \<longrightarrow>
+           (\<exists>\<Sigma>'. \<Gamma>\<^sub>s\<turnstile>\<^sub>c (c\<^sub>s, toSeq \<Sigma>) \<rightarrow>\<^sub>\<tau>\<^sup>* (LanguageCon.com.Skip, toSeq \<Sigma>') \<and> (\<sigma>, \<Sigma>') \<in> \<alpha>\<^sub>x)"
+proof-
+  { assume " c\<^sub>c = LanguageCon.com.Skip"
+    have "\<forall>na. \<sigma> \<noteq> Normal na" using a1 by auto
+    then have a:"\<forall>na. \<Sigma> \<noteq> Normal na" using a0
+      by (meson Normal_alpha2)
+    then have "\<Gamma>\<^sub>s\<turnstile>\<^sub>c (c\<^sub>s, toSeq \<Sigma>) \<rightarrow>\<^sub>\<tau>\<^sup>* (LanguageCon.com.Skip, toSeq \<Sigma>) \<and> (\<sigma>, \<Sigma>) \<in> \<alpha>\<^sub>x"
+      using step_tau_skip[of "toSeq \<Sigma>" \<Gamma>\<^sub>s c\<^sub>s] not_na[OF a] using a0 by auto
+  } thus ?thesis by auto
+qed
+
+
+lemma  step_tau_skip_seq:
+  "\<forall>a b c. s \<noteq> Normal ((a,b),c) \<Longrightarrow>
+        \<Gamma>\<^sub>s\<turnstile>\<^sub>c (c, toSeq s) \<rightarrow>\<^sub>\<tau>\<^sup>* (LanguageCon.com.Skip, toSeq s)"
+  by (rule step_tau_skip, cases s, auto)
+
+lemma step_NotNormal_seq:"\<forall>ns. s \<noteq> Normal ns \<Longrightarrow>
+       \<Gamma>\<^sub>s\<turnstile>\<^sub>c\<^sub>e (c, toSeq s) \<rightarrow> (c', toSeq s') \<Longrightarrow>
+       toSeq s= toSeq s'"
+  by (cases s; auto intro: step_NotNormal)
+
+
+lemma "toSeq s = toSeq s'" and "wf_tran s s'"
 lemma sim_not_normal: 
   assumes
      a1:"(\<sigma>,\<Sigma>) \<in> \<alpha>\<^sub>x" and
      a2:"\<forall>ns. \<sigma> \<noteq> Normal ns" and    
      a6:"R\<^sub>c\<subseteq>1\<alpha>\<^sub>x" and a7:"\<forall>\<sigma>. (\<sigma>,\<sigma>)\<in>G\<^sub>c"
    shows  "(\<Gamma>\<^sub>c,(c\<^sub>c, \<sigma>),R\<^sub>c,G\<^sub>c) \<succeq>\<^sub>(\<^sub>\<alpha>\<^sub>;\<^sub>\<gamma>\<^sub>n\<^sub>;\<^sub>\<gamma>\<^sub>a\<^sub>) (\<Gamma>\<^sub>s,(c\<^sub>s,\<Sigma>),R\<^sub>s,G\<^sub>s)"  
-using  a1 a2   a6
+using  a1 a2   a6            
   apply(coinduction arbitrary: \<sigma> \<Sigma> c\<^sub>c c\<^sub>s)
   apply(clarsimp)
-  apply (rule conjId)+  
-  using  step_tau_skip apply (metis Normal_alpha2)      
+  apply (rule conjId)+ 
+    apply (frule alpha_not_normal, simp,simp)
+    apply (frule step_tau_skip_seq[of _ \<Gamma>\<^sub>s ], fast)
+  apply (clarsimp)
      apply (metis a7 rtranclp.rtrancl_refl step_NotNormal) 
   using simulation_env_not_normal apply blast                
    apply (rule, rule, rule, rule , metis not_normal_not_event) 

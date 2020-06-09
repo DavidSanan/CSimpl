@@ -1536,17 +1536,17 @@ fun fcall_tr' ctxt [init, p, return, result, c] =
 (* misc. print translations *)
 
 fun selector (Const (c, _)) = 
-            let val _ = writeln "selector (Const (c, _))" 
+            (* let val _ = writeln "selector (Const (c, _))" 
                 val _ = writeln (@{make_string} c) 
-                val _ = writeln (@{make_string} (Hoare.is_state_var c)) in 
-              Hoare.is_state_var c end
+                val _ = writeln (@{make_string} (Hoare.is_state_var c)) in *)
+              Hoare.is_state_var c
           | selector (Const (l, _) $ _ $ _ ) =
-           let val _ = writeln "selector (Const (l, _) $ _ $ _ )" 
+           (* let val _ = writeln "selector (Const (l, _) $ _ $ _ )" 
                 val _ = writeln (@{make_string} l) 
                 val _ = writeln (@{make_string} (Long_Name.base_name l)^" "^" "^
-                                (Long_Name.base_name StateFun.lookupN)) in
-              Long_Name.base_name l = Long_Name.base_name StateFun.lookupN end
-          | selector _ = let val _ = writeln "selector false" in false end;
+                                (Long_Name.base_name StateFun.lookupN)) in *)
+              Long_Name.base_name l = Long_Name.base_name StateFun.lookupN
+          | selector _ = false (* let val _ = writeln "selector false" in false end; *) 
 
         fun fix_state (Const (@{const_syntax HOL.eq},_) $ (Const (@{syntax_const "_free"}, _) $ _)) = true
           | fix_state (Const (@{const_syntax HOL.eq},_) $ (Const (@{syntax_const "_bound"}, _) $ _)) = true

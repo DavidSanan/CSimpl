@@ -6,7 +6,5 @@ sessions "HOL-Eisbach"
     ActionsSemantics
     Sep_Prod_Instance
 
-session "Sep_Record" (AFP) = "Separata" +
-theories Auto_sep_record
 
 
