@@ -1,0 +1,91 @@
+xmcPartition_C
+	pid_C:Word 32
+	rId_C:Word 32
+	nameOffset_C:Word 32
+	flags_C:Word 32
+	entryPoint_C:Word 32
+	hwIrqs_C:Word 32
+	noPhysicalMemoryAreas_C:Signed_Word 32
+	physicalMemoryAreasOffset_C:Word 32
+	commPortsOffset_C:Word 32
+	noPorts_C:Signed_Word 32
+	ioPortsOffset_C:Word 32
+	noIoPorts_C:Signed_Word 32
+
+guest_C
+	pid_C:Word 32
+
+t_C
+	g_C:Ptr guest_C
+
+partition_C
+	kThread_C:Array Ptr t_C 5
+	pctArray_C:Word 32
+	cfg_C:Ptr xmcPartition_C
+
+schedData_C
+	slot_C:Signed_Word 32
+	mjf_C:Signed_Word 64
+	sExec_C:Signed_Word 64
+	planSwitchTime_C:Signed_Word 64
+	slotExec_C:Signed_Word 32
+	nextAct_C:Signed_Word 64
+	kThread_C:Ptr t_C
+
+localProcessorSched_C
+	idleKThread_C:Ptr t_C
+	cKThread_C:Ptr t_C
+	fpuOwner_C:Ptr t_C
+	schedThreadTab_C:Ptr t_C
+	data_C:Ptr schedData_C
+	flags_C:Word 32
+
+AnonStruct1'
+	sched_C:localProcessorSched_C
+
+xmcCommPort_C
+	nameOffset_C:Word 32
+	channelId_C:Signed_Word 32
+	direction_C:Signed_Word 32
+	type_C:Signed_Word 32
+	flags_C:Word 32
+	cpuId_C:Word 32
+
+port_C
+	spinLock_C:Signed_Word 32
+	flags_C:Word 32
+	partitionId_C:Word 32
+
+AnonStruct2'
+	maxLength_C:Signed_Word 32
+	refreshPeriod_C:Word 32
+	noReceivers_C:Signed_Word 32
+	address_C:Word 32
+	size_C:Word 32
+
+xmcCommChannel_C
+	type_C:Signed_Word 32
+	s_C:AnonStruct2'
+
+channel_C
+	spinlock_C:Word 8
+	buffer_C:Array Ptr Word 8 3
+	length_C:Array Signed_Word 32 3
+	timestamp_C:Array Signed_Word 64 3
+	sBuffer_C:Signed_Word 32
+	iBuffer_C:Signed_Word 32
+	rBuffer_C:Signed_Word 32
+	noReaders_C:Signed_Word 32
+	flags_C:Word 32
+	receiverTab_C:Ptr Ptr t_C
+	receiverPortTab_C:Ptr Signed_Word 32
+	noReceivers_C:Signed_Word 32
+	sender_C:Ptr t_C
+	senderPort_C:Signed_Word 32
+
+xmc_C
+	noCommChannels_C:Signed_Word 32
+	noCommPorts_C:Signed_Word 32
+	noPartitions_C:Signed_Word 32
+	stringTabLength_C:Signed_Word 32
+
