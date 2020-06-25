@@ -9,5 +9,5 @@ lib
 Separata
 Actions
 SPARCv8
-CParser
-source_code_ver
+#CParser
+#source_code_ver

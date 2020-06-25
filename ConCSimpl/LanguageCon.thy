@@ -47,8 +47,10 @@ datatype (dead 's, 'p, 'f, dead 'e) com =
   | Cond "'s bexp" "('s,'p,'f,'e) com"  "('s,'p,'f,'e) com"
   | While "'s bexp" "('s,'p,'f,'e) com"
   | Call "'p" 
+  | Stuck
   | DynCom "'s \<Rightarrow> ('s,'p,'f,'e) com" 
   | Guard "'f" "'s bexp" "('s,'p,'f,'e) com" 
+  | Fault 'f
   | Throw
   | Catch "('s,'p,'f,'e) com" "('s,'p,'f,'e) com"
   | Await "'s bexp" "('s,'p,'f) Language.com" "'e option"
@@ -56,18 +58,20 @@ datatype (dead 's, 'p, 'f, dead 'e) com =
 
 primrec sequential:: "('s, 'p, 'f, 'e) com \<Rightarrow> ('s,'p,'f) Language.com"
 where
-"sequential Skip = Language.Skip" |
-"sequential (Basic f e) = Language.Basic f" |
-"sequential (Spec r e) = Language.Spec r" |
-"sequential (Seq c\<^sub>1 c\<^sub>2)  = Language.Seq (sequential c\<^sub>1) (sequential c\<^sub>2)" |
-"sequential (Cond b c\<^sub>1 c\<^sub>2) = Language.Cond b (sequential c\<^sub>1) (sequential c\<^sub>2)" |
-"sequential (While b c) = Language.While b (sequential c)" |
-"sequential (Call p) = Language.Call p" |
-"sequential (DynCom c) = Language.DynCom (\<lambda>s. (sequential (c s)))" |
-"sequential (Guard f g c) = Language.Guard f g (sequential c)" |
-"sequential Throw = Language.Throw" |
-"sequential (Catch c\<^sub>1 c\<^sub>2) = Language.Catch (sequential c\<^sub>1) (sequential c\<^sub>2)" |
-"sequential (Await b ca e) = Language.Skip"
+"sequential Skip = Language.Skip" 
+| "sequential (Basic f e) = Language.Basic f" 
+| "sequential (Spec r e) = Language.Spec r" 
+| "sequential (Seq c\<^sub>1 c\<^sub>2)  = Language.Seq (sequential c\<^sub>1) (sequential c\<^sub>2)" 
+| "sequential (Cond b c\<^sub>1 c\<^sub>2) = Language.Cond b (sequential c\<^sub>1) (sequential c\<^sub>2)" 
+| "sequential (While b c) = Language.While b (sequential c)" 
+| "sequential (Call p) = Language.Call p" 
+| "sequential (DynCom c) = Language.DynCom (\<lambda>s. (sequential (c s)))" 
+| "sequential (Guard f g c) = Language.Guard f g (sequential c)" 
+| "sequential Throw = Language.Throw" 
+| "sequential (Catch c\<^sub>1 c\<^sub>2) = Language.Catch (sequential c\<^sub>1) (sequential c\<^sub>2)" 
+| "sequential (Await b ca e) = Language.Skip"
+| "sequential (Fault f) = Language.Skip" 
+| "sequential Stuck = Language.Skip"
 
 primrec parallel:: "('s,'p,'f)  Language.com \<Rightarrow> ('s,'p,'f,'e) com"
 where
@@ -86,18 +90,20 @@ where
 
 primrec noawaits:: "('s, 'p, 'f, 'e) com \<Rightarrow> bool"
 where
-"noawaits Skip = True" |
-"noawaits (Basic f e) = True" |
-"noawaits (Spec r e) = True" |
-"noawaits (Seq c\<^sub>1 c\<^sub>2)  = (noawaits c\<^sub>1 \<and> noawaits c\<^sub>2)" |
-"noawaits (Cond b c\<^sub>1 c\<^sub>2) = (noawaits c\<^sub>1 \<and> noawaits c\<^sub>2)" |
-"noawaits (While b c) = (noawaits c)" |
-"noawaits (Call p) = True" |
-"noawaits (DynCom c) = (\<forall>s. noawaits (c s))" |
-"noawaits (Guard f g c) = noawaits c" |
-"noawaits Throw = True" |
-"noawaits (Catch c\<^sub>1 c\<^sub>2) = (noawaits c\<^sub>1 \<and> noawaits c\<^sub>2)" |
-"noawaits (Await b cn e) = False"
+"noawaits Skip = True" 
+| "noawaits (Basic f e) = True" 
+| "noawaits (Spec r e) = True" 
+| "noawaits (Seq c\<^sub>1 c\<^sub>2)  = (noawaits c\<^sub>1 \<and> noawaits c\<^sub>2)" 
+| "noawaits (Cond b c\<^sub>1 c\<^sub>2) = (noawaits c\<^sub>1 \<and> noawaits c\<^sub>2)" 
+| "noawaits (While b c) = (noawaits c)" 
+| "noawaits (Call p) = True" 
+| "noawaits (DynCom c) = (\<forall>s. noawaits (c s))" 
+| "noawaits (Guard f g c) = noawaits c" 
+| "noawaits Throw = True" 
+| "noawaits (Catch c\<^sub>1 c\<^sub>2) = (noawaits c\<^sub>1 \<and> noawaits c\<^sub>2)" 
+| "noawaits (Await b cn e) = False"
+| "noawaits (Fault f) = False"
+| "noawaits Stuck = False"
 
 subsection {* Derived Language Constructs *}
 
@@ -212,18 +218,21 @@ subsubsection {* Normalisation of Sequential Composition: @{text "sequence"}, @{
 
 primrec flatten:: "('s, 'p, 'f, 'e) com \<Rightarrow> ('s, 'p, 'f, 'e) com list" 
 where
-"flatten Skip = [Skip]" |
-"flatten (Basic f e) = [Basic f e]" |
-"flatten (Spec r e) = [Spec r e]" |
-"flatten (Seq c\<^sub>1 c\<^sub>2)  = flatten c\<^sub>1 @ flatten c\<^sub>2" |
-"flatten (Cond b c\<^sub>1 c\<^sub>2) = [Cond b c\<^sub>1 c\<^sub>2]" |
-"flatten (While b c) = [While b c]" |
-"flatten (Call p) = [Call p]" |
-"flatten (DynCom c) = [DynCom c]" |
-"flatten (Guard f g c) = [Guard f g c]" |
-"flatten Throw = [Throw]" |
-"flatten (Catch c\<^sub>1 c\<^sub>2) = [Catch c\<^sub>1 c\<^sub>2]" |
-"flatten (Await b ca e) = [Await b ca e]"
+"flatten Skip = [Skip]" 
+| "flatten (Basic f e) = [Basic f e]" 
+| "flatten (Spec r e) = [Spec r e]" 
+| "flatten (Seq c\<^sub>1 c\<^sub>2)  = flatten c\<^sub>1 @ flatten c\<^sub>2" 
+| "flatten (Cond b c\<^sub>1 c\<^sub>2) = [Cond b c\<^sub>1 c\<^sub>2]" 
+| "flatten (While b c) = [While b c]" 
+| "flatten (Call p) = [Call p]" 
+| "flatten (DynCom c) = [DynCom c]" 
+| "flatten (Guard f g c) = [Guard f g c]" 
+| "flatten Throw = [Throw]" 
+| "flatten (Catch c\<^sub>1 c\<^sub>2) = [Catch c\<^sub>1 c\<^sub>2]" 
+| "flatten (Await b ca e) = [Await b ca e]"
+| "flatten (Fault f) = [Fault f]"
+| "flatten Stuck = [Stuck]"
+
 
 primrec flattenc:: "('s, 'p, 'f, 'e) com \<Rightarrow> ('s, 'p, 'f, 'e) com list" 
 where
@@ -238,7 +247,9 @@ where
 "flattenc (Guard f g c) = [Guard f g c]" |
 "flattenc Throw = [Throw]" |
 "flattenc (Catch c\<^sub>1 c\<^sub>2) = flattenc c\<^sub>1 @ flattenc c\<^sub>2" |
-"flattenc (Await b ca e) = [Await b ca e]"
+"flattenc (Await b ca e) = [Await b ca e]" |
+"flattenc (Fault f) = [Fault f]" |
+"flattenc (Stuck) = [Stuck]" 
 
 primrec sequence:: "(('s, 'p, 'f, 'e) com \<Rightarrow> ('s, 'p, 'f, 'e) com \<Rightarrow> ('s, 'p, 'f, 'e) com) \<Rightarrow> 
                       ('s, 'p, 'f, 'e) com list \<Rightarrow> ('s, 'p, 'f, 'e) com"
@@ -262,7 +273,9 @@ where
 "normalize (Guard f g c) = Guard f g (normalize c)" |
 "normalize Throw = Throw" |
 "normalize (Catch c\<^sub>1 c\<^sub>2) = Catch (normalize c\<^sub>1) (normalize c\<^sub>2)" |
-"normalize (Await b ca e) = Await b (Language.normalize ca) e"
+"normalize (Await b ca e) = Await b (Language.normalize ca) e" |
+"normalize (Fault f) = Fault f" |
+"normalize Stuck = Stuck"
 
 primrec normalizec:: "('s, 'p, 'f, 'e) com \<Rightarrow> ('s, 'p, 'f, 'e) com"
 where
@@ -278,7 +291,10 @@ where
 "normalizec Throw = Throw" |
 "normalizec (Catch c\<^sub>1 c\<^sub>2) = sequence Catch
                             ((flattenc (normalizec c\<^sub>1)) @ (flattenc (normalizec c\<^sub>2)))" |
-"normalizec (Await b ca e) = Await b (Language.normalize ca) e"
+"normalizec (Await b ca e) = Await b (Language.normalize ca) e" |
+"normalizec (Fault f) = Fault f" |
+"normalizec Stuck = Stuck" 
+
 
 lemma flatten_nonEmpty: "flatten c \<noteq> []"
   by (induct c) simp_all    
@@ -287,7 +303,7 @@ lemma flattenc_nonEmpty: "flattenc c \<noteq> []"
   by (induct c) simp_all
 
 lemma flatten_single: "\<forall>c \<in> set (flatten c'). flatten c = [c]"
-apply (induct c')
+apply (induct c') 
 apply             simp
 apply            simp
 apply           simp
@@ -300,7 +316,7 @@ apply      (simp (no_asm_use))
 apply     (simp (no_asm_use))
 apply    simp
 apply   (simp (no_asm_use))
-apply    simp
+  apply auto
 done
 
 lemma flattenc_single: "\<forall>c \<in> set (flattenc c'). flattenc c = [c]"
@@ -316,8 +332,10 @@ apply      (simp (no_asm_use))
 apply     (simp (no_asm_use))
 apply    simp
 apply   (simp (no_asm_use))
-apply    blast
-apply    simp
+    apply    simp
+   apply   (simp (no_asm_use))
+   apply fastforce
+  apply fastforce
 done
 
 
@@ -783,7 +801,9 @@ where
                                   else Guard f g (strip_guards F c))" |
 "strip_guards F Throw = Throw" |
 "strip_guards F (Catch c\<^sub>1 c\<^sub>2) = Catch (strip_guards F c\<^sub>1) (strip_guards F c\<^sub>2)" |
-"strip_guards F (Await b ca e) = Await b (Language.strip_guards F ca) e"
+"strip_guards F (Await b ca e) = Await b (Language.strip_guards F ca) e" |
+"strip_guards F (Fault f) = Fault f" |
+"strip_guards F Stuck = Stuck"
 
 lemma no_await_strip_guards_eq: 
     assumes noawaits:"noawaits t"
@@ -909,7 +929,9 @@ where
 "mark_guards f (Guard f' g c) = Guard f g (mark_guards f c)" |
 "mark_guards f Throw = Throw" |
 "mark_guards f (Catch c\<^sub>1 c\<^sub>2) = Catch (mark_guards f c\<^sub>1) (mark_guards f c\<^sub>2)" |
-"mark_guards f (Await b ca e) = Await b (Language.mark_guards f ca) e"
+"mark_guards f (Await b ca e) = Await b (Language.mark_guards f ca) e" |
+"mark_guards f Stuck = Stuck" |
+"mark_guards f (Fault f') = Fault f"
 
 lemma mark_guards_raise: "mark_guards f (raise g e) = raise g e"
   by (simp add: raise_def)
@@ -1011,6 +1033,8 @@ lemma is_Guard_basic_simps [simp]:
  "is_Guard (whileAnno b I V c) = False"
  "is_Guard (guaranteeStrip F g c) = True"
  "is_Guard (Await b ca ev) = False"
+ "is_Guard (Fault f) = False"
+ "is_Guard Stuck = False"
   by (auto simp add: is_Guard_def raise_def condCatch_def bind_def bseq_def
           block_def call_def dynCall_def fcall_def whileAnno_def guaranteeStrip_def)
 
@@ -1042,6 +1066,8 @@ where
 "merge_guards (Call p) = Call p" |
 "merge_guards (DynCom c) = DynCom (\<lambda>s. (merge_guards (c s)))" |
 "merge_guards (Await b ca e) = Await b (Language.merge_guards ca) e" |
+"merge_guards (Fault f) = Fault f" |
+"merge_guards Stuck = Stuck" |
 (*"merge_guards (Guard f g c) = 
     (case (merge_guards c) of
       Guard f' g' c' \<Rightarrow> if f=f' then Guard f (g \<inter> g') c' 
@@ -1101,12 +1127,18 @@ lemma merge_guards_res_Await: "merge_guards c = Await b c' e \<Longrightarrow>
       \<exists>c''. c = Await b c'' e \<and> Language.merge_guards c'' = c'"
   by (cases c) (auto split: com.splits if_split_asm simp add: is_Guard_def Let_def)
 
+lemma merge_guards_res_Fault: "merge_guards c = Fault f \<Longrightarrow> \<exists>f'. c = Fault f"
+  by (cases c) (auto split: com.splits if_split_asm simp add: is_Guard_def Let_def)
+
+lemma merge_guards_res_Stuck: "merge_guards c = Stuck \<Longrightarrow>  c = Stuck"
+  by (cases c) (auto split: com.splits if_split_asm simp add: is_Guard_def Let_def)
+
 
 lemmas merge_guards_res_simps = merge_guards_res_Skip merge_guards_res_Basic 
  merge_guards_res_Spec merge_guards_res_Seq merge_guards_res_Cond 
  merge_guards_res_While merge_guards_res_Call
  merge_guards_res_DynCom merge_guards_res_Throw merge_guards_res_Catch 
- merge_guards_res_Guard merge_guards_res_Await
+ merge_guards_res_Guard merge_guards_res_Await merge_guards_res_Fault merge_guards_res_Stuck
 
 lemma merge_guards_raise: "merge_guards (raise g e) = raise g e"
   by (simp add: raise_def)
@@ -1168,6 +1200,8 @@ lemma merge_guards_specAnno [simp]:
     specAnno (\<lambda>s. merge_guards (c undefined)) P R G Q A"
   by (simp add: specAnno_def)
 
+                  
+
 text {* @{term "merge_guards"} for guard-lists as in @{const guards}, @{const while}
  and @{const whileAnnoG} may have funny effects since the guard-list has to
  be merged with the body statement too.*}
@@ -1190,7 +1224,9 @@ where
 "noguards (Guard f g c) = False" |
 "noguards Throw = True" |
 "noguards (Catch c\<^sub>1 c\<^sub>2) = (noguards c\<^sub>1 \<and> noguards c\<^sub>2)" |
-"noguards (Await b c e) = (Language.noguards c) "
+"noguards (Await b c e) = (Language.noguards c) " |
+"noguards (Fault f) = True" |
+"noguards Stuck = True" 
 
 lemma noawaits_noguards_seq:"noawaits c \<Longrightarrow> noguards c = Language.noguards (sequential c)"
 by (induct c, auto)
@@ -1211,7 +1247,43 @@ where
 "nothrows (Guard f g c) = nothrows c" |
 "nothrows Throw = False" |
 "nothrows (Catch c\<^sub>1 c\<^sub>2) = (nothrows c\<^sub>1 \<and> nothrows c\<^sub>2)" |
-"nothrows (Await b cn e) = Language.nothrows cn"
+"nothrows (Await b cn e) = Language.nothrows cn" |
+"nothrows Stuck = True" |
+"nothrows (Fault f) = True" 
+
+primrec noFaults:: "('s, 'p, 'f, 'e) com \<Rightarrow> bool"
+where
+"noFaults Skip = True" |
+"noFaults (Basic f e) = True" |
+"noFaults (Spec r e) = True" |
+"noFaults (Seq c\<^sub>1 c\<^sub>2)  = (nothrows c\<^sub>1 \<and> nothrows c\<^sub>2)" |
+"noFaults (Cond b c\<^sub>1 c\<^sub>2) = (nothrows c\<^sub>1 \<and> nothrows c\<^sub>2)" |
+"noFaults (While b c) = nothrows c" |
+"noFaults (Call p) = True" |
+"noFaults (DynCom c) = (\<forall>s. nothrows (c s))" |
+"noFaults (Guard f g c) = nothrows c" |
+"noFaults Throw = True" |
+"noFaults (Catch c\<^sub>1 c\<^sub>2) = (nothrows c\<^sub>1 \<and> nothrows c\<^sub>2)" |
+"noFaults (Await b cn e) = Language.nothrows cn" |
+"noFaults Stuck = True" |
+"noFaults (Fault f) = False" 
+
+primrec noStucks:: "('s, 'p, 'f, 'e) com \<Rightarrow> bool"
+where
+"noStucks Skip = True" |
+"noStucks (Basic f e) = True" |
+"noStucks (Spec r e) = True" |
+"noStucks (Seq c\<^sub>1 c\<^sub>2)  = (nothrows c\<^sub>1 \<and> nothrows c\<^sub>2)" |
+"noStucks (Cond b c\<^sub>1 c\<^sub>2) = (nothrows c\<^sub>1 \<and> nothrows c\<^sub>2)" |
+"noStucks (While b c) = nothrows c" |
+"noStucks (Call p) = True" |
+"noStucks (DynCom c) = (\<forall>s. nothrows (c s))" |
+"noStucks (Guard f g c) = nothrows c" |
+"noStucks Throw = True" |
+"noStucks (Catch c\<^sub>1 c\<^sub>2) = (nothrows c\<^sub>1 \<and> nothrows c\<^sub>2)" |
+"noStucks (Await b cn e) = Language.nothrows cn" |
+"noStucks Stuck = False" |
+"noStucks (Fault f) = True"
 
 lemma noawaits_nothrows_seq:"noawaits c \<Longrightarrow> nothrows c = Language.nothrows (sequential c)"
 by (induct c, auto)
@@ -1245,6 +1317,9 @@ inductive_cases com_rel_elim_cases:
  "(c, Throw) \<in> com_rel"
  "(c, Catch c1 c2) \<in> com_rel" 
  "(c, Await b cn e) \<in> com_rel"
+ "(c, Stuck) \<in> com_rel"
+ "(c, Fault f) \<in> com_rel"
+
 
 
 lemma wf_com_rel: "wf com_rel"
@@ -1261,9 +1336,11 @@ apply       (erule allE, erule mp, (rule allI impI)+, erule com_rel_elim_cases,s
 apply      (erule allE, erule mp, (rule allI impI)+, erule com_rel_elim_cases)
 apply     (erule allE, erule mp, (rule allI impI)+, erule com_rel_elim_cases,simp)
 apply    (erule allE, erule mp, (rule allI impI)+, erule com_rel_elim_cases,simp)
-apply   (erule allE, erule mp, (rule allI impI)+, erule com_rel_elim_cases)
-apply  (erule allE, erule mp, (rule allI impI)+, erule com_rel_elim_cases,simp,simp)
-apply (erule allE, erule mp, (rule allI impI)+, erule com_rel_elim_cases)
+apply   (erule allE, erule mp, (rule allI impI)+, erule com_rel_elim_cases,simp)
+     apply (erule allE, erule mp, (rule allI impI)+, erule com_rel_elim_cases)
+    apply  (erule allE, erule mp, (rule allI impI)+, erule com_rel_elim_cases)
+   apply  (erule allE, erule mp, (rule allI impI)+, erule com_rel_elim_cases, simp, simp)
+apply  (erule allE, erule mp, (rule allI impI)+, erule com_rel_elim_cases)
 done
 
 consts inter_guards:: "('s, 'p, 'f, 'e) com \<times> ('s, 'p, 'f, 'e) com \<Rightarrow> ('s, 'p, 'f, 'e) com option"
@@ -1331,8 +1408,12 @@ recdef inter_guards "inv_image com_rel fst"
              None \<Rightarrow> None
            | Some c \<Rightarrow> Some (Await cnd1 c e1))
      else None)"
+"(Fault f1 \<inter>\<^sub>g\<^sub>s Fault f2) = (if (f1=f2) then Some (Fault f1) else None)"
 
+"(Stuck \<inter>\<^sub>g\<^sub>s Stuck) = Some Stuck"
 "(c \<inter>\<^sub>g\<^sub>s d) = None"
+
+
 
 (hints cong add: option.case_cong if_cong  
        recdef_wf: wf_com_rel simp: com_rel.intros)
@@ -1429,11 +1510,18 @@ lemma inter_guards_Catch:
         (a2 \<inter>\<^sub>g\<^sub>s b2) = Some d2 \<and> c=Catch d1 d2)"
   by (cases c2) (auto split: option.splits)
 
+lemma inter_guards_Fault:
+ "(Fault f \<inter>\<^sub>g\<^sub>s c2 ) = Some c = (\<exists>f1. c2 = Fault f \<and> c = Fault f)"
+  by (cases c2) (auto split: option.splits)
+
+lemma inter_guards_Stuck:
+ "(Stuck \<inter>\<^sub>g\<^sub>s c2 ) = Some c = (c2 = Stuck \<and> c = Stuck)"
+by (cases c2) (auto split: option.splits)
 
 lemmas inter_guards_simps = inter_guards_Skip inter_guards_Basic inter_guards_Spec
   inter_guards_Seq inter_guards_Cond inter_guards_While inter_guards_Call
   inter_guards_DynCom inter_guards_Guard inter_guards_Throw 
-  inter_guards_Catch inter_guards_Await
+  inter_guards_Catch inter_guards_Await inter_guards_Fault inter_guards_Stuck
 
 subsubsection {* Subset on Guards: @{text "c\<^sub>1 \<subseteq>\<^sub>g c\<^sub>2"} *} 
 
@@ -1462,6 +1550,8 @@ recdef subseteq_guards "inv_image com_rel snd"
 
 "(Throw \<subseteq>\<^sub>g\<^sub>s Throw) = True"
 "(Catch a1 a2 \<subseteq>\<^sub>g\<^sub>s Catch b1 b2) = ((a1 \<subseteq>\<^sub>g\<^sub>s b1) \<and> (a2 \<subseteq>\<^sub>g\<^sub>s b2))" 
+"(Stuck \<subseteq>\<^sub>g\<^sub>s Stuck) = True"
+"(Fault f1 \<subseteq>\<^sub>g\<^sub>s Fault f2) = (f1 = f2)"
 "(c \<subseteq>\<^sub>g\<^sub>s d) = False"
 
 (hints cong add: if_cong  
@@ -1519,10 +1609,20 @@ lemma subseteq_guards_Catch:
   "c \<subseteq>\<^sub>g\<^sub>s Catch c1 c2 \<Longrightarrow> \<exists>c1' c2'. c=Catch c1' c2' \<and> (c1' \<subseteq>\<^sub>g\<^sub>s c1) \<and> (c2' \<subseteq>\<^sub>g\<^sub>s c2)"
   by (cases c) (auto)
 
+lemma subseteq_guards_Fault:
+  "c \<subseteq>\<^sub>g\<^sub>s Fault f1 \<Longrightarrow> \<exists>f1'. c=Fault f1'"
+  by (cases c) (auto)
+
+lemma subseteq_guards_Stuck:
+  "c \<subseteq>\<^sub>g\<^sub>s Stuck \<Longrightarrow> c = Stuck"
+  by (cases c) (auto)
+
+
 lemmas subseteq_guardsD = subseteq_guards_Skip subseteq_guards_Basic
  subseteq_guards_Spec subseteq_guards_Seq subseteq_guards_Cond subseteq_guards_While
  subseteq_guards_Call subseteq_guards_DynCom subseteq_guards_Guard
- subseteq_guards_Throw subseteq_guards_Catch subseteq_guards_Await
+ subseteq_guards_Throw subseteq_guards_Catch subseteq_guards_Await subseteq_guards_Fault
+subseteq_guards_Stuck
 
 lemma subseteq_guards_Guard': 
   "Guard f b c \<subseteq>\<^sub>g\<^sub>s d \<Longrightarrow> \<exists>f' b' c'. d=Guard f' b' c'"

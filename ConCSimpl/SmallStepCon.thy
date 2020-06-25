@@ -27,11 +27,70 @@ USA
 
 section {* Small-Step Semantics and Infinite Computations*} 
 
-theory SmallStepCon imports "EmbSimpl.SmallStep" "SemanticCon" 
-                            "TerminationCon"
+theory SmallStepCon imports "EmbSimpl.SmallStep" "LanguageCon"                             
                             (* "Sep_Algebra.Sep_Heap_Instance" 
                             "Actions.ActionsSemantics" *)
 begin
+
+
+text {* The procedure environment *}
+type_synonym ('s,'p,'f,'e) body = "'p \<Rightarrow> ('s,'p,'f,'e) com option"
+
+definition no_await_body :: "('s,'p,'f,'e) body \<Rightarrow> ('s,'p,'f) Semantic.body" ("_\<^sub>\<not>\<^sub>a" [98])
+where
+"no_await_body \<Gamma> \<equiv> (\<lambda>x. case (\<Gamma> x) of (Some t) \<Rightarrow> if (noawaits t) then Some (sequential t) else None
+                         | None \<Rightarrow> None
+                    )
+"
+
+definition parallel_env::"('s,'p,'f) Semantic.body \<Rightarrow>('s,'p,'f,'e') body "
+  where
+"parallel_env \<Gamma> = (\<lambda>x. case (\<Gamma> x) of (Some t) \<Rightarrow> Some (parallel t)
+                                      | None \<Rightarrow> None)"
+
+
+
+lemma in_gamma_in_noawait_gamma:
+    "\<forall>p. p\<in>dom (\<Gamma>\<^sub>\<not>\<^sub>a) \<longrightarrow> p\<in> dom \<Gamma>"
+ by (simp add: domIff no_await_body_def option.case_eq_if) 
+
+
+lemma no_await_some_some_p: 
+     assumes not_none:"\<Gamma>\<^sub>\<not>\<^sub>a p = Some s"
+     shows "(\<Gamma> p) = None \<Longrightarrow> P"
+proof -
+  assume "\<Gamma> p = None"
+  hence "None = \<Gamma>\<^sub>\<not>\<^sub>a p"
+    by (simp add: no_await_body_def)
+  thus ?thesis
+    by (simp add: not_none)
+qed
+
+
+lemma no_await_some_no_await: 
+     assumes not_none:"\<Gamma>\<^sub>\<not>\<^sub>a p = Some s \<and> (\<Gamma> p) = Some t"
+     shows "noawaits t"
+proof -
+  have "None \<noteq> \<Gamma>\<^sub>\<not>\<^sub>a p"
+    using not_none by auto
+  hence "(if noawaits t then Some (sequential t) else None) \<noteq> None"
+    by (simp add: no_await_body_def not_none)
+  thus ?thesis
+    by meson
+qed
+
+lemma lam1_seq:"\<Gamma>1=\<Gamma>\<^sub>\<not>\<^sub>a \<Longrightarrow> \<Gamma>1 p = Some s \<Longrightarrow> \<Gamma> p = Some t \<Longrightarrow> s=sequential t"
+unfolding no_await_body_def
+proof -
+  assume a1: "\<Gamma>1 p = Some s"
+  assume a2: "\<Gamma>1 = (\<lambda>x. case \<Gamma> x of None \<Rightarrow> None | Some t \<Rightarrow> if noawaits t then Some (sequential t) else None)"
+  assume "\<Gamma> p = Some t"
+  hence "(if noawaits t then Some (sequential t) else None) = \<Gamma>1 p"
+    using a2 by force
+  thus ?thesis
+    using a1 by (metis (no_types) option.distinct(2) option.inject)
+qed
+
 
 text {* The redex of a statement is the substatement, which is actually altered
 by the next step in the small-step semantics.
@@ -49,7 +108,9 @@ where
 "redex (Guard f b c) = (Guard f b c)" |
 "redex (Throw) = Throw" |
 "redex (Catch c\<^sub>1 c\<^sub>2) = redex c\<^sub>1" |
-"redex (Await b c e) = (Await b c e)"
+"redex (Await b c e) = (Await b c e)"|
+"redex (Fault f) = (Fault f)" |
+"redex (Stuck) = Stuck"
 
 subsection {*Small-Step Computation: @{text "\<Gamma>\<turnstile>\<^sub>c(c, s) \<rightarrow> (c', s')"}*}
 
@@ -170,7 +231,7 @@ interpretation localsvars getLocal getGlobal toSeq
   by auto  
 *) 
 
-type_synonym ('s,'p,'f,'e) config = "('s,'p,'f,'e)com  \<times> ('s,'f) xstate"
+type_synonym ('s,'p,'f,'e) config = "('s,'p,'f,'e)com  \<times> 's"
 
 inductive       
       "stepc"::"[('s,'p,'f,'e) body,('s,'p,'f,'e) config,('s,'p,'f,'e) config] \<Rightarrow> bool"
@@ -178,65 +239,71 @@ inductive
   for \<Gamma>::"('s,'p,'f,'e) body"
 where
 
-  Basicc: "\<Gamma>\<turnstile>\<^sub>c(Basic f e,Normal s) \<rightarrow> (Skip,Normal (f s))"
+  Basicc: "\<Gamma>\<turnstile>\<^sub>c(Basic f e,s) \<rightarrow> (Skip,f s)"
 
-| Specc: "(s,t) \<in> r \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c(Spec r e,Normal s) \<rightarrow> (Skip,Normal t)"
-| SpecStuckc: "\<forall>t. (s,t) \<notin> r \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c(Spec r e,Normal s) \<rightarrow> (Skip,Stuck)"
+| Specc: "(s,t) \<in> r \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c(Spec r e,s) \<rightarrow> (Skip,t)"
+| SpecStuckc: "\<forall>t. (s,t) \<notin> r \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c(Spec r e,s) \<rightarrow> (Stuck,s)"
 
-| Guardc: "s\<in>g \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c(Guard f g c,Normal s) \<rightarrow> (c,Normal s)"
+| Guardc: "s\<in>g \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c(Guard f g c, s) \<rightarrow> (c,s)"
   
-| GuardFaultc: "s\<notin>g \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c(Guard f g c,Normal s) \<rightarrow> (Skip,Fault f)"
-
+| GuardFaultc: "s\<notin>g \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c(Guard f g c,s) \<rightarrow> (Fault f,s)"
 
 | Seqc: "\<Gamma>\<turnstile>\<^sub>c(c\<^sub>1,s) \<rightarrow> (c\<^sub>1',s')
         \<Longrightarrow> 
         \<Gamma>\<turnstile>\<^sub>c(Seq c\<^sub>1 c\<^sub>2,s) \<rightarrow> (Seq c\<^sub>1' c\<^sub>2, s')"
 | SeqSkipc: "\<Gamma>\<turnstile>\<^sub>c(Seq Skip c\<^sub>2,s) \<rightarrow> (c\<^sub>2, s)"
-| SeqThrowc: "\<Gamma>\<turnstile>\<^sub>c(Seq Throw c\<^sub>2,Normal s) \<rightarrow> (Throw, Normal s)"
+| SeqThrowc: "\<Gamma>\<turnstile>\<^sub>c(Seq Throw c\<^sub>2, s) \<rightarrow> (Throw, s)"
+| SeqFaultc: "\<Gamma>\<turnstile>\<^sub>c(Seq (Fault f) c\<^sub>2, s) \<rightarrow> (Fault f, s)"
+| SeqStuckc: "\<Gamma>\<turnstile>\<^sub>c(Seq Stuck c\<^sub>2, s) \<rightarrow> (Stuck, s)"
 
-| CondTruec:  "s\<in>b \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c(Cond b c\<^sub>1 c\<^sub>2,Normal s) \<rightarrow> (c\<^sub>1,Normal s)"
-| CondFalsec: "s\<notin>b \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c(Cond b c\<^sub>1 c\<^sub>2,Normal s) \<rightarrow> (c\<^sub>2,Normal s)"
+| CondTruec:  "s\<in>b \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c(Cond b c\<^sub>1 c\<^sub>2,s) \<rightarrow> (c\<^sub>1,s)"
+| CondFalsec: "s\<notin>b \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c(Cond b c\<^sub>1 c\<^sub>2,s) \<rightarrow> (c\<^sub>2,s)"
 
 | WhileTruec: "\<lbrakk>s\<in>b\<rbrakk> 
               \<Longrightarrow> 
-              \<Gamma>\<turnstile>\<^sub>c(While b c,Normal s) \<rightarrow> (Seq c (While b c),Normal s)"
+              \<Gamma>\<turnstile>\<^sub>c(While b c,s) \<rightarrow> (Seq c (While b c),s)"
 
 | WhileFalsec: "\<lbrakk>s\<notin>b\<rbrakk> 
                \<Longrightarrow> 
-               \<Gamma>\<turnstile>\<^sub>c(While b c,Normal s) \<rightarrow> (Skip,Normal s)"
+               \<Gamma>\<turnstile>\<^sub>c(While b c,s) \<rightarrow> (Skip,s)"
 
 
-| Awaitc:  "\<lbrakk>s\<in>b; \<Gamma>1=\<Gamma>\<^sub>\<not>\<^sub>a ; \<Gamma>1\<turnstile>\<langle>ca1,Normal s\<rangle> \<Rightarrow> t; 
-             \<not>(\<exists>t'. t = Abrupt t')\<rbrakk> \<Longrightarrow> 
-            \<Gamma>\<turnstile>\<^sub>c(Await b ca1 e,Normal s) \<rightarrow> (Skip,t)"
+| Awaitc:  "\<lbrakk>s\<in>b; \<Gamma>1=\<Gamma>\<^sub>\<not>\<^sub>a ; \<Gamma>1\<turnstile>\<langle>ca1,Normal s\<rangle> \<Rightarrow> Normal t\<rbrakk> \<Longrightarrow> 
+            \<Gamma>\<turnstile>\<^sub>c(Await b ca1 e, s) \<rightarrow> (Skip,t)"
 
-| AwaitAbruptc: "\<lbrakk>s\<in>b; \<Gamma>1=\<Gamma>\<^sub>\<not>\<^sub>a ; \<Gamma>1\<turnstile>\<langle>ca1,Normal s\<rangle> \<Rightarrow> t; 
-                  t = Abrupt t'\<rbrakk> \<Longrightarrow> 
-                 \<Gamma>\<turnstile>\<^sub>c(Await b ca1 e,Normal s) \<rightarrow> (Throw,Normal t')"
+| AwaitFaultc:  "\<lbrakk>s\<in>b; \<Gamma>1=\<Gamma>\<^sub>\<not>\<^sub>a ; \<Gamma>1\<turnstile>\<langle>ca1,Normal s\<rangle> \<Rightarrow> Semantic.Fault f\<rbrakk> \<Longrightarrow> 
+            \<Gamma>\<turnstile>\<^sub>c(Await b ca1 e, s) \<rightarrow> (Fault f, s)"
+
+| AwaitStuckc:  "\<lbrakk>s\<in>b; \<Gamma>1=\<Gamma>\<^sub>\<not>\<^sub>a ; \<Gamma>1\<turnstile>\<langle>ca1,Normal s\<rangle> \<Rightarrow> Semantic.Stuck\<rbrakk> \<Longrightarrow> 
+            \<Gamma>\<turnstile>\<^sub>c(Await b ca1 e, s) \<rightarrow> (Stuck, s)"
+
+| AwaitAbruptc: "\<lbrakk>s\<in>b; \<Gamma>1=\<Gamma>\<^sub>\<not>\<^sub>a ; \<Gamma>1\<turnstile>\<langle>ca1,Normal s\<rangle> \<Rightarrow> Abrupt t\<rbrakk> \<Longrightarrow> 
+                 \<Gamma>\<turnstile>\<^sub>c(Await b ca1 e,s) \<rightarrow> (Throw,t)"
 
 | Callc: "\<lbrakk>\<Gamma> p = Some bdy ; bdy\<noteq>Call p\<rbrakk> \<Longrightarrow>
-         \<Gamma>\<turnstile>\<^sub>c(Call p,Normal s) \<rightarrow> (bdy,Normal s)"
+         \<Gamma>\<turnstile>\<^sub>c(Call p,s) \<rightarrow> (bdy,s)"
 
 | CallUndefinedc: "\<Gamma> p=None \<Longrightarrow>
-         \<Gamma>\<turnstile>\<^sub>c(Call p,Normal s) \<rightarrow> (Skip,Stuck)"
+         \<Gamma>\<turnstile>\<^sub>c(Call p,s) \<rightarrow> (Stuck,s)"
 
-| DynComc: "\<Gamma>\<turnstile>\<^sub>c(DynCom c,Normal s) \<rightarrow> (c s,Normal s)"
+| DynComc: "\<Gamma>\<turnstile>\<^sub>c(DynCom c,s) \<rightarrow> (c s,s)"
 
 | Catchc: "\<lbrakk>\<Gamma>\<turnstile>\<^sub>c(c\<^sub>1,s) \<rightarrow> (c\<^sub>1',s')\<rbrakk>
           \<Longrightarrow>
           \<Gamma>\<turnstile>\<^sub>c(Catch c\<^sub>1 c\<^sub>2,s) \<rightarrow> (Catch c\<^sub>1' c\<^sub>2,s')"
 
-| CatchThrowc: "\<Gamma>\<turnstile>\<^sub>c(Catch Throw c\<^sub>2,Normal s) \<rightarrow> (c\<^sub>2,Normal s)"
+| CatchThrowc: "\<Gamma>\<turnstile>\<^sub>c(Catch Throw c\<^sub>2, s) \<rightarrow> (c\<^sub>2, s)"
 | CatchSkipc: "\<Gamma>\<turnstile>\<^sub>c(Catch Skip c\<^sub>2,s) \<rightarrow> (Skip,s)"
-
-| FaultPropc:  "\<lbrakk>c\<noteq>Skip; redex c = c\<rbrakk> \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c(c,Fault f) \<rightarrow> (Skip,Fault f)"
+| CatchFaultc: "\<Gamma>\<turnstile>\<^sub>c(Catch (Fault f) c\<^sub>2,s) \<rightarrow> (Fault f,s)"
+| CatchStuckc: "\<Gamma>\<turnstile>\<^sub>c(Catch Stuck c\<^sub>2,s) \<rightarrow> (Stuck,s)"
+(* | FaultPropc:  "\<lbrakk>c\<noteq>Skip; redex c = c\<rbrakk> \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c(c,Fault f) \<rightarrow> (Skip,Fault f)"
 | StuckPropc:  "\<lbrakk>c\<noteq>Skip; redex c = c\<rbrakk> \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c(c,Stuck) \<rightarrow> (Skip,Stuck)"
-| AbruptPropc: "\<lbrakk>c\<noteq>Skip; redex c = c\<rbrakk> \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c(c,Abrupt f) \<rightarrow> (Skip,Abrupt f)"
+| AbruptPropc: "\<lbrakk>c\<noteq>Skip; redex c = c\<rbrakk> \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c(c,Abrupt f) \<rightarrow> (Skip,Abrupt f)" *)
                                                               
 lemmas stepc_induct = stepc.induct [of _ "(c,s)" "(c',s')", split_format (complete), case_names
-Basicc Specc SpecStuckc Guardc GuardFaultc Seqc SeqSkipc SeqThrowc CondTruec CondFalsec
-WhileTruec WhileFalsec Awaitc AwaitAbruptc Callc CallUndefinedc DynComc Catchc CatchThrowc CatchSkipc
-FaultPropc StuckPropc AbruptPropc, induct set]
+Basicc Specc SpecStuckc Guardc GuardFaultc Seqc SeqSkipc SeqThrowc SeqFaultc  SeqStuckc  CondTruec CondFalsec
+WhileTruec WhileFalsec Awaitc  AwaitFaultc AwaitStuckc AwaitAbruptc Callc CallUndefinedc DynComc Catchc CatchThrowc CatchSkipc
+  CatchFaultc CatchStuckc, induct set]
 
 inductive_cases stepc_call_skip_normal:
  "\<Gamma>\<turnstile>\<^sub>c(Call p,Normal s) \<rightarrow> (Skip,s')"
@@ -254,11 +321,22 @@ inductive_cases stepc_elim_cases [cases set]:
  "\<Gamma>\<turnstile>\<^sub>c(DynCom c,s) \<rightarrow> u"
  "\<Gamma>\<turnstile>\<^sub>c(Throw,s) \<rightarrow> u"
  "\<Gamma>\<turnstile>\<^sub>c(Catch c1 c2,s) \<rightarrow> u"
+ "\<Gamma>\<turnstile>\<^sub>c(Fault f,s) \<rightarrow> u"
+ "\<Gamma>\<turnstile>\<^sub>c(Stuck,s) \<rightarrow> u"
 
 inductive_cases stepc_not_normal_elim_cases:
- "\<Gamma>\<turnstile>\<^sub>c(Call p,Abrupt s) \<rightarrow> (p',s')"
- "\<Gamma>\<turnstile>\<^sub>c(Call p, Fault f) \<rightarrow> (p',s')"
- "\<Gamma>\<turnstile>\<^sub>c(Call p, Stuck) \<rightarrow> (p',s')"
+ "\<Gamma>\<turnstile>\<^sub>c(Call p, s) \<rightarrow> (p',s')"
+
+
+inductive_cases stepc_stuck:
+"\<Gamma>\<turnstile>\<^sub>c(c, s) \<rightarrow> (Stuck,s')"
+
+inductive_cases stepc_Throw:
+"\<Gamma>\<turnstile>\<^sub>c(c, s) \<rightarrow> (Throw,s')"
+
+inductive_cases stepc_Fault:
+"\<Gamma>\<turnstile>\<^sub>c(c, s) \<rightarrow> (Fault f,s')"
+
  
 
 lemma Guardc_not_c:"Guard f g c \<noteq> c"
@@ -295,14 +373,32 @@ Guardc_not_c Guardc_not_c[THEN not_sym]
 inductive_cases stepc_elim_cases_Seq_Seq:
 "\<Gamma>\<turnstile>\<^sub>c(Seq c1 c2,s) \<rightarrow> (Seq c1' c2,s')" 
 
-inductive_cases stepc_elim_cases_Seq_Seq1:
-"\<Gamma>\<turnstile>\<^sub>c(Seq c1 c2,Fault f) \<rightarrow> (q,s')" 
+inductive_cases stepc_elim_cases_Seq_Skip:
+"\<Gamma>\<turnstile>\<^sub>c(Seq c1 c2,s) \<rightarrow> (c2,s')" 
+
+inductive_cases stepc_elim_cases_Seq_Throw:
+"\<Gamma>\<turnstile>\<^sub>c(Seq c1 c2,s) \<rightarrow> (Throw,s')" 
+
+
+inductive_cases stepc_elim_cases_Seq_Fault:
+"\<Gamma>\<turnstile>\<^sub>c(Seq c1 c2,s) \<rightarrow> (Fault f,s')"
+
+inductive_cases stepc_elim_cases_Seq_Stuck:
+"\<Gamma>\<turnstile>\<^sub>c(Seq c1 c2,s) \<rightarrow> (Stuck,s')"
+
 
 inductive_cases stepc_elim_cases_Catch_Catch:
 "\<Gamma>\<turnstile>\<^sub>c(Catch c1 c2,s) \<rightarrow> (Catch c1' c2,s')" 
 
-inductive_cases stepc_elim_cases_Catch_Catch1:
-"\<Gamma>\<turnstile>\<^sub>c(Seq c1 c2,Fault f) \<rightarrow> (q,s')" 
+inductive_cases stepc_elim_cases_Catch_Skip:
+"\<Gamma>\<turnstile>\<^sub>c(Catch c1 c2,s) \<rightarrow> (Skip,s')" 
+
+inductive_cases stepc_elim_cases_Catch_fault:
+"\<Gamma>\<turnstile>\<^sub>c(Catch c1 c2,s) \<rightarrow> (Fault f,s')" 
+
+inductive_cases stepc_elim_cases_Catch_Stuck:
+"\<Gamma>\<turnstile>\<^sub>c(Catch c1 c2,s) \<rightarrow> (Stuck,s')" 
+
 
 inductive_cases stepc_elim_cases_Seq_skip:
 "\<Gamma>\<turnstile>\<^sub>c(Seq Skip c2,s) \<rightarrow> u" 
@@ -312,11 +408,18 @@ inductive_cases stepc_elim_cases_Seq_skip:
 inductive_cases stepc_elim_cases_Catch_skip:
 "\<Gamma>\<turnstile>\<^sub>c(Catch Skip c2,s) \<rightarrow> u"
 
-inductive_cases stepc_elim_cases_Await_skip:
-"\<Gamma>\<turnstile>\<^sub>c (Await b c e, Normal s) \<rightarrow> (Skip,t)"
+inductive_cases stepc_elim_cases_Await_Skip:
+"\<Gamma>\<turnstile>\<^sub>c (Await b c e,  s) \<rightarrow> (Skip,t)"
 
-inductive_cases stepc_elim_cases_Await_throw:
-"\<Gamma>\<turnstile>\<^sub>c (Await b c e, Normal s) \<rightarrow> (Throw,t)"
+inductive_cases stepc_elim_cases_Await_Throw:
+"\<Gamma>\<turnstile>\<^sub>c (Await b c e,  s) \<rightarrow> (Throw,t)"
+
+inductive_cases stepc_elim_cases_Await_Fault:
+"\<Gamma>\<turnstile>\<^sub>c (Await b c e,  s) \<rightarrow> (Fault f,t)"
+
+inductive_cases stepc_elim_cases_Await_Stuck:
+"\<Gamma>\<turnstile>\<^sub>c (Await b c e,  s) \<rightarrow> (Stuck,t)"
+
 
 inductive_cases stepc_elim_cases_Catch_throw:
 "\<Gamma>\<turnstile>\<^sub>c(Catch c1 c2,s) \<rightarrow> (Throw, Normal s1)" 
@@ -324,19 +427,6 @@ inductive_cases stepc_elim_cases_Catch_throw:
 inductive_cases stepc_elim_cases_Catch_skip_c2:
 "\<Gamma>\<turnstile>\<^sub>c(Catch c1 c2,s) \<rightarrow> (c2,s)"
 
-inductive_cases stepc_Normal_elim_cases [cases set]:
- "\<Gamma>\<turnstile>\<^sub>c(Skip,Normal s) \<rightarrow> u"
- "\<Gamma>\<turnstile>\<^sub>c(Guard f g c,Normal s) \<rightarrow> u"
- "\<Gamma>\<turnstile>\<^sub>c(Basic f e,Normal s) \<rightarrow> u"
- "\<Gamma>\<turnstile>\<^sub>c(Spec r e,Normal s) \<rightarrow> u"
- "\<Gamma>\<turnstile>\<^sub>c(Seq c1 c2,Normal s) \<rightarrow> u"
- "\<Gamma>\<turnstile>\<^sub>c(Cond b c1 c2,Normal s) \<rightarrow> u"
- "\<Gamma>\<turnstile>\<^sub>c(While b c,Normal s) \<rightarrow> u"
- "\<Gamma>\<turnstile>\<^sub>c(Await b c e,Normal s) \<rightarrow> u"
- "\<Gamma>\<turnstile>\<^sub>c(Call p,Normal s) \<rightarrow> u"
- "\<Gamma>\<turnstile>\<^sub>c(DynCom c,Normal s) \<rightarrow> u"
- "\<Gamma>\<turnstile>\<^sub>c(Throw,Normal s) \<rightarrow> u"
- "\<Gamma>\<turnstile>\<^sub>c(Catch c1 c2,Normal s) \<rightarrow> u"
 
 
 text \<open> The final configuration is either of the form @{text "(Skip,_)"} for normal
@@ -347,10 +437,10 @@ program starts in an @{const "Abrupt"} states it ends in the same @{term "Abrupt
 state.\<close>
 
 definition final:: "('s,'p,'f,'e) config \<Rightarrow> bool" where
-"final cfg \<equiv> (fst cfg=Skip \<or> ((fst cfg=Throw) \<and> (\<exists>s. snd cfg=Normal s)))"
+"final cfg \<equiv> (fst cfg=Skip \<or> fst cfg=Throw \<or> fst cfg = Stuck \<or> (\<exists>f. fst cfg = Fault f))"
 
 definition final_valid::"('s,'p,'f,'e) config \<Rightarrow> bool" where
-"final_valid cfg = ((fst cfg=Skip \<or> fst cfg=Throw) \<and> (\<exists>s. snd cfg=Normal s))"
+"final_valid cfg \<equiv> (fst cfg=Skip \<or> fst cfg=Throw)"
 
 abbreviation 
  "stepc_rtrancl" :: "[('s,'p,'f,'e) body,('s,'p,'f,'e) config,('s,'p,'f,'e) config] \<Rightarrow> bool"
@@ -366,50 +456,81 @@ abbreviation
   "\<Gamma>\<turnstile>\<^sub>c cf0 \<rightarrow>\<^sup>+ cf1 \<equiv> (CONST stepc \<Gamma>)\<^sup>+\<^sup>+ cf0 cf1"
 
 lemma 
-   assumes step_a: "\<Gamma>\<turnstile>\<^sub>c(Await b c e, Normal s) \<rightarrow> (t,u)"
-   shows step_await_step_c:"(\<Gamma>\<^sub>\<not>\<^sub>a)\<turnstile>(c, Normal s) \<rightarrow>\<^sup>* (sequential t,u)" 
-using step_a
-proof cases
-  fix t1
-  assume
-      "(t, u) = (Skip, t1)" "s \<in> b" "(\<Gamma>\<^sub>\<not>\<^sub>a)\<turnstile> \<langle>c,Normal s\<rangle> \<Rightarrow> t1" "\<forall>t'. t1 \<noteq> Abrupt t'"
-  thus ?thesis 
-   by (cases u) 
-   (auto intro: exec_impl_steps_Fault exec_impl_steps_Normal exec_impl_steps_Stuck)
-next
-  fix t1
-  assume "(t, u) = (Throw, Normal t1)" "s \<in> b" "(\<Gamma>\<^sub>\<not>\<^sub>a)\<turnstile> \<langle>c,Normal s\<rangle> \<Rightarrow> Abrupt t1"
-  thus ?thesis by (simp add: exec_impl_steps_Normal_Abrupt)
-qed
+   assumes step_a: "\<Gamma>\<turnstile>\<^sub>c(Await b c e, s) \<rightarrow> (Skip,u)"
+   shows step_await_skip_step_c:"(\<Gamma>\<^sub>\<not>\<^sub>a)\<turnstile>(c, Normal s) \<rightarrow>\<^sup>* (sequential Skip, Normal u)" 
+  using step_a
+  by (metis exec_impl_steps_Normal sequential.simps(1) stepc_elim_cases_Await_Skip)
+
+lemma 
+   assumes step_a: "\<Gamma>\<turnstile>\<^sub>c(Await b c e, s) \<rightarrow> (Fault f,u)"
+   shows step_await_fault_step_c:"(\<Gamma>\<^sub>\<not>\<^sub>a)\<turnstile>(c, Normal s) \<rightarrow>\<^sup>* (sequential Skip, Semantic.Fault f) \<and> s = u" 
+  using step_a
+  by (metis exec_impl_steps_Fault sequential.simps(1) stepc_elim_cases_Await_Fault)
+
+lemma 
+   assumes step_a: "\<Gamma>\<turnstile>\<^sub>c(Await b c e, s) \<rightarrow> (Stuck,u)"
+   shows step_await_stuck_step_c:"(\<Gamma>\<^sub>\<not>\<^sub>a)\<turnstile>(c, Normal s) \<rightarrow>\<^sup>* (sequential Skip, Semantic.Stuck) \<and> s = u" 
+  using step_a        
+  by (metis exec_impl_steps_Stuck sequential.simps(1) stepc_elim_cases_Await_Stuck)
+
+lemma 
+   assumes step_a: "\<Gamma>\<turnstile>\<^sub>c(Await b c e, s) \<rightarrow> (Throw,u)"
+   shows step_await_abrupt_step_c:"(\<Gamma>\<^sub>\<not>\<^sub>a)\<turnstile>(c, Normal s) \<rightarrow>\<^sup>* (sequential Throw, Normal u)" 
+  using step_a
+  by (metis exec_impl_steps_Normal_Abrupt sequential.simps(10) stepc_elim_cases_Await_Throw)
+
 
 lemma 
    assumes (* exec: "\<Gamma>\<turnstile>\<langle>c,Normal s\<rangle> \<Rightarrow> t" and
            b: "s \<in> b" and *)
-           step_a: "\<Gamma>\<turnstile>\<^sub>c(Await b c e, Normal s) \<rightarrow> u"
+           step_a: "\<Gamma>\<turnstile>\<^sub>c(Await b c e, s) \<rightarrow> u"
    shows step_await_final1:"final u"
 using step_a 
 proof cases
   case  (1 t) thus "final u"  by (simp add: final_def)
 next
   case (2 t)
-  thus "final u" by (simp add: exec_impl_steps_Normal_Abrupt final_def)
+  thus "final u" by (simp add: final_def)
+next 
+  case 3 thus "final u"  by (simp add: final_def)
+next
+  case (4 t) thus "final u" by (simp add: final_def)
 qed
 
-lemma step_Abrupt_end: 
+lemma skip_no_tran:
+  assumes a0: "\<Gamma>\<turnstile>\<^sub>c (Skip, s) \<rightarrow> (c\<^sub>1', s')"
+  shows "P"
+  by (meson assms stepc_elim_cases(1))
+
+lemma throw_no_tran: assumes a0: "\<Gamma>\<turnstile>\<^sub>c (Throw, s) \<rightarrow> (c\<^sub>1', s')"
+  shows "P"
+  by (meson assms stepc_elim_cases(11))
+
+lemma fault_no_tran: assumes a0: "\<Gamma>\<turnstile>\<^sub>c (Fault f, s) \<rightarrow> (c\<^sub>1', s')"
+  shows "P"
+  by (meson assms stepc_elim_cases(13))
+
+lemma stuck_no_tran: assumes a0: "\<Gamma>\<turnstile>\<^sub>c (Stuck, s) \<rightarrow> (c\<^sub>1', s')"
+  shows "P"
+  by (meson assms stepc_elim_cases(14))
+
+
+(* lemma step_Abrupt_end: 
   assumes step: "\<Gamma>\<turnstile>\<^sub>c (c\<^sub>1, s) \<rightarrow> (c\<^sub>1', s')"
   shows "s'=Abrupt x \<Longrightarrow> s=Abrupt x"
 using step      
-  by induct auto
+  by induct auto *)
 
-lemma step_not_abrupt_end:
+(* lemma step_not_abrupt_end:
   assumes step: "\<Gamma>\<turnstile>\<^sub>c (c\<^sub>1, s) \<rightarrow> (c\<^sub>1', s')" and 
          not_abr:"\<forall>s'. s\<noteq>Abrupt s'" and 
          abr:"\<exists>s. s' = Abrupt s"
   shows "P"
 using step not_abr abr
-by induct auto
+by induct auto *)
 
-lemma step_Stuck_end: 
+
+(* lemma step_Stuck_end: 
   assumes step: "\<Gamma>\<turnstile>\<^sub>c (c\<^sub>1, s) \<rightarrow> (c\<^sub>1', s')"
   shows "s'=Stuck \<Longrightarrow> 
           s=Stuck \<or> 
@@ -417,22 +538,24 @@ lemma step_Stuck_end:
           (\<exists>p x. redex c\<^sub>1=  Call p \<and> s=Normal x \<and> \<Gamma> p = None) \<or>
           (\<exists>b c x e.  redex c\<^sub>1 = Await b c e \<and> s=Normal x \<and> x \<in> b \<and> (\<Gamma>\<^sub>\<not>\<^sub>a)\<turnstile>\<langle>c,s\<rangle>\<Rightarrow>s')"
 using step
-by induct auto
+by induct auto *)
 
-lemma step_Fault_end: 
+
+
+(* lemma step_Fault_end: 
   assumes step: "\<Gamma>\<turnstile>\<^sub>c (c\<^sub>1, s) \<rightarrow> (c\<^sub>1', s')"
   shows "s'=Fault f \<Longrightarrow> 
           s=Fault f \<or> 
           (\<exists>g c x.  redex c\<^sub>1 = Guard f g c \<and> s=Normal x \<and> x \<notin> g) \<or>
           (\<exists>b c1 x e.  redex c\<^sub>1 = Await b c1 e \<and> s=Normal x \<and> x \<in> b \<and> (\<Gamma>\<^sub>\<not>\<^sub>a)\<turnstile>\<langle>c1,s\<rangle>\<Rightarrow>s')"
 using step 
-by induct auto
+by induct auto *)
 
-lemma step_not_Fault_f_end:
+(* lemma step_not_Fault_f_end:
   assumes step: "\<Gamma>\<turnstile>\<^sub>c (c\<^sub>1, s) \<rightarrow> (c\<^sub>1', s')"
   shows "s'\<notin> Fault ` f \<Longrightarrow> s \<notin> Fault ` f"
 using step 
-  by induct auto
+  by induct auto *)
 
 (* ************************************************************************ *)
 subsection {* Structural Properties of Small Step Computations *}
@@ -460,35 +583,35 @@ using step
   by (cases cfg, cases cfg') (auto intro: no_step_final)
 
 
-lemma step_Abrupt:
+(* lemma step_Abrupt:
   assumes step: "\<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow> (c', s')"
   shows "\<And>x. s=Abrupt x \<Longrightarrow> s'=Abrupt x"
 using step
-by (induct) auto
+by (induct) auto *)
 
-lemma step_Fault: 
+(* lemma step_Fault: 
   assumes step: "\<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow> (c', s')"
   shows "\<And>f. s=Fault f \<Longrightarrow> s'=Fault f"
 using step
-by (induct) auto
+by (induct) auto *)
 
-lemma step_Stuck: 
+(* lemma step_Stuck: 
   assumes step: "\<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow> (c', s')"
   shows "\<And>f. s=Stuck \<Longrightarrow> s'=Stuck"
 using step
-by (induct) auto
+by (induct) auto *)
 
-lemma step_not_normal_not_normal:
+(* lemma step_not_normal_not_normal:
   assumes step:"\<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow> (c', s')"
   shows "\<forall>s1. s\<noteq>Normal s1 \<Longrightarrow> \<forall>s1. s' \<noteq> Normal s1"
 using step step_Abrupt step_Stuck step_Fault
-by (induct) auto
+by (induct) auto *)
 
-lemma step_not_normal_s_eq_t:
+(* lemma step_not_normal_s_eq_t:
   assumes step:"\<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow> (c', t)"
   shows "\<forall>s1. s\<noteq>Normal s1 \<Longrightarrow> s=t"
 using step step_Abrupt step_Stuck step_Fault
-by (induct) auto
+by (induct) auto *)
 
 lemma SeqSteps: 
   assumes steps: "\<Gamma>\<turnstile>\<^sub>c cfg\<^sub>1\<rightarrow>\<^sup>* cfg\<^sub>2"
@@ -541,6 +664,33 @@ next
   finally show ?case .      
 qed
 
+
+lemma steps_Fault: "redex c = Fault f \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow>\<^sup>* (Fault f, s)"
+proof(induct c)
+  case (Seq c1 c2)
+  then show ?case
+    by (metis (no_types, hide_lams) SeqFaultc SmallStepCon.SeqSteps 
+        SmallStepCon.redex.simps(4) rtranclp.rtrancl_into_rtrancl)
+next
+  case (Catch c1 c2)
+  then show ?case
+    by (metis (no_types, hide_lams) CatchFaultc SmallStepCon.CatchSteps 
+           SmallStepCon.redex.simps(11) rtranclp.rtrancl_into_rtrancl)
+qed(auto)
+
+lemma steps_Stuck: "redex c = Stuck \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow>\<^sup>* (Stuck, s)"
+proof(induct c)
+  case (Seq c1 c2)
+  then show ?case
+    by (metis (no_types, hide_lams) SeqStuckc SmallStepCon.SeqSteps 
+        SmallStepCon.redex.simps(4) rtranclp.rtrancl_into_rtrancl)
+next
+  case (Catch c1 c2)
+  then show ?case
+    by (metis (no_types, hide_lams) CatchStuckc SmallStepCon.CatchSteps 
+           SmallStepCon.redex.simps(11) rtranclp.rtrancl_into_rtrancl)
+qed(auto)
+(*
 lemma steps_Fault: "\<Gamma>\<turnstile>\<^sub>c (c, Fault f) \<rightarrow>\<^sup>* (Skip, Fault f)"
 proof (induct c)
   case (Seq c\<^sub>1 c\<^sub>2)
@@ -583,7 +733,8 @@ next
   have "\<Gamma>\<turnstile>\<^sub>c (Catch Skip c\<^sub>2, Stuck) \<rightarrow> (Skip, Stuck)" by (rule CatchSkipc) 
   finally show ?case by simp
 qed (fastforce intro: stepc.intros)+
-
+*)
+(*
 lemma steps_Abrupt: "\<Gamma>\<turnstile>\<^sub>c (c, Abrupt s) \<rightarrow>\<^sup>* (Skip, Abrupt s)"
 proof (induct c)
   case (Seq c\<^sub>1 c\<^sub>2)
@@ -603,9 +754,9 @@ next
   also
   have "\<Gamma>\<turnstile>\<^sub>c (Catch Skip c\<^sub>2, Abrupt s) \<rightarrow> (Skip, Abrupt s)" by (rule CatchSkipc) 
   finally show ?case by simp
-qed (fastforce intro: stepc.intros)+
+qed (fastforce intro: stepc.intros)+ *)
 
-lemma step_Fault_prop: 
+(* lemma step_Fault_prop: 
   assumes step: "\<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow> (c', s')"
   shows "\<And>f. s=Fault f \<Longrightarrow> s'=Fault f"
 using step
@@ -615,15 +766,15 @@ lemma step_Abrupt_prop:
   assumes step: "\<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow> (c', s')"
   shows "\<And>x. s=Abrupt x \<Longrightarrow> s'=Abrupt x"
 using step
-by (induct) auto
+by (induct) auto *)
 
-lemma step_Stuck_prop: 
+(* lemma step_Stuck_prop: 
   assumes step: "\<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow> (c', s')"
   shows "s=Stuck \<Longrightarrow> s'=Stuck"
 using step
-by (induct) auto
+by (induct) auto *)
 
-lemma steps_Fault_prop: 
+(* lemma steps_Fault_prop: 
   assumes step: "\<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow>\<^sup>* (c', s')"
   shows "s=Fault f \<Longrightarrow> s'=Fault f"
 using step
@@ -632,9 +783,9 @@ proof (induct rule: converse_rtranclp_induct2 [case_names Refl Trans])
 next
   case (Trans c s c'' s'')
   thus ?case by (simp add: step_Fault_prop)    
-qed
+qed *)
 
-lemma steps_Abrupt_prop: 
+(* lemma steps_Abrupt_prop: 
   assumes step: "\<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow>\<^sup>* (c', s')"
   shows "s=Abrupt t \<Longrightarrow> s'=Abrupt t"
 using step
@@ -644,9 +795,9 @@ next
   case (Trans c s c'' s'')
   thus ?case
     by (auto intro: step_Abrupt_prop)
-qed
+qed *)
 
-lemma steps_Stuck_prop: 
+(* lemma steps_Stuck_prop: 
   assumes step: "\<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow>\<^sup>* (c', s')"
   shows "s=Stuck \<Longrightarrow> s'=Stuck"
 using step
@@ -656,13 +807,14 @@ next
   case (Trans c s c'' s'')
   thus ?case
     by (auto intro: step_Stuck_prop)
-qed
+qed *)
 
-lemma step_seq_throw_normal:
+
+(* lemma step_seq_throw_normal:
 assumes step: "\<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow> (c', s')" and
         c_val: "c=Seq Throw Q \<and> c'=Throw"
 shows "\<exists>sa. s=Normal sa"
-using step c_val
+using step c_val sorry
 proof (cases s)
   case Normal 
   thus "\<exists>sa. s=Normal sa" by auto
@@ -675,10 +827,10 @@ next
 next
   case Fault
     thus "\<exists>sa. s=Normal sa" using step c_val stepc_elim_cases(5)[of \<Gamma> Throw Q s "(Throw,s')"] by auto
-qed
+qed *)
 
 
-lemma step_catch_throw_normal:
+(* lemma step_catch_throw_normal:
 assumes step: "\<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow> (c', s')" and
         c_val: "c=Catch Throw Q \<and> c'=Throw"
 shows "\<exists>sa. s=Normal sa"
@@ -695,9 +847,9 @@ next
 next
   case Fault
     thus "\<exists>sa. s=Normal sa" using step c_val stepc_elim_cases(12)[of \<Gamma> Throw Q s "(Throw,s')"] by auto
-qed
+qed *)
 
-lemma step_normal_to_normal[rule_format]:
+(* lemma step_normal_to_normal[rule_format]:
 assumes step:"\<Gamma>\<turnstile>\<^sub>c (c, s) \<rightarrow>\<^sup>* (c', s')" and
         sn: "s = Normal sa" and
         finalc':"(\<Gamma>\<turnstile>\<^sub>c (c', s') \<rightarrow>\<^sup>*(c1, s1) \<and>  (\<exists>sb. s1 = Normal sb))"
@@ -717,38 +869,19 @@ using step sn finalc'
      next 
       case Normal thus ?thesis using Trans.hyps(3) finalc' by blast 
     qed 
-qed
+qed *)
 
 lemma step_spec_skip_normal_normal:
-  assumes a0:"\<Gamma>\<turnstile>\<^sub>c (c,s)  \<rightarrow> (c',s')" and
-          a1:"c=Spec r e" and
-          a2: "s=Normal s1" and
-          a3: "c'=Skip" and
-          a4: "(\<exists>t. (s1,t) \<in> r)"
-  shows "\<exists>s1'. s'=Normal s1'"
-proof (cases s')  
-  case (Normal u) thus ?thesis by auto
-next
-  case Stuck 
-    have "\<forall>f r b p e. \<not> f\<turnstile>\<^sub>c (LanguageCon.com.Spec r e, Normal b) \<rightarrow> p \<or> 
-            (\<exists>ba. p = (Skip::('b, 'a, 'c,'d) com, Normal ba) \<and> (b, ba) \<in> r) \<or> 
-            p = (Skip, Stuck) \<and> (\<forall>ba. (b, ba) \<notin> r)"
-      by (meson stepc_Normal_elim_cases(4))
-      thus ?thesis using a0 a1 a2 a4 by blast
-next
-  case (Fault f) 
-  have "\<forall>f r b p e. \<not> f\<turnstile>\<^sub>c (LanguageCon.com.Spec r e, Normal b) \<rightarrow> p \<or> 
-            (\<exists>ba. p = (Skip::('b, 'a, 'c,'d) com, Normal ba) \<and> (b, ba) \<in> r) \<or> 
-            p = (Skip, Stuck) \<and> (\<forall>ba. (b, ba) \<notin> r)"
-    by (meson stepc_Normal_elim_cases(4))
-    thus ?thesis using a0 a1 a2 a4 by blast                       
-next
-  have "\<forall>f r b p e. \<not> f\<turnstile>\<^sub>c (LanguageCon.com.Spec r e, Normal b) \<rightarrow> p \<or> 
-        (\<exists>ba. p = (Skip::('b, 'a, 'c,'d) com, Normal ba) \<and> (b, ba) \<in> r) \<or> 
-        p = (Skip, Stuck) \<and> (\<forall>ba. (b, ba) \<notin> r)"
-    by (meson stepc_Normal_elim_cases(4))
-    thus ?thesis using a0 a1 a2 a4 by blast
-qed
+  assumes a0:"\<Gamma>\<turnstile>\<^sub>c (c,s)  \<rightarrow> (Skip,s')" and
+          a1:"c=Spec r e"
+        shows "(s,s')\<in>r"
+  using stepc_elim_cases(4)[OF a0[simplified a1]] by auto
+
+lemma step_spec_skip_stuck:
+  assumes a0:"\<Gamma>\<turnstile>\<^sub>c (c,s)  \<rightarrow> (Stuck,s')" and
+          a1:"c=Spec r e"
+        shows "\<forall>s'. (s,s')\<notin>r"
+  using stepc_elim_cases(4)[OF a0[simplified a1]] by fast
 
 
 text{* if not Normal not environmental *}
@@ -774,17 +907,17 @@ qed(auto) *)
 
 lemma no_advance_seq:
 assumes a0: "P = Seq p1 p2" and
-        a1: "\<Gamma>\<turnstile>\<^sub>c (p1,Normal s) \<rightarrow> (p1, Normal s)"
-shows "\<Gamma>\<turnstile>\<^sub>c (P,Normal s) \<rightarrow> (P, Normal s)"
+        a1: "\<Gamma>\<turnstile>\<^sub>c (p1, s) \<rightarrow> (p1, s)"
+shows "\<Gamma>\<turnstile>\<^sub>c (P, s) \<rightarrow> (P, s)"
 by (simp add: Seqc a0 a1)
 
 lemma no_advance_catch:
 assumes a0: "P = Catch p1 p2" and
-        a1: "\<Gamma>\<turnstile>\<^sub>c (p1,Normal s) \<rightarrow> (p1, Normal s)"
-shows "\<Gamma>\<turnstile>\<^sub>c (P,Normal s) \<rightarrow> (P, Normal s)"
+        a1: "\<Gamma>\<turnstile>\<^sub>c (p1,s) \<rightarrow> (p1, s)"
+shows "\<Gamma>\<turnstile>\<^sub>c (P,s) \<rightarrow> (P, s)"
 by (simp add: Catchc a0 a1)
 
-lemma call_not_normal_skip_always:
+(* lemma call_not_normal_skip_always:
   assumes a0:"\<Gamma>\<turnstile>\<^sub>c(Call p,s) \<rightarrow> (p1,s1)" and
           a1:"\<forall>sn. s \<noteq> Normal sn" and
           a2:"p1\<noteq>Skip"
@@ -803,32 +936,30 @@ next
   case (Abrupt a)
   then have a0:"\<Gamma>\<turnstile>\<^sub>c(Call p,Abrupt a) \<rightarrow> (p1,s1)" using a0 by auto
   show ?thesis using  a1 a2 stepc_not_normal_elim_cases(1)[OF a0] by fastforce
-qed
+qed *)
 
 lemma call_f_step_not_s_eq_t_false:
   assumes 
      a0:"\<Gamma>\<turnstile>\<^sub>c(P,s) \<rightarrow> (Q,t)" and
-     a1:"(redex P = Call fn \<and> \<Gamma> fn = Some bdy \<and> s=Normal s' \<and> ~(s=t)) \<or>
-         (redex P = Call fn \<and> \<Gamma> fn = Some bdy \<and> s=Normal s' \<and> s=t \<and> P=Q \<and> \<Gamma> fn \<noteq> Some (Call fn))"
+     a1:"(redex P = Call fn \<and> \<Gamma> fn = Some bdy \<and> ~(s=t)) \<or>
+         (redex P = Call fn \<and> \<Gamma> fn = Some bdy \<and>  s=t \<and> P=Q \<and> \<Gamma> fn \<noteq> Some (Call fn))"
   shows "False"
 using a0 a1
 proof (induct rule:stepc_induct)
 qed(fastforce+,auto)
 
 lemma step_change_p_or_eq_Ns: 
-    assumes step: "\<Gamma>\<turnstile>\<^sub>c (P,Normal s) \<rightarrow> (Q,s')"
+    assumes step: "\<Gamma>\<turnstile>\<^sub>c (P,s) \<rightarrow> (Q,s')"
     shows  "\<not>(P=Q)"
 using step
-proof (induct P arbitrary: Q s s')
-qed(fastforce elim: stepc_Normal_elim_cases)+
+  by (induct P arbitrary: Q s s') (fastforce elim: stepc_elim_cases)+
 
  
 lemma step_change_p_or_eq_s: 
     assumes step: "\<Gamma>\<turnstile>\<^sub>c (P,s) \<rightarrow> (Q,s')"
     shows  "\<not>(P=Q)"
-using step
-proof (induct P arbitrary: Q s s')
-qed (fastforce elim: stepc_elim_cases)+
+using step 
+  by (induct P arbitrary: Q s s') (fastforce elim: stepc_elim_cases)+
 
 subsection \<open>Lemmas on normalization\<close>
 
