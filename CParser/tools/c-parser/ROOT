@@ -10,20 +10,7 @@
 
 chapter "C-Parser"
 
-session CParserPart = "CSimpl" +
-  sessions
-    "HOL-Library"
-    "HOL-Word"
-    "Word_Lib"
-    "Lib"
-  theories
-    "PackedTypes"
-     PrettyProgs
-     StaticFun
-     IndirectCalls
-    ModifiesProofs
-
-session CParser = "CParserPart" +
+session CParser = "CSimpl" +
   sessions
     "HOL-Library"
     "HOL-Word"
