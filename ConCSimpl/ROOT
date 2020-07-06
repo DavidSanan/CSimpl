@@ -1,5 +1,5 @@
 
-session Local_CSimpl = EmbSimpl +
+(* session Local_CSimpl = EmbSimpl +
   options [timeout=600]  
   sessions
   "EmbSimpl"
@@ -9,13 +9,13 @@ session Local_CSimpl = EmbSimpl +
   (* "Sep_Algebra"
   "Actions" *)
   theories
-    ParComputation  
+    LocalRG_HoareDef 
   document_files
     "mathpartir.sty"
     "root.bib"
-    "root.tex"
+    "root.tex" *)
 
-(*session CSimpl = EmbSimpl +
+session CSimpl = EmbSimpl +
   options [timeout=600]
   sessions
   "EmbSimpl"
@@ -25,9 +25,9 @@ session Local_CSimpl = EmbSimpl +
   (* "Sep_Algebra"
   "Actions" *)
   theories
-    (* LocalRG_HoareDef *) XVcgCon
+    LocalRG_HoareDef XVcgCon
   document_files
     "mathpartir.sty"
     "root.bib"
     "root.tex"
- *)
+ 

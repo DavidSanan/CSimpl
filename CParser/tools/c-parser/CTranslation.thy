@@ -10,11 +10,11 @@
 
 theory CTranslation
 imports
-  "CParserPart.PackedTypes"
-  "CParserPart.PrettyProgs"
-  "CParserPart.StaticFun"
-  "CParserPart.IndirectCalls"
-  "CParserPart.ModifiesProofs"
+  "PackedTypes"
+  "PrettyProgs"
+  "StaticFun"
+  "IndirectCalls"
+  "ModifiesProofs"
   "Lib.MLUtils"
   "HOL-Eisbach.Eisbach"
 keywords
