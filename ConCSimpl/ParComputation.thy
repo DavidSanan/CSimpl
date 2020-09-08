@@ -407,8 +407,8 @@ lemma eq_length_p_step':"\<Gamma>\<turnstile>\<^sub>p (Ps, s) \<rightarrow> (Ps'
                         length (snd s) = length (snd s') "
   by (erule step_p.cases,auto)    
 
-lemma eq_length_p_step'':"\<Gamma>\<turnstile>\<^sub>p (Ps, s) \<rightarrow> (Ps', s') \<Longrightarrow>   length Ps = length (snd s) \<Longrightarrow>
-       length Ps = length (snd s') "
+lemma eq_length_p_step'':"\<Gamma>\<turnstile>\<^sub>p (Ps, s) \<rightarrow> (Ps', s') \<Longrightarrow>   length Ps \<le> length (snd s) \<Longrightarrow>
+       length Ps \<le> length (snd s') "
   by (erule step_p.cases,auto) 
 
 
@@ -417,7 +417,7 @@ lemma eq_length_p_step:"\<Gamma>\<turnstile>\<^sub>p (Ps, s) \<rightarrow> (Ps',
   by (erule step_p.cases,auto)
 
 lemma step_p_elim_toseqpar:
-   "\<Gamma>\<turnstile>\<^sub>p (Ps, s) \<rightarrow> (Ps', s') \<Longrightarrow> length Ps = length (snd s) \<Longrightarrow>      
+   "\<Gamma>\<turnstile>\<^sub>p (Ps, s) \<rightarrow> (Ps', s') \<Longrightarrow> length Ps \<le> length (snd s) \<Longrightarrow>      
       (\<And>i r  ss ss'.
     i < length Ps \<Longrightarrow> \<Gamma>\<turnstile>\<^sub>c (Ps ! i, toSeqPar i s) \<rightarrow> (r, toSeqPar i s') \<Longrightarrow> Ps' = Ps[i := r]   \<Longrightarrow>
     (ss = toSeqPar i s \<and> ss'=toSeqPar i s')  \<Longrightarrow> P) \<Longrightarrow> P"  
@@ -469,9 +469,9 @@ lemma par_cptn_all_final:
 
 definition par_cp :: "('g\<times>'l,'p,'f,'e) body \<Rightarrow> ('g,'l,'p,'f,'e) par_com \<Rightarrow> 
                       ('g,'l)par_state \<Rightarrow> ('g,'l,'p,'f,'e) par_confs set" 
-where
-  "par_cp \<Gamma> P s \<equiv> {(\<Gamma>1,l). l!0=(P,s) \<and> (\<Gamma>,l) \<in> par_cptn \<and> \<Gamma>1=\<Gamma> \<and> wf_state (length P) s}"  
-
+where                                                                  
+  "par_cp \<Gamma> P s \<equiv> {(\<Gamma>1,l). l!0=(P,s) \<and> (\<Gamma>,l) \<in> par_cptn \<and> \<Gamma>1=\<Gamma> \<and> (length P \<le> length (snd s))}"  
+                                                 
 (* definition par_cp :: "('s,'p,'f,'e) body \<Rightarrow> ('s,'p,'f,'e) com list \<Rightarrow> ('s,'f) xstate \<Rightarrow> (('s,'p,'f,'e) par_confs) set" 
 where
   "par_cp \<Gamma> P s \<equiv> {(\<Gamma>1,l). l!0=(P,s) \<and> (\<Gamma>,l) \<in> par_cptn \<and> \<Gamma>1=\<Gamma>}" *)
@@ -693,12 +693,12 @@ lemma compat_label_tran_0:
 
 definition same_length_state_program::"(('g,'l,'p,'f,'e) par_config) list \<Rightarrow> bool"
   where "same_length_state_program c  \<equiv>           
-         c \<noteq> [] \<longrightarrow> length (fst (c!0)) = length (snd (snd (c!0)))"
+         c \<noteq> [] \<longrightarrow> length (fst (c!0)) \<le> length (snd (snd (c!0)))"
 
 lemma all_same_length_state_program_par_step:
   assumes a0:"(\<Gamma>\<turnstile>\<^sub>p cfg0  \<rightarrow> cfg1) \<or> (\<Gamma>\<turnstile>\<^sub>p cfg0  \<rightarrow>\<^sub>e cfg1)" and
-      a1:"length (fst cfg0) = length (snd (snd cfg0))" 
-    shows "length (fst cfg1) = length (snd (snd cfg1))"
+      a1:"length (fst cfg0) \<le> length (snd (snd cfg0))" 
+    shows "length (fst cfg1) \<le> length (snd (snd cfg1))"
   using a0 a1
   by (smt fst_conv length_list_update prod.exhaust_sel step_p_pair_elim_cases 
              step_pe_elim_cases swap_simp)
@@ -706,7 +706,7 @@ lemma all_same_length_state_program_par_step:
 
 lemma all_same_length_state_program:"(\<Gamma>,c)\<in> par_cptn \<Longrightarrow> same_length_state_program c \<Longrightarrow>  
        i<length c \<Longrightarrow>  
-       length (fst (c!i)) = length (snd (snd (c!i)))"
+       length (fst (c!i)) \<le> length (snd (snd (c!i)))"
 proof(induct i)
   case 0
   then show ?case unfolding same_length_state_program_def by fastforce
@@ -821,9 +821,9 @@ proof -
          using list.exhaust_sel by blast
        then have "(\<Gamma>\<turnstile>\<^sub>p x  \<rightarrow> x') \<or> (\<Gamma>\<turnstile>\<^sub>p x  \<rightarrow>\<^sub>e x')"
          using a1 compat_label_tran_0 conjoin_def by fastforce
-       moreover have "length (fst x) = length (snd (snd x))"
+       moreover have "length (fst x) \<le> length (snd (snd x))"
           using a1 unfolding same_length_state_program_def  conjoin_def by auto
-        ultimately have "length (fst x') = length (snd (snd x'))" 
+        ultimately have "length (fst x') \<le> length (snd (snd x'))" 
          using all_same_length_state_program_par_step
          by blast 
        then have "same_length_state_program xs" using xs
@@ -1372,8 +1372,7 @@ proof (cases "length clist")
         unfolding conjoin_def same_length_def 
                  same_state_def same_program_def same_functions_def
                  compat_label_def same_length_state_program_def Let_def split_beta
-        apply auto using step_pe.cases[OF step] 
-        by (metis fst_conv snd_conv xstate.inject(1))        
+        by auto        
       moreover obtain as sa where pair_a: "a=(as,sa)" using Cons
         using prod.exhaust_sel by blast 
       ultimately have ays_par_cptn:"(\<Gamma>, a # ys) \<in> par_cptn" using Cons.hyps by auto
@@ -1393,20 +1392,20 @@ next
 qed
 
 lemma aux_onlyif [rule_format]: 
- "\<forall>xs s. (\<Gamma>,(xs, s)#ys) \<in> par_cptn \<and> (length (snd s) = length xs)  \<longrightarrow> 
+ "\<forall>xs s. (\<Gamma>,(xs, s)#ys) \<in> par_cptn \<and> (length xs\<le> length (snd s))  \<longrightarrow> 
        (\<exists>clist. (length clist = length xs) \<and> 
       (\<Gamma>, (xs, s)#ys) \<propto> map (\<lambda>i. (\<Gamma>, (fst i,s)#(snd i))) (zip xs clist) \<and> 
       (\<forall>i<length xs. (i,\<Gamma>, (xs!i,s)#(clist!i)) \<in> cptni))"
 proof (induct ys) 
   case Nil 
   {fix xs s
-    assume "(\<Gamma>, [(xs, s)]) \<in> par_cptn \<and> length (snd s) = length xs"
-    then have f0:"length (snd s) = length xs" by auto
+    assume "(\<Gamma>, [(xs, s)]) \<in> par_cptn \<and>  length xs \<le> length (snd s)"
+    then have f0:"length xs \<le> length (snd s)" by auto
     have f1:"length (map (\<lambda>i. []) [0..<length xs]) = length xs" by auto
     have f2:"(\<Gamma>, [(xs, s)]) \<propto> map (\<lambda>i. (\<Gamma>, (fst i, s) # snd i))
                               (zip xs (map (\<lambda>i. []) [0..<length xs]))"
       unfolding conjoin_def same_length_state_program_def same_length_def 
-             same_functions_def same_state_def same_program_def compat_label_def       
+             same_functions_def same_state_def same_program_def compat_label_def  
       by(simp add: f0, rule nth_equalityI,simp,simp)
     note h = conjI[OF f1 f2]
     have f3:"(\<forall>i<length xs. (i,\<Gamma>, (xs ! i, s) # (map (\<lambda>i. []) [0..<length xs]) ! i) \<in> cptni)"
@@ -1417,14 +1416,14 @@ proof (induct ys)
 next
   case (Cons a ys) 
   {fix  xs s
-    assume a1:"(\<Gamma>, (xs, s) # a # ys) \<in> par_cptn \<and>  length (snd s) = length xs"
+    assume a1:"(\<Gamma>, (xs, s) # a # ys) \<in> par_cptn \<and>   length xs \<le> length (snd s)"
     then have a1:"(\<Gamma>, (xs, s) # a # ys) \<in> par_cptn" and 
               state_prog:"same_length_state_program ((xs, s) # a # ys)"
       unfolding same_length_state_program_def by auto
    then obtain as sa where a_pair: "a=(as,sa)"  using prod.exhaust_sel by blast
    then have par_cptn':"(\<Gamma>,( (as,sa)#ys)) \<in> par_cptn"
      using a1 par_cptn_dest by blast 
-   moreover  have sa_len:"(length (snd sa) = length as)"  
+   moreover  have sa_len:"length as \<le> length (snd sa)"  
      using all_same_length_state_program[OF a1[simplified a_pair] state_prog[simplified a_pair], 
                                          of "Suc 0"]  by auto
    ultimately obtain clist where hyp: "
@@ -1443,7 +1442,7 @@ next
      then have ce':"\<forall>i < length xs. \<Gamma>\<turnstile>\<^sub>c (xs!i, toSeqState i s) \<rightarrow>\<^sub>c\<^sub>e (as!i, toSeqState i sa)"
        by (simp add: e_step) 
      then have ce_ci:"\<forall>i < length xs. \<Gamma>\<turnstile>\<^sub>c\<^sub>i (xs!i, s) \<rightarrow>\<^sub>c\<^sub>e (as!i, sa)"
-       by (smt a1 sa_len snd_conv step_ce_to_step_cei2 step_pe.cases xs_as_eq)
+       by (smt Pair_inject Suc_less_SucD a1 ce eq_snd_iff less_Suc_eq_le less_trans_Suc sa_len step_cei_i2 step_pe.cases)
      let ?clist="(map (\<lambda>j. (xs!j, sa)#(clist!j)) [0..<length xs])"    
      have s1:"length ?clist = length xs"
        by auto
@@ -1508,7 +1507,7 @@ next
    } note s1=this
    {
      assume a1':"\<Gamma>\<turnstile>\<^sub>p (xs, s) \<rightarrow> (as, sa)"
-     have s_len:" length xs = length (snd s)"
+     have s_len:" length xs \<le> length (snd s)"
        using same_length_state_program_def state_prog by force    
      then obtain i r s' where 
        inter_tran:"i < length xs \<and> \<Gamma>\<turnstile>\<^sub>c (xs ! i, toSeqPar i s) \<rightarrow> (r, s') \<and> 
@@ -1527,8 +1526,9 @@ next
       then have  xstate_s:
          "\<And>j. j\<noteq>i  \<Longrightarrow> snd (fst (toSeqState j s)) = snd (fst (toSeqState j sa)) \<and> 
                   length (snd ( toSeqState j s)) = length (snd ( toSeqState j sa))"        
-        by (auto simp add: toSeqState_def  case_prod_beta' eq_locals s_len sa_len)                
-     have as_xs:"\<forall>i'<length as. (i'=i \<and> as!i'=r) \<or> (as!i'=xs!i')" 
+        apply (auto simp add: toSeqState_def  case_prod_beta' eq_locals )
+        by (metis (no_types) a1' eq_length_p_step')                        
+     have as_xs:"\<forall>i'<length as. (i'=i \<and> as!i'=r) \<or> (as!i'=xs!i')"
        using xs_as_eq_len by (simp add: inter_tran nth_list_update)
      let ?clist="(map (\<lambda>j. (as!j, sa)#(clist!j)) [0..<length xs]) [i:=((r, sa)#(clist!i))]"
      have s1:"length ?clist = length xs"
@@ -1543,15 +1543,16 @@ next
              then show ?thesis using True inter_tran[simplified toSeqPar_eq_toSeq] 
                              step_cei_i1[of  i s sa \<Gamma> "xs!i" r]  
                        eq_locals hyp s1 cptni.Cptni  s_len sa_len
-               by (smt length_list_update nth_list_update_eq)             
+               by (smt Suc_lessD a1' eq_length_p_step' le_neq_implies_less 
+               length_list_update less_trans_Suc nth_list_update_eq)
           next              
             case False    
             have a01:"\<Gamma>\<turnstile>\<^sub>c (xs ! i', toSeqState i' s) \<rightarrow>\<^sub>e (xs ! i',toSeqState i' sa)"
               apply (auto simp add: toSeqState_def)
-              by (smt False eq_locals fst_conv length_append length_drop length_take 
-                   prod.case_eq_if s_len sa_len snd_conv step_e.intros xs_as_eq_len)              
+              by (metis (mono_tags, lifting) False a1' env_intro eq_length_p_step' 
+                   eq_locals length_append length_drop length_take prod.case_eq_if)              
             have a02:"length (snd s) = length (snd sa)"
-              using s_len sa_len xs_as_eq_len by auto
+              using a1' eq_length_p_step' eq_refl by blast
             have a03:"i'<length (snd s)"
               using a1 s_len by auto
             show ?thesis using  inter_tran  False hyp Cptni a1
@@ -1565,9 +1566,7 @@ next
          } 
         thus ?thesis by fastforce
       qed
-     then have s3:"(\<Gamma>, (xs, s) #
-                       (as,sa) # ys) \<propto> map (\<lambda>i. (\<Gamma>, (fst i, s) # snd i))
-                                   (zip xs ?clist)"
+     then have s3:"(\<Gamma>, (xs, s) # (as,sa) # ys) \<propto> map (\<lambda>i. (\<Gamma>, (fst i, s) # snd i)) (zip xs ?clist)"
      proof -        
         from hyp have 
          len_list:"length clist = length as" by auto
@@ -1610,8 +1609,7 @@ next
            apply(case_tac "i=ia",simp,simp)
            apply clarify
           by(case_tac "i=ia",simp,simp)                   
-        have s_compat:"compat_label (\<Gamma>, (xs, s) # (as,sa) # ys) 
-                           (map (\<lambda>i. (\<Gamma>, (fst i, s) # snd i))
+        have s_compat:"compat_label (\<Gamma>, (xs, s) # (as,sa) # ys) (map (\<lambda>i. (\<Gamma>, (fst i, s) # snd i))
                                    (zip xs ?clist))" 
         using inter_tran hyp 
         unfolding conjoin_def compat_label_def Let_def
@@ -1668,29 +1666,24 @@ lemma one_iff_aux_if:"xs\<noteq>[] \<Longrightarrow> (\<forall>ys. ((\<Gamma>,((
  ((\<Gamma>,(xs, s)#ys) \<propto> map (\<lambda>i. (\<Gamma>,(fst i,s)#(snd i))) (zip xs clist)) \<and> 
  (\<forall>i<length xs. (i,\<Gamma>,(xs!i,s)#(clist!i)) \<in> cptni))) \<Longrightarrow>
  (par_cp  \<Gamma> (xs) s = {(\<Gamma>1,c). \<exists>clist. (length clist)=(length xs) \<and>
- (\<forall>i<length clist. clist!i \<in> cpi (length xs) i \<Gamma> (xs!i) s) \<and> (\<Gamma>,c) \<propto> clist \<and> \<Gamma>1=\<Gamma>})"
+ (\<forall>i<length clist. clist!i \<in> cpi i \<Gamma> (xs!i) s) \<and> (\<Gamma>,c) \<propto> clist \<and> \<Gamma>1=\<Gamma>})"
 proof
   assume a1:"xs\<noteq>[]"
   assume a2:"\<forall>ys. ((\<Gamma>, (xs, s) # ys) \<in> par_cptn) =
          (\<exists>clist.
              length clist = length xs \<and>
-             (\<Gamma>,
-              (xs, s) #
-              ys) \<propto> map (\<lambda>i. (\<Gamma>, (fst i, s) # snd i))
-                      (zip xs clist) \<and>
-             (\<forall>i<length xs.
-                 (i,\<Gamma>, (xs ! i, s) # clist ! i) \<in> cptni))"         
+             (\<Gamma>, (xs, s) # ys) \<propto> map (\<lambda>i. (\<Gamma>, (fst i, s) # snd i)) (zip xs clist) \<and>
+             (\<forall>i<length xs. (i,\<Gamma>, (xs ! i, s) # clist ! i) \<in> cptni))"         
    show "par_cp \<Gamma> xs s \<subseteq> 
              {(\<Gamma>1, c). \<exists>clist.
                length clist = length xs \<and>
-               (\<forall>i<length clist. clist ! i \<in> cpi (length xs) i \<Gamma> (xs ! i) s) \<and>
+               (\<forall>i<length clist. clist ! i \<in> cpi  i \<Gamma> (xs ! i) s) \<and>
                (\<Gamma>, c) \<propto> clist \<and> \<Gamma>1 = \<Gamma>}"
    proof-{     
      fix x
-     let ?show = "x\<in> {(\<Gamma>1, c). \<exists>clist.
-       length clist = length xs \<and>
-       (\<forall>i<length clist. clist ! i \<in> cpi (length xs) i \<Gamma> (xs ! i) s) \<and>
-        (\<Gamma>, c) \<propto> clist \<and> \<Gamma>1 = \<Gamma>}"
+     let ?show = "x\<in> {(\<Gamma>1, c). \<exists>clist. length clist = length xs \<and>
+                   (\<forall>i<length clist. clist ! i \<in> cpi  i \<Gamma> (xs ! i) s) \<and>
+                    (\<Gamma>, c) \<propto> clist \<and> \<Gamma>1 = \<Gamma>}"
      assume a3:"x\<in>par_cp  \<Gamma> xs s"   
      then obtain y where x_pair: "x=(\<Gamma>,y)"
        unfolding par_cp_def by auto       
@@ -1703,33 +1696,33 @@ proof
      next 
         case (Cons a list) then
           show ?show using a1 a2 a3 x_pair
-          unfolding par_cp_def cpi_def         
-          by(auto, rule_tac x="map (\<lambda>i. (\<Gamma>,(fst i, s) # snd i)) (zip xs clist)" in exI,simp)
+          unfolding par_cp_def cpi_def wf_state_def         
+          by(auto, rule_tac x="map (\<lambda>i. (\<Gamma>,(fst i, s) # snd i)) (zip xs clist)" in exI, auto)            
      qed
    } thus ?thesis using a1 a2 by auto 
    qed
    {   
    show "{(\<Gamma>1, c). \<exists>clist.
           length clist = length xs \<and>
-          (\<forall>i<length clist. clist ! i \<in> cpi (length xs) i \<Gamma> (xs ! i) s) \<and>
+          (\<forall>i<length clist. clist ! i \<in> cpi i \<Gamma> (xs ! i) s) \<and>
           (\<Gamma>, c) \<propto> clist \<and> \<Gamma>1 = \<Gamma>} \<subseteq> par_cp \<Gamma> xs s" using a1 a2 
    proof-
      { 
      fix x
      assume a3:"x\<in>{(\<Gamma>1, c). \<exists>clist.
           length clist = length xs \<and>
-          (\<forall>i<length clist. clist ! i \<in> cpi (length xs) i \<Gamma> (xs ! i) s) \<and>
+          (\<forall>i<length clist. clist ! i \<in> cpi  i \<Gamma> (xs ! i) s) \<and>
           (\<Gamma>, c) \<propto> clist \<and> \<Gamma>1 = \<Gamma>}"
      then obtain c where x_pair: "x=(\<Gamma>,c)"  by auto
      then obtain clist where 
       props:"length clist = length xs \<and>
-           (\<forall>i<length clist. clist ! i \<in> cpi (length xs) i \<Gamma> (xs ! i) s) \<and>
+           (\<forall>i<length clist. clist ! i \<in> cpi  i \<Gamma> (xs ! i) s) \<and>
            (\<Gamma>, c) \<propto> clist " using a3 by auto
      then have "x\<in>par_cp  \<Gamma> xs s"
        proof (cases c)
          case Nil 
          have clist_0: 
-           "clist ! 0 \<in> cpi (length xs) 0 \<Gamma> (xs ! 0) s" using props a1 
+           "clist ! 0 \<in> cpi  0 \<Gamma> (xs ! 0) s" using props a1 
          by auto
          thus "x\<in>par_cp  \<Gamma> xs s"  
            using a1 a2 props Nil x_pair
@@ -1815,7 +1808,7 @@ proof
            unfolding wf_state_def par_cp_def conjoin_def  same_length_def same_program_def 
                      same_state_def same_functions_def compat_label_def Let_def split_beta 
                      same_length_state_program_def
-           by simp          
+           by simp
        qed
      }
      thus ?thesis using a1 a2 by auto  
@@ -1827,12 +1820,12 @@ qed
 
 lemma one_iff_aux_only_if:"xs\<noteq>[] \<Longrightarrow>  
  (par_cp \<Gamma> (xs) s = {(\<Gamma>1,c). \<exists>clist. (length clist)=(length xs) \<and>
- (\<forall>i<length clist. clist!i \<in> cpi (length xs) i \<Gamma> (xs!i) s) \<and> (\<Gamma>,c) \<propto> clist \<and> \<Gamma>1=\<Gamma>}) \<Longrightarrow>
- length (snd s) =  length xs \<Longrightarrow>
-(\<forall>ys. ((\<Gamma>,((xs, s)#ys)) \<in> par_cptn) = 
- (\<exists>clist. length clist= length xs \<and> 
- ((\<Gamma>,(xs, s)#ys) \<propto> map (\<lambda>i. (\<Gamma>,(fst i,s)#(snd i))) (zip xs clist)) \<and> 
- (\<forall>i<length xs. (i,\<Gamma>,(xs!i,s)#(clist!i)) \<in> cptni)))"
+ (\<forall>i<length clist. clist!i \<in> cpi  i \<Gamma> (xs!i) s) \<and> (\<Gamma>,c) \<propto> clist \<and> \<Gamma>1=\<Gamma>}) \<Longrightarrow>
+ length xs \<le> length (snd s)  \<Longrightarrow>
+ (\<forall>ys. ((\<Gamma>,((xs, s)#ys)) \<in> par_cptn) = 
+   (\<exists>clist. length clist= length xs \<and> 
+   ((\<Gamma>,(xs, s)#ys) \<propto> map (\<lambda>i. (\<Gamma>,(fst i,s)#(snd i))) (zip xs clist)) \<and> 
+   (\<forall>i<length xs. (i,\<Gamma>,(xs!i,s)#(clist!i)) \<in> cptni)))"
 proof
   fix ys
   assume a1: "xs\<noteq>[]"
@@ -1841,9 +1834,9 @@ proof
            \<exists>clist.
               length clist = length xs \<and>
               (\<forall>i<length clist.
-                  clist ! i \<in> cpi (length xs) i \<Gamma> (xs ! i) s) \<and>
+                  clist ! i \<in> cpi  i \<Gamma> (xs ! i) s) \<and>
               (\<Gamma>, c) \<propto> clist \<and> \<Gamma>1 = \<Gamma>}"
-  assume a3:" length (snd s) =  length xs"
+  assume a3:"  length xs \<le> length (snd s) "
   from a1 a2 a3 show
   "((\<Gamma>, (xs, s) # ys) \<in> par_cptn) =
           (\<exists>clist.
@@ -1862,7 +1855,7 @@ proof
                 (zip xs clist) \<and>
        (\<forall>i<length xs. (i,\<Gamma>, (xs ! i, s) # clist ! i) \<in> cptni)"
        using a1 a2 a3 by (auto simp add: aux_onlyif)
-    }
+    }                                      
     {fix clist ::"(('a \<times> 'b, 'c, 'd, 'e) LanguageCon.com \<times> 'a \<times> 'b list) list list"
     assume a4: "length clist = length xs"
     assume a5:"(\<Gamma>, (xs, s) # ys) \<propto> 
@@ -1875,26 +1868,26 @@ proof
   qed
 qed
 
-lemma one_iff_aux: "xs\<noteq>[]  \<Longrightarrow>  length (snd s) =  length xs \<Longrightarrow>
+lemma one_iff_aux: "xs\<noteq>[]  \<Longrightarrow>  length xs \<le> length (snd s)  \<Longrightarrow>
  (\<forall>ys. ((\<Gamma>,((xs, s)#ys)) \<in> par_cptn) = 
          (\<exists>clist. length clist= length xs \<and> 
      ((\<Gamma>,(xs, s)#ys) \<propto> map (\<lambda>i. (\<Gamma>,(fst i,s)#(snd i))) (zip xs clist)) \<and> 
      (\<forall>i<length xs. (i, \<Gamma>,(xs!i,s)#(clist!i)) \<in> cptni))) = 
  (par_cp \<Gamma> (xs) s = {(\<Gamma>1,c). \<exists>clist. (length clist)=(length xs) \<and>
- (\<forall>i<length clist. clist!i \<in> cpi (length xs) i \<Gamma> (xs!i) s) \<and> (\<Gamma>,c) \<propto> clist \<and> \<Gamma>1=\<Gamma>})"
+ (\<forall>i<length clist. clist!i \<in> cpi  i \<Gamma> (xs!i) s) \<and> (\<Gamma>,c) \<propto> clist \<and> \<Gamma>1=\<Gamma>})"
 proof 
-  assume a1:"xs\<noteq>[]"  and a1':"length (snd s) = length xs"
+  assume a1:"xs\<noteq>[]"  and a1':"length xs \<le> length (snd s) "
   {assume a2:"(\<forall>ys. ((\<Gamma>,((xs, s)#ys)) \<in> par_cptn) = 
    (\<exists>clist. length clist= length xs \<and> 
    ((\<Gamma>,(xs, s)#ys) \<propto> map (\<lambda>i. (\<Gamma>,(fst i,s)#(snd i))) (zip xs clist)) \<and> 
    (\<forall>i<length xs. (i,\<Gamma>,(xs!i,s)#(clist!i)) \<in> cptni)))"      
     then show "(par_cp \<Gamma> (xs) s = {(\<Gamma>1,c). \<exists>clist. (length clist)=(length xs) \<and>
-   (\<forall>i<length clist. clist!i \<in> cpi (length xs) i \<Gamma> (xs!i) s) \<and> (\<Gamma>,c) \<propto> clist \<and> \<Gamma>1=\<Gamma>})"
+   (\<forall>i<length clist. clist!i \<in> cpi  i \<Gamma> (xs!i) s) \<and> (\<Gamma>,c) \<propto> clist \<and> \<Gamma>1=\<Gamma>})"      
       by (smt Collect_cong a1 all_same_length_state_program aux_if aux_onlyif conjoin_def 
              fst_conv length_Cons nth_Cons_0 one_iff_aux_if prod.case_eq_if snd_conv zero_less_Suc)
   }
   {assume a2:"(par_cp  \<Gamma> (xs) s = {(\<Gamma>1,c). \<exists>clist. (length clist)=(length xs) \<and>
-   (\<forall>i<length clist. clist!i \<in> cpi (length xs) i \<Gamma> (xs!i) s) \<and> (\<Gamma>,c) \<propto> clist \<and> \<Gamma>1=\<Gamma>})"    
+   (\<forall>i<length clist. clist!i \<in> cpi  i \<Gamma> (xs!i) s) \<and> (\<Gamma>,c) \<propto> clist \<and> \<Gamma>1=\<Gamma>})"    
     then show "(\<forall>ys. ((\<Gamma>,((xs, s)#ys)) \<in> par_cptn) = 
    (\<exists>clist. length clist= length xs \<and> 
    ((\<Gamma>,(xs, s)#ys) \<propto> map (\<lambda>i. (\<Gamma>,(fst i,s)#(snd i))) (zip xs clist)) \<and> 
@@ -1902,35 +1895,43 @@ proof
    by (auto simp add: a1 a1' a2 one_iff_aux_only_if)
   }
 qed
-  
+
+inductive_cases cptni_cases1:
+"(i,\<Gamma>, x) \<in> cptni"
+
+lemma no_cptni_empty:" (i, \<Gamma>, x) \<in> cptni \<Longrightarrow> x=[] \<Longrightarrow> P"
+  by (rule cptni_cases1, auto)
+
 theorem notwf:"xs \<noteq> [] \<Longrightarrow> 
-   \<not> (length (snd s) = length xs) \<Longrightarrow> 
+   \<not> (length xs \<le> length (snd s)) \<Longrightarrow> 
    par_cp  \<Gamma> xs s =
         {(\<Gamma>1, c).
          \<exists>clist.
-            length clist = length xs \<and>
-            (\<forall>i<length clist. clist ! i \<in> cpi (length xs) i \<Gamma> (xs ! i) s) \<and> (\<Gamma>, c) \<propto> clist \<and> \<Gamma>1 = \<Gamma>}"
+            length clist = length xs \<and> length xs \<le>  length (snd s) \<and>
+            (\<forall>i<length clist. clist ! i \<in> cpi  i \<Gamma> (xs ! i) s) \<and> (\<Gamma>, c) \<propto> clist \<and> \<Gamma>1 = \<Gamma>}"
 proof-
-  assume a0:"xs\<noteq>[]" and a1:"\<not> ( length (snd s) = length xs)"
-  then have "par_cp  \<Gamma> xs s = {}" unfolding par_cp_def wf_state_def by auto
+  assume a0:"xs\<noteq>[]" and a1:"\<not> (length xs \<le> length (snd s))"
+  then have "par_cp  \<Gamma> xs s = {}" unfolding par_cp_def  by auto
   moreover have "{(\<Gamma>1, c).
          \<exists>clist.
-            length clist = length xs \<and>
-            (\<forall>i<length clist. clist ! i \<in> cpi (length xs) i \<Gamma> (xs ! i) s) \<and> (\<Gamma>, c) \<propto> clist \<and> \<Gamma>1 = \<Gamma>}= {}"
+            length clist = length xs \<and> length xs \<le>  length (snd s) \<and>
+            (\<forall>i<length clist. clist ! i \<in> cpi  i \<Gamma> (xs ! i) s) \<and> (\<Gamma>, c) \<propto> clist \<and> \<Gamma>1 = \<Gamma>}= {}"
     unfolding cpi_def conjoin_def same_length_def wf_state_def same_state_def same_program_def same_functions_def
-same_length_state_program_def split_beta apply auto
-    using a1 a0 by auto
+same_length_state_program_def split_beta apply auto  using no_cptni_empty
+    using a0 a1 apply blast 
+    using a0 a1 by blast
   ultimately show ?thesis by auto
 qed
 
 theorem one: 
 "xs\<noteq>[] \<Longrightarrow>
  par_cp  \<Gamma> xs s = 
-    {(\<Gamma>1,c). \<exists>clist. (length clist)=(length xs) \<and> 
-             (\<forall>i<length clist. (clist!i) \<in> cpi (length xs) i \<Gamma> (xs!i) s) \<and> 
+    {(\<Gamma>1,c). \<exists>clist. (length clist)=(length xs) \<and> length xs \<le> length (snd s) \<and>
+             (\<forall>i<length clist. (clist!i) \<in> cpi i \<Gamma> (xs!i) s) \<and> 
              (\<Gamma>,c) \<propto> clist \<and> \<Gamma>1=\<Gamma>}"
-  apply (cases "length (snd s) = (length xs)")
+  apply (cases "(length xs) \<le> length (snd s) ")
    apply(frule one_iff_aux[], assumption) 
+  apply (auto simp add: aux_onlyif aux_if )[1]
   by (auto simp add: aux_onlyif aux_if notwf)
 
 

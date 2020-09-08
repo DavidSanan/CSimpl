@@ -546,6 +546,37 @@ proof -
    ultimately show ?thesis by (metis (no_types)  steps_ce_not_Normal)
 qed *)
 
+lemma cptn_eq_length:"(\<Gamma>,l)\<in>cptn \<Longrightarrow> 
+       \<forall>i. Suc i< length l \<longrightarrow> length (snd (snd (l!i))) = length (snd (snd (l!(i+1))))"
+proof-
+  assume a0:"(\<Gamma>,l)\<in>cptn"
+  {
+    fix i
+    assume a00:"Suc i< length l"
+    moreover obtain a as where "l = a#as"
+      using a0 calculation by (metis list.exhaust list.size(3) not_less_zero)
+    ultimately have "\<Gamma>\<turnstile>\<^sub>c(l!i) \<rightarrow>\<^sub>c\<^sub>e (l!Suc i)" 
+      using a0
+      using cptn_stepc_rtran by blast
+    then have "length (snd (snd (l!i))) = length (snd (snd (l!(i+1))))"
+      by (metis Suc_eq_plus1 ce_eq_length prod.exhaust_sel)
+  }
+  then show ?thesis by auto
+qed
+
+lemma cptn_all_len_eq_0:
+ "(\<Gamma>,l)\<in>cptn \<Longrightarrow> snd ( (l!0)) = s \<Longrightarrow>
+   i<length l \<Longrightarrow>length (snd (snd (l!i))) =length (snd s)"
+proof(induct i)
+  case 0
+  then show ?case
+    by simp 
+next 
+  case (Suc i)
+  then have "length (snd (snd (l!i))) =length (snd s) " by auto  
+  then show ?case using cptn_eq_length Suc by fastforce
+qed
+
 lemma skip_all_skip:
   assumes a0:"(\<Gamma>,cfg)\<in>cptn" and
           a1:"cfg = (Skip,s)#cfg1"

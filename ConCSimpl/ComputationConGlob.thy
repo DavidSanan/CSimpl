@@ -23,7 +23,8 @@ section \<open>Computation: @{text "\<Gamma>\<turnstile>(c, s) \<rightarrow>\<^s
 type_synonym ('g,'l) par_state = "('g \<times> 'l list)"
 type_synonym ('g,'l,'p,'f,'e) gconf = "('g \<times> 'l,'p,'f,'e)com  \<times> ('g,'l)par_state"
 type_synonym ('g,'l,'p,'f,'e) gconfs = "('g\<times>'l,'p,'f,'e) body \<times> (('g,'l,'p,'f,'e) gconf) list"
-type_synonym ('s,'f) tran = "'s \<times> 's"
+type_synonym ('s) tran = "'s \<times> 's"
+type_synonym ('s1,'s2) rel = "('s1 \<times> 's2) set"
 
 
 definition toParState::"nat \<Rightarrow> ('g\<times>'l)\<times>('l list) \<Rightarrow>   ('g,'l)par_state"
@@ -233,13 +234,14 @@ lemma toParCptn_j:"j<length cpt \<Longrightarrow> (toParCptn p cpt)!j = (fst (cp
 definition Par_pred::"nat \<Rightarrow> (('g,'l) c_state)  set  \<Rightarrow> (('g,'l) par_state set)"
   where "Par_pred i p \<equiv> (toParState i) ` p"
 
-definition Par_rel::"nat \<Rightarrow> ((('g,'l) c_state ,'f) tran) set  \<Rightarrow> ((('g,'l) par_state,'f) tran) set"
+definition Par_rel::"nat \<Rightarrow> (('g1,'l1) c_state, ('g2,'l2) c_state) rel  \<Rightarrow> 
+                      (('g1,'l1) par_state, ('g2,'l2) par_state) rel"
   where "Par_rel i r \<equiv> (\<lambda>(x,y). ((toParState i x), (toParState i y))) ` r"
 
 definition Seq_pred::"nat \<Rightarrow> (('g,'l) par_state set) \<Rightarrow> (('g,'l) c_state)  set"
   where "Seq_pred i p \<equiv> (toSeqState i) ` p"
 
-definition Seq_rel::"nat \<Rightarrow> ((('g,'l) par_state,'f) tran) set \<Rightarrow> ((('g,'l) c_state ,'f) tran) set  "
+definition Seq_rel::"nat \<Rightarrow> (('g1,'l1) par_state, ('g2,'l2) par_state) rel \<Rightarrow> (('g1,'l1) c_state, ('g2,'l2) c_state) rel"
   where "Seq_rel i r \<equiv> (\<lambda>(x,y). ((toSeqState i x), (toSeqState i y))) ` r"
 
 lemma Seq_Par_pred_ID:"\<forall>s\<in>p. i\<le>length (snd s) \<Longrightarrow> Seq_pred i (Par_pred i p) = p "
@@ -252,7 +254,7 @@ lemma Par_Seq_pred_ID:"\<forall>s\<in>p. i<length (snd s) \<Longrightarrow> Par_
   apply (metis Seq2Par snd_conv)
   by (metis Seq2Par image_eqI snd_conv)
 
-lemma Seq_Par_rel_ID:"\<forall>(x,y)\<in>(r::((('a,'b) c_state ,'c) tran) set). 
+lemma Seq_Par_rel_ID:"\<forall>(x,y)\<in>(r::((('a,'b) c_state ) tran) set). 
                      i\<le>length (snd x) \<and> i\<le>length (snd y) \<Longrightarrow> 
                   Seq_rel i (Par_rel i r) =r"
   unfolding Seq_rel_def Par_rel_def split_beta image_def apply auto
@@ -261,7 +263,7 @@ lemma Seq_Par_rel_ID:"\<forall>(x,y)\<in>(r::((('a,'b) c_state ,'c) tran) set).
    
 
 
-lemma Par_Seq_rel_ID:"\<forall>(x,y)\<in>(r::((('a,'b) par_state ,'c) tran) set).
+lemma Par_Seq_rel_ID:"\<forall>(x,y)\<in>(r::((('a,'b) par_state) tran) set).
                       i<length (snd x) \<and>  i<length (snd y) \<Longrightarrow> 
                   Par_rel i (Seq_rel i r) =r"
   unfolding Seq_rel_def Par_rel_def split_beta image_def apply auto
@@ -695,16 +697,16 @@ proof -
 qed
 
 definition wf_state:: "nat \<Rightarrow> ('g,'l)par_state \<Rightarrow> bool"
-  where "wf_state i s \<equiv> i = length (snd s)"
+  where "wf_state i s \<equiv> i < length (snd s)"
 
-definition cpi :: "nat \<Rightarrow> nat \<Rightarrow> ('g\<times>'l,'p,'f,'e) body \<Rightarrow> ('g\<times>'l,'p,'f,'e)com  \<Rightarrow>
+definition cpi :: "nat \<Rightarrow> ('g\<times>'l,'p,'f,'e) body \<Rightarrow> ('g\<times>'l,'p,'f,'e)com  \<Rightarrow>
                    ('g,'l)par_state \<Rightarrow> (('g,'l,'p,'f,'e) gconfs) set" where
-  "cpi len i \<Gamma> P s \<equiv> {(\<Gamma>1,l). l!0=(P,s) \<and> (i,\<Gamma>,l) \<in> cptni \<and> \<Gamma>1=\<Gamma> \<and> wf_state len s}"  
+  "cpi i \<Gamma> P s \<equiv> {(\<Gamma>1,l). l!0=(P,s) \<and> (i,\<Gamma>,l) \<in> cptni \<and> \<Gamma>1=\<Gamma> \<and> wf_state i s}"  
 
 
 lemma cpi_sub: 
-  assumes a0: "(\<Gamma>,(x#l0)@l1) \<in> cpi len i \<Gamma> P s"
-  shows "(\<Gamma>,(x#l0)) \<in> cpi len i \<Gamma> P s"
+  assumes a0: "(\<Gamma>,(x#l0)@l1) \<in> cpi  i \<Gamma> P s"
+  shows "(\<Gamma>,(x#l0)) \<in> cpi  i \<Gamma> P s"
 proof -    
   show ?thesis using a0 unfolding cpi_def
     using cptni_dest_2 by fastforce
