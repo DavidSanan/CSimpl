@@ -16,5 +16,8 @@ session CParser = "CSimpl" +
     "HOL-Word"
     "Word_Lib"
     "Lib"
+  directories
+    "umm_heap"
+    "umm_heap/$L4V_ARCH"
   theories
     "CTranslation"

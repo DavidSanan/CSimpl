@@ -404,14 +404,28 @@ fun stateT_id T = case (state_hierarchy T) of [] => NONE | Ts => SOME (last Ts);
 fun globalsT (Type (_, T :: _)) = SOME T
   | globalsT _ = NONE;
 
+fun prod_state_ID (Type (t, [gt1,gt2])) =     
+    if (t =  @{type_name prod}) then      
+        (case  stateT_id gt1 of NONE => 
+            ( case stateT_id gt2 of NONE => NONE
+               | SOME lT => SOME [lT])
+           | SOME gT => 
+            ( case stateT_id gt2 of NONE => NONE
+              | SOME lT => SOME [gT,lT]))       
+    else NONE  
+ | prod_state_ID _ = NONE;
+                   
 fun stateT_ids T =
-  (case stateT_id T of
-     NONE => NONE
-   | SOME sT => (case globalsT T of
-                   NONE => SOME [sT]
-                 | SOME gT => (case stateT_id gT of
-                                 NONE => SOME [sT]
-                                | SOME gT' => SOME [sT,gT'])));
+  case prod_state_ID T of
+    SOME st => SOME st
+    |NONE => 
+      (case stateT_id T of
+         NONE => NONE
+       | SOME sT => (case globalsT T of
+                       NONE => SOME [sT]
+                     | SOME gT => (case stateT_id gT of
+                                     NONE => SOME [sT]
+                                    | SOME gT' => SOME [sT,gT'])));
 
 datatype par_kind = In | Out
 
@@ -479,7 +493,7 @@ fun dest_string' t =
 
 
 fun is_state_space_var Tids t =
-    let
+    let       
       fun is_stateT T = (case stateT_id T of NONE => 0
                          | SOME id => if member (op =) Tids id then ~1 else 0);
     in
@@ -1083,8 +1097,9 @@ fun procedures_definition locname procs thy =
            val Free (gamma,_) = read_term programN;
            val eq = HOLogic.Trueprop$
                      HOLogic.mk_eq (Free (gamma,fastype_of nt --> fastype_of rhs)$nt,rhs)
+           val consts = Sign.consts_of thy;
            val eqs =
-             YXML.string_of_body (Term_XML.Encode.term (map_types (K dummyT) eq));
+            YXML.string_of_body (Term_XML.Encode.term consts (Consts.dummy_types consts eq));
            val assms = Element.Assumes [((Binding.name (suffix bodyP name'), []),[(eqs,[])])]
          in [assms]
          end
@@ -3203,10 +3218,9 @@ fun HoareRuleTac ctxt insts fixes st =
   end;
 
 fun HoareCallRuleTac state_kind state_space ctxt thms i st =
-  let
+  let   
     fun dest_All (Const (@{const_name All},_)$t) = SOME t
       | dest_All _ = NONE;
-
     fun auxvars t =
          (case (map_filter ((first_subterm is_hoare) o snd) (max_subterms_dest dest_All t)) of
              ((vars,_)::_) => vars
@@ -3245,9 +3259,10 @@ fun HoareCallRuleTac state_kind state_space ctxt thms i st =
     fun basic_tac i = (((resolve_tac ctxt thms')
                        THEN_ALL_NEW
                        (fn k => (SUBGOAL solve_sidecondition_tac k))) i)
+
   in  (basic_tac
         ORELSE'
-       (fn k =>
+       (fn k => 
          (REPEAT (resolve_tac ctxt [allI] k))
            THEN EVERY [resolve_tac ctxt thms' k])) i st
   end;
@@ -3265,13 +3280,21 @@ fun vcg_polish_tac solve_modifies ctxt state_kind state_space i =
 fun is_funtype (Type ("fun", _)) = true
   | is_funtype _ = false;
 
-fun state_kind_of ctxt T =
-  let
-    val thy = Proof_Context.theory_of ctxt;
-    val (s,sT) = nth (fst (Record.get_recT_fields thy T)) 1;
-  in if Long_Name.base_name s = "locals" andalso is_funtype sT then Function else Record end
-  handle Subscript => Record;
 
+(* David Sanan 
+   I check that the type is a product of two records*)
+fun state_kind_of ctxt T =
+  if  (prod_state_ID T <> NONE) then Record
+  else
+    let
+      val thy = Proof_Context.theory_of ctxt;     
+      val (s,sT) = nth (fst (Record.get_recT_fields thy T)) 1
+    in if Long_Name.base_name s = "locals" andalso is_funtype sT then 
+         Function 
+        else Record 
+  end
+  handle Subscript  => Record    
+               
 fun find_state_space_in_triple ctxt t =
   try (fn () =>
     (case first_subterm is_hoare t of
@@ -3281,7 +3304,7 @@ fun find_state_space_in_triple ctxt t =
            val (_,com,_,_,mode,_,_,_) = dest_hoare_raw triple;
            val T = fastype_of1 (map snd abs_vars,com)
            val Type(_,state_spaceT::_) = T;
-           val SOME Tids = stateT_ids state_spaceT;
+           val SOME Tids = stateT_ids state_spaceT;           
         in SOME (Tids,mode, state_kind_of ctxt state_spaceT)
         end)) ()
   |> Option.join;

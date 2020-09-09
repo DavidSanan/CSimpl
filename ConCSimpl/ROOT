@@ -9,7 +9,7 @@
   (* "Sep_Algebra"
   "Actions" *)
   theories
-    LocalRG_HoareDef  
+    LocalRG_HoareDef 
   document_files
     "mathpartir.sty"
     "root.bib"
@@ -25,7 +25,7 @@ session CSimpl = EmbSimpl +
   (* "Sep_Algebra"
   "Actions" *)
   theories
-    (* LocalRG_HoareDef *) XVcgCon
+    LocalRG_HoareDef XVcgCon
   document_files
     "mathpartir.sty"
     "root.bib"

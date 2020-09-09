@@ -38,14 +38,21 @@ syntax
  "_statespace_updates" :: "('a \<Rightarrow> 'b) \<Rightarrow> updbinds \<Rightarrow> ('a \<Rightarrow> 'b)" ("_\<langle>_\<rangle>" [900,0] 900)
 (*>*)
 
-record globals_state2 = x_'::"nat" z_'::"nat"
-record locals1 = y_' :: "nat" yy_' :: "nat"
-
+record globals_state = x_'::"nat" z_'::"nat"
+record locals_state = N_' :: "nat" yy_' :: "nat"
+ 
 record globals_list = 
   next_' :: "ref \<Rightarrow> ref"
   cont_' :: "ref \<Rightarrow> nat"
   alloc_'::"ref list"
   free_'::nat
+
+lemma "\<Gamma>\<turnstile> \<lbrace>\<acute>N = 5\<rbrace> \<acute>N :==\<^sub>s 2 * \<acute>N \<lbrace>\<acute>N = 10\<rbrace>"
+  apply vcg
+  txt {* @{subgoals} *}
+  apply simp
+  txt {* @{subgoals} *}
+  done
 
 record locals_1 = ppppp_' :: "ref" pp_' :: "nat" p_' :: "ref"
 

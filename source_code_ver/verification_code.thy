@@ -176,7 +176,8 @@ definition channel_eq
          (c_guard ptr_kthread_list \<longrightarrow> 
             ptr_list_eq x y (h_val (heap x) ptr_kthread_list) (sint n_receivers) kThread_t_eq ))) \<and> 
     ((\<forall>i<3.  c_guard (len i)) \<longrightarrow> 
-             ptr_array_eq_i x y ptr_buffer_list (\<lambda>i x y e. ptr_list_eq x y e  (sint (h_val (heap x) (len i))) no_inside) ) )
+             ptr_array_eq_i x y ptr_buffer_list (\<lambda>i x y e. ptr_list_eq x y e  
+                (sint (h_val (heap x) (len i))) no_inside) ) )
 "                    
 
 definition channel_list_eq

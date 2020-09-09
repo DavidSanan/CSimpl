@@ -30,6 +30,25 @@ class heap_state_type = heap_state_type' +
   assumes hst_htd_mem_update [simp]: "hst_htd (hst_mem_update h s) = hst_htd s"
   assumes hst_mem_htd_update [simp]: "hst_mem (hst_htd_update d s) = hst_mem s"
 
+instance prod :: (heap_state_type',type) heap_state_type' ..
+                                                 
+overloading
+  hs_mem_state \<equiv> hst_mem
+  hs_mem_update_state \<equiv> hst_mem_update
+  hs_htd_state \<equiv> hst_htd
+  hs_htd_update_state \<equiv> hst_htd_update
+begin
+  definition hs_mem_state [simp]: "hs_mem_state \<equiv> hst_mem \<circ> globals"
+  definition hs_mem_update_state [simp]: "hs_mem_update_state \<equiv> upd_globals \<circ> hst_mem_update"
+  definition hs_htd_state[simp]: "hs_htd_state \<equiv> hst_htd \<circ> globals"
+  definition hs_htd_update_state [simp]: "hs_htd_update_state \<equiv> upd_globals \<circ> hst_htd_update"
+end
+
+instance prod :: (heap_state_type,type) heap_state_type
+  apply intro_classes
+  by (auto simp add: upd_globals_def globals_def)
+
+
 translations
   "s\<lparr> hst_mem := x\<rparr>" <= "CONST hst_mem_update (K_record x) s"
   "s\<lparr> hst_htd := x\<rparr>" <= "CONST hst_htd_update (K_record x) s"
@@ -42,29 +61,36 @@ definition
 where
   "point_eq_mod f g X \<equiv> \<forall>x. x \<notin> X \<longrightarrow> f x = g x"
 
+definition exec_p::"[('g\<times>'l,'p,'e,'f) body,('g\<times>'l,'p,'e,'f) com,('g\<times>'l)\<times>('l list), 
+                      ('g\<times>'l,'p,'e,'f) com,('g\<times>'l)\<times>('l list)] 
+                    \<Rightarrow> bool" ("_\<turnstile>\<^sub>p \<langle>_,_\<rangle> \<Rightarrow> \<langle>_,_\<rangle>"  [60,20,98,98] 89)
+  where 
+"exec_p \<Gamma> C s C' s'\<equiv> \<exists>c. (\<Gamma>,c)\<in> cp \<Gamma> C s \<and> C' = fst(last c) \<and> s' = snd(last c)"
+
 definition
-  exec_fatal :: "('s,'b,'c,'e) com \<Rightarrow> ('s,'b,'c,'e) body \<Rightarrow> 's \<Rightarrow> bool"
+  exec_fatal :: "('g\<times>'l,'p,'f,'e)com  \<Rightarrow> ('g\<times>'l,'p,'f,'e) body \<Rightarrow> ('g\<times>'l)\<times>('l list) \<Rightarrow> bool"
 where
-  "exec_fatal C \<Gamma> s \<equiv> (\<exists>f. \<Gamma> \<turnstile>\<^sub>p \<langle>C,Normal s\<rangle> \<Rightarrow> Fault f) \<or>
-      (\<Gamma> \<turnstile>\<^sub>p \<langle>C,Normal s\<rangle> \<Rightarrow> Stuck)"
+  "exec_fatal C \<Gamma> s \<equiv> \<exists>s'. (\<exists>f. \<Gamma>\<turnstile>\<^sub>p \<langle>C,s\<rangle> \<Rightarrow> \<langle>Fault f, s'\<rangle>) \<or>  \<Gamma>\<turnstile>\<^sub>p \<langle>C,s\<rangle> \<Rightarrow> \<langle>Stuck, s'\<rangle>"
 
 definition
   exec_fatal_seq :: "('s,'b,'c) Language.com \<Rightarrow> ('s,'b,'c) Semantic.body \<Rightarrow> 's \<Rightarrow> bool"
 where
-  "exec_fatal_seq C \<Gamma> s \<equiv> (\<exists>f. \<Gamma> \<turnstile> \<langle>C,Normal s\<rangle> \<Rightarrow> Fault f) \<or>
-      (\<Gamma> \<turnstile> \<langle>C,Normal s\<rangle> \<Rightarrow> Stuck)"
+  "exec_fatal_seq C \<Gamma> s \<equiv> (\<exists>f. \<Gamma> \<turnstile> \<langle>C,Normal s\<rangle> \<Rightarrow> xstate.Fault f) \<or>
+      (\<Gamma> \<turnstile> \<langle>C,Normal s\<rangle> \<Rightarrow> xstate.Stuck)"
 
 definition
   restrict_htd :: "'s::heap_state_type' \<Rightarrow> s_addr set \<Rightarrow> 's"
 where
   "restrict_htd s X \<equiv> s\<lparr> hst_htd := restrict_s (hst_htd s) X \<rparr>"
 
+
+
 definition
-  restrict_safe_OK :: "'s \<Rightarrow> 's \<Rightarrow> ('s \<Rightarrow> ('s,'c) xstate) \<Rightarrow>
-       s_addr set \<Rightarrow> ('s::heap_state_type','b,'c,'e) com \<Rightarrow> ('s,'b,'c,'e) body \<Rightarrow> bool"
+  restrict_safe_OK :: "((('g::heap_state_type'\<times>'l)\<times>('l list))) \<Rightarrow> ('g\<times>'l)\<times>('l list) \<Rightarrow> 
+       s_addr set \<Rightarrow> (('g\<times>'l),'b,'c,'e) com \<Rightarrow> (('g\<times>'l),'b,'c,'e) com \<Rightarrow> (('g\<times>'l),'b,'c,'e) body \<Rightarrow> bool"
 where
-  "restrict_safe_OK s t f X C \<Gamma> \<equiv>
-      \<Gamma> \<turnstile>\<^sub>p \<langle>C,(Normal (restrict_htd s X))\<rangle> \<Rightarrow> f (restrict_htd t X) \<and>
+  "restrict_safe_OK s t X C C' \<Gamma> \<equiv>
+      ((C'=Skip \<or> C' = Throw) \<and> \<Gamma> \<turnstile>\<^sub>p \<langle>C, restrict_htd s X\<rangle> \<Rightarrow> \<langle>C',  (restrict_htd t X)\<rangle>) \<and>       
       point_eq_mod (lift_state (hst_mem t,hst_htd t))
           (lift_state (hst_mem s,hst_htd s)) X"
 
@@ -78,14 +104,10 @@ where
           (lift_state (hst_mem s,hst_htd s)) X"
 
 definition
-  restrict_safe :: "'s \<Rightarrow> ('s,'c) xstate \<Rightarrow>
-       ('s::heap_state_type','b,'c,'e) com \<Rightarrow> ('s,'b,'c,'e) body \<Rightarrow> bool"
+  restrict_safe :: "('g::heap_state_type'\<times>'l)\<times>('l list) \<Rightarrow> ('g\<times>'l)\<times>('l list) \<Rightarrow>
+       (('g\<times>'l),'b,'c,'e) com \<Rightarrow> (('g\<times>'l),'b,'c,'e) com \<Rightarrow>  (('g\<times>'l),'b,'c,'e) body \<Rightarrow> bool"
 where
-  "restrict_safe s t C \<Gamma> \<equiv> \<forall>X. (case t of
-      Normal t' \<Rightarrow> restrict_safe_OK s t' Normal X C \<Gamma> |
-      Abrupt t' \<Rightarrow> restrict_safe_OK s t' Abrupt X C \<Gamma> |
-      _ \<Rightarrow> False) \<or>
-      exec_fatal C \<Gamma> (restrict_htd s X)"
+  "restrict_safe s t C C' \<Gamma> \<equiv> \<forall>X. restrict_safe_OK s t  X C C' \<Gamma>  \<or> exec_fatal C \<Gamma> (restrict_htd s X)"
 
 definition
   restrict_safe_seq :: "'s \<Rightarrow> ('s,'c) xstate \<Rightarrow>
@@ -98,11 +120,10 @@ where
       exec_fatal_seq C \<Gamma> (restrict_htd s X)"
 
 definition
-  mem_safe :: "('s::{heap_state_type',type},'b,'c,'e) com \<Rightarrow>
-               ('s,'b,'c,'e) body \<Rightarrow> bool"
+  mem_safe :: "(('g::heap_state_type'\<times>'l),'b,'c,'e) com \<Rightarrow>
+               (('g\<times>'l),'b,'c,'e) body \<Rightarrow> bool"
 where
-  "mem_safe C \<Gamma> \<equiv> \<forall>s t. \<Gamma> \<turnstile>\<^sub>p \<langle>C,Normal s\<rangle> \<Rightarrow> t \<longrightarrow>
-      restrict_safe s t C \<Gamma>"
+  "mem_safe C \<Gamma> \<equiv> \<forall>s t C'. \<Gamma> \<turnstile>\<^sub>p \<langle>C, s\<rangle> \<Rightarrow> \<langle>C', t\<rangle> \<longrightarrow>  restrict_safe s t C C' \<Gamma>"
 
 definition
   mem_safe_seq :: "('s::{heap_state_type',type},'b,'c) Language.com \<Rightarrow>
@@ -175,12 +196,12 @@ where
 | "intra_safe_seq Language.Throw = True"
 | "intra_safe_seq (Language.Catch C D) = (intra_safe_seq C \<and> intra_safe_seq D)" 
 
-primrec intra_safe :: "('s::heap_state_type','b,'c,'e) com \<Rightarrow>  bool"
+primrec intra_safe :: "(('g::heap_state_type'\<times>'l),'b,'c,'e) com \<Rightarrow>  bool"
 where
   "intra_safe Skip = True"
 | "intra_safe (Basic f e)  = (comm_restrict_safe UNIV f \<and>
       point_eq_mod_safe UNIV f (\<lambda>s. lift_state (hst_mem s,hst_htd s)))"
-| "intra_safe (Spec r e) = (\<forall>\<Gamma>. mem_safe (Spec r e) (\<Gamma> :: ('s,'b,'c,'e) body))"
+| "intra_safe (Spec r e) = (\<forall>\<Gamma>. mem_safe (Spec r e) (\<Gamma> :: (('g\<times>'l),'b,'c,'e) body))"
 | "intra_safe (Seq C D) = (intra_safe C \<and> intra_safe D)"
 | "intra_safe (Cond P C D) = (expr_htd_ind P \<and> intra_safe C \<and> intra_safe D)"
 | "intra_safe (While P C) = (expr_htd_ind P \<and> intra_safe C)"
@@ -193,13 +214,15 @@ where
 | "intra_safe Throw = True"
 | "intra_safe (Catch C D) = (intra_safe C \<and> intra_safe D)"
 | "intra_safe (Await b C e) = (expr_htd_ind b \<and> intra_safe_seq C)"
+| "intra_safe Stuck = False"
+| "intra_safe (Fault f) = False"
 
-lemma noawaits_same_exec:
+(* lemma noawaits_same_exec:
   assumes 
-   a0:"\<Gamma>\<^sub>\<not>\<^sub>a \<turnstile> \<langle>c', s\<rangle> \<Rightarrow> t" and a1:"c' = sequential C\<^sub>p" and
-   a0':"noawaits C\<^sub>p" and a2:"t\<noteq>Stuck"
-  shows "\<Gamma> \<turnstile>\<^sub>p \<langle>C\<^sub>p, s\<rangle> \<Rightarrow> t"
-  using a0 a0' a1 a2
+   a0:"\<Gamma>\<^sub>\<not>\<^sub>a \<turnstile> \<langle>c', Normal (fst s)\<rangle> \<Rightarrow> t" and a1:"c' = sequential C\<^sub>p" and
+   a0':"noawaits C\<^sub>p" and a2:"t\<noteq>Semantic.Stuck"
+  shows "\<exists>t'. (t = Normal t')  \<longrightarrow> \<Gamma> \<turnstile>\<^sub>p \<langle>C\<^sub>p, s\<rangle> \<Rightarrow> \<langle>Skip, t'\<rangle>"
+  using a0 a0' a1 a2                 
 proof(induct arbitrary: C\<^sub>p)
   case (Skip s)  
   then show ?case by (cases C\<^sub>p, auto simp:SemanticCon.exec.intros(1))
@@ -275,9 +298,9 @@ next
     by (cases C\<^sub>p, auto)
   then show ?case using CatchMiss SemanticCon.exec.intros(22)
     by (metis Semantic.isAbr_def SemanticCon.isAbrE)
-qed(auto)
+qed(auto) *)
 
-lemma mem_safe_mem_safe_seq:
+(* lemma mem_safe_mem_safe_seq:
   assumes a0:"noawaits C\<^sub>p" and a1:"\<Gamma>\<^sub>\<not>\<^sub>a n = Some (sequential C\<^sub>p)" and a2:"\<Gamma> n = Some C\<^sub>p"  and
                a3:"mem_safe C\<^sub>p \<Gamma>"
              shows "mem_safe_seq (sequential C\<^sub>p) (\<Gamma>\<^sub>\<not>\<^sub>a)" 
@@ -297,26 +320,8 @@ proof(auto)
       sorry
   } ultimately show "restrict_safe_seq s t (sequential C\<^sub>p) (\<Gamma>\<^sub>\<not>\<^sub>a)" by auto
 
-qed
+qed *)
 
-instance prod :: (heap_state_type',type) heap_state_type' ..
-                                                 
-overloading
-  hs_mem_state \<equiv> hst_mem
-  hs_mem_update_state \<equiv> hst_mem_update
-  hs_htd_state \<equiv> hst_htd
-  hs_htd_update_state \<equiv> hst_htd_update
-begin
-  definition hs_mem_state [simp]: "hs_mem_state \<equiv> hst_mem \<circ> globals"
-  definition hs_mem_update_state [simp]: "hs_mem_update_state \<equiv> upd_globals \<circ> hst_mem_update"
-  definition hs_htd_state[simp]: "hs_htd_state \<equiv> hst_htd \<circ> globals"
-  definition hs_htd_update_state [simp]: "hs_htd_update_state \<equiv> upd_globals \<circ> hst_htd_update"
-end
-
-instance prod :: (heap_state_type,type) heap_state_type
-  apply intro_classes
-  apply (auto simp add: upd_globals_def globals_def)
-  done
 
 primrec
   intra_deps_seq :: "('s','b,'c) Language.com \<Rightarrow> 'b set"
@@ -381,13 +386,14 @@ lemma point_eq_mod_trans:
   "\<lbrakk> point_eq_mod x y X; point_eq_mod y z X \<rbrakk> \<Longrightarrow> point_eq_mod x z X"
   by (force simp: point_eq_mod_def)
 
-lemma mem_safe_NormalD:
-  "\<lbrakk> \<Gamma> \<turnstile>\<^sub>p \<langle>C,Normal s\<rangle> \<Rightarrow> Normal t; mem_safe C \<Gamma>;
+lemma mem_safe_D:
+  "\<lbrakk> \<Gamma> \<turnstile>\<^sub>p \<langle>C, s\<rangle> \<Rightarrow> \<langle>C',t\<rangle>; mem_safe C \<Gamma>; C' = Skip \<or> C' = Throw;
       \<not> exec_fatal C \<Gamma> (restrict_htd s X) \<rbrakk> \<Longrightarrow>
-      (\<Gamma> \<turnstile>\<^sub>p \<langle>C,(Normal (restrict_htd s X))\<rangle> \<Rightarrow> Normal (restrict_htd t X) \<and>
+      \<exists>C'. (C'=Skip \<or> C'=Throw) \<and> (\<Gamma> \<turnstile>\<^sub>p \<langle>C,( (restrict_htd s X))\<rangle> \<Rightarrow> \<langle>C', (restrict_htd t X)\<rangle> \<and>
        point_eq_mod (lift_state (hst_mem t,hst_htd t))
           (lift_state (hst_mem s,hst_htd s)) X)"
-  by (force simp: mem_safe_def restrict_safe_def restrict_safe_OK_def)
+ unfolding mem_safe_def restrict_safe_def restrict_safe_OK_def by fast     
+ 
 
 lemma mem_safe_seq_NormalD:
   "\<lbrakk> \<Gamma> \<turnstile> \<langle>C,Normal s\<rangle> \<Rightarrow> Normal t; mem_safe_seq C \<Gamma>;
@@ -397,39 +403,34 @@ lemma mem_safe_seq_NormalD:
           (lift_state (hst_mem s,hst_htd s)) X)"
   by (force simp: mem_safe_seq_def restrict_safe_seq_def restrict_safe_OK_seq_def)
 
-lemma mem_safe_AbruptD:
-  "\<lbrakk> \<Gamma> \<turnstile>\<^sub>p \<langle>C,Normal s\<rangle> \<Rightarrow> Abrupt t; mem_safe C \<Gamma>;
-      \<not> exec_fatal C \<Gamma> (restrict_htd s X) \<rbrakk> \<Longrightarrow>
-      (\<Gamma> \<turnstile>\<^sub>p \<langle>C,(Normal (restrict_htd s X))\<rangle> \<Rightarrow> Abrupt (restrict_htd t X) \<and>
-       point_eq_mod (lift_state (hst_mem t,hst_htd t))
-          (lift_state (hst_mem s,hst_htd s)) X)"
-  by (force simp: mem_safe_def restrict_safe_def restrict_safe_OK_def)
-
 lemma mem_safe_seq_AbruptD:
   "\<lbrakk> \<Gamma> \<turnstile> \<langle>C,Normal s\<rangle> \<Rightarrow> Abrupt t; mem_safe_seq C \<Gamma>;
       \<not> exec_fatal_seq C \<Gamma> (restrict_htd s X) \<rbrakk> \<Longrightarrow>
       (\<Gamma> \<turnstile> \<langle>C,(Normal (restrict_htd s X))\<rangle> \<Rightarrow> Abrupt (restrict_htd t X) \<and>
        point_eq_mod (lift_state (hst_mem t,hst_htd t))
           (lift_state (hst_mem s,hst_htd s)) X)"
+  unfolding  mem_safe_seq_def restrict_safe_seq_def restrict_safe_OK_seq_def
   by (force simp: mem_safe_seq_def restrict_safe_seq_def restrict_safe_OK_seq_def)
 
 lemma mem_safe_FaultD:
-  "\<lbrakk> \<Gamma> \<turnstile>\<^sub>p \<langle>C,Normal s\<rangle> \<Rightarrow> Fault f; mem_safe C \<Gamma> \<rbrakk> \<Longrightarrow>
-      exec_fatal C \<Gamma> (restrict_htd s X)"
-  by (force simp: mem_safe_def restrict_safe_def)
+  "\<lbrakk> \<Gamma> \<turnstile>\<^sub>p \<langle>C, s\<rangle> \<Rightarrow> \<langle>Fault f,t\<rangle>; mem_safe C \<Gamma> \<rbrakk> \<Longrightarrow>
+      exec_fatal C \<Gamma> (restrict_htd s X)"  
+  unfolding mem_safe_def restrict_safe_def restrict_safe_OK_def
+  by fastforce
 
 lemma mem_safe_StuckD:
-  "\<lbrakk> \<Gamma> \<turnstile>\<^sub>p \<langle>C,Normal s\<rangle> \<Rightarrow> Stuck; mem_safe C \<Gamma> \<rbrakk> \<Longrightarrow>
+  "\<lbrakk>\<Gamma> \<turnstile>\<^sub>p \<langle>C, s\<rangle> \<Rightarrow> \<langle>Stuck,t\<rangle>; mem_safe C \<Gamma> \<rbrakk> \<Longrightarrow>
       exec_fatal C \<Gamma> (restrict_htd s X)"
-  by (force simp: mem_safe_def restrict_safe_def)
+  unfolding mem_safe_def restrict_safe_def restrict_safe_OK_def
+  by fastforce
 
 lemma mem_safe_seq_FaultD:
-  "\<lbrakk> \<Gamma> \<turnstile> \<langle>C,Normal s\<rangle> \<Rightarrow> Fault f; mem_safe_seq C \<Gamma> \<rbrakk> \<Longrightarrow>
+  "\<lbrakk> \<Gamma> \<turnstile> \<langle>C,Normal s\<rangle> \<Rightarrow> Semantic.Fault f; mem_safe_seq C \<Gamma> \<rbrakk> \<Longrightarrow>
       exec_fatal_seq C \<Gamma> (restrict_htd s X)"
   by (force simp: mem_safe_seq_def restrict_safe_seq_def)
 
 lemma mem_safe_seq_StuckD:
-  "\<lbrakk> \<Gamma> \<turnstile> \<langle>C,Normal s\<rangle> \<Rightarrow> Stuck; mem_safe_seq C \<Gamma> \<rbrakk> \<Longrightarrow>
+  "\<lbrakk> \<Gamma> \<turnstile> \<langle>C,Normal s\<rangle> \<Rightarrow> Semantic.Stuck; mem_safe_seq C \<Gamma> \<rbrakk> \<Longrightarrow>
       exec_fatal_seq C \<Gamma> (restrict_htd s X)"
   by (force simp: mem_safe_seq_def restrict_safe_seq_def)
 
@@ -550,17 +551,17 @@ lemma expr_htd_ind:
   "expr_htd_ind P \<Longrightarrow> restrict_htd s X \<in> P = (s \<in> P)"
   by (simp add: expr_htd_ind_def restrict_htd_def)
 
-lemmas exec_other_intros = exec.intros(1-3) exec.intros(5-16) exec.intros(18-19) exec.intros(21-)
+lemmas exec_other_intros = exec.intros(1-3) exec.intros(5-16) exec.intros(18-19) exec.intros(20-)
 lemmas seq_exec_other_intros = Semantic.exec.intros(1-3) Semantic.exec.intros(5-14) 
                                Semantic.exec.intros(16-17) Semantic.exec.intros(19-)
 
-lemma exec_fatal_Seq:
+(* lemma exec_fatal_Seq:
   "exec_fatal C \<Gamma> s \<Longrightarrow> exec_fatal (C;;D) \<Gamma> s"
-  by (force simp: exec_fatal_def intro: exec_other_intros)
+  by (fastforce simp: exec_fatal_def intro: exec_other_intros)
 
 lemma exec_fatal_Seq2:
   "\<lbrakk> \<Gamma> \<turnstile>\<^sub>p \<langle>C,Normal s\<rangle> \<Rightarrow> Normal t; exec_fatal D \<Gamma> t \<rbrakk> \<Longrightarrow> exec_fatal (C;;D) \<Gamma> s"
-  by (force simp: exec_fatal_def intro: exec_other_intros)
+  by (force simp: exec_fatal_def intro: exec_other_intros) *)
 
 lemma exec_fatal_seq_Seq:
   "exec_fatal_seq C \<Gamma> s \<Longrightarrow> exec_fatal_seq (Language.Seq C D) \<Gamma> s"
@@ -570,7 +571,7 @@ lemma exec_fatal_seq_Seq2:
   "\<lbrakk> \<Gamma> \<turnstile> \<langle>C,Normal s\<rangle> \<Rightarrow> Normal t; exec_fatal_seq D \<Gamma> t \<rbrakk> \<Longrightarrow> exec_fatal_seq (Language.Seq C D) \<Gamma> s"
   by (force simp: exec_fatal_seq_def intro: seq_exec_other_intros)
 
-lemma exec_fatal_Cond:
+(* lemma exec_fatal_Cond:
   "exec_fatal (Cond P C D) \<Gamma> s = (if s \<in> P then exec_fatal C \<Gamma> s else
       exec_fatal D \<Gamma> s)"
   by (force simp: exec_fatal_def intro: exec_other_intros
@@ -580,9 +581,9 @@ lemma exec_fatal_seq_Cond:
   "exec_fatal_seq (Language.Cond P C D) \<Gamma> s = (if s \<in> P then exec_fatal_seq C \<Gamma> s else
       exec_fatal_seq D \<Gamma> s)"
   by (force simp: exec_fatal_seq_def intro: seq_exec_other_intros
-            elim: Semantic.exec_Normal_elim_cases)
+            elim: Semantic.exec_Normal_elim_cases)  *)
 
-lemma exec_fatal_While:
+(* lemma exec_fatal_While:
   "\<lbrakk> exec_fatal C \<Gamma> s; s \<in> P \<rbrakk> \<Longrightarrow> exec_fatal (While P C) \<Gamma> s"
   by (force simp: exec_fatal_def intro: exec_other_intros)
 
@@ -599,10 +600,10 @@ lemma exec_fatal_seq_While:
 lemma exec_fatal_seq_While2:
   "\<lbrakk> exec_fatal_seq (Language.While P C) \<Gamma> t; \<Gamma> \<turnstile> \<langle>C,Normal s\<rangle> \<Rightarrow> Normal t; s \<in> P \<rbrakk> \<Longrightarrow>
       exec_fatal_seq (Language.While P C) \<Gamma> s"
-  by (force simp: exec_fatal_seq_def intro: seq_exec_other_intros)
+  by (force simp: exec_fatal_seq_def intro: seq_exec_other_intros) *)
 
 
-lemma exec_fatal_Call:
+(* lemma exec_fatal_Call:
   "\<lbrakk> \<Gamma> p = Some C; exec_fatal C \<Gamma> s \<rbrakk> \<Longrightarrow> exec_fatal (Call p) \<Gamma> s"
   by (force simp: exec_fatal_def intro: exec_other_intros)
 
@@ -629,7 +630,7 @@ proof (cases "s \<in> P")
 next
   case False thus ?thesis
     by (force simp: exec_fatal_def intro: exec_other_intros)
-qed
+qed *)
 
 lemma exec_fatal_seq_Guard:
   "exec_fatal_seq (Language.Guard f P C) \<Gamma> s = (s \<in> P \<longrightarrow> exec_fatal_seq C \<Gamma> s)"
@@ -649,12 +650,12 @@ lemma restrict_safe_seq_Guard:
   by (cases t; force simp:  restrict_safe_seq_def restrict_safe_OK_seq_def exec_fatal_seq_Guard
               intro: seq_exec_other_intros)
 
-lemma restrict_safe_seq_Guard2:
+(* lemma restrict_safe_seq_Guard2:
   "\<lbrakk> s \<notin> P; mono_guard P \<rbrakk> \<Longrightarrow> restrict_safe_seq s (Fault f) (Language.Guard f P C) \<Gamma>"
   by (force simp: restrict_safe_seq_def exec_fatal_seq_def intro: seq_exec_other_intros
-            dest: mono_guardD)
+            dest: mono_guardD) *)
 
-lemma restrict_safe_Guard:
+(* lemma restrict_safe_Guard:
   assumes restrict: "restrict_safe s t C \<Gamma>"
   shows "restrict_safe s t (Guard f P C) \<Gamma>"
 proof (cases t)
@@ -671,9 +672,9 @@ next
 next
   case Stuck with restrict show ?thesis
     by (force simp: restrict_safe_def exec_fatal_Guard)
-qed
+qed *)
 
-lemma restrict_safe_Guard2:
+(* lemma restrict_safe_Guard2:
   "\<lbrakk> s \<notin> P; mono_guard P \<rbrakk> \<Longrightarrow> restrict_safe s (Fault f) (Guard f P C) \<Gamma>"
   by (force simp: restrict_safe_def exec_fatal_def intro: exec_other_intros
             dest: mono_guardD)
@@ -839,9 +840,9 @@ proof-
     by (meson lam1_seq no_await_some_no_await no_await_some_some_p not_Some_eq calculation)
   moreover have "intra_safe C\<^sub>p" using a0 calculation by auto
   ultimately show "intra_safe_seq C" using mem_safe_mem_safe_seq sorry
-qed 
+qed  *)
 
-lemma intra_safe_restrict [rule_format]:
+(* lemma intra_safe_restrict [rule_format]:
   assumes safe_env: "\<And>n C. \<Gamma> n = Some C \<Longrightarrow> intra_safe C" and
       exec: "\<Gamma> \<turnstile>\<^sub>p \<langle>C,s\<rangle> \<Rightarrow> t"
   shows "\<forall>s'. s = Normal s' \<longrightarrow> intra_safe C \<longrightarrow> restrict_safe s' t C \<Gamma>"
@@ -1239,9 +1240,9 @@ done
   ultimately show "m (restrict_htd s X) =
           restrict_htd (m s) X" using fun_d fun_upd upd p
     by (simp add: restrict_htd_def o_def)
-qed
+qed *)
 
-lemmas intra_sc = hrs_comm comp_def hrs_htd_update_htd_update
+(* lemmas intra_sc = hrs_comm comp_def hrs_htd_update_htd_update
   point_eq_mod_safe_triv comm_restrict_safe_triv mono_guard_triv2
   mono_guard_ptr_safe point_eq_mod_safe_ptr_safe_update
   point_eq_mod_safe_ptr_safe_tag comm_restrict_safe_ptr_safe_tag
@@ -1252,14 +1253,15 @@ declare htd_ind_def [iff]
 
 
 lemma noawaits_parallel:"noawaits (LanguageCon.parallel ca)"
-  by(induct ca, auto)
-(*
+  by(induct ca, auto) *)
+
+(******
 lemma "proc_deps_seq A (\<Gamma>\<^sub>\<not>\<^sub>a) \<subseteq> proc_deps (LanguageCon.parallel A) \<Gamma>"
   sorry
 lemma proc_deps_par:"proc_deps (LanguageCon.parallel ca) (parallel_env \<Gamma>) = proc_deps_seq ca \<Gamma>"
-  sorry *)
+  sorry ******)
 
-(* lemma "x \<in> intra_deps (Await b ca) \<Longrightarrow> 
+(************ lemma "x \<in> intra_deps (Await b ca) \<Longrightarrow> 
        x \<in> proc_deps (LanguageCon.parallel ca) \<Gamma>"
 proof(induct ca)
 case Skip
@@ -1294,9 +1296,9 @@ next
 next
   case (Catch ca1 ca2)
   then show ?case by simp
-qed *)
+qed ****************)
 
-(* lemma procs_deps_Await [simp]:
+(************************* lemma procs_deps_Await [simp]:
 "proc_deps (Await b ca)  \<Gamma> = proc_deps (LanguageCon.parallel ca) \<Gamma>"
 proof
   show "proc_deps (Await b ca) \<Gamma> \<subseteq> proc_deps (LanguageCon.parallel ca) \<Gamma>"
@@ -1315,7 +1317,7 @@ proof
 next
   show "proc_deps (LanguageCon.parallel ca) \<Gamma> \<subseteq> proc_deps (Await b ca) \<Gamma>"
     sorry
-qed *)
+qed ***********************************)
 
 lemma proc_deps_Skip [simp]:
   "proc_deps Skip \<Gamma> = {}"
@@ -1671,22 +1673,22 @@ next
   case (CatchMatch C D s s' t) thus ?case by (force intro: seq_exec_other_intros)
 qed (auto simp: intro: seq_exec_other_intros)
 
- lemma exec_restrict1_seq:
+ (* lemma exec_restrict1_seq:
   assumes 
     a1:"(\<Gamma>|\<^bsub>X\<^esub>)\<^sub>\<not>\<^sub>a\<turnstile> \<langle>ca,Normal s\<rangle> \<Rightarrow> t" and    
     a3:"proc_deps (Await b ca e) \<Gamma> \<subseteq> X"
   shows "\<Gamma>\<^sub>\<not>\<^sub>a\<turnstile> \<langle>ca,Normal s\<rangle> \<Rightarrow> t"
    using exec_restrict_seq
-   using a1 a3 proc_deps_seq_subset restrict_eq by fastforce
-
-lemma exec_restrict_Await:
+   using a1 a3 proc_deps_seq_subset restrict_eq by fastforce *)
+                                        
+(* lemma exec_restrict_Await:
   assumes a0:"s \<in> b" and    
     a1:"(\<Gamma>|\<^bsub>X\<^esub>)\<^sub>\<not>\<^sub>a\<turnstile> \<langle>ca,Normal s\<rangle> \<Rightarrow> t" and
     a2:"proc_deps (Await b ca e) \<Gamma> \<subseteq> X"
   shows "\<Gamma>\<turnstile>\<^sub>p \<langle>Await b ca e,Normal s\<rangle> \<Rightarrow> t"
-using a0 exec.intros exec_restrict1_seq[OF a1 a2] by fast
+using a0 exec.intros exec_restrict1_seq[OF a1 a2] by fast *)
 
-lemma exec_restrict:
+(* lemma exec_restrict:
   assumes exec: "\<Gamma>' \<turnstile>\<^sub>p \<langle>C,s\<rangle> \<Rightarrow> t"
   shows "\<And>\<Gamma> X. \<lbrakk> \<Gamma>' = \<Gamma> |` X; proc_deps C \<Gamma> \<subseteq> X \<rbrakk> \<Longrightarrow> \<Gamma> \<turnstile>\<^sub>p \<langle>C,s\<rangle> \<Rightarrow> t"
 using exec
@@ -1705,9 +1707,9 @@ next
   case (CatchMatch C D s s' t) thus ?case by (fastforce intro: exec_other_intros)
 qed (auto simp: exec_restrict1_seq intro: exec_other_intros)
 
+*)
 
-
-lemma exec_restrict2:
+(* lemma exec_restrict2:
   assumes exec: "\<Gamma> \<turnstile>\<^sub>p \<langle>C,s\<rangle> \<Rightarrow> t"
   shows "\<And>X. proc_deps C \<Gamma> \<subseteq> X \<Longrightarrow> \<Gamma> |` X \<turnstile>\<^sub>p \<langle>C,s\<rangle> \<Rightarrow> t"
 using exec
@@ -1728,6 +1730,6 @@ lemma mem_safe_restrict:
   "mem_safe C \<Gamma> = mem_safe C (\<Gamma> |` proc_deps C \<Gamma>)"
   by (auto simp: mem_safe_def restrict_safe_def restrict_safe_OK_def
                  exec_restrict_eq exec_fatal_def
-           split: xstate.splits)
+           split: xstate.splits) *)
 
 end

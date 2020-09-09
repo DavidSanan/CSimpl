@@ -1,13 +1,14 @@
 (*
-    Author:      Norbert Schirmer
-    Maintainer:  Norbert Schirmer, norbert.schirmer at web de
+    Author:      David Sanan                   
+    Maintainer:  David Sanan, sanan@ntu.edu.sg
     License:     LGPL
 *)
 
 (*  Title:      Hoare.thy
     Author:     Norbert Schirmer, TU Muenchen
+     	        David Sanan, NTU Singapore
 
-Copyright (C) 2004-2008 Norbert Schirmer 
+Copyright (C) 2016-2020 David Sanan, 2004-2008 Norbert Schirmer
 Some rights reserved, TU Muenchen
 
 This library is free software; you can redistribute it and/or modify
@@ -27,7 +28,7 @@ USA
 *)
 
 section {* Auxiliary Definitions/Lemmas to Facilitate Hoare Logic *}
-theory Hoare imports Local_CSimpl.LocalRG_HoareDef begin
+theory Hoare imports LocalRG_HoareDef begin
 
 (*
 syntax 
