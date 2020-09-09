@@ -1,11 +1,7 @@
 (*
- * Copyright 2018, Data61/CSIRO
+ * Copyright 2020, Data61, CSIRO (ABN 41 687 119 230)
  *
- * This software may be distributed and modified according to the terms of
- * the BSD 2-Clause license. Note that NO WARRANTY is provided.
- * See "LICENSE_BSD2.txt" for details.
- *
- * @TAG(DATA61_BSD)
+ * SPDX-License-Identifier: BSD-2-Clause
  *)
 
 chapter Lib
@@ -14,6 +10,11 @@ session Lib (lib) = Word_Lib +
   sessions
     "HOL-Library"
     "HOL-Eisbach"
+  directories
+    "ml-helpers"
+    "subgoal_focus"
+    "Monad_WP"
+    "Monad_WP/wp"
   theories
     Lib
     Apply_Trace_Cmd
@@ -28,7 +29,6 @@ session Lib (lib) = Word_Lib +
     GenericLib
     ProvePart
     Corres_Adjust_Preconds
-    AutoLevity_Base
     Requalify
     Value_Abbreviation
     Eisbach_Methods
@@ -54,6 +54,10 @@ session Lib (lib) = Word_Lib +
     "ml-helpers/TermPatternAntiquote"
     "ml-helpers/TacticAntiquotation"
     "ml-helpers/MLUtils"
+    "ml-helpers/TacticTutorial"
+    "ml-helpers/MkTermAntiquote_Tests"
+    "ml-helpers/TacticAntiquotation_Test"
+    "ml-helpers/TermPatternAntiquote_Tests"
     FP_Eval
     "subgoal_focus/Subgoal_Methods"
     Insulin
@@ -78,6 +82,7 @@ session Lib (lib) = Word_Lib +
     Conjuncts
     DetWPLib
     Guess_ExI
+    GenericTag
 
     (* should really be a separate session, but too entangled atm: *)
     NonDetMonadLemmaBucket
@@ -104,86 +109,7 @@ session Lib (lib) = Word_Lib +
     "Monad_WP/NonDetMonad"
     "Monad_WP/NonDetMonadLemmas"
 
-(* session CLib (lib) in clib = CParser +
-  sessions
-    "HOL-Library"
-    "HOL-Statespace"
-    "HOL-Eisbach"
-    "Simpl-VCG"
-    Lib
+session SepTactics (lib) in Hoare_Sep_Tactics = Sep_Algebra +
   theories
-    Corres_UL_C
-    CCorresLemmas
-    CCorres_Rewrite
-    Simpl_Rewrite
-    MonadicRewrite_C
-    CTranslationNICTA
-    LemmaBucket_C
-    SIMPL_Lemmas
-    SimplRewrite
-    TypHeapLib
-    BitFieldProofsLib
-    XPres *)
+    Hoare_Sep_Tactics
 
-(* session CorresK = Lib +
-  sessions
-    ASpec
-    ExecSpec
-  theories
-    CorresK_Lemmas
-
-(* session LibTest (lib) = Refine +
-  sessions
-    Lib
-    CLib
-    ASpec
-    ExecSpec
-  theories
-    Crunch_Test_NonDet
-    Crunch_Test_Qualified_NonDet
-    Crunch_Test_Qualified_Trace
-    Crunch_Test_Trace
-    WPTutorial
-    Match_Abbreviation_Test
-    Apply_Debug_Test
-    AutoLevity_Test
-    Insulin_Test
-    ShowTypes_Test
-    Time_Methods_Cmd_Test
-    FastMap_Test
-    RangeMap_Test
-    FP_Eval_Tests
-    Trace_Schematic_Insts_Test
-    Local_Method_Tests
-    Qualify_Test
-    Locale_Abbrev_Test
-    "ml-helpers/TacticTutorial"
-    "ml-helpers/MkTermAntiquote_Tests"
-    "ml-helpers/TacticAntiquotation_Test"
-    "ml-helpers/TermPatternAntiquote_Tests" *)
-  (* use virtual memory function as an example, only makes sense on ARM: *)
-  theories [condition = "L4V_ARCH_IS_ARM"]
-    Corres_Test
-*)
-
-(* session SepTactics (lib) in Hoare_Sep_Tactics = Sep_Algebra +
-  theories
-    Hoare_Sep_Tactics *)
-
-(* bitrotted
-session AutoLevity (lib) = HOL +
-  theories
-    AutoLevity
-    AutoLevity_Run
-    AutoLevity_Theory_Report
-*)
-
-(* session Concurrency (lib) in concurrency = HOL +
-  sessions
-    Lib
-  theories
-    Atomicity_Lib
-    Triv_Refinement
-    Prefix_Refinement
-    "examples/Peterson_Atomicity"
-    "examples/Plus2_Prefix" *)

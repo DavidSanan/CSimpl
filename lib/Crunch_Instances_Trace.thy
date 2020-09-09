@@ -1,11 +1,7 @@
 (*
- * Copyright 2014, NICTA
+ * Copyright 2020, Data61, CSIRO (ABN 41 687 119 230)
  *
- * This software may be distributed and modified according to the terms of
- * the BSD 2-Clause license. Note that NO WARRANTY is provided.
- * See "LICENSE_BSD2.txt" for details.
- *
- * @TAG(NICTA_BSD)
+ * SPDX-License-Identifier: BSD-2-Clause
  *)
 
 theory Crunch_Instances_Trace
@@ -47,6 +43,7 @@ struct
     | put_precond _ _ = error "put_precond: not a hoare triple";
   val pre_thms = @{thms "hoare_pre"};
   val wpc_tactic = wp_cases_tactic_weak;
+  fun wps_tactic _ _ _ = no_tac;
   val magic = Syntax.parse_term @{context}
     "\<lambda>mapp_lambda_ignore. valid P_free_ignore mapp_lambda_ignore Q_free_ignore";
   val get_monad_state_type = get_trace_monad_state_type;
@@ -74,6 +71,7 @@ struct
     | put_precond _ _ = error "put_precond: not a no_fail term";
   val pre_thms = @{thms "no_fail_pre"};
   val wpc_tactic = wp_cases_tactic_weak;
+  fun wps_tactic _ _ _ = no_tac;
   val magic = Syntax.parse_term @{context}
     "\<lambda>mapp_lambda_ignore. no_fail P_free_ignore mapp_lambda_ignore";
   val get_monad_state_type = get_trace_monad_state_type;
@@ -102,6 +100,7 @@ struct
     | put_precond _ _ = error "put_precond: not a validE term";
   val pre_thms = @{thms "hoare_pre"};
   val wpc_tactic = wp_cases_tactic_weak;
+  fun wps_tactic _ _ _ = no_tac;
   val magic = Syntax.parse_term @{context}
     "\<lambda>mapp_lambda_ignore. validE P_free_ignore mapp_lambda_ignore Q_free_ignore Q_free_ignore";
   val get_monad_state_type = get_trace_monad_state_type;
@@ -127,6 +126,7 @@ struct
   fun put_precond _ _ = error "crunch prefix_closed should not be calling put_precond";
   val pre_thms = [];
   val wpc_tactic = wp_cases_tactic_weak;
+  fun wps_tactic _ _ _ = no_tac;
   val magic = Syntax.parse_term @{context}
     "\<lambda>mapp_lambda_ignore. prefix_closed mapp_lambda_ignore";
   val get_monad_state_type = get_trace_monad_state_type;
